@@ -1,6 +1,7 @@
 services:
   teams-app:
     container_name: teams-app
+    image: teams-app:latest
     build:
       context: .
       dockerfile: Dockerfile
