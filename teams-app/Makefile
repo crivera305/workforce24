@@ -9,7 +9,7 @@ docker-build:
 
 docker-up:
 	$(COMPOSE) up -d --renew-anon-volumes
-	@echo "Teams UI running at http://127.0.0.1:$(PORT)"
+	@echo "Teams UI running at http://teams.localhost:$(PORT)"
 
 docker-down:
 	$(COMPOSE) down

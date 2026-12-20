@@ -8,8 +8,9 @@ the files a task needs. Deeper docs are listed at the bottom.
 - `teams-app/` — Node 22 + TypeScript **Teams** control plane:
   Agent SDK project (`bot/`), HTTP UI + webhooks + scheduler (`ui/`), tests,
   and the installed catalog (`catalog/`). Runs as Docker service `teams-app`
-  (`teams-app/docker-compose.yml`, container `teams-app`, source
-  bind-mounted at `/app`); UI at `http://teams.localhost:3924`. Node 22.13+, never Bun.
+  (`teams-app/docker-compose.yml`, container `teams-app`, image
+  `teams-app:latest`, source bind-mounted at `/app`); UI at
+  `http://teams.localhost:3924`. Node 22.13+, never Bun.
 - `marketplace/` — installable package templates (local stand-in for a future
   remote Marketplace webservice), served read-only at `GET /marketplace/v1`.
 

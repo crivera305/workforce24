@@ -51,7 +51,7 @@ domain shapes there, not in a route or component.
 | Server-generated ids | UUID / prefixed | workflow UUID, `EX-00001`, schedule `sch_...` |
 | Runtime step ids | positional, not authored | `step-1`, `step-2` |
 | UI client source | ordered parts `NN-name.js` / `NN-name.css` | `ui/client/app/14-admin.js` |
-| Catalog app package folders | fixed names | `app.yaml`, `instructions.md`, `host/`, `ui/`, `tools/` |
+| Catalog app package folders | fixed names | `app.yaml`, `instructions.md`, `plugin.ts`, `host/`, `ui/`, `tools/` |
 
 Canonical terms are **team** and **member** (e.g. `TeamRecord`,
 `/api/team-settings/*`, `activeTeamId`, role `team_admin`). Legacy read aliases
@@ -63,7 +63,7 @@ names.
 
 Before adding or changing a skill, app, or workflow, follow
 [`docs/adding-skills-apps-workflows.md`](docs/adding-skills-apps-workflows.md).
-Apps are external product connections under `catalog/apps/<id>/` (`app.yaml`, `host/`, `ui/`), enabled
+Apps are external product connections under `catalog/apps/<id>/` (`app.yaml`, `plugin.ts`, `host/`, `ui/`, `tools/`), enabled
 via team `settings.enabled_apps` and assigned on members as `apps: []`. Skills
 (procedures / SkillMD) live under `catalog/skills/` and use `skills: []` /
 `enabled_skills`. Only add catalog apps when the integration exists. Do not

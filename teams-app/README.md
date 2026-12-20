@@ -31,7 +31,7 @@ docs/                    # contributor guides
 Works from either the repo root or `teams-app/`:
 
 ```bash
-make docker-build   # build the Node 22 container image
+make docker-build   # build the Node 22 container image (teams-app:latest)
 make docker-up      # start Teams UI on http://teams.localhost:3924 (override with TEAMS_UI_PORT)
 make docker-bash    # open an interactive bash shell inside the container
 make docker-down    # stop and remove the container
