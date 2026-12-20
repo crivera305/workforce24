@@ -1,0 +1,134 @@
+id: ticket-autopilot
+name: Ticket Autopilot
+description: >-
+  Unattended software engineering ticket pipeline. Pulls the oldest HubSpot ticket in Open,
+  implements changes, commits, pushes, opens a PR, leaves a HubSpot note, and moves the ticket to
+  Testing. If Open is empty, the workflow exits successfully after fetch.
+members: []
+inputs: []
+steps:
+  - name: memory
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 1: memory — Prepare to pull the oldest Open HubSpot ticket. Read AI/memory.md and
+        any relevant domain memory files in the workspace and briefly note key conventions to
+        follow.
+  - name: fetch-ticket
+    type: hubspot.list_tickets
+    config:
+      stage: Open
+      limit: '1'
+      sort: oldest
+      require: 'false'
+      query: ''
+  - name: exit-if-no-ticket
+    type: workflow.exit
+    config:
+      when: '{{steps.2.output.empty}}'
+      message: No Open HubSpot tickets — nothing to do.
+  - name: validate
+    type: ai.run
+    config:
+      prompt: >-
+        {{steps.1.output.text}}STEP 3/14: validate — Here is the ticket to work on:
+
+        {{steps.2.output.text}}
+
+        Summarize the requirements. If this is a bug ticket, inspect the codebase and reproduce the
+        issue on the local/ticket stack. If it cannot be reproduced or requirements are ambiguous,
+        state the blockers clearly.
+  - name: branch
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 4/14: branch — Create and check out a clean git branch for ticket {{steps.2.output.id}}
+        (e.g. {{steps.2.output.id}}/fix-or-feat-<short-slug>) from the base branch. Report the
+        branch name.
+  - name: plan
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 5/14: plan — Write a concise, concrete implementation plan for ticket
+        {{steps.2.output.id}} (files to change, tests to add/update, and verification steps). Do
+        not wait for approval.
+  - name: start-work
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 6/14: start-work — Confirm work is starting on ticket {{steps.2.output.id}} and, if
+        publishing is enabled, note/update ticket status to In Progress.
+  - name: implement
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 7/14: implement — Implement the changes for ticket {{steps.2.output.id}} following TDD
+        and surgical diffs. Run app/test commands in the project's Docker container or isolated
+        stack.
+  - name: code coverage
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 8/14: pcov — Check test coverage on all changed source files for ticket
+        {{steps.2.output.id}} (pcov or the project's coverage runner) and add tests for any
+        uncovered lines.
+  - name: browser validation
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 9/14: browser-validation — If ticket {{steps.2.output.id}} introduces new UI or UI
+        changes, validate the UI in the browser and record proof under tmp/browser-validation/.
+        Otherwise skip and state the reason.
+  - name: automated test suite
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 11/14: test-your-work — Run the full relevant test suite and smoke checks for ticket
+        {{steps.2.output.id}} and confirm everything passes.
+  - name: docs
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 12/14: docs — For bug tickets, write a brief RCA and Solution summary for ticket
+        {{steps.2.output.id}}; for features, summarize the behavior and any usage notes.
+  - name: commit
+    type: github.commit
+    config:
+      message: '{{steps.2.output.id}}: implement ticket changes'
+      repo: ''
+      member: ''
+  - name: push
+    type: github.push
+    config:
+      repo: ''
+      member: ''
+  - name: open-pull-request
+    type: github.create_pr
+    config:
+      title: '{{steps.2.output.id}}: {{steps.2.output.subject}}'
+      head: '{{steps.14.output.branch}}'
+      base: master
+      body: '{{steps.12.output.text}}'
+      repo: ''
+  - name: leave-testing-note
+    type: hubspot.create_note
+    config:
+      ticket_id: '{{steps.2.output.id}}'
+      body: >-
+        Autopilot completed work and opened a PR.
+
+        {{steps.12.output.text}}
+
+        PR: {{steps.15.output.url}}
+  - name: move-to-testing
+    type: hubspot.update_ticket
+    config:
+      ticket_id: '{{steps.2.output.id}}'
+      stage: Testing
+  - name: publish-or-done
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 18/18: publish-or-done — Summarize the completed work for ticket {{steps.2.output.id}}
+        (branch, commit SHA, files changed, tests run, verification results, and PR
+        {{steps.15.output.url}}).

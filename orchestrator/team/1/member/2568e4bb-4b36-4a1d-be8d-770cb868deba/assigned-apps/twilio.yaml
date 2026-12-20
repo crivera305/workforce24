@@ -1,0 +1,11 @@
+app_id: twilio
+permissions:
+  tools:
+    - twilio.numbers
+    - twilio.sms
+    - twilio.calls
+  procedures:
+    - twilio.send-sms
+    - twilio.list-recent-messages
+    - twilio.place-voice-call
+    - twilio.list-phone-numbers

@@ -1,0 +1,28 @@
+id: slack-direct-message
+name: Slack Direct Message
+description: >-
+  Drafts a short Slack DM from a topic and sends it to a person by name, email, or user id.
+members: []
+inputs:
+  - key: who
+    label: Recipient
+    required: true
+    placeholder: chris or alex@example.com
+  - key: topic
+    label: Message topic
+    required: true
+    placeholder: Ask for ticket 27460501123 review
+steps:
+  - name: Draft direct message
+    type: ai.run
+    config:
+      prompt: >-
+        Write a short Slack direct message about this topic. Keep it polite, specific, and
+        under 80 words. Return only the message text.
+
+        {{input.topic}}
+  - name: Send DM
+    type: slack.send_dm
+    config:
+      who: '{{input.who}}'
+      text: '{{steps.1.output.text}}'

@@ -1,0 +1,46 @@
+id: github-vulnerabilities-to-hubspot
+name: GitHub Vulnerabilities to HubSpot Ticket
+description: >-
+  Checks HubSpot for an existing Dependabot vulnerabilities ticket first; if none exists, pulls open
+  GitHub alerts, summarizes them, and creates the ticket.
+members: []
+inputs:
+  - key: repo
+    label: GitHub repo (optional, uses member default)
+    required: false
+    placeholder: owner/repo
+steps:
+  - name: Find existing vulnerability ticket
+    type: hubspot.list_tickets
+    config:
+      stage: ''
+      query: GitHub Dependabot Vulnerabilities
+      limit: '5'
+  - name: Fetch GitHub Dependabot Alerts
+    type: github.list_dependabot_alerts
+    config:
+      repo: '{{input.repo}}'
+      state: open
+      severity: ''
+      limit: '20'
+      when: '{{steps.1.output.empty}}'
+  - name: Summarize Vulnerabilities for Ticket
+    type: ai.run
+    config:
+      member: software-engineer
+      prompt: >-
+        Summarize these GitHub Dependabot vulnerability alerts for a HubSpot support/engineering
+        ticket. Group by severity (Critical, High, Medium, Low), list affected packages, CVEs/GHSAs,
+        manifest paths, links, and recommended remediation steps. Keep it concise and actionable.
+
+
+        {{previous.text}}
+      when: '{{steps.1.output.empty}}'
+  - name: Create HubSpot Ticket
+    type: hubspot.create_ticket
+    config:
+      subject: GitHub Dependabot Vulnerabilities ({{steps.2.output.count}} open)
+      content: '{{steps.3.output.text}}'
+      stage: ''
+      priority: HIGH
+      when: '{{steps.1.output.empty}}'

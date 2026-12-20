@@ -1,0 +1,27 @@
+id: twilio-sms-update
+name: Twilio SMS Update
+description: Drafts a short SMS from a topic and sends it from the team Twilio number.
+members: []
+inputs:
+  - key: phone
+    label: Destination phone (E.164)
+    required: true
+    placeholder: '+15551234567'
+  - key: topic
+    label: Message topic
+    required: true
+    placeholder: Appointment reminder for tomorrow at 10am
+steps:
+  - name: Draft SMS
+    type: ai.run
+    config:
+      prompt: >-
+        Write a short SMS about this topic. Keep it under 280 characters, plain text, and return
+        only the message body.
+
+        {{input.topic}}
+  - name: Send SMS
+    type: twilio.send_sms
+    config:
+      to: '{{input.phone}}'
+      body: '{{steps.1.output.text}}'

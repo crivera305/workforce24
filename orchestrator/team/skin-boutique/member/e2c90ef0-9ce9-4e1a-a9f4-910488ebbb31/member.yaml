@@ -1,0 +1,10 @@
+id: e2c90ef0-9ce9-4e1a-a9f4-910488ebbb31
+name: Software Engineer
+description: Builds, debugs, and reviews software changes.
+provider: cursor
+model: auto
+delegation:
+  autonomous: false
+apps:
+  - ftp
+skills: []

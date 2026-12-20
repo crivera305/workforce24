@@ -1,0 +1,36 @@
+id: elevenlabs-recent-call-brief
+name: ElevenLabs Recent Call Brief
+description: >-
+  Loads the newest completed ElevenLabs voice call and drafts a short transcript brief.
+members: []
+inputs:
+  - key: conversation_id
+    label: Conversation ID (optional)
+    required: false
+    placeholder: conv_…
+  - key: agent_id
+    label: Voice agent ID (optional)
+    required: false
+    placeholder: agent_…
+steps:
+  - name: Fetch latest completed call
+    type: elevenlabs.list_conversations
+    config:
+      conversation_id: '{{input.conversation_id}}'
+      agent_id: '{{input.agent_id}}'
+      status: done
+      sort: newest
+      limit: '25'
+  - name: Exit if no call
+    type: workflow.exit
+    config:
+      when: '{{steps.1.output.empty}}'
+      message: No completed ElevenLabs calls found.
+  - name: Draft call brief
+    type: ai.run
+    config:
+      prompt: >-
+        Draft a short brief of this ElevenLabs voice call. Include the caller intent,
+        outcome, collected data, and any follow-up. Do not invent transcript details.
+
+        {{steps.1.output.text}}

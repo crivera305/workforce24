@@ -1,0 +1,6 @@
+id: cfo
+name: 'CFO'
+description: 'Oversees financial planning, budgeting, financial analysis, and resource allocation to support business decisions.'
+delegation:
+  autonomous: false
+skills: []

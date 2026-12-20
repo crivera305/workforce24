@@ -1,0 +1,184 @@
+id: customer-support-call-to-hubspot
+name: Customer Support Call → HubSpot Ticket
+description: >-
+  Pulls completed ElevenLabs Customer Support calls (or a specific conversation_id),
+  checks HubSpot for tickets that already reference those calls, extracts caller intake
+  details from the next un-ticketed call, skips voicemails/non-issues, and creates a
+  structured HubSpot support ticket.
+members:
+  - 2568e4bb-4b36-4a1d-be8d-770cb868deba
+inputs:
+  - key: conversation_id
+    label: ElevenLabs Conversation ID (optional — leave blank for next un-ticketed call)
+    required: false
+    placeholder: conv_…
+  - key: stage
+    label: HubSpot Support Pipeline stage (optional — defaults to New)
+    required: false
+    placeholder: New
+steps:
+  - name: Fetch Customer Support calls
+    type: elevenlabs.list_conversations
+    config:
+      agent_id: agent_2101ma2540fqfkvbda5nga1p235t
+      conversation_id: '{{input.conversation_id}}'
+      status: done
+      min_duration_secs: '15'
+      sort: oldest
+      limit: '25'
+  - name: Exit if no support call
+    type: workflow.exit
+    config:
+      when: '{{steps.1.output.empty}}'
+      message: No matching Customer Support calls — nothing to do.
+  - name: List recent HubSpot tickets
+    type: hubspot.list_tickets
+    config:
+      limit: '100'
+      sort: newest
+  - name: Pick the next un-ticketed support call
+    type: ai.run
+    config:
+      member_id: 2568e4bb-4b36-4a1d-be8d-770cb868deba
+      provider: ''
+      model: ''
+      working_directory: ''
+      prompt: >-
+        You are selecting the next ElevenLabs Customer Support call that still needs a HubSpot
+        ticket. Do NOT call any tools — only analyze the data below and respond with a single
+        ```json code block.
+
+
+        ## Requested conversation ID
+
+        {{input.conversation_id}}
+
+
+        ## Candidate calls
+
+        {{steps.1.output.conversations}}
+
+
+        ## Existing HubSpot tickets
+
+        {{steps.3.output.text}}
+
+
+        ## Instructions
+
+        1. If a requested conversation ID is present, use that ID unless an existing HubSpot ticket
+        already contains it. If it is already ticketed, set `"skip_ticket": true`.
+
+        2. Otherwise pick the first candidate whose `conversation_id` does not appear in any HubSpot
+        ticket subject or description. Candidate order is already oldest-first.
+
+        3. If every candidate is already ticketed, set `"skip_ticket": true` and explain why.
+
+        4. Output ONLY a ```json fenced block matching this exact schema:
+
+        ```json
+
+        {
+          "skip_ticket": false,
+          "skip_reason": "",
+          "conversation_id": "conv_…"
+        }
+
+        ```
+  - name: Exit if every call is already ticketed
+    type: workflow.exit
+    config:
+      when: '{{steps.4.output.skip_ticket}}'
+      message: '{{steps.4.output.skip_reason}}'
+  - name: Load the selected support call
+    type: elevenlabs.get_conversation
+    config:
+      conversation_id: '{{steps.4.output.conversation_id}}'
+  - name: Extract support intake into ticket fields
+    type: ai.run
+    config:
+      member_id: 2568e4bb-4b36-4a1d-be8d-770cb868deba
+      provider: ''
+      model: ''
+      working_directory: ''
+      prompt: >-
+        You are processing a completed ElevenLabs Customer Support voice call to create a structured
+        HubSpot Support Ticket. Do NOT call any tools — only analyze the call data below and respond
+        with a single ```json code block containing the extracted ticket fields.
+
+
+        ## ElevenLabs Call Record
+
+        - Conversation ID: {{steps.6.output.conversation_id}}
+
+        - Agent: {{steps.6.output.agent_name}} ({{steps.6.output.agent_id}})
+
+        - Caller Phone: {{steps.6.output.user_phone_number}}
+
+        - Support Line: {{steps.6.output.agent_phone_number}}
+
+        - Direction: {{steps.6.output.direction}}
+
+        - Duration: {{steps.6.output.call_duration_secs}}s
+
+        - Twilio Call SID: {{steps.6.output.call_sid}}
+
+        - Summary Title: {{steps.6.output.call_summary_title}}
+
+
+        ## ElevenLabs Data Collection
+
+        {{steps.6.output.data_collection_json}}
+
+
+        ## Full Call Summary & Transcript
+
+        {{steps.6.output.text}}
+
+
+        ## Instructions
+
+        1. Determine whether the caller actually reported a support issue, bug, or actionable
+        question. If the call was only a voicemail prompt, accidental hangup, or wrong number with
+        no support request collected, set `"skip_ticket": true` and explain why in `"skip_reason"`.
+
+        2. Otherwise set `"skip_ticket": false`, `"skip_reason": ""`, and produce:
+           - `"subject"`: concise, specific HubSpot ticket title (max 90 chars), e.g.
+             `"VisitorHive login loop redirecting to Welcome screen — Brickwall (Chris)"`.
+           - `"priority"`: `"HIGH"` if active lobby check-in, building access, or security is
+             blocked; `"MEDIUM"` for non-blocking bugs or account issues; `"LOW"` for general
+             questions or feedback.
+           - `"content"`: clean Markdown ticket body with sections:
+             - **Caller Details** (Name, Building / Company, Callback Phone / Email)
+             - **Issue Summary** (clear summary of the problem and symptoms reported)
+             - **Operational Impact** (whether active lobby check-in / building access is blocked)
+             - **Collected Data** (include any non-empty ElevenLabs Data Collection fields)
+             - **Call Audit Reference** (MUST include the exact lines
+               `ElevenLabs Conversation ID: {{steps.6.output.conversation_id}}` and
+               `Twilio Call SID: {{steps.6.output.call_sid}}` so duplicate tickets are prevented)
+
+        3. Output ONLY a ```json fenced block matching this exact schema:
+
+        ```json
+
+        {
+          "skip_ticket": false,
+          "skip_reason": "",
+          "subject": "...",
+          "priority": "MEDIUM",
+          "content": "..."
+        }
+
+        ```
+  - name: Exit if call has no support issue
+    type: workflow.exit
+    config:
+      when: '{{steps.7.output.skip_ticket}}'
+      message: 'Skipped call {{steps.6.output.conversation_id}}: {{steps.7.output.skip_reason}}'
+  - name: Create HubSpot Customer Support ticket
+    type: hubspot.create_ticket
+    config:
+      subject: '{{steps.7.output.subject}}'
+      content: '{{steps.7.output.content}}'
+      stage: New
+      priority: '{{steps.7.output.priority}}'

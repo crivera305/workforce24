@@ -1,0 +1,17 @@
+id: clone-repo-to-workspace
+name: Clone Repo to Workspace
+description: >-
+  Clone a GitHub repository into the assigned member's workspace (or fast-forward
+  pull if the checkout already exists). Use this before commit, push, or worktree
+  workflows that need a local checkout.
+members: []
+inputs:
+  - key: repo
+    label: GitHub repository
+    required: false
+    placeholder: owner/repo (uses member default if empty)
+steps:
+  - name: Clone repository
+    type: github.clone
+    config:
+      repo: '{{input.repo}}'

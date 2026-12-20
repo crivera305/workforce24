@@ -1,0 +1,27 @@
+id: hubspot-ticket-note
+name: HubSpot Ticket Follow-up Note
+description: Fetches a HubSpot ticket, drafts a follow-up note, and posts that note on the ticket timeline.
+members: []
+inputs:
+  - key: ticket_id
+    label: HubSpot ticket ID
+    required: true
+    placeholder: '27460501123'
+steps:
+  - name: Fetch ticket
+    type: hubspot.get_ticket
+    config:
+      ticket_id: '{{input.ticket_id}}'
+  - name: Draft follow-up note
+    type: ai.run
+    config:
+      prompt: >-
+        Write a concise HubSpot ticket follow-up note for the record below. Include current status,
+        what changed, and the next action. Do not invent ticket facts.
+
+        {{steps.1.output.text}}
+  - name: Leave note on ticket
+    type: hubspot.create_note
+    config:
+      ticket_id: '{{input.ticket_id}}'
+      body: '{{steps.2.output.text}}'

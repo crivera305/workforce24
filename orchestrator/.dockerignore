@@ -1,0 +1,10 @@
+node_modules
+.git
+.env
+.env.*
+.agent-serve
+memory
+runtime
+*.bak
+.DS_Store
+npm-debug.log*

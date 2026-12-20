@@ -1,0 +1,28 @@
+id: github-pr-review-brief
+name: PR Review Brief
+description: Fetches one GitHub pull request and drafts a short review brief.
+members: []
+inputs:
+  - key: pr_number
+    label: Pull request number
+    required: true
+    placeholder: '123'
+  - key: repo
+    label: GitHub repo (optional, uses member default)
+    required: false
+    placeholder: owner/repo
+steps:
+  - name: Fetch pull request
+    type: github.get_pr
+    config:
+      number: '{{input.pr_number}}'
+      repo: '{{input.repo}}'
+  - name: Draft review brief
+    type: ai.run
+    config:
+      prompt: >-
+        Draft a short review brief for this GitHub pull request. Summarize the change, call out risk
+        areas, and list the questions a reviewer should answer. Do not invent files or comments that
+        are not in the pull request.
+
+        {{steps.1.output.text}}

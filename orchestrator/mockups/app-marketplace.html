@@ -1,0 +1,972 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Apps · Team</title>
+    <style>
+      :root {
+        --navy: #182531;
+        --navy-hover: #26384a;
+        --canvas: #f5f8fa;
+        --card: #ffffff;
+        --border: #cbd6e2;
+        --border-light: #dfe3eb;
+        --text: #33475b;
+        --muted: #516f90;
+        --subtle: #7c98b6;
+        --orange: #ff7a59;
+        --orange-dark: #e6603d;
+        --blue: #0091ae;
+        --teal: #00a38d;
+        --red: #e02424;
+        --warn: #b45d1f;
+        --radius: 6px;
+        --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        font-family: var(--font);
+        color: var(--text);
+        background: var(--canvas);
+        line-height: 1.45;
+      }
+
+      button, input, select { font: inherit; }
+      button { cursor: pointer; }
+
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        height: 54px;
+        background: var(--navy);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 16px;
+      }
+      .brand { font-weight: 600; letter-spacing: 0.01em; }
+      .team-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: 12px;
+        padding: 4px 10px;
+        border: 1px solid #3d5166;
+        border-radius: 999px;
+        color: #d5e0ea;
+        font-size: 13px;
+      }
+      .topbar-right { color: #c5d4e0; font-size: 13px; }
+
+      .shell {
+        display: grid;
+        grid-template-columns: 220px minmax(0, 1fr);
+        min-height: calc(100vh - 54px);
+      }
+      .sidebar {
+        background: #fff;
+        border-right: 1px solid var(--border-light);
+        padding: 16px 10px;
+      }
+      .nav-label {
+        margin: 14px 10px 6px;
+        font-size: 11px;
+        color: var(--subtle);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      .nav-btn {
+        width: 100%;
+        text-align: left;
+        border: 0;
+        background: transparent;
+        color: var(--text);
+        padding: 8px 10px;
+        border-radius: var(--radius);
+      }
+      .nav-btn:hover { background: #eaf0f6; }
+      .nav-btn.is-active {
+        background: #fff4f0;
+        color: var(--orange-dark);
+        font-weight: 600;
+      }
+
+      main { padding: 22px 24px 40px; min-width: 0; }
+      h1 { margin: 0 0 6px; font-size: 24px; font-weight: 600; }
+      .lede { margin: 0 0 18px; color: var(--muted); max-width: 62ch; }
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+        margin-bottom: 16px;
+      }
+      .search {
+        flex: 1 1 240px;
+        min-width: 0;
+        height: 36px;
+        padding: 0 12px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: #fff;
+      }
+      .filter {
+        height: 36px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: #fff;
+        padding: 0 10px;
+      }
+
+      .btn {
+        height: 36px;
+        padding: 0 12px;
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        background: #fff;
+        color: var(--text);
+      }
+      .btn:hover { border-color: #99acc2; }
+      .btn-primary {
+        background: var(--orange);
+        border-color: var(--orange);
+        color: #fff;
+        font-weight: 600;
+      }
+      .btn-primary:hover { background: var(--orange-dark); border-color: var(--orange-dark); }
+      .btn-link {
+        border: 0;
+        background: transparent;
+        color: var(--blue);
+        padding: 0;
+        height: auto;
+      }
+      .btn-danger { color: var(--red); border-color: #f0c2c2; }
+      .btn[disabled] { opacity: 0.55; cursor: default; }
+
+      .panel {
+        background: var(--card);
+        border: 1px solid var(--border-light);
+        border-radius: var(--radius);
+      }
+      table { width: 100%; border-collapse: collapse; }
+      th, td {
+        text-align: left;
+        padding: 12px 14px;
+        border-bottom: 1px solid var(--border-light);
+        vertical-align: top;
+      }
+      th { font-size: 12px; color: var(--muted); font-weight: 600; background: #f8fafc; }
+      tr:last-child td { border-bottom: 0; }
+      .app-name { font-weight: 600; }
+      .app-desc { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+      .meta { color: var(--muted); font-size: 13px; }
+      .mono { font-family: var(--mono); font-size: 12px; }
+      .row-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        height: 20px;
+        padding: 0 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        background: #eaf0f6;
+        color: var(--muted);
+      }
+      .badge.on { background: #e5f6f3; color: #0b7a68; }
+      .badge.update { background: #fff4e8; color: var(--warn); }
+      .badge.setup { background: #fff4f0; color: var(--orange-dark); }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+        gap: 12px;
+      }
+      .card {
+        background: #fff;
+        border: 1px solid var(--border-light);
+        border-radius: var(--radius);
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-height: 168px;
+      }
+      .mark {
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        display: grid;
+        place-items: center;
+        color: #fff;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      .card h2 { margin: 0; font-size: 16px; }
+      .card .grow { flex: 1; }
+
+      .split {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
+        gap: 16px;
+      }
+      .detail { padding: 16px; }
+      .detail h2 { margin: 0 0 6px; font-size: 20px; }
+      .kv { display: grid; gap: 8px; margin: 14px 0; }
+      .kv div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; }
+      .kv dt, .kv .k { color: var(--muted); font-size: 13px; }
+      pre {
+        margin: 8px 0 0;
+        padding: 12px;
+        background: #f8fafc;
+        border: 1px solid var(--border-light);
+        border-radius: var(--radius);
+        overflow: auto;
+        font-family: var(--mono);
+        font-size: 12px;
+      }
+
+      .drop {
+        border: 1px dashed var(--border);
+        border-radius: var(--radius);
+        background: #fff;
+        padding: 28px 18px;
+        text-align: center;
+      }
+      .drop.is-over { border-color: var(--orange); background: #fff8f5; }
+      .hidden { display: none !important; }
+
+      .toast {
+        position: fixed;
+        right: 16px;
+        bottom: 16px;
+        z-index: 40;
+        background: var(--navy);
+        color: #fff;
+        padding: 10px 14px;
+        border-radius: var(--radius);
+        max-width: min(420px, calc(100vw - 32px));
+      }
+      .dialog-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(24, 37, 49, 0.45);
+        z-index: 30;
+        display: grid;
+        place-items: center;
+        padding: 16px;
+      }
+      .dialog {
+        width: min(480px, 100%);
+        background: #fff;
+        border-radius: 8px;
+        padding: 18px;
+      }
+      .dialog h2 { margin: 0 0 8px; font-size: 18px; }
+      .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+      .secret-form { display: grid; gap: 10px; margin-top: 12px; }
+      .secret-form label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+      .secret-form input {
+        height: 36px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 0 10px;
+      }
+      .progress {
+        margin-top: 12px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      @media (max-width: 860px) {
+        .shell { grid-template-columns: 1fr; }
+        .sidebar { display: flex; gap: 6px; overflow: auto; border-right: 0; border-bottom: 1px solid var(--border-light); }
+        .nav-label { display: none; }
+        .nav-btn { width: auto; white-space: nowrap; }
+        .split { grid-template-columns: 1fr; }
+        main { padding: 16px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <span class="brand">Team</span>
+        <span class="team-pill">VisitorHive</span>
+      </div>
+      <div class="topbar-right">Apps</div>
+    </header>
+
+    <div class="shell">
+      <aside class="sidebar" aria-label="Apps navigation">
+        <div class="nav-label">Catalog</div>
+        <button type="button" class="nav-btn is-active" data-view="marketplace">Marketplace</button>
+        <button type="button" class="nav-btn" data-view="installed">Installed apps</button>
+        <button type="button" class="nav-btn" data-view="upload">Upload zip</button>
+        <div class="nav-label">Team</div>
+        <button type="button" class="nav-btn" data-view="team">Team apps</button>
+      </aside>
+
+      <main>
+        <section id="view-marketplace">
+          <h1>Marketplace</h1>
+          <p class="lede">Search app packages and install a zip. Each package extracts to <span class="mono">catalog/apps/&lt;id&gt;/</span>, the same way a WordPress plugin lands in its plugins folder.</p>
+          <div class="toolbar">
+            <input class="search" id="market-search" type="search" placeholder="Search apps" aria-label="Search marketplace apps" />
+            <select class="filter" id="market-filter" aria-label="Filter marketplace">
+              <option value="all">All apps</option>
+              <option value="available">Available to install</option>
+              <option value="installed">Already installed</option>
+            </select>
+          </div>
+          <div class="split">
+            <div class="grid" id="market-grid"></div>
+            <aside class="panel detail" id="market-detail" aria-live="polite"></aside>
+          </div>
+        </section>
+
+        <section id="view-installed" class="hidden">
+          <h1>Installed apps</h1>
+          <p class="lede">Installed packages stay inactive until a team activates them. Deactivate keeps the files. Delete removes <span class="mono">catalog/apps/&lt;id&gt;/</span>.</p>
+          <div class="toolbar">
+            <input class="search" id="installed-search" type="search" placeholder="Search installed apps" aria-label="Search installed apps" />
+          </div>
+          <div class="panel">
+            <table>
+              <thead>
+                <tr>
+                  <th>App</th>
+                  <th>Version</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="installed-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="view-upload" class="hidden">
+          <h1>Upload zip</h1>
+          <p class="lede">Drop an app zip here. The archive must contain one folder whose name matches the app id, for example <span class="mono">newrelic.zip</span> → <span class="mono">newrelic/</span>.</p>
+          <div class="drop" id="dropzone">
+            <p><strong>Choose an app zip</strong></p>
+            <p class="meta">Accepted name: <span class="mono">&lt;app-id&gt;.zip</span></p>
+            <p>
+              <label class="btn btn-primary" for="zip-file">Choose file</label>
+              <input class="hidden" id="zip-file" type="file" accept=".zip,application/zip" />
+            </p>
+            <p class="progress hidden" id="upload-progress"></p>
+          </div>
+          <div class="panel detail" id="upload-result" style="margin-top:16px"></div>
+        </section>
+
+        <section id="view-team" class="hidden">
+          <h1>Team apps</h1>
+          <p class="lede">Activation turns an installed app on for VisitorHive. Save that app’s secrets, then members can be assigned its tools.</p>
+          <div class="panel" id="team-list"></div>
+        </section>
+      </main>
+    </div>
+
+    <div class="toast hidden" id="toast" role="status"></div>
+    <div class="dialog-backdrop hidden" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+      <div class="dialog">
+        <h2 id="dialog-title"></h2>
+        <p id="dialog-copy" class="meta"></p>
+        <div class="dialog-actions">
+          <button type="button" class="btn" id="dialog-cancel">Cancel</button>
+          <button type="button" class="btn btn-primary" id="dialog-confirm">Confirm</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const PACKAGE_FILES = [
+        "app.yaml",
+        "instructions.md",
+        "plugin.ts",
+        "host/",
+        "tools/",
+        "ui/",
+        "test/",
+      ];
+
+      const MARKETPLACE = [
+        {
+          id: "slack",
+          name: "Slack",
+          mark: "#",
+          color: "#2eb67d",
+          version: "1.2.0",
+          description: "Send channel and direct messages, look up users, list channels, and run support-ops Slack workflows.",
+          secrets: ["SLACK_BOT_TOKEN", "SLACK_APP_TOKEN"],
+          tools: ["slack.chat", "slack.users.list", "slack.conversations.list"],
+        },
+        {
+          id: "hubspot",
+          name: "HubSpot",
+          mark: "HS",
+          color: "#ff7a59",
+          version: "1.1.0",
+          description: "Work CRM contacts, deals, and tickets — create records, update pipelines, and log notes.",
+          secrets: ["HUBSPOT_ACCESS_TOKEN"],
+          tools: ["hubspot.contacts", "hubspot.deals", "hubspot.tickets", "hubspot.notes"],
+        },
+        {
+          id: "github",
+          name: "GitHub",
+          mark: "GH",
+          color: "#24292f",
+          version: "1.0.3",
+          description: "Access repositories, search and read code, inspect issues and pull requests, and review changes.",
+          secrets: ["GITHUB_TOKEN", "GITHUB_REPO"],
+          tools: ["github.repos", "github.files", "github.pull_requests", "github.issues"],
+        },
+        {
+          id: "ftp",
+          name: "FTP",
+          mark: "FTP",
+          color: "#1e6b9f",
+          version: "1.0.1",
+          description: "Upload and download files from the team's remote FTP/FTPS server.",
+          secrets: ["FTP_HOST", "FTP_PORT", "FTP_USER", "FTP_PASSWORD"],
+          tools: ["ftp.list", "ftp.download", "ftp.upload", "ftp.delete"],
+        },
+        {
+          id: "elevenlabs",
+          name: "ElevenLabs",
+          mark: "11",
+          color: "#111827",
+          version: "1.3.0",
+          description: "Manage ElevenLabs Conversational AI voice agents, voices, text-to-speech synthesis, and outbound voice calls.",
+          secrets: ["ELEVENLABS_API_KEY"],
+          tools: ["elevenlabs.agents", "elevenlabs.voices", "elevenlabs.calls", "elevenlabs.tts"],
+        },
+        {
+          id: "twilio",
+          name: "Twilio",
+          mark: "TW",
+          color: "#f22f46",
+          version: "1.0.4",
+          description: "Connect a Twilio mobile phone number to send and read SMS messages, place voice calls, and pair numbers with voice agents.",
+          secrets: ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_PHONE_NUMBER"],
+          tools: ["twilio.numbers", "twilio.sms", "twilio.calls"],
+        },
+        {
+          id: "newrelic",
+          name: "New Relic",
+          mark: "NR",
+          color: "#1ce783",
+          version: "1.0.0",
+          description: "Inspect application health, query recent errors, and open incident context from New Relic.",
+          secrets: ["NEW_RELIC_API_KEY", "NEW_RELIC_ACCOUNT_ID"],
+          tools: ["newrelic.apps", "newrelic.errors", "newrelic.incidents"],
+        },
+        {
+          id: "zendesk",
+          name: "Zendesk",
+          mark: "ZD",
+          color: "#03363d",
+          version: "1.0.0",
+          description: "Read and update support tickets, apply macros, and look up requesters in Zendesk.",
+          secrets: ["ZENDESK_SUBDOMAIN", "ZENDESK_EMAIL", "ZENDESK_API_TOKEN"],
+          tools: ["zendesk.tickets", "zendesk.macros", "zendesk.users"],
+        },
+        {
+          id: "jira",
+          name: "Jira",
+          mark: "JI",
+          color: "#0052cc",
+          version: "1.0.0",
+          description: "Search issues, update status, and add comments on Jira projects.",
+          secrets: ["JIRA_BASE_URL", "JIRA_EMAIL", "JIRA_API_TOKEN"],
+          tools: ["jira.issues", "jira.comments", "jira.transitions"],
+        },
+        {
+          id: "salesforce",
+          name: "Salesforce",
+          mark: "SF",
+          color: "#00a1e0",
+          version: "1.0.0",
+          description: "Look up accounts and opportunities, and log activity on Salesforce records.",
+          secrets: ["SALESFORCE_INSTANCE_URL", "SALESFORCE_ACCESS_TOKEN"],
+          tools: ["salesforce.accounts", "salesforce.opportunities", "salesforce.tasks"],
+        },
+      ];
+
+      const START = {
+        selectedId: "newrelic",
+        view: "marketplace",
+        installed: {
+          slack: { version: "1.2.0", active: true, configured: true },
+          hubspot: { version: "1.0.0", active: true, configured: true },
+          github: { version: "1.0.3", active: true, configured: true },
+          ftp: { version: "1.0.1", active: true, configured: true },
+          elevenlabs: { version: "1.3.0", active: true, configured: true },
+          twilio: { version: "1.0.4", active: true, configured: false },
+        },
+      };
+
+      const storeKey = "workforce-app-marketplace";
+      let state = loadState();
+      let pendingConfirm = null;
+
+      function clone(value) {
+        return JSON.parse(JSON.stringify(value));
+      }
+
+      function loadState() {
+        try {
+          const raw = sessionStorage.getItem(storeKey);
+          if (raw) return JSON.parse(raw);
+        } catch {}
+        return clone(START);
+      }
+
+      function saveState() {
+        sessionStorage.setItem(storeKey, JSON.stringify(state));
+      }
+
+      function appById(id) {
+        return MARKETPLACE.find((app) => app.id === id) || null;
+      }
+
+      function zipName(id) {
+        return id + ".zip";
+      }
+
+      function catalogPath(id) {
+        return "catalog/apps/" + id + "/";
+      }
+
+      function toast(message) {
+        const el = document.getElementById("toast");
+        el.textContent = message;
+        el.classList.remove("hidden");
+        clearTimeout(toast.timer);
+        toast.timer = setTimeout(() => el.classList.add("hidden"), 2800);
+      }
+
+      function setView(view) {
+        state.view = view;
+        saveState();
+        document.querySelectorAll(".nav-btn").forEach((btn) => {
+          btn.classList.toggle("is-active", btn.dataset.view === view);
+        });
+        ["marketplace", "installed", "upload", "team"].forEach((name) => {
+          document.getElementById("view-" + name).classList.toggle("hidden", name !== view);
+        });
+        render();
+      }
+
+      function installApp(id, version) {
+        const app = appById(id);
+        if (!app) return;
+        state.installed[id] = {
+          version: version || app.version,
+          active: false,
+          configured: false,
+        };
+        state.selectedId = id;
+        saveState();
+      }
+
+      function activateApp(id) {
+        if (!state.installed[id]) return;
+        state.installed[id].active = true;
+        saveState();
+      }
+
+      function deactivateApp(id) {
+        if (!state.installed[id]) return;
+        state.installed[id].active = false;
+        saveState();
+      }
+
+      function deleteApp(id) {
+        delete state.installed[id];
+        saveState();
+      }
+
+      function updateApp(id) {
+        const app = appById(id);
+        if (!app || !state.installed[id]) return;
+        state.installed[id].version = app.version;
+        saveState();
+      }
+
+      function confirmAction(title, copy, confirmLabel, onConfirm) {
+        pendingConfirm = onConfirm;
+        document.getElementById("dialog-title").textContent = title;
+        document.getElementById("dialog-copy").textContent = copy;
+        document.getElementById("dialog-confirm").textContent = confirmLabel;
+        document.getElementById("dialog").classList.remove("hidden");
+      }
+
+      function closeDialog() {
+        pendingConfirm = null;
+        document.getElementById("dialog").classList.add("hidden");
+      }
+
+      function matchesQuery(app, query) {
+        if (!query) return true;
+        const hay = [app.id, app.name, app.description, zipName(app.id)].join(" ").toLowerCase();
+        return hay.includes(query);
+      }
+
+      function renderMarketplace() {
+        const query = document.getElementById("market-search").value.trim().toLowerCase();
+        const filter = document.getElementById("market-filter").value;
+        const grid = document.getElementById("market-grid");
+        const apps = MARKETPLACE.filter((app) => {
+          const installed = Boolean(state.installed[app.id]);
+          if (filter === "available" && installed) return false;
+          if (filter === "installed" && !installed) return false;
+          return matchesQuery(app, query);
+        });
+
+        if (!apps.some((app) => app.id === state.selectedId) && apps[0]) {
+          state.selectedId = apps[0].id;
+        }
+
+        grid.innerHTML = apps
+          .map((app) => {
+            const installed = state.installed[app.id];
+            const action = installed
+              ? installed.version !== app.version
+                ? `<button type="button" class="btn" data-update="${app.id}">Update</button>`
+                : `<button type="button" class="btn" data-select="${app.id}">Installed</button>`
+              : `<button type="button" class="btn btn-primary" data-install="${app.id}">Install</button>`;
+            return `<article class="card">
+              <div class="mark" style="background:${app.color}">${app.mark}</div>
+              <h2>${app.name}</h2>
+              <p class="app-desc grow">${app.description}</p>
+              <p class="meta mono">${zipName(app.id)} · ${app.version}</p>
+              <div class="row-actions">
+                ${action}
+                <button type="button" class="btn-link" data-select="${app.id}">Details</button>
+              </div>
+            </article>`;
+          })
+          .join("");
+
+        renderDetail(document.getElementById("market-detail"), state.selectedId);
+      }
+
+      function renderDetail(root, id) {
+        const app = appById(id);
+        if (!app) {
+          root.innerHTML = "<p class='meta'>Select an app to see the zip package.</p>";
+          return;
+        }
+        const installed = state.installed[id];
+        const zipTree = [zipName(id), "  " + id + "/"].concat(PACKAGE_FILES.map((file) => "    " + file)).join("\n");
+        let primary = "";
+        if (!installed) {
+          primary = `<button type="button" class="btn btn-primary" data-install="${id}">Install ${zipName(id)}</button>`;
+        } else if (installed.version !== app.version) {
+          primary = `<button type="button" class="btn btn-primary" data-update="${id}">Update to ${app.version}</button>`;
+        } else if (!installed.active) {
+          primary = `<button type="button" class="btn btn-primary" data-activate="${id}">Activate for VisitorHive</button>`;
+        } else {
+          primary = `<button type="button" class="btn" data-view-jump="team">Open team settings</button>`;
+        }
+
+        root.innerHTML = `
+          <div class="mark" style="background:${app.color}">${app.mark}</div>
+          <h2>${app.name}</h2>
+          <p class="app-desc">${app.description}</p>
+          <div class="kv">
+            <div><span class="k">Package</span><span class="mono">${zipName(id)}</span></div>
+            <div><span class="k">Latest</span><span>${app.version}</span></div>
+            <div><span class="k">Installed</span><span>${installed ? installed.version : "Not installed"}</span></div>
+            <div><span class="k">Extracts to</span><span class="mono">${catalogPath(id)}</span></div>
+            <div><span class="k">Secrets</span><span class="mono">${app.secrets.join(", ")}</span></div>
+          </div>
+          <p class="meta">Tools</p>
+          <p class="mono">${app.tools.join(", ")}</p>
+          <p class="meta">Zip contents</p>
+          <pre>${zipTree}</pre>
+          <div class="row-actions" style="margin-top:14px">${primary}</div>
+        `;
+      }
+
+      function renderInstalled() {
+        const query = document.getElementById("installed-search").value.trim().toLowerCase();
+        const rows = Object.keys(state.installed)
+          .map((id) => ({ id, app: appById(id), state: state.installed[id] }))
+          .filter((row) => row.app && matchesQuery(row.app, query))
+          .sort((a, b) => a.app.name.localeCompare(b.app.name));
+
+        document.getElementById("installed-body").innerHTML = rows
+          .map(({ id, app, state: installed }) => {
+            const update = installed.version !== app.version;
+            const status = installed.active
+              ? installed.configured
+                ? `<span class="badge on">Active</span>`
+                : `<span class="badge setup">Needs setup</span>`
+              : `<span class="badge">Inactive</span>`;
+            const version = update
+              ? `${installed.version} <span class="badge update">${app.version} available</span>`
+              : installed.version;
+            const activate = installed.active
+              ? `<button type="button" class="btn-link" data-deactivate="${id}">Deactivate</button>`
+              : `<button type="button" class="btn-link" data-activate="${id}">Activate</button>`;
+            const updateBtn = update
+              ? `<button type="button" class="btn-link" data-update="${id}">Update</button>`
+              : "";
+            return `<tr>
+              <td>
+                <div class="app-name">${app.name}</div>
+                <p class="app-desc">${app.description}</p>
+                <p class="meta mono">${catalogPath(id)}</p>
+              </td>
+              <td>${version}</td>
+              <td>${status}</td>
+              <td>
+                <div class="row-actions">
+                  ${activate}
+                  ${updateBtn}
+                  <button type="button" class="btn-link" data-select="${id}" data-view-jump="marketplace">View zip</button>
+                  <button type="button" class="btn-link btn-danger" data-delete="${id}">Delete</button>
+                </div>
+              </td>
+            </tr>`;
+          })
+          .join("");
+      }
+
+      function renderTeam() {
+        const ids = Object.keys(state.installed).sort();
+        document.getElementById("team-list").innerHTML = ids
+          .map((id) => {
+            const app = appById(id);
+            const installed = state.installed[id];
+            if (!app) return "";
+            const checked = installed.active ? "checked" : "";
+            const secrets = installed.active
+              ? `<form class="secret-form" data-secrets="${id}">
+                  ${app.secrets
+                    .map(
+                      (key) => `<label>${key}
+                        <input name="${key}" type="password" autocomplete="off" placeholder="${
+                          installed.configured ? "Saved for this team" : "Paste secret"
+                        }" />
+                      </label>`,
+                    )
+                    .join("")}
+                  <div><button type="submit" class="btn btn-primary">Save secrets</button></div>
+                </form>`
+              : `<p class="meta">Activate this app to save secrets. Team secrets stay in runtime, outside the zip.</p>`;
+            return `<article class="detail" style="border-bottom:1px solid var(--border-light)">
+              <div class="row-actions" style="justify-content:space-between">
+                <div>
+                  <div class="app-name">${app.name}</div>
+                  <p class="meta mono">${catalogPath(id)} · ${zipName(id)}</p>
+                </div>
+                <label class="meta"><input type="checkbox" data-team-toggle="${id}" ${checked} /> Active on VisitorHive</label>
+              </div>
+              ${secrets}
+            </article>`;
+          })
+          .join("");
+      }
+
+      function renderUploadIdle() {
+        const root = document.getElementById("upload-result");
+        if (!root.dataset.keep) {
+          root.innerHTML = "<p class='meta'>The uploaded zip is checked for one app folder, then extracted into the catalog. Activation stays a separate team step.</p>";
+        }
+      }
+
+      function render() {
+        renderMarketplace();
+        renderInstalled();
+        renderTeam();
+        if (state.view === "upload") renderUploadIdle();
+      }
+
+      function simulateInstall(id, sourceLabel) {
+        const app = appById(id);
+        const progress = document.getElementById("upload-progress");
+        const run = (done) => {
+          if (state.view === "upload") {
+            progress.classList.remove("hidden");
+            progress.textContent = "Reading " + sourceLabel + "…";
+          }
+          setTimeout(() => {
+            if (state.view === "upload") progress.textContent = "Extracting " + id + "/ to " + catalogPath(id);
+            setTimeout(() => {
+              installApp(id, app.version);
+              progress.classList.add("hidden");
+              const result = document.getElementById("upload-result");
+              result.dataset.keep = "1";
+              result.innerHTML = `
+                <h2>${app.name} installed</h2>
+                <p class="meta">${sourceLabel} extracted to <span class="mono">${catalogPath(id)}</span>.</p>
+                <p class="meta">The app is inactive until a team activates it and saves secrets.</p>
+                <div class="row-actions" style="margin-top:12px">
+                  <button type="button" class="btn btn-primary" data-activate="${id}">Activate for VisitorHive</button>
+                  <button type="button" class="btn" data-view-jump="installed">View installed apps</button>
+                </div>
+              `;
+              toast(app.name + " installed from " + sourceLabel);
+              render();
+              done && done();
+            }, 450);
+          }, 450);
+        };
+        run();
+      }
+
+      function slugFromZip(filename) {
+        const match = String(filename || "")
+          .trim()
+          .toLowerCase()
+          .match(/^([a-z0-9]+(?:-[a-z0-9]+)*)\.zip$/);
+        return match ? match[1] : "";
+      }
+
+      document.querySelectorAll(".nav-btn").forEach((btn) => {
+        btn.addEventListener("click", () => setView(btn.dataset.view));
+      });
+
+      document.getElementById("market-search").addEventListener("input", renderMarketplace);
+      document.getElementById("market-filter").addEventListener("change", renderMarketplace);
+      document.getElementById("installed-search").addEventListener("input", renderInstalled);
+
+      document.body.addEventListener("click", (event) => {
+        const target = event.target.closest("[data-install],[data-select],[data-activate],[data-deactivate],[data-delete],[data-update],[data-view-jump]");
+        if (!target) return;
+
+        if (target.dataset.viewJump) {
+          if (target.dataset.select) state.selectedId = target.dataset.select;
+          setView(target.dataset.viewJump);
+          return;
+        }
+        if (target.dataset.select) {
+          state.selectedId = target.dataset.select;
+          saveState();
+          renderMarketplace();
+          return;
+        }
+        if (target.dataset.install) {
+          const id = target.dataset.install;
+          simulateInstall(id, zipName(id));
+          return;
+        }
+        if (target.dataset.update) {
+          const id = target.dataset.update;
+          const app = appById(id);
+          updateApp(id);
+          toast(app.name + " updated to " + app.version + ". Team secrets stayed in place.");
+          render();
+          return;
+        }
+        if (target.dataset.activate) {
+          const id = target.dataset.activate;
+          activateApp(id);
+          toast(appById(id).name + " is active. Save secrets on Team apps.");
+          setView("team");
+          return;
+        }
+        if (target.dataset.deactivate) {
+          const id = target.dataset.deactivate;
+          deactivateApp(id);
+          toast(appById(id).name + " deactivated. Package files stay in the catalog.");
+          render();
+          return;
+        }
+        if (target.dataset.delete) {
+          const id = target.dataset.delete;
+          const app = appById(id);
+          confirmAction(
+            "Delete " + app.name,
+            "This removes " + catalogPath(id) + ". Team secret values are left unused until you clear them.",
+            "Delete app",
+            () => {
+              deleteApp(id);
+              toast(app.name + " deleted from the catalog.");
+              render();
+            },
+          );
+        }
+      });
+
+      document.body.addEventListener("change", (event) => {
+        const toggle = event.target.closest("[data-team-toggle]");
+        if (!toggle) return;
+        const id = toggle.dataset.teamToggle;
+        if (toggle.checked) activateApp(id);
+        else deactivateApp(id);
+        render();
+      });
+
+      document.body.addEventListener("submit", (event) => {
+        const form = event.target.closest("[data-secrets]");
+        if (!form) return;
+        event.preventDefault();
+        const id = form.dataset.secrets;
+        state.installed[id].configured = true;
+        saveState();
+        toast(appById(id).name + " secrets saved for VisitorHive.");
+        render();
+      });
+
+      document.getElementById("dialog-cancel").addEventListener("click", closeDialog);
+      document.getElementById("dialog-confirm").addEventListener("click", () => {
+        const action = pendingConfirm;
+        closeDialog();
+        if (action) action();
+      });
+
+      const dropzone = document.getElementById("dropzone");
+      const fileInput = document.getElementById("zip-file");
+
+      function handleZipFile(file) {
+        if (!file) return;
+        const id = slugFromZip(file.name);
+        const result = document.getElementById("upload-result");
+        result.dataset.keep = "1";
+        if (!id) {
+          result.innerHTML = "<p>Use a zip named after the app id, such as <span class='mono'>newrelic.zip</span>.</p>";
+          return;
+        }
+        if (!appById(id)) {
+          result.innerHTML = "<p><span class='mono'>" + file.name + "</span> is not in this marketplace listing. The installer still expects <span class='mono'>" + id + "/app.yaml</span> and <span class='mono'>" + id + "/plugin.ts</span> inside the zip.</p>";
+          return;
+        }
+        if (state.installed[id] && state.installed[id].version === appById(id).version) {
+          result.innerHTML = "<p>" + appById(id).name + " is already installed at " + state.installed[id].version + ".</p>";
+          return;
+        }
+        simulateInstall(id, file.name);
+      }
+
+      fileInput.addEventListener("change", () => handleZipFile(fileInput.files[0]));
+      dropzone.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        dropzone.classList.add("is-over");
+      });
+      dropzone.addEventListener("dragleave", () => dropzone.classList.remove("is-over"));
+      dropzone.addEventListener("drop", (event) => {
+        event.preventDefault();
+        dropzone.classList.remove("is-over");
+        handleZipFile(event.dataTransfer.files[0]);
+      });
+
+      setView(state.view || "marketplace");
+    </script>
+  </body>
+</html>

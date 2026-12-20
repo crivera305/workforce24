@@ -1,0 +1,45 @@
+id: '1'
+name: VisitorHive
+description: ''
+settings:
+  default_provider: local
+  enabled_providers:
+    - local
+    - cursor
+  enabled_apps:
+    - slack
+    - hubspot
+    - github
+    - ftp
+    - elevenlabs
+    - twilio
+  enabled_skills: []
+  disabled_workflows: []
+  disabled_members: []
+  openai:
+    base_url: https://api.openai.com/v1
+  anthropic:
+    base_url: https://api.anthropic.com
+  local:
+    base_url: http://127.0.0.1:1234/v1
+    default_model: ''
+    splash:
+      base_url: http://127.0.0.1:1234/v1
+      default_model: mlx-community/Qwen3.6-35B-A3B-4bit
+  installed_apps:
+    - elevenlabs
+    - ftp
+    - github
+    - hubspot
+    - slack
+    - twilio
+  installed_members:
+    - ceo
+    - software-engineer
+  installed_workflows:
+    - bug-ticket-triage
+    - github-vulnerabilities-to-hubspot
+    - local-ops-digest
+    - pr-review-risk-brief
+    - prequalify-tickets
+    - ticket-autopilot

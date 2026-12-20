@@ -1,0 +1,22 @@
+id: twilio-number-inventory
+name: Twilio Number Inventory
+description: Lists owned Twilio phone numbers and drafts a short capability inventory.
+members: []
+steps:
+  - name: List Twilio numbers
+    type: twilio.list_numbers
+    config:
+      limit: '20'
+  - name: Exit if no numbers
+    type: workflow.exit
+    config:
+      when: '{{steps.1.output.empty}}'
+      message: No Twilio phone numbers found.
+  - name: Summarize numbers
+    type: ai.run
+    config:
+      prompt: >-
+        Summarize these Twilio phone numbers. Include each number, SMS and voice capability, and
+        which number looks ready for outbound messages or calls. Do not invent numbers.
+
+        {{steps.1.output.text}}

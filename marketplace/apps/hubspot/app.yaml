@@ -1,0 +1,25 @@
+id: hubspot
+name: HubSpot
+version: 1.0.0
+description: Work CRM contacts, deals, and tickets — create records, update pipelines, and log notes.
+software:
+  - HubSpot
+tools:
+  - hubspot.contacts
+  - hubspot.deals
+  - hubspot.tickets
+  - hubspot.notes
+procedures:
+  - hubspot.find-or-create-contact
+  - hubspot.update-deal-stage
+  - hubspot.open-support-ticket
+  - hubspot.log-activity-note
+ui:
+  mark: HS
+  color: "#ff7a59"
+  step_color: "var(--hs-orange)"
+  chat_suggestions:
+    primary:
+      - Check open HubSpot tickets
+    secondary:
+      - Search HubSpot contacts

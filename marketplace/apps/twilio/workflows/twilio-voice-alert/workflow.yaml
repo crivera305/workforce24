@@ -1,0 +1,28 @@
+id: twilio-voice-alert
+name: Twilio Voice Alert
+description: >-
+  Drafts a short spoken alert and places an outbound Twilio voice call.
+members: []
+inputs:
+  - key: phone
+    label: Destination phone (E.164)
+    required: true
+    placeholder: '+15551234567'
+  - key: topic
+    label: Alert topic
+    required: true
+    placeholder: Production incident needs acknowledgement
+steps:
+  - name: Draft spoken alert
+    type: ai.run
+    config:
+      prompt: >-
+        Write a short spoken phone alert about this topic. Use plain sentences a person can
+        hear once, under 40 words, and return only the spoken text.
+
+        {{input.topic}}
+  - name: Place voice call
+    type: twilio.make_call
+    config:
+      to: '{{input.phone}}'
+      message: '{{steps.1.output.text}}'

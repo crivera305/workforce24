@@ -1,0 +1,322 @@
+# Adding skills, apps, and workflows
+
+Guide for contributors and coding agents. Follow this so catalog items stay
+consistent with the architecture. Deeper schemas:
+[`bot/skills/ai-workforce/reference-layout.md`](../bot/skills/ai-workforce/reference-layout.md).
+
+## Architecture (do not blur)
+
+| Layer | What it is | Where it lives |
+| --- | --- | --- |
+| **Member** | A worker with a job | `catalog/members/<id>/` installed templates, or `team/<id>/member/<id>/` |
+| **App** | Connection to an external product (HubSpot, Slack, FTP, …) | `catalog/apps/<id>/` + host integration code |
+| **Skill** | Procedure / SkillMD pack (docx, pdf, …) | `catalog/skills/<id>/` |
+| **Workflow** | Ordered process members run | `catalog/workflows/<id>/`, or `catalog/apps/<app>/workflows/<id>/` for app-specific templates (team copies live under `team/<id>/workflows/`) |
+| **Execution** | One run of a workflow | `runtime/team/<id>/executions/` (gitignored) |
+
+Rules:
+
+- **Apps = integrations.** Only add a catalog app when there is a real connection (API/credentials/host code). Do not invent stub “apps” for products we have not integrated.
+- Team Settings `enabled_apps` lists app ids. `enabled_skills` lists SkillMD / catalog skills that need a team toggle. A member cannot be assigned an app until it is enabled for the team.
+- Member yaml uses `apps: []` for integrations and `skills: []` for procedures.
+- Prefer **one product per app** (`hubspot`, `ftp`, `slack`), not generic verbs (`support`, `book`).
+- Keep apps independent. Do not import another catalog app or read its secrets. Compose multi-app work in a workflow.
+- Chat can run a member's assigned tools and procedures directly. Workflows are for scheduled or multi-app processes.
+- Workflows stay separate from executions.
+- Secrets never go in Git (`runtime/` / team secrets only).
+
+Ids are lowercase kebab-case: `slack`, `inbound-faq-reply`.
+Directory name must match `id` in the yaml.
+
+---
+
+## Apps (first-class catalog integrations)
+
+### Layout
+
+```text
+catalog/apps/<app-id>/
+  app.yaml            # required
+  instructions.md     # required — how the member should behave with this app
+  plugin.ts           # required — registers host chat, member tools, workflow steps, secrets
+  host/               # API client, chat shortcuts, workflow runners, credentials
+  tools/              # Agent SDK tools for this app; stay in the package
+  ui/
+    routes.ts         # org/member HTTP routes + webhooks
+    index.js          # Team Settings / member Apps UI
+    styles.css        # optional
+  workflows/          # optional app-specific workflow templates
+    <workflow-id>/
+      workflow.yaml
+  test/               # package tests (`*.test.ts`); picked up by `npm test`
+```
+
+Back up and import a first-class app by copying the whole package folder, or by installing it from **Marketplace**. Publish installable templates in repo-root `marketplace/apps/<app-id>/`, `marketplace/members/<member-id>/`, and `marketplace/workflows/<workflow-id>/`. App zip roots are the app folder (`hubspot/app.yaml`, `hubspot/plugin.ts`, …). Install extracts apps to `catalog/apps/<app-id>/`, members to `catalog/members/<member-id>/`, and workflows to `catalog/workflows/<workflow-id>/`. Marketplace packages install with one click, then can be disabled or deleted like WordPress plugins. Install, disable, and delete apply to the current team only. If Marketplace is unavailable, already installed catalog packages stay available. The local marketplace webservice is `GET /marketplace/v1`. The host loads `plugin.ts` and reads secret keys from that plugin. App tools stay in `tools/` inside that package. App-specific workflows live in `workflows/` inside that same package and appear as catalog templates after install. Team enablement and credentials stay on the destination team (`team/<id>/team.yaml` + `runtime/team/<id>/`). `npm test` discovers every `catalog/apps/*/test/*.test.ts` file.
+
+Skills (procedures / SkillMD) stay under `catalog/skills/<id>/skill.yaml`.
+
+### `app.yaml`
+
+```yaml
+id: hubspot
+name: HubSpot
+version: 1.0.0
+description: Work CRM contacts, deals, and tickets — create records, update pipelines, and log notes.
+software:
+  - HubSpot                  # product name(s); UI shows these as the app label
+tools:
+  - hubspot.contacts
+  - hubspot.deals
+  - hubspot.tickets
+  - hubspot.notes
+procedures:
+  - hubspot.find-or-create-contact
+  - hubspot.update-deal-stage
+  - hubspot.open-support-ticket
+  - hubspot.log-activity-note
+```
+
+| Field | Purpose |
+| --- | --- |
+| `id` | Stable id; must match folder name |
+| `name` | Human label |
+| `version` | Required package version, such as `1.0.0`. Marketplace install and update read this field |
+| `description` | One-line what it does |
+| `software` | External product name(s) (drives Apps UI labeling) |
+| `tools` | Capability ids this app exposes (allowlisted per member assignment) |
+| `procedures` | Named playbooks the app teaches (allowlisted per assignment) |
+| `ui` | Visual config: `mark`, `color`, `step_color`, `wizard_mark`, `chat_suggestions` |
+
+### `instructions.md`
+
+Write for the **member model**, not for engineers.
+
+- Scope: what this app connection owns
+- How to work: numbered steps
+- Do not: invent records, skip required properties, duplicate contacts, etc.
+
+Good examples of real integrations: `catalog/apps/hubspot/`, `catalog/apps/ftp/`,
+`catalog/apps/slack/`, `catalog/apps/github/`.
+
+### `plugin.ts`
+
+Required — registers host chat, member tools, workflow steps, secrets. Import
+`CatalogAppPlugin` from `bot/lib/app-plugin.js`.
+
+| Field | Type | Purpose |
+| --- | --- | --- |
+| `id` | `string` | Must match the app id |
+| `chatOrder` | `number` (optional) | Sort order for host chat shortcuts; lower runs first |
+| `secretKeys` | `string[]` (optional) | Secret credential key names the app needs |
+| `publicSecretKeys` | `string[]` (optional) | Non-secret values exposed on `getSecretStatus` as `${KEY}_VALUE` |
+| `workflowSteps` | `WorkflowStepTypeDef[]` (optional) | Custom step types for this app (defined in `host/workflow.ts`) |
+| `executeWorkflowStep` | `(step, ctx, helpers) => Promise<unknown>` (optional) | Runtime handler for this app's custom step types |
+| `buildMemberTools` | `(ctx) => MemberAppTool[]` (optional) | Agent SDK tools available to assigned members |
+| `tryHostChat` | `(args) => Promise<HostChatResult | null>` (optional) | Handle shortcut messages from chat |
+| `memberContextLines` | `(memberId) => string[]` (optional) | Inject context lines into member instructions |
+
+```ts
+import type { CatalogAppPlugin } from "../../../bot/lib/app-plugin.js";
+import { buildMemberTools } from "./host/member-tools.js";
+import { executeAppWorkflowStep, workflowSteps } from "./host/workflow.js";
+
+const plugin: CatalogAppPlugin = {
+  id: "<app-id>",
+  chatOrder: 20,           // lower = first in host chat shortcuts
+  secretKeys: ["APP_TOKEN"],
+  publicSecretKeys: ["APP_URL"],  // exposed as `${KEY}_VALUE` on getSecretStatus
+  workflowSteps,
+  executeWorkflowStep: executeAppWorkflowStep,
+  buildMemberTools: buildMemberTools,
+};
+
+export default plugin;
+```
+
+### What you must ship with a new app
+
+An app is not just yaml. It needs a working connection:
+
+1. `catalog/apps/<id>/` — `app.yaml` + `instructions.md` + `plugin.ts` + `host/` + `ui/` + `test/` (+ `tools/` for this app's Agent SDK tools, + `workflows/` for app-specific templates)
+2. Host integration — `catalog/apps/<id>/host/`, gated by `isAppEnabled("<id>")`
+3. Credentials / settings — secrets declared on the plugin + `ui/` only if the product needs them
+4. Workflow step types (optional) — export them from `catalog/apps/<id>/host/workflow.ts` and register them on the plugin
+
+Do not invent new step types in yaml alone. Unregistered `type` values are rejected.
+Do not add catalog entries for products we have not integrated yet.
+
+### Checklist: new app
+
+1. Confirm the integration exists (or land host code in the same change).
+2. Create `catalog/apps/<id>/app.yaml`, `instructions.md`, `plugin.ts`, `host/`, `ui/`, and `test/`.
+3. Prefer one software product per app; keep tools/procedures specific.
+4. Gate runtime with `isAppEnabled("<id>")`.
+5. Reference the id from member templates only after the app exists.
+6. Install from **Apps → Apps for Install** (or drop the folder in `catalog/apps/<id>/`), then enable it under **Team Settings → Apps** before assign. Installed packages show on **Apps → Installed Apps**.
+7. Assignment optionally narrows `tools` / `procedures` via
+   `team/<id>/member/<emp>/assigned-apps/<id>.yaml`.
+
+### Team override
+
+Place the same id under `team/<id>/apps/<id>/` to override catalog for that team only.
+Resolution order: **team first, then catalog**.
+
+---
+
+## Workflows
+
+### Layout
+
+Shared, often multi-app workflows:
+
+```text
+catalog/workflows/<workflow-id>/
+  workflow.yaml       # required
+  instructions.md     # optional
+  tasks/              # optional legacy task stubs
+    <task-key>.yaml
+```
+
+App-specific workflows ship with the app package:
+
+```text
+catalog/apps/<app-id>/workflows/<workflow-id>/
+  workflow.yaml       # required; id matches the folder
+```
+
+Use `ai.run`, `set_value`, `workflow.exit`, `app.action`, and that app's own step types. Keep multi-app workflows in `catalog/workflows/`. Workflow ids stay unique across both trees. When a team enables the app, those starter workflows are copied onto `team/<id>/workflows/` so they can be run immediately. Deleting a copied starter keeps it from coming back.
+
+### `workflow.yaml`
+
+```yaml
+id: pr-review-risk-brief
+name: PR Review Risk Brief
+description: >-
+  Summarize pull-request risk for an engineering reviewer.
+members: []                 # leave empty in catalog; teams assign members
+inputs:
+  - key: pr_url
+    label: Pull request URL
+    required: true
+    placeholder: "https://github.com/owner/repo/pull/123"
+steps:
+  - name: Gather PR context
+    type: ai.run
+    config:
+      prompt: >-
+        Inspect {{input.pr_url}} with GitHub tools and note risk areas.
+  - name: Draft risk brief
+    type: ai.run
+    config:
+      prompt: >-
+        Using the context below, draft a short PR risk brief.
+        {{previous.text}}
+```
+
+| Field | Purpose |
+| --- | --- |
+| `inputs` | Run-time values; steps use `{{input.<key>}}` |
+| `steps` | Ordered Zapier-style steps (no authored `id` — order is identity) |
+| `steps[].type` | Must be a registered `WorkflowStepType` |
+| `steps[].config` | Type-specific fields; strings may use templates |
+
+### Templates in step config
+
+- `{{input.<key>}}` — run input
+- `{{previous.*}}` — previous step output (commonly `{{previous.text}}`)
+- `{{steps.<n>.output.*}}` — earlier step by 1-based position (e.g. `{{steps.1.output.text}}`)
+
+Do not author `steps[].id` or `{{steps.<id>…}}`. Step identity is position only; the runtime assigns `step-1`…`step-N` in memory.
+
+### Choosing a step type
+
+| Use | When |
+| --- | --- |
+| `ai.run` | Default for reasoning, drafting, deciding — uses the assigned member's model |
+| Host step (`hubspot.get_ticket`, `github.list_prs`, …) | Deterministic I/O against an enabled app |
+| `app.action` | Execute a declarative action on any app (`app_id` + `action` + optional `params_json`) |
+| `set_value` | Wire/test values without calling a model |
+| `workflow.exit` (`Workflow: Exit`) | End the run successfully when reached; remaining steps are not run |
+
+Any step may set `config.when` (“Only run when”). If the rendered value is falsy, that step is soft-skipped and the run continues. Pair `workflow.exit` with `when` for a conditional early stop — for example Ticket Autopilot exits when `{{steps.1.output.empty}}` after listing Open tickets, instead of gating every later step.
+
+A workflow cannot start until every required input and every required step field is filled.
+Prefer `ai.run` for judgment; prefer host steps for side effects that must not be invented.
+
+### Checklist: new workflow
+
+1. Create `catalog/workflows/<id>/workflow.yaml`, or `catalog/apps/<app-id>/workflows/<id>/workflow.yaml` when the workflow belongs to one app.
+2. Declare `inputs` for anything a run must supply.
+3. Use only registered step types (see `bot/lib/workflow-steps.ts` / `WORKFLOW_STEP_TYPES`).
+4. Keep catalog `members: []`; orgs assign who runs it.
+5. If steps need a new integration, add the skill/app **and** register the step type first.
+6. Wire into member docs when it is a recommended path.
+7. Smoke: create from UI or API, fill inputs, run one execution.
+
+### Org override
+
+Same id under `team/<id>/workflows/<id>/` overrides catalog for that team.
+
+---
+
+## Members (templates)
+
+Members are not skills, but they **consume** them.
+
+Publish templates in `marketplace/members/<template-id>/`. After install, the package lives in:
+
+```text
+catalog/members/<template-id>/
+  member.yaml
+  instructions.md
+  permissions.yaml
+  assigned-skills/          # optional stubs
+    <skill-id>.yaml
+```
+
+```yaml
+# member.yaml
+id: software-engineer
+name: Software Engineer
+description: Builds, debugs, and reviews software changes…
+delegation:
+  autonomous: false
+apps:
+  - github
+  - hubspot          # only apps that exist in catalog + have a real integration
+skills: []
+```
+
+- List only app ids that exist in the catalog.
+- Creating a team member from a template **copies** the template; apps/workflows still resolve by id.
+- Do not put secrets or runtime state in the template.
+
+---
+
+## Quick reference: where logic belongs
+
+| Concern | Put it in |
+| --- | --- |
+| Tone, coding standards, “never invent” | Member `instructions.md` / workspace knowledge files |
+| Enable/disable an integration | App id in `settings.enabled_apps` |
+| Enable/disable a SkillMD skill | Skill id in `settings.enabled_skills` |
+| Real product I/O (HubSpot, FTP, Slack, …) | `catalog/apps/<id>/host/` + `isAppEnabled` — only for apps we actually integrate |
+| Repeatable multi-step job | `workflow.yaml` |
+| Who can use which app tools | Member + `assigned-apps` permissions |
+| One run’s history | Execution under `runtime/` |
+
+---
+
+## Validation loop
+
+From `orchestrator/`:
+
+```bash
+npm run check
+agent-sdk validate --dir .
+# optional: exercise a workflow via Workforce UI → Workflows → Run
+```
+
+Do not mark a catalog change done until an org can enable the app (if host-backed),
+assign the app to a member, and run a related workflow without inventing files
+off this schema.

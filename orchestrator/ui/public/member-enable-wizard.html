@@ -1,0 +1,1813 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Enable a member — step-by-step wizard</title>
+    <meta
+      name="description"
+      content="Concept: a non-technical wizard to enable an AI team member with apps and workflows."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Syne:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --ink: #101820;
+        --ink-soft: #3d4f5f;
+        --mist: #e8eef2;
+        --paper: #f4f7f9;
+        --line: rgba(16, 24, 32, 0.12);
+        --accent: #0f8a7a;
+        --accent-bright: #1ab89f;
+        --signal: #e8572a;
+        --member: #1e6b9f;
+        --app: #5b4a8a;
+        --skill: #7a5c16;
+        --workflow: #0f6b8a;
+        --shadow: 0 18px 50px rgba(16, 24, 32, 0.12);
+        --radius: 18px;
+        --font: "Instrument Sans", sans-serif;
+        --display: "Syne", sans-serif;
+        --max: 760px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: var(--font);
+        color: var(--ink);
+        background: var(--paper);
+        line-height: 1.5;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      button,
+      input {
+        font: inherit;
+      }
+
+      .atmosphere {
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background:
+          radial-gradient(900px 520px at 10% -8%, rgba(26, 184, 159, 0.2), transparent 60%),
+          radial-gradient(700px 480px at 95% 5%, rgba(30, 107, 159, 0.12), transparent 55%),
+          radial-gradient(800px 600px at 60% 100%, rgba(232, 87, 42, 0.08), transparent 50%),
+          linear-gradient(180deg, #eef3f6 0%, var(--paper) 42%, #e9f0f4 100%);
+      }
+
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1rem 1.25rem;
+        max-width: 980px;
+        margin: 0 auto;
+      }
+
+      .brand {
+        font-family: var(--display);
+        font-weight: 800;
+        font-size: 1.1rem;
+        letter-spacing: -0.03em;
+        text-decoration: none;
+        color: var(--ink);
+      }
+
+      .brand span {
+        color: var(--accent);
+      }
+
+      .concept-pill {
+        font-size: 0.78rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 0.35rem 0.75rem;
+        background: rgba(255, 255, 255, 0.55);
+      }
+
+      .shell {
+        width: min(var(--max), calc(100% - 2rem));
+        margin: 0 auto 3rem;
+        animation: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+      }
+
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(16px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes pop {
+        from {
+          opacity: 0;
+          transform: scale(0.96);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+
+      @keyframes check-draw {
+        to {
+          stroke-dashoffset: 0;
+        }
+      }
+
+      .progress {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        margin-bottom: 1.75rem;
+        flex-wrap: wrap;
+      }
+
+      .progress[hidden],
+      .footer-nav[hidden] {
+        display: none !important;
+      }
+
+      .progress-step {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--ink-soft);
+        opacity: 0.55;
+        transition: opacity 0.25s ease, color 0.25s ease;
+      }
+
+      .progress-step.is-active,
+      .progress-step.is-done {
+        opacity: 1;
+        color: var(--ink);
+      }
+
+      .progress-dot {
+        width: 1.55rem;
+        height: 1.55rem;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-size: 0.72rem;
+        border: 1.5px solid var(--line);
+        background: rgba(255, 255, 255, 0.7);
+        transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+      }
+
+      .progress-step.is-active .progress-dot {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #fff;
+      }
+
+      .progress-step.is-done .progress-dot {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: #fff;
+      }
+
+      .progress-sep {
+        width: 1.1rem;
+        height: 1px;
+        background: var(--line);
+        margin: 0 0.1rem;
+      }
+
+      .panel {
+        background: rgba(255, 255, 255, 0.72);
+        border: 1px solid var(--line);
+        border-radius: calc(var(--radius) + 4px);
+        box-shadow: var(--shadow);
+        padding: 1.6rem 1.5rem 1.35rem;
+        backdrop-filter: blur(10px);
+      }
+
+      .panel-head {
+        margin-bottom: 1.35rem;
+      }
+
+      .step-kicker {
+        margin: 0 0 0.35rem;
+        font-size: 0.78rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+
+      .panel h1 {
+        font-family: var(--display);
+        font-weight: 750;
+        font-size: clamp(1.55rem, 4vw, 2rem);
+        letter-spacing: -0.035em;
+        line-height: 1.15;
+        margin: 0 0 0.45rem;
+      }
+
+      .panel-lede {
+        margin: 0;
+        color: var(--ink-soft);
+        max-width: 46ch;
+      }
+
+      .step {
+        display: none;
+        animation: pop 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+      }
+
+      .step.is-active {
+        display: block;
+      }
+
+      .role-grid,
+      .app-grid,
+      .workflow-grid {
+        display: grid;
+        gap: 0.75rem;
+      }
+
+      .role-grid {
+        grid-template-columns: 1fr;
+      }
+
+      @media (min-width: 560px) {
+        .role-grid {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+
+      .choice {
+        text-align: left;
+        border: 1.5px solid var(--line);
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.85);
+        padding: 1rem 1rem 0.95rem;
+        cursor: pointer;
+        transition:
+          border-color 0.2s ease,
+          background 0.2s ease,
+          transform 0.2s ease,
+          box-shadow 0.2s ease;
+        width: 100%;
+        color: inherit;
+      }
+
+      .choice:hover {
+        border-color: rgba(15, 138, 122, 0.45);
+        transform: translateY(-1px);
+      }
+
+      .choice.is-selected {
+        border-color: var(--accent);
+        background: rgba(26, 184, 159, 0.08);
+        box-shadow: 0 0 0 3px rgba(15, 138, 122, 0.12);
+      }
+
+      .choice-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        font-weight: 700;
+        font-size: 0.98rem;
+        margin: 0 0 0.25rem;
+      }
+
+      .choice-meta {
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--member);
+        background: rgba(30, 107, 159, 0.1);
+        border-radius: 999px;
+        padding: 0.2rem 0.5rem;
+        white-space: nowrap;
+      }
+
+      .choice-desc {
+        margin: 0;
+        font-size: 0.9rem;
+        color: var(--ink-soft);
+      }
+
+      .group-label {
+        grid-column: 1 / -1;
+        margin: 0.85rem 0 0;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+      }
+
+      .group-label:first-child {
+        margin-top: 0;
+      }
+
+      .field {
+        display: grid;
+        gap: 0.4rem;
+        margin-bottom: 1.1rem;
+      }
+
+      .field label {
+        font-weight: 600;
+        font-size: 0.92rem;
+      }
+
+      .field .hint {
+        margin: 0;
+        font-size: 0.85rem;
+        color: var(--ink-soft);
+      }
+
+      .field input[type="text"] {
+        border: 1.5px solid var(--line);
+        border-radius: 12px;
+        padding: 0.8rem 0.95rem;
+        background: #fff;
+        color: var(--ink);
+        outline: none;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      }
+
+      .field input[type="text"]:focus {
+        border-color: var(--accent);
+        box-shadow: 0 0 0 3px rgba(15, 138, 122, 0.15);
+      }
+
+      .app-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .toggle-row {
+        display: grid;
+        grid-template-columns: auto 1fr auto;
+        gap: 0.85rem;
+        align-items: center;
+        border: 1.5px solid var(--line);
+        border-radius: 14px;
+        padding: 0.9rem 1rem;
+        background: rgba(255, 255, 255, 0.85);
+        cursor: pointer;
+        transition: border-color 0.2s ease, background 0.2s ease;
+        text-align: left;
+        width: 100%;
+        color: inherit;
+      }
+
+      .toggle-row:hover {
+        border-color: rgba(91, 74, 138, 0.35);
+      }
+
+      .toggle-row.is-on {
+        border-color: rgba(91, 74, 138, 0.55);
+        background: rgba(91, 74, 138, 0.06);
+      }
+
+      .app-mark {
+        width: 2.4rem;
+        height: 2.4rem;
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        font-family: var(--display);
+        font-weight: 800;
+        font-size: 0.85rem;
+        color: #fff;
+        background: var(--app);
+      }
+
+      .app-mark[data-app="slack"] {
+        background: #2eb67d;
+      }
+      .app-mark[data-app="github"] {
+        background: #24292f;
+      }
+      .app-mark[data-app="hubspot"] {
+        background: #ff7a59;
+      }
+      .app-mark[data-app="newrelic"] {
+        background: #1ce783;
+        color: #0a2f1c;
+      }
+      .app-mark[data-app="ftp"] {
+        background: #1e6b9f;
+      }
+      .app-mark[data-app="elevenlabs"] {
+        background: #111827;
+      }
+      .app-mark[data-app="twilio"] {
+        background: #f22f46;
+      }
+
+      .app-mark[data-kind="skill"] {
+        background: var(--skill);
+        font-size: 0.72rem;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      .skill-picker {
+        display: grid;
+        gap: 0.85rem;
+      }
+
+      .selected-skills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        min-height: 2rem;
+      }
+
+      .selected-skills:empty::before {
+        content: "No skills yet — search below to specialize this member.";
+        color: var(--ink-soft);
+        font-size: 0.9rem;
+      }
+
+      .skill-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        border: 1.5px solid rgba(122, 92, 22, 0.35);
+        background: rgba(122, 92, 22, 0.1);
+        color: var(--skill);
+        border-radius: 999px;
+        padding: 0.35rem 0.45rem 0.35rem 0.75rem;
+        font-size: 0.85rem;
+        font-weight: 650;
+      }
+
+      .skill-tag button {
+        border: 0;
+        background: transparent;
+        color: inherit;
+        cursor: pointer;
+        border-radius: 50%;
+        width: 1.35rem;
+        height: 1.35rem;
+        display: grid;
+        place-items: center;
+        font-size: 1rem;
+        line-height: 1;
+        opacity: 0.75;
+      }
+
+      .skill-tag button:hover {
+        opacity: 1;
+        background: rgba(122, 92, 22, 0.15);
+      }
+
+      .skill-search-wrap {
+        position: relative;
+      }
+
+      .skill-search-wrap input {
+        width: 100%;
+        border: 1.5px solid var(--line);
+        border-radius: 12px;
+        padding: 0.85rem 0.95rem;
+        background: #fff;
+        color: var(--ink);
+        outline: none;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      }
+
+      .skill-search-wrap input:focus {
+        border-color: var(--skill);
+        box-shadow: 0 0 0 3px rgba(122, 92, 22, 0.15);
+      }
+
+      .skill-suggestions {
+        position: absolute;
+        z-index: 5;
+        left: 0;
+        right: 0;
+        top: calc(100% + 0.35rem);
+        margin: 0;
+        padding: 0.35rem;
+        list-style: none;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        box-shadow: var(--shadow);
+        max-height: 16rem;
+        overflow: auto;
+      }
+
+      .skill-suggestions li {
+        margin: 0;
+      }
+
+      .skill-suggestion {
+        width: 100%;
+        text-align: left;
+        border: 0;
+        background: transparent;
+        border-radius: 10px;
+        padding: 0.7rem 0.75rem;
+        cursor: pointer;
+        color: inherit;
+        display: grid;
+        gap: 0.15rem;
+      }
+
+      .skill-suggestion:hover,
+      .skill-suggestion.is-active {
+        background: rgba(122, 92, 22, 0.1);
+      }
+
+      .skill-suggestion strong {
+        font-size: 0.95rem;
+      }
+
+      .skill-suggestion span {
+        font-size: 0.82rem;
+        color: var(--ink-soft);
+      }
+
+      .skill-suggestion .family {
+        font-size: 0.7rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--skill);
+      }
+
+      .toggle-row.is-on[data-workflow] {
+        border-color: rgba(15, 107, 138, 0.5);
+        background: rgba(15, 107, 138, 0.07);
+      }
+
+      .toggle-row[data-workflow]:hover {
+        border-color: rgba(15, 107, 138, 0.4);
+      }
+
+      .toggle-row[data-workflow] {
+        grid-template-columns: 1fr auto;
+        align-items: center;
+      }
+
+      .toggle-meta {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 0.35rem;
+        margin-top: 0.4rem;
+        overflow-x: auto;
+      }
+
+      .toggle-copy strong {
+        display: block;
+        font-size: 0.95rem;
+      }
+
+      .toggle-copy > span:not(.toggle-meta) {
+        display: block;
+        font-size: 0.84rem;
+        color: var(--ink-soft);
+      }
+
+      .switch {
+        width: 2.6rem;
+        height: 1.45rem;
+        border-radius: 999px;
+        background: #c9d3db;
+        position: relative;
+        transition: background 0.2s ease;
+        flex-shrink: 0;
+      }
+
+      .switch::after {
+        content: "";
+        position: absolute;
+        top: 0.18rem;
+        left: 0.18rem;
+        width: 1.1rem;
+        height: 1.1rem;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 1px 3px rgba(16, 24, 32, 0.25);
+        transition: transform 0.2s ease;
+      }
+
+      .toggle-row.is-on .switch {
+        background: var(--accent);
+      }
+
+      .toggle-row.is-on .switch::after {
+        transform: translateX(1.15rem);
+      }
+
+      .workflow-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .workflow-choice .choice-meta {
+        color: var(--workflow);
+        background: rgba(122, 92, 22, 0.12);
+      }
+
+      .workflow-choice .apps-needed {
+        margin: 0.45rem 0 0;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem;
+      }
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        flex: 0 0 auto;
+        white-space: nowrap;
+        font-size: 0.72rem;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 0.15rem 0.5rem;
+        background: var(--mist);
+        color: var(--ink-soft);
+      }
+
+      .chip.is-missing {
+        background: rgba(232, 87, 42, 0.12);
+        color: #b53a14;
+      }
+
+      .chip.is-ok {
+        background: rgba(15, 138, 122, 0.12);
+        color: #0a6b5e;
+      }
+
+      .filter-bar {
+        display: grid;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+      }
+
+      .filter-label {
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+      }
+
+      .filter-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+      }
+
+      .filter-chip {
+        border: 1.5px solid var(--line);
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.85);
+        color: var(--ink-soft);
+        font: inherit;
+        font-size: 0.82rem;
+        font-weight: 650;
+        padding: 0.4rem 0.75rem;
+        cursor: pointer;
+        transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+      }
+
+      .filter-chip:hover {
+        border-color: rgba(15, 107, 138, 0.4);
+        color: var(--ink);
+      }
+
+      .filter-chip.is-active {
+        border-color: var(--workflow);
+        background: rgba(15, 107, 138, 0.1);
+        color: var(--workflow);
+      }
+
+      .empty-hint {
+        margin: 0.5rem 0 0;
+        padding: 0.85rem 1rem;
+        border-radius: 12px;
+        background: rgba(30, 107, 159, 0.08);
+        color: var(--ink-soft);
+        font-size: 0.9rem;
+      }
+
+      .review {
+        display: grid;
+        gap: 1rem;
+      }
+
+      .review-block {
+        border-top: 1px solid var(--line);
+        padding-top: 0.9rem;
+      }
+
+      .review-block:first-child {
+        border-top: 0;
+        padding-top: 0;
+      }
+
+      .review-label {
+        margin: 0 0 0.25rem;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--ink-soft);
+      }
+
+      .review-value {
+        margin: 0;
+        font-size: 1.05rem;
+        font-weight: 650;
+      }
+
+      .review-list {
+        margin: 0.35rem 0 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+      }
+
+      .review-list li {
+        font-size: 0.85rem;
+        font-weight: 600;
+        padding: 0.3rem 0.65rem;
+        border-radius: 999px;
+        background: var(--mist);
+      }
+
+      .footer-nav {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-top: 1.5rem;
+        padding-top: 1.15rem;
+        border-top: 1px solid var(--line);
+      }
+
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        border: 0;
+        border-radius: 999px;
+        padding: 0.75rem 1.2rem;
+        font-weight: 650;
+        font-size: 0.95rem;
+        cursor: pointer;
+        transition: transform 0.2s ease, background 0.2s ease, opacity 0.2s ease;
+      }
+
+      .btn:hover:not(:disabled) {
+        transform: translateY(-1px);
+      }
+
+      .btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+
+      .btn-ghost {
+        background: transparent;
+        color: var(--ink-soft);
+      }
+
+      .btn-ghost:hover:not(:disabled) {
+        background: rgba(16, 24, 32, 0.05);
+        color: var(--ink);
+      }
+
+      .btn-primary {
+        background: var(--ink);
+        color: #fff;
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: #1c2a36;
+      }
+
+      .btn-accent {
+        background: var(--accent);
+        color: #fff;
+      }
+
+      .btn-accent:hover:not(:disabled) {
+        background: #0c7467;
+      }
+
+      .success {
+        text-align: center;
+        padding: 1.5rem 0.5rem 0.5rem;
+      }
+
+      .success-check {
+        width: 4.2rem;
+        height: 4.2rem;
+        margin: 0 auto 1.1rem;
+        border-radius: 50%;
+        background: rgba(15, 138, 122, 0.12);
+        display: grid;
+        place-items: center;
+      }
+
+      .success-check svg {
+        width: 2rem;
+        height: 2rem;
+      }
+
+      .success-check path {
+        fill: none;
+        stroke: var(--accent);
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 40;
+        stroke-dashoffset: 40;
+        animation: check-draw 0.55s 0.15s ease forwards;
+      }
+
+      .success h1 {
+        margin-bottom: 0.4rem;
+      }
+
+      .success .panel-lede {
+        margin: 0 auto 1.25rem;
+        max-width: 38ch;
+      }
+
+      .success-summary {
+        text-align: left;
+        background: rgba(255, 255, 255, 0.7);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 1rem 1.1rem;
+        margin-bottom: 1.25rem;
+      }
+
+      .note {
+        margin: 1.25rem auto 0;
+        max-width: 42ch;
+        text-align: center;
+        font-size: 0.82rem;
+        color: var(--ink-soft);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="atmosphere" aria-hidden="true"></div>
+
+    <header class="top">
+      <a class="brand" href="./teams-explainer.html">Team<span>.</span></a>
+      <span class="concept-pill">Concept · not live</span>
+    </header>
+
+    <main class="shell">
+      <nav class="progress" id="progress" aria-label="Wizard steps"></nav>
+
+      <div class="panel" id="panel">
+        <!-- Step 0: Role -->
+        <section class="step is-active" data-step="0" aria-labelledby="s0-title">
+          <div class="panel-head">
+            <p class="step-kicker">Step 1 of 6</p>
+            <h1 id="s0-title">Who are you enabling?</h1>
+            <p class="panel-lede">
+              Pick a role from the catalog. This sets what the member is good at — you can still
+              choose their apps, skills, and workflows next.
+            </p>
+          </div>
+          <div class="role-grid" id="role-grid"></div>
+        </section>
+
+        <!-- Step 1: Name -->
+        <section class="step" data-step="1" aria-labelledby="s1-title">
+          <div class="panel-head">
+            <p class="step-kicker">Step 2 of 6</p>
+            <h1 id="s1-title">Give them a name</h1>
+            <p class="panel-lede">
+              This is how they show up in your team. Keep it simple — first name or a clear title
+              works well.
+            </p>
+          </div>
+          <div class="field">
+            <label for="member-name">Display name</label>
+            <input
+              id="member-name"
+              type="text"
+              maxlength="60"
+              placeholder="e.g. Avery — Software Engineer"
+              autocomplete="off"
+            />
+            <p class="hint">Suggested from the role you picked; feel free to change it.</p>
+          </div>
+        </section>
+
+        <!-- Step 2: Apps -->
+        <section class="step" data-step="2" aria-labelledby="s2-title">
+          <div class="panel-head">
+            <p class="step-kicker">Step 3 of 6</p>
+            <h1 id="s2-title">Connect their tools</h1>
+            <p class="panel-lede">
+              Apps are the products this member can use — Slack, GitHub, HubSpot, and so on. Turn on
+              only what they need.
+            </p>
+          </div>
+          <div class="app-grid" id="app-grid"></div>
+          <p class="empty-hint" id="app-hint" hidden></p>
+        </section>
+
+        <!-- Step 3: Skills -->
+        <section class="step" data-step="3" aria-labelledby="s3-title">
+          <div class="panel-head">
+            <p class="step-kicker">Step 4 of 6</p>
+            <h1 id="s3-title">Specialize with skills</h1>
+            <p class="panel-lede">
+              A role is the job. Skills make it specific — like PHP 7.2 instead of “knows PHP.”
+              Type to search; versions and stacks auto-populate as you go.
+            </p>
+          </div>
+          <div class="skill-picker">
+            <div class="selected-skills" id="selected-skills" aria-live="polite"></div>
+            <div class="skill-search-wrap">
+              <label class="sr-only" for="skill-search">Search skills</label>
+              <input
+                id="skill-search"
+                type="text"
+                maxlength="80"
+                placeholder="Try typing PHP, Symfony, Docker…"
+                autocomplete="off"
+                aria-autocomplete="list"
+                aria-controls="skill-suggestions"
+                aria-expanded="false"
+              />
+              <ul class="skill-suggestions" id="skill-suggestions" role="listbox" hidden></ul>
+            </div>
+            <p class="hint" id="skill-hint"></p>
+          </div>
+        </section>
+
+        <!-- Step 4: Workflows -->
+        <section class="step" data-step="4" aria-labelledby="s4-title">
+          <div class="panel-head">
+            <p class="step-kicker">Step 5 of 6</p>
+            <h1 id="s4-title">Choose their workflows</h1>
+            <p class="panel-lede">
+              Workflows are ready-made jobs they can run. Only ones that match the apps you
+              connected are shown here.
+            </p>
+          </div>
+          <div class="filter-bar" id="workflow-filter" hidden>
+            <span class="filter-label">Filter by app</span>
+            <div class="filter-chips" id="workflow-filter-chips" role="group" aria-label="Filter workflows by app"></div>
+          </div>
+          <div class="app-grid" id="workflow-grid"></div>
+          <p class="empty-hint" id="workflow-hint">
+            Skip this if you’re not sure — you can assign workflows after the member is enabled.
+          </p>
+        </section>
+
+        <!-- Step 5: Review -->
+        <section class="step" data-step="5" aria-labelledby="s5-title">
+          <div class="panel-head">
+            <p class="step-kicker">Step 6 of 6</p>
+            <h1 id="s5-title">Ready to enable?</h1>
+            <p class="panel-lede">
+              Double-check the setup. Nothing is saved until you tap Enable member.
+            </p>
+          </div>
+          <div class="review" id="review"></div>
+        </section>
+
+        <!-- Success -->
+        <section class="step" data-step="6" aria-labelledby="s6-title">
+          <div class="success">
+            <div class="success-check" aria-hidden="true">
+              <svg viewBox="0 0 32 32">
+                <path d="M7 17l6 6 12-14" />
+              </svg>
+            </div>
+            <h1 id="s6-title">Member enabled</h1>
+            <p class="panel-lede" id="success-lede">They’re on your team and ready for work.</p>
+            <div class="success-summary" id="success-summary"></div>
+            <div style="display:flex;flex-wrap:wrap;gap:0.55rem;justify-content:center">
+              <a class="btn btn-accent" href="./member-configure-wizard.html">Configure &amp; schedule</a>
+              <button type="button" class="btn btn-primary" id="btn-again">Enable another member</button>
+            </div>
+          </div>
+        </section>
+
+        <div class="footer-nav" id="footer-nav">
+          <button type="button" class="btn btn-ghost" id="btn-back" disabled>Back</button>
+          <button type="button" class="btn btn-primary" id="btn-next">Continue</button>
+        </div>
+      </div>
+
+      <p class="note">
+        Concept demo only — choices stay in this browser tab and do not change your live team.
+      </p>
+    </main>
+
+    <script>
+      const ROLES = [
+        {
+          group: "Engineering",
+          id: "software-engineer",
+          name: "Software Engineer",
+          desc: "Builds and reviews code using tickets, GitHub, Slack, and monitoring.",
+          suggestedApps: ["github", "hubspot", "slack", "ftp"],
+          suggestedSkills: ["php-7.2", "symfony-4.4", "webpack", "yarn"],
+          suggestedWorkflows: ["bug-ticket-triage", "pr-review-risk-brief", "ticket-autopilot"],
+        },
+        {
+          group: "Engineering",
+          id: "qa-engineer",
+          name: "QA Engineer",
+          desc: "Validates quality, finds defects, and helps prevent regressions.",
+          suggestedApps: ["github", "hubspot", "slack"],
+          suggestedSkills: ["phpunit", "playwright", "php-7.2"],
+          suggestedWorkflows: ["prequalify-tickets", "bug-ticket-triage"],
+        },
+        {
+          group: "Engineering",
+          id: "devops-engineer",
+          name: "DevOps Engineer",
+          desc: "Keeps delivery reliable — pipelines, infrastructure, and ops digests.",
+          suggestedApps: ["github", "slack"],
+          suggestedSkills: ["docker", "linux"],
+          suggestedWorkflows: ["local-ops-digest", "github-vulnerabilities-to-hubspot"],
+        },
+        {
+          group: "Support & success",
+          id: "customer-support-specialist",
+          name: "Customer Support Specialist",
+          desc: "Answers questions and resolves issues with clear, timely replies.",
+          suggestedApps: ["hubspot", "slack"],
+          suggestedSkills: ["zendesk-support", "product-knowledge"],
+          suggestedWorkflows: ["prequalify-tickets"],
+        },
+        {
+          group: "Support & success",
+          id: "customer-success-manager",
+          name: "Customer Success Manager",
+          desc: "Watches customer health and helps the team retain and grow accounts.",
+          suggestedApps: ["hubspot", "slack"],
+          suggestedSkills: ["hubspot-crm", "account-planning"],
+          suggestedWorkflows: [],
+        },
+        {
+          group: "Go-to-market",
+          id: "sales-development-representative",
+          name: "Sales Development Representative",
+          desc: "Researches prospects and opens the door for sales conversations.",
+          suggestedApps: ["hubspot", "slack"],
+          suggestedSkills: ["outbound-prospecting", "hubspot-crm"],
+          suggestedWorkflows: [],
+        },
+        {
+          group: "Go-to-market",
+          id: "marketing-manager",
+          name: "Marketing Manager",
+          desc: "Plans campaigns and keeps brand and acquisition work on track.",
+          suggestedApps: ["hubspot", "slack"],
+          suggestedSkills: ["campaign-planning", "content-briefs"],
+          suggestedWorkflows: [],
+        },
+      ];
+
+      const APPS = [
+        {
+          id: "slack",
+          name: "Slack",
+          mark: "Sl",
+          desc: "Post updates, digests, and triage briefs to channels.",
+        },
+        {
+          id: "github",
+          name: "GitHub",
+          mark: "GH",
+          desc: "Read code, inspect pull requests, and check vulnerability alerts.",
+        },
+        {
+          id: "hubspot",
+          name: "HubSpot",
+          mark: "HS",
+          desc: "Work tickets, contacts, and CRM notes from your pipeline.",
+        },
+        {
+          id: "ftp",
+          name: "FTP",
+          mark: "FTP",
+          desc: "Upload and download files from your remote file server.",
+        },
+        {
+          id: "elevenlabs",
+          name: "ElevenLabs",
+          mark: "11L",
+          desc: "Run Conversational AI voice agents, outbound voice calls, and speech synthesis.",
+        },
+        {
+          id: "twilio",
+          name: "Twilio",
+          mark: "TW",
+          desc: "Connect a mobile phone number for SMS messaging, voice calls, and voice agents.",
+        },
+      ];
+
+      // Concept: skills specialize a role. Typing a family (PHP) expands versions.
+      const SKILL_CATALOG = [
+        { id: "php-7.2", family: "PHP", name: "PHP 7.2", aliases: ["php", "php7", "7.2"], desc: "Legacy-compatible PHP used by many Symfony 4 apps." },
+        { id: "php-7.4", family: "PHP", name: "PHP 7.4", aliases: ["php", "php7", "7.4"], desc: "Last PHP 7 release — typed properties, arrow functions." },
+        { id: "php-8.1", family: "PHP", name: "PHP 8.1", aliases: ["php", "php8", "8.1"], desc: "Enums, readonly properties, fibers." },
+        { id: "php-8.2", family: "PHP", name: "PHP 8.2", aliases: ["php", "php8", "8.2"], desc: "Readonly classes, disjunctive normal form types." },
+        { id: "php-8.3", family: "PHP", name: "PHP 8.3", aliases: ["php", "php8", "8.3"], desc: "Typed class constants, json_validate, override attribute." },
+        { id: "symfony-4.4", family: "Symfony", name: "Symfony 4.4", aliases: ["symfony", "sf4", "4.4"], desc: "LTS Symfony 4 stack — services, forms, security." },
+        { id: "symfony-5.4", family: "Symfony", name: "Symfony 5.4", aliases: ["symfony", "sf5", "5.4"], desc: "Symfony 5 LTS — attributes, messenger patterns." },
+        { id: "symfony-6.4", family: "Symfony", name: "Symfony 6.4", aliases: ["symfony", "sf6", "6.4"], desc: "Symfony 6 LTS — PHP 8+ first." },
+        { id: "webpack", family: "Front-end", name: "Webpack", aliases: ["webpack", "assets", "encore"], desc: "Asset bundling for Symfony Encore / legacy front ends." },
+        { id: "yarn", family: "Front-end", name: "Yarn", aliases: ["yarn", "npm", "node"], desc: "Package installs with Yarn (preferred over npm in this stack)." },
+        { id: "docker", family: "Ops", name: "Docker", aliases: ["docker", "container", "vh-webserver"], desc: "Containerized services — e.g. vh-webserver." },
+        { id: "linux", family: "Ops", name: "Linux ops", aliases: ["linux", "bash", "shell"], desc: "Shell, services, and host-level troubleshooting." },
+        { id: "phpunit", family: "Testing", name: "PHPUnit", aliases: ["phpunit", "unit test", "php test"], desc: "PHP unit and integration tests." },
+        { id: "playwright", family: "Testing", name: "Playwright", aliases: ["playwright", "e2e", "browser test"], desc: "End-to-end browser tests." },
+        { id: "hubspot-crm", family: "CRM", name: "HubSpot CRM", aliases: ["hubspot", "crm", "tickets"], desc: "Tickets, contacts, and pipeline hygiene." },
+        { id: "zendesk-support", family: "Support", name: "Support playbooks", aliases: ["support", "zendesk", "helpdesk"], desc: "Tier-1 replies, escalation, and tone." },
+        { id: "product-knowledge", family: "Support", name: "Product knowledge", aliases: ["product", "faq", "docs"], desc: "Accurate answers from product docs and FAQs." },
+        { id: "account-planning", family: "Success", name: "Account planning", aliases: ["csm", "retention", "qbr"], desc: "Health checks, renewals, and expansion notes." },
+        { id: "outbound-prospecting", family: "Sales", name: "Outbound prospecting", aliases: ["sdr", "outbound", "leads"], desc: "Research, sequences, and qualified handoffs." },
+        { id: "campaign-planning", family: "Marketing", name: "Campaign planning", aliases: ["campaign", "marketing", "launch"], desc: "Briefs, timelines, and channel mix." },
+        { id: "content-briefs", family: "Marketing", name: "Content briefs", aliases: ["content", "brief", "copy"], desc: "Audience, angle, and deliverable specs." },
+      ];
+
+      const WORKFLOWS = [
+        {
+          id: "bug-ticket-triage",
+          name: "Bug Ticket Triage",
+          desc: "Pull a HubSpot bug ticket, find related code, and post a brief to Slack.",
+          apps: ["hubspot", "github", "slack"],
+        },
+        {
+          id: "pr-review-risk-brief",
+          name: "PR Review & Risk Brief",
+          desc: "Scan open pull requests, flag risk, and suggest review order in Slack.",
+          apps: ["github", "slack"],
+        },
+        {
+          id: "ticket-autopilot",
+          name: "Ticket Autopilot",
+          desc: "Pick the oldest open ticket and work it through an unattended pipeline.",
+          apps: ["hubspot", "github"],
+        },
+        {
+          id: "prequalify-tickets",
+          name: "Prequalify Backlog Tickets",
+          desc: "Check backlog tickets for enough detail, then promote the good ones.",
+          apps: ["hubspot"],
+        },
+        {
+          id: "local-ops-digest",
+          name: "Local Ops Digest",
+          desc: "Summarize open tickets and PRs, then post a daily ops brief to Slack.",
+          apps: ["hubspot", "github", "slack"],
+        },
+        {
+          id: "github-vulnerabilities-to-hubspot",
+          name: "Vulnerabilities → HubSpot",
+          desc: "Turn open Dependabot alerts into a tracked HubSpot ticket.",
+          apps: ["github", "hubspot"],
+        },
+      ];
+
+      const STEP_LABELS = ["Role", "Name", "Apps", "Skills", "Workflows", "Review"];
+      const SUCCESS_STEP = 6;
+      const REVIEW_STEP = 5;
+
+      const state = {
+        step: 0,
+        roleId: null,
+        name: "",
+        apps: new Set(),
+        skills: new Set(),
+        workflows: new Set(),
+        workflowAppFilter: null,
+      };
+
+      const els = {
+        progress: document.getElementById("progress"),
+        footer: document.getElementById("footer-nav"),
+        back: document.getElementById("btn-back"),
+        next: document.getElementById("btn-next"),
+        again: document.getElementById("btn-again"),
+        name: document.getElementById("member-name"),
+        roleGrid: document.getElementById("role-grid"),
+        appGrid: document.getElementById("app-grid"),
+        appHint: document.getElementById("app-hint"),
+        selectedSkills: document.getElementById("selected-skills"),
+        skillSearch: document.getElementById("skill-search"),
+        skillSuggestions: document.getElementById("skill-suggestions"),
+        skillHint: document.getElementById("skill-hint"),
+        workflowFilter: document.getElementById("workflow-filter"),
+        workflowFilterChips: document.getElementById("workflow-filter-chips"),
+        workflowGrid: document.getElementById("workflow-grid"),
+        workflowHint: document.getElementById("workflow-hint"),
+        review: document.getElementById("review"),
+        successLede: document.getElementById("success-lede"),
+        successSummary: document.getElementById("success-summary"),
+      };
+
+      function roleById(id) {
+        return ROLES.find((r) => r.id === id);
+      }
+
+      function appById(id) {
+        return APPS.find((a) => a.id === id);
+      }
+
+      function skillById(id) {
+        return SKILL_CATALOG.find((s) => s.id === id);
+      }
+
+      function skillSearchMatches(skill, query) {
+        const q = query.trim().toLowerCase();
+        if (!q) return false;
+        const hay = [skill.name, skill.family, ...(skill.aliases || [])].join(" ").toLowerCase();
+        return hay.includes(q) || q.split(/\s+/).every((part) => hay.includes(part));
+      }
+
+      function rankSkillMatch(skill, query) {
+        const q = query.trim().toLowerCase();
+        const name = skill.name.toLowerCase();
+        const family = skill.family.toLowerCase();
+        if (name === q || family === q) return 0;
+        if (name.startsWith(q) || family.startsWith(q)) return 1;
+        if ((skill.aliases || []).some((a) => a.toLowerCase() === q)) return 2;
+        if ((skill.aliases || []).some((a) => a.toLowerCase().startsWith(q))) return 3;
+        return 4;
+      }
+
+      function workflowById(id) {
+        return WORKFLOWS.find((w) => w.id === id);
+      }
+
+      function renderProgress() {
+        const showSteps = state.step < SUCCESS_STEP;
+        els.progress.hidden = !showSteps;
+        if (!showSteps) return;
+
+        els.progress.innerHTML = STEP_LABELS.map((label, i) => {
+          const cls = [
+            "progress-step",
+            i === state.step ? "is-active" : "",
+            i < state.step ? "is-done" : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
+          const sep =
+            i < STEP_LABELS.length - 1 ? '<span class="progress-sep" aria-hidden="true"></span>' : "";
+          const mark = i < state.step ? "✓" : String(i + 1);
+          return `<div class="${cls}"><span class="progress-dot">${mark}</span><span>${label}</span></div>${sep}`;
+        }).join("");
+      }
+
+      function renderRoles() {
+        let lastGroup = null;
+        els.roleGrid.innerHTML = ROLES.map((role) => {
+          let groupHtml = "";
+          if (role.group !== lastGroup) {
+            lastGroup = role.group;
+            groupHtml = `<p class="group-label">${role.group}</p>`;
+          }
+          const selected = state.roleId === role.id ? "is-selected" : "";
+          return `${groupHtml}
+            <button type="button" class="choice ${selected}" data-role="${role.id}">
+              <p class="choice-title">
+                <span>${role.name}</span>
+                <span class="choice-meta">Member</span>
+              </p>
+              <p class="choice-desc">${role.desc}</p>
+            </button>`;
+        }).join("");
+      }
+
+      function renderApps() {
+        const role = roleById(state.roleId);
+        els.appGrid.innerHTML = APPS.map((app) => {
+          const on = state.apps.has(app.id) ? "is-on" : "";
+          return `<button type="button" class="toggle-row ${on}" data-app="${app.id}" aria-pressed="${state.apps.has(app.id)}">
+            <span class="app-mark" data-app="${app.id}">${app.mark}</span>
+            <span class="toggle-copy">
+              <strong>${app.name}</strong>
+              <span>${app.desc}</span>
+            </span>
+            <span class="switch" aria-hidden="true"></span>
+          </button>`;
+        }).join("");
+
+        if (role && role.suggestedApps.length) {
+          const names = role.suggestedApps.map((id) => appById(id)?.name).filter(Boolean);
+          els.appHint.hidden = false;
+          els.appHint.textContent = `Suggested for ${role.name}: ${names.join(", ")}. We’ve pre-selected those — turn any off if you don’t need them.`;
+        } else {
+          els.appHint.hidden = true;
+        }
+      }
+
+      function renderSelectedSkills() {
+        const skills = [...state.skills].map((id) => skillById(id)).filter(Boolean);
+        els.selectedSkills.innerHTML = skills
+          .map(
+            (skill) => `<span class="skill-tag">
+              ${escapeHtml(skill.name)}
+              <button type="button" data-remove-skill="${skill.id}" aria-label="Remove ${escapeHtml(skill.name)}">×</button>
+            </span>`,
+          )
+          .join("");
+      }
+
+      function renderSkillSuggestions(query) {
+        const q = query.trim();
+        if (q.length < 1) {
+          els.skillSuggestions.hidden = true;
+          els.skillSuggestions.innerHTML = "";
+          els.skillSearch.setAttribute("aria-expanded", "false");
+          return;
+        }
+
+        const matches = SKILL_CATALOG.filter(
+          (skill) => !state.skills.has(skill.id) && skillSearchMatches(skill, q),
+        )
+          .sort((a, b) => {
+            const rank = rankSkillMatch(a, q) - rankSkillMatch(b, q);
+            if (rank !== 0) return rank;
+            return a.name.localeCompare(b.name);
+          })
+          .slice(0, 8);
+
+        const customId = `custom-${q.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+        const canAddCustom =
+          q.length >= 2 &&
+          !state.skills.has(customId) &&
+          !SKILL_CATALOG.some((s) => s.name.toLowerCase() === q.toLowerCase());
+
+        if (!matches.length && !canAddCustom) {
+          els.skillSuggestions.innerHTML =
+            '<li><div class="skill-suggestion"><strong>No matches</strong><span>Try another term, or keep typing to add a custom skill.</span></div></li>';
+          els.skillSuggestions.hidden = false;
+          els.skillSearch.setAttribute("aria-expanded", "true");
+          return;
+        }
+
+        const items = matches.map(
+          (skill, i) => `<li>
+            <button type="button" class="skill-suggestion ${i === 0 ? "is-active" : ""}" role="option" data-add-skill="${skill.id}">
+              <span class="family">${escapeHtml(skill.family)}</span>
+              <strong>${escapeHtml(skill.name)}</strong>
+              <span>${escapeHtml(skill.desc)}</span>
+            </button>
+          </li>`,
+        );
+
+        if (canAddCustom) {
+          items.push(`<li>
+            <button type="button" class="skill-suggestion" role="option" data-add-custom="${escapeHtml(q)}">
+              <span class="family">Custom</span>
+              <strong>Add “${escapeHtml(q)}”</strong>
+              <span>Create a skill from what you typed — useful for stack specifics.</span>
+            </button>
+          </li>`);
+        }
+
+        els.skillSuggestions.innerHTML = items.join("");
+        els.skillSuggestions.hidden = false;
+        els.skillSearch.setAttribute("aria-expanded", "true");
+      }
+
+      function addSkill(id) {
+        if (!id || state.skills.has(id) || !skillById(id)) return;
+        state.skills.add(id);
+        renderSelectedSkills();
+        renderSkillHint();
+        els.skillSearch.value = "";
+        renderSkillSuggestions("");
+        els.skillSearch.focus();
+      }
+
+      function addCustomSkill(label) {
+        const name = String(label || "").trim();
+        if (name.length < 2) return;
+        const id = `custom-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`;
+        if (!skillById(id)) {
+          SKILL_CATALOG.push({
+            id,
+            family: "Custom",
+            name,
+            aliases: [name.toLowerCase()],
+            desc: "Added from this wizard — grows with how the team uses it.",
+          });
+        }
+        addSkill(id);
+      }
+
+      function renderSkillHint() {
+        const role = roleById(state.roleId);
+        if (role && role.suggestedSkills?.length) {
+          const names = role.suggestedSkills.map((id) => skillById(id)?.name).filter(Boolean);
+          els.skillHint.textContent = `Starter skills for ${role.name}: ${names.join(", ")}. Type to add versions or stacks — e.g. “PHP” shows PHP 7.2, 8.1, 8.2…`;
+        } else {
+          els.skillHint.textContent =
+            "Skills specialize the role. Type a technology to see versions and related stacks auto-populate.";
+        }
+      }
+
+      function renderSkills() {
+        renderSelectedSkills();
+        renderSkillHint();
+        renderSkillSuggestions(els.skillSearch.value || "");
+      }
+
+      function availableWorkflows() {
+        return WORKFLOWS.filter((wf) => wf.apps.every((id) => state.apps.has(id)));
+      }
+
+      function filteredWorkflows() {
+        const available = availableWorkflows();
+        if (!state.workflowAppFilter) return available;
+        return available.filter((wf) => wf.apps.includes(state.workflowAppFilter));
+      }
+
+      function workflowFilterApps() {
+        const ids = new Set();
+        for (const wf of availableWorkflows()) {
+          for (const id of wf.apps) ids.add(id);
+        }
+        return APPS.filter((app) => ids.has(app.id));
+      }
+
+      function pruneUnavailableWorkflows() {
+        for (const id of [...state.workflows]) {
+          const wf = workflowById(id);
+          if (!wf || wf.apps.some((a) => !state.apps.has(a))) {
+            state.workflows.delete(id);
+          }
+        }
+        if (state.workflowAppFilter && !state.apps.has(state.workflowAppFilter)) {
+          state.workflowAppFilter = null;
+        }
+      }
+
+      function renderWorkflowFilter() {
+        const apps = workflowFilterApps();
+        if (!apps.length) {
+          els.workflowFilter.hidden = true;
+          els.workflowFilterChips.innerHTML = "";
+          return;
+        }
+        els.workflowFilter.hidden = false;
+        const chips = [
+          `<button type="button" class="filter-chip ${state.workflowAppFilter ? "" : "is-active"}" data-filter-app="">All apps</button>`,
+          ...apps.map((app) => {
+            const active = state.workflowAppFilter === app.id ? "is-active" : "";
+            return `<button type="button" class="filter-chip ${active}" data-filter-app="${app.id}">${app.name}</button>`;
+          }),
+        ];
+        els.workflowFilterChips.innerHTML = chips.join("");
+      }
+
+      function renderWorkflows() {
+        pruneUnavailableWorkflows();
+        renderWorkflowFilter();
+        const available = availableWorkflows();
+        const visible = filteredWorkflows();
+
+        if (!available.length) {
+          els.workflowGrid.innerHTML = "";
+          els.workflowHint.textContent =
+            state.apps.size === 0
+              ? "Connect at least one app first — workflows only show when their tools are enabled."
+              : "No workflows match the apps you enabled. Go back to Apps to add more, or continue without workflows.";
+          return;
+        }
+
+        if (!visible.length) {
+          els.workflowGrid.innerHTML = "";
+          const filterName = appById(state.workflowAppFilter)?.name || "that app";
+          els.workflowHint.textContent = `No workflows use ${filterName} with your current app set. Try All apps, or another filter.`;
+          return;
+        }
+
+        els.workflowHint.textContent =
+          "Only workflows that use your connected apps are listed. Turn on the ones you want — you can assign more later.";
+        els.workflowGrid.innerHTML = visible
+          .map((wf) => {
+            const on = state.workflows.has(wf.id) ? "is-on" : "";
+            const chips = wf.apps
+              .map((id) => {
+                const name = appById(id)?.name || id;
+                return `<span class="chip is-ok">${name}</span>`;
+              })
+              .join("");
+            return `<button type="button" class="toggle-row ${on}" data-workflow="${wf.id}" aria-pressed="${state.workflows.has(wf.id)}">
+            <span class="toggle-copy">
+              <strong>${wf.name}</strong>
+              <span>${wf.desc}</span>
+              <span class="toggle-meta">${chips}</span>
+            </span>
+            <span class="switch" aria-hidden="true"></span>
+          </button>`;
+          })
+          .join("");
+      }
+
+      function renderReview() {
+        const role = roleById(state.roleId);
+        pruneUnavailableWorkflows();
+        const apps = [...state.apps].map((id) => appById(id)?.name).filter(Boolean);
+        const skills = [...state.skills].map((id) => skillById(id)?.name).filter(Boolean);
+        const workflows = [...state.workflows].map((id) => workflowById(id)?.name).filter(Boolean);
+
+        els.review.innerHTML = `
+          <div class="review-block">
+            <p class="review-label">Member</p>
+            <p class="review-value">${escapeHtml(state.name || role?.name || "—")}</p>
+            <p class="choice-desc">${role ? role.name : ""}</p>
+          </div>
+          <div class="review-block">
+            <p class="review-label">Apps</p>
+            ${
+              apps.length
+                ? `<ul class="review-list">${apps.map((a) => `<li>${a}</li>`).join("")}</ul>`
+                : `<p class="choice-desc">None selected — they can still chat, but won’t use product tools yet.</p>`
+            }
+          </div>
+          <div class="review-block">
+            <p class="review-label">Skills</p>
+            ${
+              skills.length
+                ? `<ul class="review-list">${skills.map((s) => `<li>${s}</li>`).join("")}</ul>`
+                : `<p class="choice-desc">None yet — they’ll stay general to the role until you add skills.</p>`
+            }
+          </div>
+          <div class="review-block">
+            <p class="review-label">Workflows</p>
+            ${
+              workflows.length
+                ? `<ul class="review-list">${workflows.map((w) => `<li>${w}</li>`).join("")}</ul>`
+                : `<p class="choice-desc">None yet — you can assign these after enabling.</p>`
+            }
+          </div>`;
+      }
+
+      function renderSuccess() {
+        const role = roleById(state.roleId);
+        const apps = [...state.apps].map((id) => appById(id)?.name).filter(Boolean);
+        const skills = [...state.skills].map((id) => skillById(id)?.name).filter(Boolean);
+        const workflows = [...state.workflows]
+          .filter((id) => {
+            const wf = workflowById(id);
+            return wf && wf.apps.every((a) => state.apps.has(a));
+          })
+          .map((id) => workflowById(id)?.name)
+          .filter(Boolean);
+
+        els.successLede.textContent = `${state.name} is enabled as a ${role?.name || "member"} and ready for work.`;
+        els.successSummary.innerHTML = `
+          <div class="review-block">
+            <p class="review-label">Connected apps</p>
+            <p class="review-value">${apps.length ? apps.join(", ") : "None"}</p>
+          </div>
+          <div class="review-block">
+            <p class="review-label">Skills</p>
+            <p class="review-value">${skills.length ? skills.join(", ") : "None"}</p>
+          </div>
+          <div class="review-block">
+            <p class="review-label">Workflows ready</p>
+            <p class="review-value">${workflows.length ? workflows.join(", ") : "None assigned yet"}</p>
+          </div>`;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function canContinue() {
+        if (state.step === 0) return Boolean(state.roleId);
+        if (state.step === 1) return state.name.trim().length >= 2;
+        return true;
+      }
+
+      function updateNav() {
+        const done = state.step >= SUCCESS_STEP;
+        els.footer.hidden = done;
+        els.back.disabled = state.step === 0;
+        els.next.disabled = !canContinue();
+        els.next.textContent = state.step === REVIEW_STEP ? "Enable member" : "Continue";
+        els.next.classList.toggle("btn-accent", state.step === REVIEW_STEP);
+        els.next.classList.toggle("btn-primary", state.step !== REVIEW_STEP);
+      }
+
+      function showStep() {
+        document.querySelectorAll(".step").forEach((el) => {
+          el.classList.toggle("is-active", Number(el.dataset.step) === state.step);
+        });
+
+        if (state.step === 2) renderApps();
+        if (state.step === 3) renderSkills();
+        if (state.step === 4) renderWorkflows();
+        if (state.step === 5) renderReview();
+        if (state.step === 6) renderSuccess();
+
+        renderProgress();
+        updateNav();
+      }
+
+      function applyRoleDefaults(roleId) {
+        const role = roleById(roleId);
+        if (!role) return;
+        state.apps = new Set(role.suggestedApps);
+        state.skills = new Set(role.suggestedSkills || []);
+        state.workflows = new Set(role.suggestedWorkflows);
+        state.workflowAppFilter = null;
+        if (!els.name.value.trim() || els.name.dataset.fromRole === "1") {
+          els.name.value = role.name;
+          els.name.dataset.fromRole = "1";
+          state.name = role.name;
+        }
+      }
+
+      function go(delta) {
+        const next = state.step + delta;
+        if (next < 0 || next > SUCCESS_STEP) return;
+        if (delta > 0 && !canContinue()) return;
+
+        if (delta > 0) pruneUnavailableWorkflows();
+
+        state.step = next;
+        showStep();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      function reset() {
+        state.step = 0;
+        state.roleId = null;
+        state.name = "";
+        state.apps = new Set();
+        state.skills = new Set();
+        state.workflows = new Set();
+        state.workflowAppFilter = null;
+        els.name.value = "";
+        delete els.name.dataset.fromRole;
+        renderRoles();
+        showStep();
+      }
+
+      // Events
+      els.roleGrid.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-role]");
+        if (!btn) return;
+        state.roleId = btn.dataset.role;
+        applyRoleDefaults(state.roleId);
+        renderRoles();
+        updateNav();
+      });
+
+      els.name.addEventListener("input", () => {
+        state.name = els.name.value;
+        els.name.dataset.fromRole = "0";
+        updateNav();
+      });
+
+      els.appGrid.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-app]");
+        if (!btn) return;
+        const id = btn.dataset.app;
+        if (state.apps.has(id)) state.apps.delete(id);
+        else state.apps.add(id);
+        renderApps();
+      });
+
+      els.selectedSkills.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-remove-skill]");
+        if (!btn) return;
+        state.skills.delete(btn.dataset.removeSkill);
+        renderSelectedSkills();
+        renderSkillSuggestions(els.skillSearch.value || "");
+      });
+
+      els.skillSearch.addEventListener("input", () => {
+        renderSkillSuggestions(els.skillSearch.value);
+      });
+
+      els.skillSearch.addEventListener("keydown", (e) => {
+        const options = [...els.skillSuggestions.querySelectorAll(".skill-suggestion[data-add-skill], .skill-suggestion[data-add-custom]")];
+        if (!options.length) {
+          if (e.key === "Enter" && els.skillSearch.value.trim().length >= 2) {
+            e.preventDefault();
+            addCustomSkill(els.skillSearch.value);
+          }
+          return;
+        }
+        const activeIndex = options.findIndex((el) => el.classList.contains("is-active"));
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          const next =
+            e.key === "ArrowDown"
+              ? (activeIndex + 1) % options.length
+              : (activeIndex - 1 + options.length) % options.length;
+          options.forEach((el, i) => el.classList.toggle("is-active", i === next));
+          return;
+        }
+        if (e.key === "Enter") {
+          e.preventDefault();
+          const active = options[activeIndex >= 0 ? activeIndex : 0];
+          if (active?.dataset.addSkill) addSkill(active.dataset.addSkill);
+          else if (active?.dataset.addCustom) addCustomSkill(active.dataset.addCustom);
+          return;
+        }
+        if (e.key === "Escape") {
+          renderSkillSuggestions("");
+        }
+      });
+
+      els.skillSuggestions.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-add-skill], [data-add-custom]");
+        if (!btn) return;
+        if (btn.dataset.addSkill) addSkill(btn.dataset.addSkill);
+        else if (btn.dataset.addCustom) addCustomSkill(btn.dataset.addCustom);
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!els.skillSearch.contains(e.target) && !els.skillSuggestions.contains(e.target)) {
+          els.skillSuggestions.hidden = true;
+          els.skillSearch.setAttribute("aria-expanded", "false");
+        }
+      });
+
+      els.workflowFilterChips.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-filter-app]");
+        if (!btn) return;
+        state.workflowAppFilter = btn.dataset.filterApp || null;
+        renderWorkflows();
+      });
+
+      els.workflowGrid.addEventListener("click", (e) => {
+        const btn = e.target.closest(".toggle-row[data-workflow]");
+        if (!btn) return;
+        const id = btn.dataset.workflow;
+        if (state.workflows.has(id)) state.workflows.delete(id);
+        else state.workflows.add(id);
+        renderWorkflows();
+      });
+
+      els.back.addEventListener("click", () => go(-1));
+      els.next.addEventListener("click", () => go(1));
+      els.again.addEventListener("click", reset);
+
+      renderRoles();
+      showStep();
+    </script>
+  </body>
+</html>

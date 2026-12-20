@@ -1,0 +1,32 @@
+id: slack-thread-reply
+name: Slack Thread Reply
+description: Drafts a Slack thread reply from the provided context and posts it under the parent message.
+members: []
+inputs:
+  - key: channel
+    label: Slack channel
+    required: true
+    placeholder: '#support'
+  - key: thread_ts
+    label: Parent message timestamp
+    required: true
+    placeholder: '1710000000.000100'
+  - key: context
+    label: Reply context
+    required: true
+    placeholder: What happened and what should happen next
+steps:
+  - name: Draft thread reply
+    type: ai.run
+    config:
+      prompt: >-
+        Write a short Slack thread reply using this context. Keep it under 80 words and return only
+        the reply text.
+
+        {{input.context}}
+  - name: Post thread reply
+    type: slack.send_thread
+    config:
+      channel: '{{input.channel}}'
+      thread_ts: '{{input.thread_ts}}'
+      text: '{{steps.1.output.text}}'

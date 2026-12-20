@@ -1,0 +1,26 @@
+{
+  "provider": "skillmd",
+  "slug": "anthropic/pdf",
+  "title": "pdf",
+  "license": "Proprietary. LICENSE.txt has complete terms",
+  "verified": true,
+  "source_repo": "https://github.com/anthropics/skills/tree/main/skills/pdf",
+  "commit_sha": "9d2f1ae187231d8199c64b5b762e1bdf2244733d",
+  "raw_sha256": "3d5399cca4b1b772be3d6aeead96b08105c1ebd64b96bf5a81b3a675f0448119",
+  "imported_at": "2026-12-11T18:53:26.280Z",
+  "skipped_scripts": [
+    "scripts/check_bounding_boxes.py",
+    "scripts/check_fillable_fields.py",
+    "scripts/convert_pdf_to_images.py",
+    "scripts/create_validation_image.py",
+    "scripts/extract_form_field_info.py",
+    "scripts/extract_form_structure.py",
+    "scripts/fill_fillable_fields.py",
+    "scripts/fill_pdf_form_with_annotations.py"
+  ],
+  "skipped_files": [
+    "LICENSE.txt",
+    "forms.md",
+    "reference.md"
+  ]
+}

@@ -1,0 +1,12 @@
+id: software-engineer-copy
+name: Software Engineer ( local )
+description: Builds, debugs, and reviews software changes.
+provider: local
+model: mlx-community/Qwen3.6-35B-A3B-4bit
+delegation:
+  autonomous: false
+apps:
+  - github
+  - hubspot
+  - slack
+skills: []

@@ -1,0 +1,47 @@
+id: pr-review-risk-brief
+name: Github PR Review and Risk Brief → Slack
+description: >-
+  Pulls open GitHub PRs, flags stale or high-risk changes (auth, tenant, DB, permissions), suggests
+  review priority using the local LLM, and posts the brief to Slack.
+members:
+  - software-engineer-copy
+inputs:
+  - key: repo
+    label: GitHub repo (optional, uses member default)
+    required: false
+    placeholder: owner/repo
+  - key: slack_channel
+    label: Slack channel
+    required: true
+    placeholder: '#development'
+steps:
+  - name: Fetch open GitHub PRs
+    type: github.list_prs
+    config:
+      repo: '{{input.repo}}'
+      state: open
+      limit: '20'
+  - name: Analyze PR risk & review order
+    type: ai.run
+    config:
+      member_id: ''
+      prompt: >-
+        You are preparing a concise daily PR Review & Risk Brief for the VisitorHive engineering
+        team. Review the open pull requests below and organize your response into three short
+        sections:
+
+        1. *Review Priority Order* — rank PRs from highest to lowest urgency 2. *Risk Flags* — call
+        out changes touching auth, tenant isolation, database/migrations, billing/reports, or stale
+        PRs that have been sitting open 3. *Recommended Next Action* — 1–2 concrete steps for the
+        team today
+
+        Keep it under 220 words. If there are no open PRs, state that cleanly in one line.
+
+        ## Open GitHub PRs {{steps.1.output.text}}
+      provider: ''
+      model: ''
+  - name: Post PR brief to Slack
+    type: slack.send_channel
+    config:
+      channel: '#development'
+      text: '{{steps.2.output.text}}'

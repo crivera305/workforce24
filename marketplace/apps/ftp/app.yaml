@@ -1,0 +1,19 @@
+id: ftp
+name: FTP
+version: 1.0.0
+description: Upload and download files from the team's remote FTP/FTPS server.
+software:
+  - FTP
+tools:
+  - ftp.list
+  - ftp.download
+  - ftp.upload
+  - ftp.delete
+procedures:
+  - ftp.list-remote-files
+  - ftp.download-remote-file
+  - ftp.upload-file-to-remote
+ui:
+  mark: FTP
+  color: "#1e6b9f"
+  step_color: "#0f766e"

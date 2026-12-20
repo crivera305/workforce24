@@ -1,0 +1,12 @@
+id: software-engineer
+name: 'Software Engineer: VisitorHive ( cursor )'
+description: Builds, debugs, and reviews software changes.
+provider: cursor
+model: auto
+delegation:
+  autonomous: false
+apps:
+  - github
+  - hubspot
+  - slack
+skills: []

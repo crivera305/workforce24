@@ -1,0 +1,72 @@
+.slack-health-alert {
+  margin: 0 0 0.9rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 8px;
+  border: 1px solid var(--hs-border);
+  background: #f7fafc;
+}
+
+.slack-health-alert strong {
+  display: block;
+  font-size: 0.92rem;
+  margin-bottom: 0.25rem;
+}
+
+.slack-health-alert p {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: #4a5b6e;
+}
+
+.slack-health-alert.is-ok {
+  border-color: #b7e4cb;
+  background: #f1fbf5;
+}
+
+.slack-health-alert.is-warn {
+  border-color: #f0c987;
+  background: #fff8eb;
+}
+
+.slack-health-alert.is-down {
+  border-color: #f0b4b4;
+  background: #fff1f1;
+}
+
+.slack-health-alert.is-unknown {
+  border-color: #d5dee8;
+  background: #f7fafc;
+}
+
+.slack-health-steps {
+  margin: 0.65rem 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.slack-health-steps li {
+  display: grid;
+  grid-template-columns: 1.35rem 1fr;
+  gap: 0.45rem;
+  align-items: start;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: #314255;
+}
+
+.slack-health-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background: #314255;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+}

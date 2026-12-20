@@ -1,0 +1,51 @@
+id: local-ops-digest
+name: Daily Slack Notification for Backlog
+description: ''
+members: []
+inputs:
+  - key: slack_channel
+    label: Slack channel
+    required: true
+    placeholder: '#ops-digest'
+  - key: repo
+    label: GitHub repo (optional, uses member default)
+    required: false
+    placeholder: owner/repo
+steps:
+  - name: Fetch open HubSpot Backlog tickets
+    type: hubspot.list_tickets
+    config:
+      stage: Backlog
+      limit: '15'
+      query: ''
+  - name: Summarize digest with links
+    type: ai.run
+    config:
+      member_id: software-engineer
+      prompt: |-
+        Summarize the backlog pipeline. 
+        For each ticket, include a direct link to the ticket in HubSpot.
+
+        ## HubSpot Tickets
+        {{steps.1}}
+      provider: local
+      model: ''
+  - name: Extract action items from digest
+    type: ai.run
+    config:
+      member_id: software-engineer
+      prompt: >-
+        Based on the following summary, extract 3-5 key action items or next steps. Format as a
+        bulleted list.
+
+
+        Summary:
+
+        {{steps.2}}
+      provider: local
+      model: ''
+  - name: Post digest to Slack
+    type: slack.send_channel
+    config:
+      channel: '#infrastructure'
+      text: '{{steps.3.output.text}}'

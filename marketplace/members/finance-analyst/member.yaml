@@ -1,0 +1,6 @@
+id: finance-analyst
+name: 'Finance Analyst'
+description: 'Analyzes financial information, prepares reports, evaluates business performance, and provides insights to support financial decisions.'
+delegation:
+  autonomous: false
+skills: []

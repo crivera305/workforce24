@@ -1,0 +1,24 @@
+id: ftp-folder-inventory
+name: FTP Folder Inventory
+description: >-
+  Lists a folder on the team FTP server and drafts a short inventory of the files found.
+members: []
+inputs:
+  - key: path
+    label: Remote folder (optional, blank = FTP root)
+    required: false
+    placeholder: incoming
+steps:
+  - name: List remote folder
+    type: ftp.list
+    config:
+      path: '{{input.path}}'
+  - name: Summarize inventory
+    type: ai.run
+    config:
+      prompt: >-
+        Summarize this FTP folder listing. Count files and folders, call out unexpected or
+        large items, and recommend the next file-handling action. If the folder is empty,
+        say so in one line.
+
+        {{steps.1.output.text}}

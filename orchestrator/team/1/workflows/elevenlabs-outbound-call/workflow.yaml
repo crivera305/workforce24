@@ -1,0 +1,24 @@
+id: elevenlabs-outbound-call
+name: ElevenLabs Outbound Call
+description: Starts an outbound ElevenLabs voice-agent call to a destination phone number.
+members: []
+inputs:
+  - key: phone
+    label: Destination phone (E.164)
+    required: true
+    placeholder: '+15551234567'
+  - key: first_message
+    label: First message (optional)
+    required: false
+    placeholder: Hi, calling with a quick update.
+  - key: agent_id
+    label: Voice agent ID (optional)
+    required: false
+    placeholder: agent_…
+steps:
+  - name: Start outbound voice call
+    type: elevenlabs.outbound_call
+    config:
+      to_number: '{{input.phone}}'
+      first_message: '{{input.first_message}}'
+      agent_id: '{{input.agent_id}}'

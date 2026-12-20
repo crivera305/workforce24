@@ -1,0 +1,6 @@
+id: marketing-manager
+name: 'Marketing Manager'
+description: 'Develops and coordinates marketing strategies, manages campaigns, and works to increase brand awareness, customer acquisition, and engagement.'
+delegation:
+  autonomous: false
+skills: []

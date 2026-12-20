@@ -1,0 +1,15 @@
+id: ftp-download-file
+name: FTP Download File
+description: >-
+  Downloads a remote FTP file into the assigned member workspace under ftp/.
+members: []
+inputs:
+  - key: remote_path
+    label: Remote file path
+    required: true
+    placeholder: incoming/report.csv
+steps:
+  - name: Download remote file
+    type: ftp.download
+    config:
+      remote_path: '{{input.remote_path}}'

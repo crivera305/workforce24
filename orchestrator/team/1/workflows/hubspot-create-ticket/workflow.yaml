@@ -1,0 +1,37 @@
+id: hubspot-create-ticket
+name: Create HubSpot Ticket
+description: Creates a HubSpot ticket from a subject and description, then summarizes the new record.
+members: []
+inputs:
+  - key: subject
+    label: Ticket subject
+    required: true
+    placeholder: Customer cannot sign in
+  - key: content
+    label: Ticket description
+    required: true
+    placeholder: What happened, who is affected, and any error text
+  - key: stage
+    label: Pipeline stage (optional)
+    required: false
+    placeholder: New
+  - key: priority
+    label: Priority (optional)
+    required: false
+    placeholder: HIGH
+steps:
+  - name: Create ticket
+    type: hubspot.create_ticket
+    config:
+      subject: '{{input.subject}}'
+      content: '{{input.content}}'
+      stage: '{{input.stage}}'
+      priority: '{{input.priority}}'
+  - name: Summarize new ticket
+    type: ai.run
+    config:
+      prompt: >-
+        Summarize the HubSpot ticket that was just created. Include the ticket id, subject, and the
+        next support action. Do not invent fields that are not in the record.
+
+        {{steps.1.output.text}}

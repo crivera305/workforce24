@@ -1,0 +1,7 @@
+id: php-7-2
+name: PHP 7.2
+description: Specializes a member for PHP 7.2.
+software:
+  - PHP 7.2
+tools: []
+procedures: []

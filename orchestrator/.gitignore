@@ -1,0 +1,24 @@
+node_modules
+.env
+.env.local
+.agent-serve
+memory
+
+# Runtime state: secrets, KV, chats, executions (never commit).
+# Prefer WORKFORCE_STATE_ROOT outside the checkout; these patterns guard the default.
+runtime/
+runtime/team/*/secrets.json
+runtime/team/*/kv.json
+runtime/team/*/runtime.db*
+runtime/team/*/chats/
+runtime/team/*/builder-sessions/
+runtime/team/*/executions/*
+!runtime/team/*/executions/.gitkeep
+runtime/team/*/member/
+# Legacy scattered member runtime (pre-encapsulation); keep until migrated
+runtime/team/*/member-workspaces/
+runtime/team/*/smb-crm/
+runtime/team/*/calendar/
+runtime/team/*/web-chat-sessions/
+runtime/team/*/member-logs/
+runtime/workforce/

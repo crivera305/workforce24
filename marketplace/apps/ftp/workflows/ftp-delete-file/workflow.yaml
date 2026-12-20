@@ -1,0 +1,15 @@
+id: ftp-delete-file
+name: FTP Delete File
+description: >-
+  Deletes one named remote file on the team FTP server.
+members: []
+inputs:
+  - key: remote_path
+    label: Remote file path
+    required: true
+    placeholder: drops/report.csv
+steps:
+  - name: Delete remote file
+    type: ftp.delete
+    config:
+      remote_path: '{{input.remote_path}}'

@@ -1,0 +1,58 @@
+id: local-ops-digest
+name: Zero-Cost Local Ops Digest
+description: >-
+  Scheduled ops brief powered by the local LLM. Pulls open HubSpot tickets, open GitHub PRs, and
+  recent commits, synthesizes priorities locally at $0 token cost, and posts a digest to Slack.
+members: []
+inputs:
+  - key: slack_channel
+    label: Slack channel
+    required: true
+    placeholder: '#ops-digest'
+  - key: repo
+    label: GitHub repo (optional, uses member default)
+    required: false
+    placeholder: owner/repo
+steps:
+  - name: Fetch open HubSpot tickets
+    type: hubspot.list_tickets
+    config:
+      stage: ''
+      limit: '15'
+      query: ''
+  - name: Fetch open GitHub PRs
+    type: github.list_prs
+    config:
+      repo: '{{input.repo}}'
+      state: open
+      limit: '15'
+  - name: Fetch recent GitHub commits
+    type: github.list_commits
+    config:
+      repo: '{{input.repo}}'
+      branch: ''
+      limit: '10'
+  - name: Synthesize ops digest (local LLM)
+    type: ai.run
+    config:
+      prompt: >-
+        You are generating a concise, high-signal daily/hourly Ops Digest for the team using a local
+        model (no cloud API cost). Summarize the live data below into four short sections:
+
+        1. *Urgent / Open Tickets* — highlight high-priority or unassigned items 2. *Open PRs* —
+        call out PRs waiting on review or likely stale 3. *Recent Commits* — 2–3 bullet recap of
+        latest engineering movement 4. *Top 3 Recommended Actions* — concrete next steps for the
+        team
+
+        Keep it scannable, under 250 words, and skip empty sections cleanly.
+
+        ## HubSpot Tickets {{steps.1}}
+
+        ## Open GitHub PRs {{steps.2}}
+
+        ## Recent GitHub Commits {{steps.3}}
+  - name: Post digest to Slack
+    type: slack.send_channel
+    config:
+      channel: '{{input.slack_channel}}'
+      text: '{{steps.4}}'

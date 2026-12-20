@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { buildElevenlabsMemberTools } from "../host/member-tools.js";
+
+describe("ElevenLabs chat member tools", () => {
+  it("exposes text-to-speech when the tts tool or synthesize procedure is assigned", () => {
+    const names = buildElevenlabsMemberTools({
+      memberId: "elevenlabs-tools-test",
+      secrets: {},
+      apps: [
+        {
+          id: "elevenlabs",
+          assignment: {
+            permissions: {
+              tools: ["elevenlabs.tts"],
+              procedures: ["elevenlabs.synthesize-speech"],
+            },
+          },
+        },
+      ],
+    }).map((tool) => tool.name);
+    assert.ok(names.includes("elevenlabs_synthesize_speech"));
+  });
+});

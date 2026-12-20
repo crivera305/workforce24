@@ -1,0 +1,199 @@
+import { existsSync, readdirSync, statSync } from "node:fs";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createFileKv } from "../bot/lib/file-kv.js";
+import { assertTeamPresent, catalogAppsRoot, teamExists, withTeam } from "../bot/lib/paths.js";
+import {
+  markResponseGzipSupport,
+  sendJson,
+  serveStatic,
+  type RouteContext,
+  type RouteHandler,
+} from "./http.js";
+import { handleBuilderRoutes } from "./routes/builder.js";
+import { handleCatalogAndTeamRoutes } from "./routes/catalog.js";
+import { handleMarketplaceRoutes, handleMarketplaceServiceRoutes } from "./routes/marketplace.js";
+import { handleExecutionRoutes } from "./routes/executions.js";
+import { loadCatalogAppPlugins } from "../bot/lib/app-registry.js";
+import {
+  dispatchIntegrationOrgRoutes,
+  loadIntegrationRoutePlugins,
+  runIntegrationBootHooks,
+} from "./routes/integrations/registry.js";
+import { handleMemberRoutes } from "./routes/members.js";
+import { handleOrgRoutes } from "./routes/org.js";
+import { handleWebhookRoutes } from "./routes/webhooks.js";
+import { handleWorkflowRoutes } from "./routes/workflows.js";
+import { handleWorkforceRoutes } from "./routes/workforce.js";
+import { startSchedulerLoop } from "./scheduler.js";
+
+const PORT = Number(process.env.WORKFORCE_UI_PORT ?? 3924);
+const HOST = process.env.WORKFORCE_UI_HOST ?? "127.0.0.1";
+const publicDir = join(fileURLToPath(new URL(".", import.meta.url)), "public");
+const kv = createFileKv();
+
+const globalRoutes: RouteHandler[] = [
+  handleWorkforceRoutes,
+  handleWebhookRoutes,
+  handleCatalogAndTeamRoutes,
+];
+
+const orgRoutes: RouteHandler[] = [
+  handleMarketplaceRoutes,
+  handleOrgRoutes,
+  dispatchIntegrationOrgRoutes,
+  handleMemberRoutes,
+  handleWorkflowRoutes,
+  handleBuilderRoutes,
+  handleExecutionRoutes,
+];
+
+function makeContext(req: IncomingMessage, res: ServerResponse, url: URL): RouteContext {
+  return { req, res, url, pathname: url.pathname, kv, port: PORT, publicDir };
+}
+
+function catalogAppUiDir(appId: string): string | null {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(appId)) return null;
+  const dir = join(catalogAppsRoot, appId, "ui");
+  return existsSync(dir) ? dir : null;
+}
+
+function sendIntegrationsManifest(res: ServerResponse): void {
+  const integrations: Array<{ id: string; module: string; styles?: string }> = [];
+  if (existsSync(catalogAppsRoot)) {
+    for (const entry of readdirSync(catalogAppsRoot, { withFileTypes: true }).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    )) {
+      if (!entry.isDirectory()) continue;
+      const id = entry.name;
+      const uiDir = catalogAppUiDir(id);
+      if (!uiDir) continue;
+      const modulePath = join(uiDir, "index.js");
+      if (!existsSync(modulePath)) continue;
+      const modVer = Math.floor(statSync(modulePath).mtimeMs).toString(36);
+      const stylesPath = join(uiDir, "styles.css");
+      const item: { id: string; module: string; styles?: string } = {
+        id,
+        module: `/integrations/${encodeURIComponent(id)}/index.js?v=${modVer}`,
+      };
+      if (existsSync(stylesPath)) {
+        const cssVer = Math.floor(statSync(stylesPath).mtimeMs).toString(36);
+        item.styles = `/integrations/${encodeURIComponent(id)}/styles.css?v=${cssVer}`;
+      }
+      integrations.push(item);
+    }
+  }
+  sendJson(res, 200, { integrations });
+}
+
+function serveCatalogIntegrationAsset(pathname: string): string | null {
+  const match = pathname.match(/^\/integrations\/([a-z0-9]+(?:-[a-z0-9]+)*)\/([^/]+)$/);
+  if (!match) return null;
+  const uiDir = catalogAppUiDir(match[1]);
+  if (!uiDir) return null;
+  const filePath = join(uiDir, match[2]);
+  if (!filePath.startsWith(uiDir) || !existsSync(filePath)) return null;
+  return filePath;
+}
+
+async function handleOrgApi(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+  const ctx = makeContext(req, res, url);
+  try {
+    assertTeamPresent();
+    for (const handler of orgRoutes) {
+      if (await handler(ctx)) return true;
+    }
+    sendJson(res, 404, { error: "not_found" });
+    return true;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    sendJson(res, 500, { error: message });
+    return true;
+  }
+}
+
+async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+  const { pathname } = url;
+  if (!pathname.startsWith("/api/")) return false;
+
+  try {
+    if (req.method === "GET" && pathname === "/api/health") {
+      sendJson(res, 200, { ok: true, port: PORT });
+      return true;
+    }
+
+    if (req.method === "GET" && pathname === "/api/integrations/manifest") {
+      sendIntegrationsManifest(res);
+      return true;
+    }
+
+    const ctx = makeContext(req, res, url);
+    for (const handler of globalRoutes) {
+      if (await handler(ctx)) return true;
+    }
+
+    // Team-scoped routes: /api/team/:orgId/<route> runs /api/<route> inside that team.
+    const orgRoute = pathname.match(/^\/api\/team\/([^/]+)(\/.+)$/);
+    if (orgRoute) {
+      const orgId = decodeURIComponent(orgRoute[1]);
+      if (!teamExists(orgId)) {
+        sendJson(res, 404, { error: `Team "${orgId}" not found.` });
+        return true;
+      }
+      const scopedUrl = new URL(`/api${orgRoute[2]}${url.search}`, url);
+      return withTeam(orgId, () => handleOrgApi(req, res, scopedUrl));
+    }
+
+    sendJson(res, 404, { error: "not_found" });
+    return true;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    sendJson(res, 500, { error: message });
+    return true;
+  }
+}
+
+await loadCatalogAppPlugins();
+await loadIntegrationRoutePlugins();
+
+const server = createServer(async (req, res) => {
+  markResponseGzipSupport(req, res);
+  const host = req.headers.host ?? `${HOST}:${PORT}`;
+  const url = new URL(req.url ?? "/", `http://${host}`);
+  if (await handleApi(req, res, url)) return;
+  if (url.pathname === "/marketplace/v1" || url.pathname.startsWith("/marketplace/v1/")) {
+    const ctx = makeContext(req, res, url);
+    if (await handleMarketplaceServiceRoutes(ctx)) return;
+    sendJson(res, 404, { error: "not_found" });
+    return;
+  }
+  if (req.method === "GET" || req.method === "HEAD") {
+    const catalogAsset = serveCatalogIntegrationAsset(url.pathname);
+    if (catalogAsset) {
+      const fileName = catalogAsset.slice(catalogAsset.lastIndexOf("/") + 1);
+      const uiDir = catalogAsset.slice(0, catalogAsset.lastIndexOf("/"));
+      serveStatic(req, res, `/${fileName}`, uiDir);
+      return;
+    }
+    serveStatic(req, res, url.pathname, publicDir);
+    return;
+  }
+  sendJson(res, 405, { error: "method_not_allowed" });
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`Workforce UI http://${HOST}:${PORT}`);
+  void runIntegrationBootHooks();
+  startSchedulerLoop(kv);
+});
+
+const shutdown = () => {
+  server.close(() => {
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(0), 1500).unref();
+};
+
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);

@@ -1,0 +1,56 @@
+id: bug-ticket-triage
+name: Bug Ticket Triage & Code Pointer
+description: >-
+  Fetches a HubSpot bug ticket, searches the team's GitHub repo for relevant code,
+  summarizes likely root cause and reproduction steps, and posts the triage brief to Slack.
+members:
+  - software-engineer
+inputs:
+  - key: ticket_id
+    label: HubSpot Ticket ID
+    required: true
+    placeholder: '49246083393'
+  - key: repo
+    label: GitHub repo (optional, uses member default)
+    required: false
+    placeholder: owner/repo
+  - key: slack_channel
+    label: Slack channel
+    required: false
+    placeholder: '#development'
+steps:
+  - name: Fetch HubSpot ticket
+    type: hubspot.get_ticket
+    config:
+      ticket_id: '{{input.ticket_id}}'
+  - name: Search repository codebase
+    type: github.search_code
+    config:
+      query: '{{steps.1.output.subject}}'
+      repo: '{{input.repo}}'
+      limit: '10'
+  - name: Triage root cause & repro plan
+    type: ai.run
+    config:
+      member_id: software-engineer
+      prompt: >-
+        You are triaging a bug ticket for the engineering team. Based on the HubSpot ticket and
+        matching repository files below, write a concise triage brief with:
+
+        1. *Summary & Severity* — 1–2 sentences on what is broken and user impact
+        2. *Likely Files / Area* — specific controllers, services, templates, or modules to inspect first
+        3. *Reproduction Checklist* — concrete steps to reproduce locally
+        4. *Missing Info / Questions* — anything unclear before starting implementation
+
+        Keep it scannable and under 250 words.
+
+        ## HubSpot Ticket
+        {{steps.1.output.text}}
+
+        ## Matching Codebase Files
+        {{steps.2.output.text}}
+  - name: Post triage brief to Slack
+    type: slack.send_channel
+    config:
+      channel: '{{input.slack_channel}}'
+      text: '{{steps.3.output.text}}'

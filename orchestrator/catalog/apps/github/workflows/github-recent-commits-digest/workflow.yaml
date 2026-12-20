@@ -1,0 +1,25 @@
+id: github-recent-commits-digest
+name: Recent Commits Digest
+description: >-
+  Lists recent GitHub commits and drafts a short digest of engineering movement.
+members: []
+inputs:
+  - key: repo
+    label: GitHub repo (optional, uses member default)
+    required: false
+    placeholder: owner/repo
+steps:
+  - name: List recent commits
+    type: github.list_commits
+    config:
+      repo: '{{input.repo}}'
+      limit: '15'
+  - name: Draft commits digest
+    type: ai.run
+    config:
+      prompt: >-
+        Draft a short digest of these recent GitHub commits. Group related work, call out
+        risky or unfinished changes, and recommend the next review action. If there are no
+        commits, say so in one line. Keep it under 180 words.
+
+        {{steps.1.output.text}}

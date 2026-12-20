@@ -1,0 +1,29 @@
+id: hubspot-update-ticket
+name: Update HubSpot Ticket
+description: >-
+  Moves a HubSpot ticket to another pipeline stage and optionally updates its priority.
+members: []
+inputs:
+  - key: ticket_id
+    label: HubSpot ticket ID
+    required: true
+    placeholder: '27460501123'
+  - key: stage
+    label: Destination stage
+    required: true
+    placeholder: Open
+  - key: priority
+    label: Priority (optional)
+    required: false
+    placeholder: HIGH
+steps:
+  - name: Fetch ticket
+    type: hubspot.get_ticket
+    config:
+      ticket_id: '{{input.ticket_id}}'
+  - name: Update ticket
+    type: hubspot.update_ticket
+    config:
+      ticket_id: '{{input.ticket_id}}'
+      stage: '{{input.stage}}'
+      priority: '{{input.priority}}'

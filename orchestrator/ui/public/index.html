@@ -1,0 +1,1875 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Team</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Sora:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css?v=marketplace-team-scope-2" />
+  </head>
+  <body class="app-booting">
+    <div id="app-loader" class="app-loader" role="status" aria-live="polite">
+      <span class="app-loader-spinner" aria-hidden="true"></span>
+      <span>Loading Team…</span>
+    </div>
+    <header class="hs-topbar">
+      <div class="hs-topbar-left">
+        <a class="hs-brand" href="/">
+          <span class="hs-brand-text">Team</span>
+        </a>
+        <!-- Org Switcher Pill: opens the team menu -->
+        <button type="button" class="hs-account-pill" id="hs-topbar-org-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="hs-org-menu" title="Switch organization">
+          <span class="hs-account-avatar">●</span>
+          <span class="hs-account-name" id="topbar-org-name">Organizations</span>
+          <svg class="hs-caret" viewBox="0 0 16 16" width="12" height="12"><path fill="currentColor" d="M4 6l4 4 4-4z"/></svg>
+        </button>
+      </div>
+
+      <div class="hs-topbar-right">
+        <div class="hs-status-toolbar" id="hs-status-toolbar" aria-label="Service status"></div>
+
+        <!-- Enterprise Workforce link -->
+        <a class="hs-super-admin-link" id="nav-workforce-link" href="/workforce" title="Enterprise Workforce">Workforce</a>
+      </div>
+      <div id="hs-org-menu" class="hs-org-menu hidden" role="menu" aria-label="Organizations"></div>
+    </header>
+
+    <div class="hs-shell">
+      <!-- Sidebar -->
+      <aside class="hs-sidebar" aria-label="Sidebar navigation">
+        <button type="button" class="hs-mobile-nav-toggle" id="hs-mobile-nav-toggle" aria-expanded="false" aria-controls="hs-sidebar-navs">
+          <span id="hs-mobile-nav-label">Menu</span>
+          <span class="hs-mobile-nav-caret" aria-hidden="true">▾</span>
+        </button>
+        <div class="hs-sidebar-navs" id="hs-sidebar-navs">
+        <nav class="hs-sidebar-nav" id="hs-workspace-nav">
+          <a href="#" class="hs-nav-item active" id="hs-nav-home">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
+              <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/>
+            </svg>
+            <span>Home</span>
+          </a>
+          <a href="#" class="hs-nav-item" id="hs-nav-builder">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
+              <path d="M11 3a1 1 0 10-2 0v1a1 1 0 102 0V3zM15.657 5.757a1 1 0 00-1.414-1.414l-.707.707a1 1 0 001.414 1.414l.707-.707zM18 10a1 1 0 01-1 1h-1a1 1 0 110-2h1a1 1 0 011 1zM5.05 6.464A1 1 0 106.464 5.05l-.707-.707a1 1 0 00-1.414 1.414l.707.707zM5 10a1 1 0 01-1 1H3a1 1 0 110-2h1a1 1 0 011 1zM8 16v-1h4v1a2 2 0 11-4 0zM12 14c.015-.34.208-.646.477-.859a4 4 0 10-4.954 0c.27.213.462.519.476.859h4.002z"/>
+            </svg>
+            <span>Builder</span>
+          </a>
+          <a href="#" class="hs-nav-item" id="hs-nav-members">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
+              <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z"/>
+            </svg>
+            <span>Members</span>
+          </a>
+          <a href="#" class="hs-nav-item" id="hs-nav-workflows">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
+              <path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"/>
+            </svg>
+            <span>Workflows</span>
+          </a>
+          <a href="#" class="hs-nav-item" id="hs-nav-executions">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
+              <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/>
+            </svg>
+            <span>Executions</span>
+          </a>
+          <a href="#" class="hs-nav-item" id="hs-nav-schedules">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
+              <path fill-rule="evenodd" d="M6 2a1 1 0 00-1 1v1H4a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-1V3a1 1 0 10-2 0v1H7V3a1 1 0 00-1-1zm0 5a1 1 0 000 2h8a1 1 0 100-2H6z" clip-rule="evenodd"/>
+            </svg>
+            <span>Schedules</span>
+          </a>
+          <div class="hs-nav-group" id="hs-nav-apps-group">
+            <a href="#" class="hs-nav-item hs-nav-parent" id="hs-nav-apps" aria-expanded="false" aria-controls="hs-workspace-apps-subnav">
+              <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
+                <path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM11 13a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+              </svg>
+              <span>Apps</span>
+              <span class="hs-nav-count hidden" id="hs-nav-apps-count"></span>
+              <span class="hs-nav-caret" aria-hidden="true">▸</span>
+            </a>
+            <div class="hs-nav-sublist hidden" id="hs-workspace-apps-subnav" role="group" aria-label="Enabled apps"></div>
+          </div>
+
+          <div class="hs-nav-divider" role="separator" aria-hidden="true"></div>
+          <span class="hs-nav-section-label">Team</span>
+
+          <a href="#" class="hs-nav-item" id="hs-nav-onboarding" data-team-settings-page="onboarding">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
+              <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+            </svg>
+            <span>Onboarding</span>
+          </a>
+          <a href="#" class="hs-nav-item" id="hs-nav-users" data-team-settings-page="users">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
+              <path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z"/>
+            </svg>
+            <span>Users &amp; permissions</span>
+          </a>
+          <a href="#" class="hs-nav-item" id="hs-nav-marketplace" data-team-settings-page="marketplace">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
+              <path d="M4 3h12l1 4H3l1-4zm-1 6h14v8a1 1 0 01-1 1H4a1 1 0 01-1-1V9zm4 2v2h6v-2H7z"/>
+            </svg>
+            <span>Marketplace</span>
+          </a>
+          <a href="#" class="hs-nav-item" id="hs-nav-settings" data-team-settings-page="settings">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
+              <path fill-rule="evenodd" d="M11.49 3.17c-.38-1.56-2.6-1.56-2.98 0a1.532 1.532 0 01-2.286.948c-1.372-.836-2.942.734-2.106 2.106.54.886.061 2.042-.947 2.287-1.561.379-1.561 2.6 0 2.978a1.532 1.532 0 01.947 2.287c-.836 1.372.734 2.942 2.106 2.106a1.532 1.532 0 012.287.947c.379 1.561 2.6 1.561 2.978 0a1.533 1.533 0 012.287-.947c1.372.836 2.942-.734 2.106-2.106a1.533 1.533 0 01.947-2.287c1.561-.379 1.561-2.6 0-2.978a1.532 1.532 0 01-.947-2.287c.836-1.372-.734-2.942-2.106-2.106a1.532 1.532 0 01-2.287-.947zM10 13a3 3 0 100-6 3 3 0 000 6z" clip-rule="evenodd"/>
+            </svg>
+            <span>Settings</span>
+          </a>
+          <a href="#" class="hs-nav-item" id="hs-nav-files" data-team-settings-page="files">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
+              <path d="M2 6a2 2 0 012-2h5l2 2h5a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z"/>
+            </svg>
+            <span>File system</span>
+          </a>
+        </nav>
+        <nav class="hs-sidebar-nav hidden" id="hs-workforce-nav" aria-label="Enterprise Workforce navigation">
+          <a href="/workforce" class="hs-nav-item active" data-workforce-page="dashboard"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Dashboard</span></a>
+          <a href="/workforce/teams" class="hs-nav-item" data-workforce-page="teams"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Teams</span></a>
+        </nav>
+        <nav class="hs-sidebar-nav hidden" id="hs-super-admin-nav" aria-label="Super Admin navigation">
+          <a href="/admin" class="hs-nav-item active" data-super-admin-page="home"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Organizations</span></a>
+          <a href="/admin/members" class="hs-nav-item" data-super-admin-page="members"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Member templates</span></a>
+          <a href="/admin/workflows" class="hs-nav-item" data-super-admin-page="workflows"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Workflows</span></a>
+          <a href="/admin/apps" class="hs-nav-item" data-super-admin-page="apps"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Apps</span></a>
+          <a href="/admin/skills" class="hs-nav-item" data-super-admin-page="skills"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Skills</span></a>
+        </nav>
+
+        </div>
+      </aside>
+
+      <!-- Main Canvas Container -->
+      <div class="hs-main-canvas">
+        <header class="top hs-canvas-header">
+          <div class="brand-block">
+            <p class="eyebrow" id="brand-eyebrow">Team</p>
+            <h1 id="org-name">Organizations</h1>
+            <p id="org-description" class="lede">Pick a team to run its team, or manage the shared library.</p>
+          </div>
+        </header>
+    <main id="workforce-view" class="admin-shell hidden">
+      <section id="wf-dashboard-panel" class="admin-home" aria-labelledby="workforce-dash-title">
+        <section class="admin-hero">
+          <div class="admin-hero-copy">
+            <span class="admin-hero-badge">Enterprise Workforce</span>
+            <h2 id="workforce-dash-title">Connect and oversee your Teams<br />from one enterprise control plane.</h2>
+            <p>Monitor live health, capacity, and activity across all connected local and remote Teams.</p>
+          </div>
+          <div class="wf-enterprise-stats" id="wf-enterprise-stats"></div>
+        </section>
+      </section>
+
+      <section id="wf-teams-panel" class="admin-home hidden" aria-label="Connected Teams">
+        <section class="card">
+          <div style="display:flex;justify-content:flex-end;gap:0.5rem;margin-bottom:0.75rem">
+            <button type="button" class="ghost" id="wf-teams-refresh">Check all health</button>
+            <button type="button" class="primary" id="wf-open-connect-team-modal">+ Connect a Team</button>
+          </div>
+          <div id="wf-teams-list" class="wf-teams-list"></div>
+        </section>
+      </section>
+
+      <div id="wf-connect-team-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="wf-connect-team-modal-title">
+        <div class="modal-card">
+          <div class="modal-head">
+            <div>
+              <h2 id="wf-connect-team-modal-title">Connect a Team</h2>
+              <p class="meta">Attach a local organization or a remote Team server.</p>
+            </div>
+            <button type="button" class="ghost" id="wf-close-connect-team-modal" aria-label="Close">✕</button>
+          </div>
+          <form id="wf-connect-team-form" class="form-grid" autocomplete="off">
+            <label>
+              <span>Connection type</span>
+              <select id="wf-team-kind" name="kind">
+                <option value="local">Local team</option>
+                <option value="remote">Remote Team server (HTTP/HTTPS)</option>
+              </select>
+            </label>
+
+            <label id="wf-team-local-wrap">
+              <span>Local team</span>
+              <select id="wf-team-org-id" name="team_id"></select>
+            </label>
+
+            <label id="wf-team-url-wrap" class="hidden">
+              <span>Remote Team URL</span>
+              <input id="wf-team-url" name="url" type="url" placeholder="https://team.company.com" />
+            </label>
+
+            <label id="wf-team-token-wrap" class="hidden">
+              <span>Bearer token (optional)</span>
+              <input id="wf-team-token" name="bearer_token" type="password" placeholder="Optional API token" />
+            </label>
+
+            <label>
+              <span>Display name (optional)</span>
+              <input id="wf-team-name" name="name" placeholder="e.g. VisitorHive Engineering" />
+            </label>
+
+            <label>
+              <span>Description (optional)</span>
+              <input id="wf-team-description" name="description" placeholder="Short note about this Team" />
+            </label>
+
+            <div class="form-actions" style="display:flex;justify-content:flex-end;gap:0.5rem">
+              <button type="button" class="ghost" id="wf-cancel-connect-team-modal">Cancel</button>
+              <button type="submit" class="primary" id="wf-team-submit">Connect Team</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </main>
+
+    <main id="admin-view" class="admin-shell">
+      <section id="admin-home-panel" class="admin-home" aria-labelledby="admin-orgs-title">
+        <section id="admin-hero" class="admin-hero" aria-hidden="false">
+        <div class="admin-hero-copy">
+          <span class="admin-hero-badge">Team</span>
+          <h2>Run your entire team<br />from one command center.</h2>
+          <p>Spin up AI members, wire them to your apps, and automate workflows across every organization.</p>
+        </div>
+        <div class="admin-hero-orbs" aria-hidden="true"><i></i><i></i><i></i></div>
+      </section>
+        <div class="admin-primary">
+          <div class="panel-head">
+            <div>
+              <h2 id="admin-orgs-title">Your organizations</h2>
+              <p class="meta">Open one to manage members, workflows, and credentials for that company.</p>
+            </div>
+            <button type="button" class="primary" id="new-org-btn">New organization</button>
+          </div>
+          <form id="new-org-form" class="form hidden" autocomplete="off">
+            <input type="hidden" name="editing_id" id="org-editing-id" value="" />
+            <div class="grid-2">
+              <label>Name<input id="new-org-name" name="name" required placeholder="Acme Support" /></label>
+              <label>Id<input id="new-org-id" name="id" required placeholder="acme-support" pattern="[a-z0-9]+(-[a-z0-9]+)*" /></label>
+            </div>
+            <label>Description<textarea name="description" id="new-org-description" rows="2" placeholder="What this team covers"></textarea></label>
+            <div class="form-actions">
+              <button type="submit" class="primary" id="org-form-submit">Create organization</button>
+              <button type="button" class="ghost" id="cancel-new-org">Cancel</button>
+            </div>
+          </form>
+          <div id="admin-orgs" class="org-list"></div>
+        </div>
+
+        <aside class="admin-library" aria-labelledby="admin-library-title">
+          <h2 id="admin-library-title">Shared library</h2>
+          <p class="meta">Templates and apps every organization can use. Click either to browse and set defaults.</p>
+          <a class="library-door" href="/admin/members">
+            <span class="library-door-icon" aria-hidden="true">👥</span>
+            <span class="library-door-kicker">Member templates</span>
+            <strong id="admin-library-members-count">0</strong>
+            <span class="library-door-copy" id="admin-library-members-copy">Starting points for new hires</span>
+          </a>
+          <a class="library-door" href="/admin/workflows">
+            <span class="library-door-icon" aria-hidden="true">⚡</span>
+            <span class="library-door-kicker">Workflows</span>
+            <strong id="admin-library-workflows-count">0</strong>
+            <span class="library-door-copy" id="admin-library-workflows-copy">Prebuilt workflows organizations can copy</span>
+          </a>
+          <a class="library-door" href="/admin/apps">
+            <span class="library-door-icon" aria-hidden="true">🧩</span>
+            <span class="library-door-kicker">Apps</span>
+            <strong id="admin-library-skills-count">0</strong>
+            <span class="library-door-copy" id="admin-library-skills-copy">Apps members can connect</span>
+          </a>
+        </aside>
+      </section>
+
+      <section id="admin-members-panel" class="admin-library-page panel hidden" aria-labelledby="admin-members-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="admin-members-title">Member templates</h2>
+            <p class="meta">Create and edit templates every organization can copy.</p>
+          </div>
+          <button type="button" class="primary" id="new-member-template-btn">New template</button>
+        </div>
+        <form id="member-template-form" class="form hidden" autocomplete="off">
+          <input type="hidden" name="editing_id" id="member-template-editing-id" value="" />
+          <label>Name<input name="name" required placeholder="Support Specialist" /></label>
+          <label>Description<textarea name="description" rows="2" placeholder="What this template is for"></textarea></label>
+          <label>Instructions <span class="meta">(markdown copied into new members)</span>
+            <textarea name="instructions" id="member-template-instructions" rows="5" placeholder="# Responsibilities&#10;How this member should operate..."></textarea>
+          </label>
+          <div class="form-actions">
+            <button type="submit" class="primary" id="member-template-submit">Create template</button>
+            <button type="button" class="ghost" id="cancel-member-template-form">Cancel</button>
+          </div>
+        </form>
+        <div id="admin-members" class="stack"></div>
+      </section>
+
+      <section id="admin-workflows-panel" class="admin-library-page panel hidden" aria-labelledby="admin-workflows-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="admin-workflows-title">Workflow templates</h2>
+            <p class="meta">Prebuilt workflows every organization can start from.</p>
+          </div>
+          <button type="button" class="primary" id="new-workflow-template-btn">New workflow template</button>
+        </div>
+        <form id="workflow-template-form" class="form hidden" autocomplete="off">
+          <input type="hidden" name="editing_id" id="workflow-template-editing-id" value="" />
+          <div class="grid-2">
+            <label>Id<input name="id" id="workflow-template-id" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="ticket-triage" /></label>
+            <label>Name<input name="name" required placeholder="Ticket Triage" /></label>
+          </div>
+          <label>Description<textarea name="description" rows="2" placeholder="What this workflow does"></textarea></label>
+          <label>Steps <span class="meta">(JSON array of workflow steps, optional)</span>
+            <textarea name="steps" id="workflow-template-steps" rows="6" placeholder='[{"id":"step-1","name":"List tickets","type":"hubspot.list_tickets","config":{}}]'></textarea>
+          </label>
+          <div class="form-actions">
+            <button type="submit" class="primary" id="workflow-template-submit">Create workflow template</button>
+            <button type="button" class="ghost" id="cancel-workflow-template-form">Cancel</button>
+          </div>
+        </form>
+        <div id="admin-workflows" class="stack"></div>
+      </section>
+
+      <section id="admin-skills-panel" class="admin-library-page panel hidden" aria-labelledby="admin-skills-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="admin-skills-title">Apps</h2>
+            <p class="meta">Create and edit apps every organization can connect.</p>
+          </div>
+          <button type="button" class="primary" id="new-skill-btn">New app</button>
+        </div>
+        <form id="skill-form" class="form hidden" autocomplete="off">
+          <input type="hidden" name="editing_id" id="skill-editing-id" value="" />
+          <div class="grid-2">
+            <label>Id<input name="id" id="skill-id" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="zendesk-support" /></label>
+            <label>Name<input name="name" required placeholder="Zendesk Support" /></label>
+          </div>
+          <label>Description<textarea name="description" rows="2" placeholder="What this app does"></textarea></label>
+          <label>Software <span class="meta">(comma-separated)</span>
+            <input name="software" placeholder="Zendesk Support, Zendesk Guide" />
+          </label>
+          <label>Tools <span class="meta">(comma-separated)</span>
+            <input name="tools" placeholder="zendesk.tickets, zendesk.macros" />
+          </label>
+          <label>Procedures <span class="meta">(comma-separated)</span>
+            <input name="procedures" placeholder="zendesk.triage-new-ticket-queue" />
+          </label>
+          <div class="form-actions">
+            <button type="submit" class="primary" id="skill-submit">Create app</button>
+            <button type="button" class="ghost" id="cancel-skill-form">Cancel</button>
+          </div>
+        </form>
+        <div class="admin-list-toolbar">
+          <span class="meta" id="admin-skills-count">0 apps</span>
+          <input type="search" id="admin-skills-filter" class="compact-search" placeholder="Filter installed apps…" aria-label="Filter installed apps" />
+        </div>
+        <div id="admin-skills" class="stack"></div>
+      </section>
+
+      <section id="admin-skillmd-panel" class="admin-library-page panel hidden" aria-labelledby="admin-skillmd-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="admin-skillmd-title">Skills</h2>
+            <p class="meta">Procedural SKILL.md knowledge imported from SkillMD and pinned by commit.</p>
+          </div>
+        </div>
+        <div class="skillmd-import">
+          <div class="skillmd-import-head">
+            <div>
+              <h3>Import from SkillMD</h3>
+              <p class="meta">Open SKILL.md registry · licensed skills only · pinned to commit</p>
+            </div>
+            <div class="skillmd-import-controls">
+              <label class="check compact-check">
+                <input type="checkbox" id="skillmd-verified-only" />
+                Verified only
+              </label>
+              <select id="skillmd-limit" aria-label="Max results" class="compact-select">
+                <option value="5">5</option>
+                <option value="10" selected>10</option>
+                <option value="20">20</option>
+              </select>
+            </div>
+          </div>
+          <form id="skillmd-search-form" class="row-actions" autocomplete="off">
+            <input name="q" id="skillmd-query" placeholder="Search SkillMD (e.g. pdf, code review, slack, sql)" required />
+            <button type="submit" class="primary compact-btn">Search</button>
+            <button type="button" class="ghost compact-btn" id="skillmd-clear">Clear</button>
+          </form>
+          <div id="skillmd-results" class="stack"></div>
+        </div>
+        <div class="admin-list-toolbar">
+          <span class="meta" id="admin-skillmd-count">0 skills</span>
+          <input type="search" id="admin-skillmd-filter" class="compact-search" placeholder="Filter imported skills…" aria-label="Filter imported skills" />
+        </div>
+        <div id="admin-skillmd-list" class="stack"></div>
+      </section>
+    </main>
+
+    <main id="team-settings-view" class="detail-layout hidden">
+
+      <div class="team-settings-grid">
+        <section class="panel" id="org-users-panel" aria-labelledby="org-users-title">
+          <div class="panel-head"><h2 id="org-users-title">Users &amp; permissions</h2></div>
+          <p class="meta">Add or remove users in this team and choose whether they have Admin or Workspace Member access.</p>
+          <form id="org-user-add-form" class="form" autocomplete="off">
+            <div class="grid-2">
+              <label>Name<input id="org-user-name" name="name" placeholder="Jane Doe" required /></label>
+              <label>Email<input id="org-user-email" name="email" type="email" placeholder="jane@company.com" required /></label>
+            </div>
+            <label>Role
+              <select id="org-user-role" name="role">
+                <option value="member">Workspace Member (members &amp; workflows)</option>
+                <option value="org_admin">Admin (settings, providers, apps, users)</option>
+              </select>
+            </label>
+            <div class="form-actions">
+              <button type="submit" class="primary">Add user</button>
+            </div>
+          </form>
+          <div id="org-users-list" class="stack"></div>
+        </section>
+
+        <section class="panel" id="org-profile-panel" aria-labelledby="org-profile-title">
+          <div class="panel-head"><h2 id="org-profile-title">Profile</h2></div>
+          <form id="org-profile-form" class="settings-form" autocomplete="off">
+            <label>Name<input id="team-settings-name" name="name" required /></label>
+            <label>Description<textarea id="team-settings-description" name="description" rows="3"></textarea></label>
+            <div id="org-default-provider-wrap">
+              <label id="org-default-provider-label">Default provider
+                <select id="org-default-provider" name="default_provider" required></select>
+              </label>
+              <p class="meta hidden" id="org-default-provider-single">
+                Default provider: <strong id="org-default-provider-single-name">Cursor</strong>
+              </p>
+              <input type="hidden" id="org-default-provider-hidden" name="default_provider" value="cursor" disabled />
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="primary">Save team settings</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel" id="org-providers-panel" aria-labelledby="org-providers-title">
+          <div class="panel-head"><h2 id="org-providers-title">AI Providers</h2></div>
+          <p class="meta org-apps-intro">
+            Toggle a provider on for this team, then use the settings icon to configure credentials.
+            Only enabled and configured providers can be used by members.
+          </p>
+          <div id="org-providers-list" class="stack skill-toggle-list"></div>
+        </section>
+
+        <section class="panel" id="org-apps-panel" aria-labelledby="org-apps-title">
+          <div class="panel-head">
+            <h2 id="org-apps-title">Apps</h2>
+            <a class="ghost" href="#" id="org-apps-marketplace-link">Browse marketplace</a>
+          </div>
+          <p class="meta org-apps-intro">
+            Toggle an app on for this team, then use the settings icon to configure it.
+            Only enabled apps can be connected on member profiles.
+          </p>
+          <div id="org-enabled-apps" class="stack skill-toggle-list"></div>
+        </section>
+
+        <section class="panel" id="org-onboarding-panel" aria-labelledby="org-onboarding-title">
+          <div class="panel-head"><h2 id="org-onboarding-title">Onboarding</h2></div>
+          <p class="meta">Connect → Train → Go live. The standard setup path for every team.</p>
+          <div id="org-onboarding-body"></div>
+        </section>
+
+        <section class="panel gh-files-panel" id="org-files-panel" aria-labelledby="org-files-title">
+          <h2 id="org-files-title" class="sr-only">File system</h2>
+          <div class="gh-code-layout" id="org-files-split">
+            <aside class="gh-code-sidebar" aria-label="File tree">
+              <div class="gh-code-sidebar-head">
+                <div class="gh-files-label">
+                  <svg class="gh-files-heading-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0113.25 16h-9.5A1.75 1.75 0 012 14.25Zm1.75-.25a.25.25 0 00-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 00.25-.25V6h-2.75A1.75 1.75 0 019 4.25V1.5Zm6.75.062V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z"/></svg>
+                  <h2 class="gh-files-heading">Files</h2>
+                  <span class="gh-files-count" id="org-file-count" title="Total files">0</span>
+                </div>
+              </div>
+              <div class="gh-sidebar-toolbar">
+                <button type="button" class="gh-branch-btn" id="org-files-copy-path-btn" title="Copy config path">
+                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.5 2.5 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"/></svg>
+                  <span id="org-files-relative-root">team/…</span>
+                  <svg class="gh-branch-caret" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z"/></svg>
+                </button>
+              </div>
+              <div class="gh-sidebar-search">
+                <label class="gh-go-to-file-wrap">
+                  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"/></svg>
+                  <input
+                    type="search"
+                    id="org-file-search"
+                    class="gh-go-to-file"
+                    placeholder="Go to file"
+                    aria-label="Go to file"
+                    autocomplete="off"
+                  />
+                  <kbd class="gh-go-to-file-kbd">T</kbd>
+                </label>
+              </div>
+              <span id="org-files-path-display" hidden></span>
+              <nav class="gh-repo-breadcrumbs sr-only" id="org-files-breadcrumbs" aria-hidden="true"></nav>
+              <div id="org-files-list" class="gh-tree" role="tree"></div>
+            </aside>
+
+            <div class="gh-code-main">
+              <nav class="gh-path-crumbs" id="org-file-path-crumbs" aria-label="File path"></nav>
+              <div class="gh-blob-box" id="org-file-preview-card">
+                <div class="gh-blob-toolbar">
+                  <div class="gh-blob-tabs" role="tablist" aria-label="View">
+                    <button type="button" class="gh-blob-tab is-active" role="tab" aria-selected="true">Code</button>
+                  </div>
+                  <span class="gh-blob-meta" id="org-file-preview-meta"></span>
+                  <div class="gh-blob-toolbar-actions">
+                    <button type="button" class="gh-btn gh-btn-sm" id="org-file-copy-contents-btn" title="Copy raw file">Copy</button>
+                  </div>
+                </div>
+                <div id="org-file-preview-content" class="gh-blob-code" tabindex="0">
+                  <div class="gh-files-empty">Select a file to view its contents.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel hidden" id="org-skills-panel" aria-labelledby="org-skills-title">
+          <div class="panel-head"><h2 id="org-skills-title">Skills</h2></div>
+          <p class="meta org-apps-intro">
+            Toggle imported SkillMD skills on for this team. Enabled skills can be turned on per member.
+          </p>
+          <div id="org-enabled-skills" class="stack skill-toggle-list"></div>
+        </section>
+      </div>
+    </main>
+
+    <main id="home-view" class="dash-view hidden">
+      <section class="dash-hero">
+        <div>
+          <p class="eyebrow">Team</p>
+          <h2>Dashboard</h2>
+          <p class="lede">Your team’s members, workflows, apps, and recent activity at a glance.</p>
+        </div>
+      </section>
+
+      <section class="kpi-grid" aria-label="Summary">
+        <button type="button" class="kpi-card" id="kpi-members">
+          <span class="kpi-label">Members</span>
+          <strong class="kpi-value" id="kpi-members-value">0</strong>
+          <span class="kpi-sub" id="kpi-members-sub"></span>
+        </button>
+        <button type="button" class="kpi-card" id="kpi-workflows">
+          <span class="kpi-label">Workflows</span>
+          <strong class="kpi-value" id="kpi-workflows-value">0</strong>
+          <span class="kpi-sub" id="kpi-workflows-sub"></span>
+        </button>
+        <button type="button" class="kpi-card" id="kpi-executions">
+          <span class="kpi-label">Executions</span>
+          <strong class="kpi-value" id="kpi-executions-value">0</strong>
+          <span class="kpi-sub" id="kpi-executions-sub"></span>
+        </button>
+        <button type="button" class="kpi-card" id="kpi-providers">
+          <span class="kpi-label">AI providers</span>
+          <strong class="kpi-value" id="kpi-providers-value">0</strong>
+          <span class="kpi-sub" id="kpi-providers-sub"></span>
+        </button>
+        <button type="button" class="kpi-card" id="kpi-apps">
+          <span class="kpi-label">Apps enabled</span>
+          <strong class="kpi-value" id="kpi-apps-value">0</strong>
+          <span class="kpi-sub" id="kpi-apps-sub"></span>
+        </button>
+        <button type="button" class="kpi-card" id="kpi-users">
+          <span class="kpi-label">Users</span>
+          <strong class="kpi-value" id="kpi-users-value">0</strong>
+          <span class="kpi-sub" id="kpi-users-sub"></span>
+        </button>
+      </section>
+
+      <section class="panel contrib-panel" aria-labelledby="dash-contrib-title">
+        <div class="panel-head contrib-panel-head">
+          <h2 id="dash-contrib-title">
+            <span data-contrib-total>0</span> executions in the last year
+          </h2>
+          <button type="button" class="ghost small" id="dash-view-all-executions-graph">View all</button>
+        </div>
+        <div id="dash-contrib-graph" class="contrib-graph" data-contrib-graph role="img" aria-label="Execution activity over the last year"></div>
+      </section>
+
+      <div class="dash-grid">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Team</h2>
+            <button type="button" class="ghost" id="dash-view-all-members">View all</button>
+          </div>
+          <div id="dash-members" class="dash-list"></div>
+        </section>
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Recent executions</h2>
+            <button type="button" class="ghost" id="dash-view-all-executions">View all</button>
+          </div>
+          <div class="wh-tabs dash-exec-tabs" role="tablist" aria-label="Recent executions">
+            <button type="button" class="wh-tab is-active" role="tab" data-dash-exec-tab="latest" aria-selected="true">Latest</button>
+            <button type="button" class="wh-tab" role="tab" data-dash-exec-tab="workflow" aria-selected="false">By Workflow</button>
+          </div>
+          <div id="dash-executions" class="dash-list"></div>
+        </section>
+      </div>
+    </main>
+
+    <main id="members-view" class="dash-view hidden">
+      <section class="panel members-panel" aria-labelledby="members-title">
+        <div class="panel-head">
+          <h2 id="members-title">Members</h2>
+          <button type="button" class="primary admin-only" id="toggle-member-form">New member</button>
+        </div>
+        <p class="meta" id="members-intro">AI members for this team — enable with the guided wizard, then open a profile to refine apps and workflows.</p>
+        <div class="emp-toolbar" role="search">
+          <input type="search" id="members-search" placeholder="Search name, id, or description" aria-label="Search members" />
+          <select id="members-filter-provider" class="admin-only" aria-label="Filter by provider">
+            <option value="">All providers</option>
+          </select>
+          <select id="members-filter-app" aria-label="Filter by app">
+            <option value="">All apps</option>
+          </select>
+          <select id="members-filter-delegation" aria-label="Filter by delegation">
+            <option value="">Any delegation</option>
+            <option value="on">Autonomous</option>
+            <option value="off">Not autonomous</option>
+          </select>
+          <button type="button" class="ghost" id="members-filter-clear">Clear</button>
+        </div>
+        <p class="meta" id="members-count"></p>
+        <div id="members" class="stack members-list"></div>
+      </section>
+    </main>
+
+    <main id="workflows-view" class="dash-view hidden">
+      <section class="panel" aria-labelledby="workflows-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="workflows-title">Workflows</h2>
+            <p class="meta" id="workflows-lede">Workflows assigned to members on this team. Search, filter, or open a row to edit.</p>
+          </div>
+        </div>
+        <div class="wh-tabs" role="tablist" aria-label="Workflows">
+          <button type="button" class="wh-tab is-active" role="tab" data-ws-wf-tab="assigned" aria-selected="true">Assigned</button>
+          <button type="button" class="wh-tab" role="tab" data-ws-wf-tab="available" aria-selected="false">Available Workflows</button>
+        </div>
+        <div class="emp-toolbar emp-exec-toolbar" role="search">
+          <input type="search" id="ws-wf-search" placeholder="Search name, id, member, app…" aria-label="Search workflows" />
+          <select id="ws-wf-member" aria-label="Filter by member">
+            <option value="">All members</option>
+          </select>
+          <select id="ws-wf-app" aria-label="Filter available workflows by app" hidden>
+            <option value="">All apps</option>
+          </select>
+          <select id="ws-wf-sort" aria-label="Sort workflows">
+            <option value="name_asc">Name A–Z</option>
+            <option value="name_desc">Name Z–A</option>
+            <option value="runs_desc">Most runs</option>
+            <option value="runs_asc">Fewest runs</option>
+            <option value="steps_desc">Most steps</option>
+            <option value="steps_asc">Fewest steps</option>
+            <option value="members_desc">Most members</option>
+          </select>
+          <button type="button" class="ghost" id="ws-wf-clear">Clear</button>
+        </div>
+        <div id="ws-wf-kpis" class="emp-analytics-kpis emp-exec-kpis" hidden></div>
+        <p class="meta" id="workflows-count"></p>
+        <div id="workspace-workflows" class="stack"></div>
+      </section>
+    </main>
+
+    <main id="schedules-view" class="dash-view hidden">
+      <section class="panel" aria-labelledby="workspace-schedules-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="workspace-schedules-title">Schedules</h2>
+            <p class="meta">All scheduled workflows across this team. Open a member to edit cadence or payload.</p>
+          </div>
+        </div>
+        <div class="emp-toolbar emp-exec-toolbar" role="search">
+          <input type="search" id="ws-sch-search" placeholder="Search schedule, member, workflow…" aria-label="Search schedules" />
+          <select id="ws-sch-status" aria-label="Filter by status">
+            <option value="">All statuses</option>
+            <option value="active">Active</option>
+            <option value="paused">Paused</option>
+          </select>
+          <select id="ws-sch-member" aria-label="Filter by member">
+            <option value="">All members</option>
+          </select>
+          <select id="ws-sch-sort" aria-label="Sort schedules">
+            <option value="next_asc">Next run soonest</option>
+            <option value="next_desc">Next run latest</option>
+            <option value="name_asc">Name A–Z</option>
+            <option value="member_asc">Member A–Z</option>
+          </select>
+          <button type="button" class="ghost" id="ws-sch-clear">Clear</button>
+        </div>
+        <div id="ws-sch-kpis" class="emp-analytics-kpis emp-exec-kpis" hidden></div>
+        <p class="meta" id="ws-sch-count"></p>
+        <div id="workspace-schedules" class="stack"></div>
+      </section>
+    </main>
+
+    <main id="executions-view" class="dash-view hidden">
+      <section class="panel ws-exec-panel" aria-labelledby="workspace-executions-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="workspace-executions-title">Executions</h2>
+            <p class="meta" id="ws-exec-panel-meta">All workflow runs across this team. Search, filter, or sort — open a row to inspect steps and events.</p>
+          </div>
+        </div>
+
+        <div class="ws-exec-tabs wh-tabs" role="tablist" aria-label="Executions views">
+          <button type="button" class="wh-tab is-active" role="tab" id="ws-exec-tab-btn-details" data-ws-exec-tab="details" aria-selected="true" aria-controls="ws-exec-tab-details">Details</button>
+          <button type="button" class="wh-tab" role="tab" id="ws-exec-tab-btn-analytics" data-ws-exec-tab="analytics" aria-selected="false" aria-controls="ws-exec-tab-analytics">Analytics</button>
+        </div>
+
+        <div id="ws-exec-tab-details" class="ws-exec-tab-panel" role="tabpanel" aria-labelledby="ws-exec-tab-btn-details" data-ws-exec-panel="details">
+          <div class="emp-toolbar emp-exec-toolbar" role="search">
+            <input type="search" id="ws-exec-search" placeholder="Search id, member, workflow, app, status…" aria-label="Search executions" />
+            <select id="ws-exec-status" aria-label="Filter by status">
+              <option value="">All statuses</option>
+              <option value="completed">Completed</option>
+              <option value="failed">Failed</option>
+              <option value="active">Active (running / queued)</option>
+              <option value="running">Running</option>
+              <option value="queued">Queued / pending</option>
+            </select>
+            <select id="ws-exec-member" aria-label="Filter by member">
+              <option value="">All members</option>
+            </select>
+            <select id="ws-exec-sort" aria-label="Sort executions">
+              <option value="created_desc">Newest first</option>
+              <option value="created_asc">Oldest first</option>
+              <option value="updated_desc">Recently updated</option>
+              <option value="cost_desc">Highest cost</option>
+              <option value="cost_asc">Lowest cost</option>
+              <option value="duration_desc">Longest duration</option>
+              <option value="duration_asc">Shortest duration</option>
+              <option value="status">Status</option>
+              <option value="workflow">Workflow A–Z</option>
+              <option value="member">Member A–Z</option>
+            </select>
+            <button type="button" class="ghost" id="ws-exec-clear">Clear</button>
+          </div>
+          <div id="ws-exec-day-filter" class="ws-exec-day-filter" hidden>
+            <span>Day filter: <strong id="ws-exec-day-label"></strong></span>
+            <button type="button" class="ghost small" id="ws-exec-day-clear">Clear day</button>
+          </div>
+          <div id="ws-exec-kpis" class="emp-analytics-kpis emp-exec-kpis" hidden></div>
+          <p class="meta" id="ws-exec-count"></p>
+          <div id="workspace-executions" class="stack"></div>
+        </div>
+
+        <div id="ws-exec-tab-analytics" class="ws-exec-tab-panel" role="tabpanel" aria-labelledby="ws-exec-tab-btn-analytics" data-ws-exec-panel="analytics" hidden>
+          <section class="contrib-panel ws-exec-analytics-block" aria-labelledby="exec-contrib-title">
+            <div class="contrib-panel-head">
+              <h3 id="exec-contrib-title">
+                <span data-contrib-total>0</span> executions in the last year
+              </h3>
+            </div>
+            <div id="exec-contrib-graph" class="contrib-graph" data-contrib-graph role="img" aria-label="Execution activity over the last year"></div>
+          </section>
+
+          <section class="exec-viz-panel ws-exec-analytics-block" aria-labelledby="exec-viz-title">
+            <div class="exec-viz-head">
+              <h3 id="exec-viz-title">Outcomes &amp; models</h3>
+              <p class="meta" id="exec-viz-subtitle">Based on the current filters</p>
+            </div>
+            <div id="exec-viz-charts" class="exec-viz-grid">
+              <p class="empty">Load executions to see charts.</p>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <main id="workspace-apps-view" class="dash-view hidden">
+      <div id="workspace-apps-root" class="stack"></div>
+    </main>
+
+    <main id="workspace-marketplace-view" class="dash-view hidden">
+      <div id="workspace-marketplace-root" class="stack"></div>
+    </main>
+
+    <main id="execution-view" class="detail-layout hidden">
+      <div class="detail-nav">
+        <button type="button" class="ghost" id="back-executions">← All executions</button>
+      </div>
+      <section class="panel wide exec-detail-panel" aria-labelledby="execution-detail-title">
+        <div id="execution-detail" class="exec-detail-page">
+          <p class="meta">Loading execution…</p>
+        </div>
+      </section>
+    </main>
+
+    <main id="workflow-view" class="detail-layout hidden">
+      <div class="detail-nav">
+        <button type="button" class="ghost" id="back-workflows">← All workflows</button>
+      </div>
+      <div class="wf-detail-shell">
+        <section class="panel wide">
+          <div class="wf-studio-head">
+            <div>
+              <p class="eyebrow">Workflow</p>
+              <h2 id="workflow-detail-name" class="wf-studio-title">Workflow</h2>
+              <p class="meta" id="workflow-detail-description"></p>
+              <div class="wf-studio-apps" id="workflow-detail-apps" aria-label="Workflow requirements"></div>
+            </div>
+            <div class="row-actions wf-studio-actions">
+              <div class="wf-view-toggle" role="group" aria-label="Workflow view mode">
+                <button type="button" class="wf-view-btn is-active" id="wf-view-studio" data-wf-view="studio" aria-pressed="true">Studio</button>
+                <button type="button" class="wf-view-btn" id="wf-view-advanced" data-wf-view="advanced" aria-pressed="false">Advanced</button>
+              </div>
+              <button type="button" class="ghost" id="workflow-page-save">Save</button>
+              <button type="button" class="primary" id="workflow-page-run">Run all steps</button>
+              <p id="workflow-page-run-status" class="wf-run-status meta hidden" aria-live="polite"></p>
+            </div>
+          </div>
+          <div class="wf-studio-meta">
+            <label>Name<input id="workflow-edit-name" /></label>
+            <label>Description<input id="workflow-edit-description" /></label>
+            <label>Default member
+              <select id="workflow-edit-members" aria-label="Default member for AI steps">
+                <option value="">Select a member…</option>
+              </select>
+              <span class="meta">Used by AI steps unless a step overrides “Run as member”.</span>
+            </label>
+            <div class="wf-workflow-id">
+              <span class="meta">Workflow ID</span>
+              <code id="workflow-detail-id" class="workflow-id-chip"></code>
+              <button type="button" class="ghost small" id="workflow-detail-id-copy">Copy</button>
+            </div>
+            <div class="wf-workflow-runs">
+              <span class="meta">Executions</span>
+              <strong id="workflow-detail-runs">—</strong>
+            </div>
+          </div>
+          <div class="wf-run-inputs" id="wf-run-inputs">
+            <div class="wf-run-inputs-head">
+              <div>
+                <span class="wf-field-label">Run inputs</span>
+                <span class="meta">Values for <code>{{input.*}}</code> — no JSON required</span>
+              </div>
+              <button type="button" class="ghost wf-add-input-btn" id="wf-add-input-row">+ Add input</button>
+            </div>
+            <div id="wf-run-input-rows" class="wf-run-input-rows"></div>
+            <input type="hidden" id="workflow-test-input" />
+          </div>
+          <details class="wf-webhook-box" id="wf-webhook-box">
+            <summary class="wf-webhook-summary">Webhook <span class="meta">— trigger this workflow remotely via HTTP POST</span></summary>
+            <div class="wf-webhook-body">
+              <code id="wf-webhook-url" class="wf-webhook-url"></code>
+              <div class="wf-webhook-actions">
+                <button type="button" class="ghost wf-add-input-btn" id="wf-webhook-copy-url">Copy URL</button>
+                <button type="button" class="ghost wf-add-input-btn" id="wf-webhook-copy-curl">Copy curl</button>
+              </div>
+              <div id="wf-webhook-integrations"></div>
+              <details class="wh-code-box" data-wh-code="editor">
+                <summary>Show code <span class="meta">— call this workflow from your own app</span></summary>
+                <div class="wh-code-body">
+                  <div class="wh-code-bar">
+                    <label>Language <select class="wh-code-lang" aria-label="Code language"></select></label>
+                    <button type="button" class="ghost wf-add-input-btn wh-code-copy">Copy code</button>
+                  </div>
+                  <pre class="wh-response-pre wh-code-pre"><code></code></pre>
+                </div>
+              </details>
+            </div>
+          </details>
+          <div id="workflow-builder" class="workflow-builder"></div>
+        </section>
+
+        <div class="wf-studio-rails">
+          <aside class="wf-exec-rail" aria-label="Execution JSON">
+            <header class="wf-exec-rail-head">
+              <div class="wf-exec-rail-title">
+                <strong>Execution</strong>
+                <p class="meta">Full JSON as you test — what <code>{{steps.N}}</code> / <code>{{previous}}</code> can see.</p>
+              </div>
+              <div class="wf-exec-rail-actions">
+                <button type="button" class="ghost small" id="wf-exec-copy" title="Copy JSON">Copy</button>
+                <button type="button" class="ghost small" id="wf-exec-clear" title="Clear step results">Clear</button>
+                <button
+                  type="button"
+                  class="ghost wf-exec-toggle"
+                  id="wf-exec-toggle"
+                  aria-expanded="true"
+                  title="Collapse Execution"
+                >
+                  ›
+                </button>
+              </div>
+            </header>
+            <pre id="wf-exec-json" class="wf-exec-json" tabindex="0"><code>No steps tested yet.</code></pre>
+          </aside>
+        </div>
+      </div>
+    </main>
+
+    <main id="workflow-new-view" class="detail-layout hidden">
+      <div class="detail-nav">
+        <button type="button" class="ghost" id="back-from-new-workflow">‹ Back</button>
+      </div>
+      <header class="detail-hero">
+        <div>
+          <p class="eyebrow">Workflows</p>
+          <h2>New workflow</h2>
+          <p class="lede">Name the workflow. You will add and test its steps on the next page.</p>
+        </div>
+      </header>
+      <section class="panel">
+        <form id="workflow-new-form" class="form" autocomplete="off">
+          <div class="template-picker-wrap">
+            <span class="template-picker-label">Choose a starting point</span>
+            <div class="emp-toolbar template-picker-toolbar" role="search">
+              <input type="search" id="workflow-template-search" placeholder="Search name, id, description, app…" aria-label="Search starting points" />
+              <select id="workflow-template-app" aria-label="Filter starting points by app">
+                <option value="">All apps</option>
+              </select>
+              <button type="button" class="ghost" id="workflow-template-clear">Clear</button>
+            </div>
+            <p class="meta" id="workflow-template-count"></p>
+            <div id="workflow-template-picker" class="template-picker-grid" role="radiogroup" aria-label="Workflow template"></div>
+            <input type="hidden" name="template" id="workflow-new-template" value="" />
+          </div>
+          <label>Name<input name="name" required placeholder="Open tickets to Slack" autofocus /></label>
+          <label>Description<input name="description" placeholder="List open HubSpot tickets and DM Chris" /></label>
+          <p class="meta">The workflow ID is generated automatically and cannot be changed.</p>
+          <div class="form-actions">
+            <button type="submit" class="primary">Create and edit</button>
+            <button type="button" class="ghost" id="cancel-new-workflow">Cancel</button>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <main id="member-new-view" class="detail-layout hidden">
+      <div class="detail-nav">
+        <button type="button" class="ghost" id="back-from-new-member">‹ All members</button>
+      </div>
+      <header class="detail-hero">
+        <div>
+          <p class="eyebrow">Members</p>
+          <h2>Enable a member</h2>
+          <p class="lede">Pick a department and role, connect tools, then enable them on your team.</p>
+        </div>
+      </header>
+      <section class="panel member-new-panel" aria-label="Enable member wizard">
+        <div id="member-enable-wizard" class="member-wizard member-wizard-page admin-only">
+          <div class="member-wizard-head">
+            <nav class="member-wizard-progress" id="mw-progress" aria-label="Wizard steps"></nav>
+            <button type="button" class="ghost small" id="cancel-member-form">Cancel</button>
+          </div>
+
+          <div class="member-wizard-panel">
+            <section class="member-wizard-step is-active" data-mw-step="0" aria-labelledby="mw-s0-title">
+              <p class="member-wizard-kicker">Step 1 of 6</p>
+              <h3 id="mw-s0-title">Who are you enabling?</h3>
+              <p class="meta" id="mw-role-lede">First pick a department, then choose a role. You can still adjust apps, skills, and workflows next.</p>
+              <div id="mw-role-group-bar" class="member-wizard-group-bar" hidden></div>
+              <div class="member-wizard-role-grid" id="mw-role-grid" role="radiogroup" aria-label="Member role"></div>
+            </section>
+
+            <section class="member-wizard-step" data-mw-step="1" aria-labelledby="mw-s1-title">
+              <p class="member-wizard-kicker">Step 2 of 6</p>
+              <h3 id="mw-s1-title">Give them a name</h3>
+              <p class="meta">This is how they show up on your team. Edit the description if you want a clearer summary of what they own.</p>
+              <div class="member-wizard-field">
+                <label for="mw-member-name">Display name</label>
+                <input id="mw-member-name" type="text" maxlength="60" placeholder="e.g. Avery — Software Engineer" autocomplete="off" />
+              </div>
+              <div class="member-wizard-field">
+                <label for="mw-member-description">Description</label>
+                <textarea id="mw-member-description" rows="3" maxlength="400" placeholder="What this member owns"></textarea>
+              </div>
+            </section>
+
+            <section class="member-wizard-step" data-mw-step="2" aria-labelledby="mw-s2-title">
+              <p class="member-wizard-kicker">Step 3 of 6</p>
+              <h3 id="mw-s2-title">Connect their tools</h3>
+              <p class="meta">Apps are the products this member can use. Turn on only what they need.</p>
+              <div class="member-wizard-toggle-grid" id="mw-app-grid"></div>
+              <p class="meta" id="mw-app-hint" hidden></p>
+            </section>
+
+            <section class="member-wizard-step" data-mw-step="3" aria-labelledby="mw-s3-title">
+              <p class="member-wizard-kicker">Step 4 of 6</p>
+              <h3 id="mw-s3-title">Specialize with skills</h3>
+              <p class="meta">Skills tailor the member — search the catalog, or type a new one and we’ll create it.</p>
+              <div class="member-wizard-skill-picker">
+                <div class="member-wizard-selected-skills" id="mw-selected-skills" aria-live="polite"></div>
+                <div class="member-wizard-skill-search-wrap">
+                  <label class="sr-only" for="mw-skill-search">Search or create skills</label>
+                  <input
+                    id="mw-skill-search"
+                    type="text"
+                    maxlength="80"
+                    placeholder="Try PHP 7.2, Symfony 4.4, or anything specific…"
+                    autocomplete="off"
+                    aria-autocomplete="list"
+                    aria-controls="mw-skill-suggestions"
+                    aria-expanded="false"
+                  />
+                  <ul class="member-wizard-skill-suggestions" id="mw-skill-suggestions" role="listbox" hidden></ul>
+                </div>
+                <p class="meta" id="mw-skill-hint"></p>
+              </div>
+            </section>
+
+            <section class="member-wizard-step" data-mw-step="4" aria-labelledby="mw-s4-title">
+              <p class="member-wizard-kicker">Step 5 of 6</p>
+              <h3 id="mw-s4-title">Choose their workflows</h3>
+              <p class="meta">Workflows are ready-made jobs they can run. Only ones that match the apps you connected are shown. You can skip this step.</p>
+              <div class="member-wizard-filter-bar" id="mw-workflow-filter" hidden>
+                <span class="member-wizard-filter-label">Filter by app</span>
+                <div class="member-wizard-filter-chips" id="mw-workflow-filter-chips" role="group" aria-label="Filter workflows by app"></div>
+              </div>
+              <div class="member-wizard-toggle-grid" id="mw-workflow-grid"></div>
+              <p class="meta" id="mw-workflow-hint">Skip this if you’re not sure — you can assign workflows after the member is enabled.</p>
+            </section>
+
+            <section class="member-wizard-step" data-mw-step="5" aria-labelledby="mw-s5-title">
+              <p class="member-wizard-kicker">Step 6 of 6</p>
+              <h3 id="mw-s5-title">Ready to enable?</h3>
+              <p class="meta">Double-check the setup. Nothing is saved until you tap Enable member.</p>
+              <div class="member-wizard-review" id="mw-review"></div>
+            </section>
+
+            <div class="member-wizard-footer" id="mw-footer">
+              <button type="button" class="ghost" id="mw-btn-back" disabled>Back</button>
+              <button type="button" class="primary" id="mw-btn-next">Continue</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <main id="member-view" class="detail-layout hidden">
+      <div class="detail-nav hs-record-nav">
+        <button type="button" class="ghost hs-back-link" id="back-home">‹ All members</button>
+      </div>
+      <header class="detail-hero hs-record-hero">
+        <div class="hs-record-title-row">
+          <div class="hs-record-avatar" id="detail-avatar">E</div>
+          <div>
+            <div class="hs-record-eyebrow-row">
+              <span class="badge" id="detail-status-badge">active</span>
+            </div>
+            <h2 id="detail-name" class="hs-record-name">Member</h2>
+            <p class="lede hs-record-desc" id="detail-description"></p>
+            <div class="hs-record-apps" id="detail-apps" aria-label="Apps this member can use"></div>
+          </div>
+        </div>
+        <div class="detail-hero-meta hs-record-hero-actions">
+          <div class="meta admin-only" id="detail-id-model"></div>
+          <button type="button" class="ghost admin-only" id="duplicate-member-btn">Duplicate</button>
+        </div>
+      </header>
+
+      <div class="mw-mobile-section-bar">
+        <label class="hs-section-select-wrap" aria-label="Member section">
+          <select id="detail-section-select" class="hs-section-select">
+            <option value="chat">✦ Home / Chat</option>
+            <option value="workspace">📁 Workspace</option>
+            <option value="apps">🧩 Apps &amp; Tools</option>
+            <option value="workflows">⚡ Workflows</option>
+            <option value="executions">▶ Executions</option>
+            <option value="instructions">📝 Instructions</option>
+            <option value="skills">🧠 Skills</option>
+            <option value="logs">📋 Logs</option>
+            <option value="analytics">📊 Analytics</option>
+            <option value="scheduler">⏰ Scheduler</option>
+            <option value="settings">⚙️ Member settings</option>
+            <option value="webhook">🔗 Webhook &amp; API</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="detail-shell mw-shell" id="mw-shell">
+        <aside class="mw-sidebar" id="mw-sidebar" aria-label="Member navigation">
+          <div class="mw-sidebar-inner">
+            <div class="mw-search-wrap">
+              <span class="mw-search-icon" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+                </svg>
+              </span>
+              <input
+                type="text"
+                class="mw-search-input"
+                id="mw-sidebar-search"
+                placeholder="Search &amp; jump"
+                aria-label="Search member sections and chats"
+                autocomplete="off"
+              />
+              <span class="mw-kbd-group" aria-hidden="true">
+                <span class="mw-kbd">⌘</span><span class="mw-kbd">K</span>
+              </span>
+            </div>
+
+            <div class="mw-nav-scroll">
+              <nav id="detail-sections-nav" class="mw-nav-group" aria-label="Member sections">
+                <button type="button" class="section-link mw-nav-item active" data-section-link="chat">
+                  <span class="mw-nav-item-left">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
+                    <span>Home</span>
+                  </span>
+                </button>
+
+                <div class="mw-divider"></div>
+
+                <button type="button" class="section-link mw-nav-item" data-section-link="workspace">
+                  <span class="mw-nav-item-left">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+                    <span>Workspace</span>
+                  </span>
+                </button>
+
+                <button type="button" class="section-link mw-nav-item admin-only" data-section-link="apps">
+                  <span class="mw-nav-item-left">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg>
+                    <span>Apps &amp; Tools</span>
+                  </span>
+                  <span class="mw-nav-count" id="mw-nav-apps-count">0</span>
+                </button>
+
+                <button type="button" class="section-link mw-nav-item" data-section-link="workflows">
+                  <span class="mw-nav-item-left">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                    <span>Workflows</span>
+                  </span>
+                  <span class="mw-nav-count" id="mw-nav-workflows-count">0</span>
+                </button>
+
+                <button type="button" class="section-link mw-nav-item" data-section-link="executions">
+                  <span class="mw-nav-item-left">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+                    <span>Executions</span>
+                  </span>
+                </button>
+
+                <button type="button" class="section-link mw-nav-item admin-only" data-section-link="instructions">
+                  <span class="mw-nav-item-left">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+                    <span>Instructions</span>
+                  </span>
+                </button>
+
+                <button type="button" class="mw-nav-item" id="mw-more-toggle" aria-expanded="false">
+                  <span class="mw-nav-item-left">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg>
+                    <span>More</span>
+                  </span>
+                </button>
+
+                <div class="mw-more-panel" id="mw-more-panel">
+                  <button type="button" class="section-link mw-nav-item admin-only" data-section-link="skills">
+                    <span class="mw-nav-item-left"><span>Skills</span></span>
+                  </button>
+                  <button type="button" class="section-link mw-nav-item" data-section-link="logs">
+                    <span class="mw-nav-item-left"><span>Logs</span></span>
+                  </button>
+                  <button type="button" class="section-link mw-nav-item" data-section-link="analytics">
+                    <span class="mw-nav-item-left"><span>Analytics</span></span>
+                  </button>
+                  <button type="button" class="section-link mw-nav-item" data-section-link="scheduler">
+                    <span class="mw-nav-item-left"><span>Scheduler</span></span>
+                  </button>
+                </div>
+              </nav>
+
+              <div class="mw-recent-header">
+                <span>Recent</span>
+                <button type="button" class="mw-new-chat-icon-btn" id="new-chat-btn" title="New chat" aria-label="New chat">+</button>
+              </div>
+              <div class="mw-recent-list" id="chat-list"></div>
+            </div>
+
+            <div class="mw-sidebar-footer">
+              <button type="button" class="section-link mw-nav-item admin-only" data-section-link="settings">
+                <span class="mw-nav-item-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+                  <span>Member settings</span>
+                </span>
+              </button>
+              <button type="button" class="section-link mw-nav-item" data-section-link="webhook">
+                <span class="mw-nav-item-left">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m8 10 2.5 2L8 14"/><line x1="13" y1="14" x2="16" y2="14"/></svg>
+                  <span>Webhook &amp; API</span>
+                </span>
+              </button>
+              <button type="button" class="mw-runtime-card" id="mw-runtime-card" title="Configure model and provider">
+                <span class="mw-runtime-left">
+                  <span class="mw-dot-green" aria-hidden="true"></span>
+                  <span id="mw-runtime-model">cursor / auto</span>
+                </span>
+                <span class="mw-runtime-meta" id="mw-runtime-apps-label">0 apps</span>
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <div class="mw-canvas">
+          <div class="mw-canvas-topbar">
+            <div class="mw-canvas-topbar-left">
+              <button type="button" class="mw-icon-btn" id="mw-sidebar-toggle" title="Toggle member sidebar" aria-label="Toggle member sidebar">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+                  <line x1="9" y1="4" x2="9" y2="20"></line>
+                </svg>
+              </button>
+              <div class="mw-breadcrumb" id="mw-breadcrumb"></div>
+            </div>
+            <div class="mw-topbar-right">
+              <button type="button" class="mw-pill-btn hidden" id="mw-topbar-new-chat-btn">+ New chat</button>
+              <button type="button" class="mw-icon-btn" id="mw-topbar-history-btn" title="Jump to recent chats" aria-label="Jump to recent chats">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                  <path d="M3 3v5h5"></path>
+                  <path d="M12 7v5l3 2"></path>
+                </svg>
+              </button>
+              <button type="button" class="mw-icon-btn admin-only" id="mw-topbar-settings-btn" title="Member settings" aria-label="Member settings">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <circle cx="12" cy="12" r="3"></circle>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="detail-pages mw-canvas-pages">
+            <section class="panel detail-page mw-chat-page" id="member-chat-page" data-section-page="chat" data-chat-mode="home" aria-labelledby="chat-title">
+              <h2 id="chat-title" class="sr-only">Chat</h2>
+
+              <!-- HOME / NEW CHAT HERO VIEW -->
+              <div class="mw-chat-home" id="mw-chat-home">
+                <div class="mw-notice-bar" id="mw-notice-bar">
+                  <span id="mw-notice-text">Member runs with live app tools. Track usage in <button type="button" class="mw-inline-link" id="mw-notice-analytics-btn">analytics</button>.</span>
+                  <button type="button" class="mw-notice-dismiss" id="mw-notice-dismiss" aria-label="Dismiss notice">×</button>
+                </div>
+
+                <div class="mw-hero-scroll">
+                  <div class="mw-hero-inner">
+                    <h2 class="mw-hero-title" id="mw-hero-title">What can this member help you with?</h2>
+
+                    <form id="mw-hero-form" class="mw-composer-card" autocomplete="off">
+                      <textarea
+                        id="mw-hero-input"
+                        class="mw-composer-textarea"
+                        rows="2"
+                        placeholder="Ask this member to run a task, use connected apps, or inspect workspace…"
+                      ></textarea>
+                      <div class="mw-composer-toolbar">
+                        <div class="mw-composer-left">
+                          <button type="button" class="mw-tool-chip" id="mw-hero-apps-chip" title="View connected apps and tools">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
+                            <span id="mw-hero-apps-label">Live tools</span>
+                          </button>
+                          <button type="button" class="mw-tool-chip admin-only" id="mw-hero-model-chip" title="Configure model in settings">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="18" x2="6" y2="14"/><line x1="12" y1="18" x2="12" y2="9"/><line x1="18" y1="18" x2="18" y2="5"/></svg>
+                            <span id="mw-hero-model-label">auto</span>
+                          </button>
+                        </div>
+                        <div class="mw-composer-right">
+                          <button type="submit" class="mw-send-circle" id="mw-hero-send" title="Send message" aria-label="Send message">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                              <line x1="12" y1="19" x2="12" y2="5"></line>
+                              <polyline points="5 12 12 5 19 12"></polyline>
+                            </svg>
+                          </button>
+                        </div>
+                      </div>
+                    </form>
+
+                    <div class="mw-suggestions-row" id="mw-suggestions-row"></div>
+
+                    <div class="mw-callout-strip" id="mw-callout-strip">
+                      <div class="mw-callout-left">
+                        <div class="mw-callout-icon" aria-hidden="true">
+                          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                        </div>
+                        <div>
+                          <div class="mw-callout-title-row">
+                            <span id="mw-callout-title">Live app actions ready</span>
+                            <span class="mw-badge-new" id="mw-callout-badge">0 apps</span>
+                          </div>
+                          <div class="mw-callout-sub" id="mw-callout-sub">Connect apps to let this member take real actions directly in chat with clickable tool inspection.</div>
+                        </div>
+                      </div>
+                      <button type="button" class="mw-callout-action admin-only" id="mw-callout-manage-apps">Manage apps</button>
+                    </div>
+
+                    <div class="mw-home-recent" id="mw-home-recent-section">
+                      <div class="mw-home-recent-head">
+                        <div class="mw-home-recent-title">
+                          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                          <span>Recent chats</span>
+                        </div>
+                        <div class="chat-scope-toggle mw-home-recent-tabs" role="tablist" aria-label="Chat source">
+                          <button type="button" class="chat-scope-btn mw-mini-tab active" data-chat-scope="chat" role="tab" aria-selected="true">Chats</button>
+                          <button type="button" class="chat-scope-btn mw-mini-tab" data-chat-scope="executions" role="tab" aria-selected="false">Executions</button>
+                        </div>
+                      </div>
+                      <div class="mw-recent-list-card" id="mw-home-recent-list"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ACTIVE CONVERSATION THREAD VIEW -->
+              <div class="mw-chat-thread" id="mw-chat-thread">
+                <div class="chat-messages mw-thread-messages" id="chat-messages"></div>
+                <div class="mw-thread-composer-dock">
+                  <form id="chat-form" class="mw-composer-card mw-thread-composer" autocomplete="off">
+                    <textarea
+                      id="chat-input"
+                      name="message"
+                      class="mw-composer-textarea"
+                      rows="2"
+                      required
+                      placeholder="Reply to this member…"
+                    ></textarea>
+                    <div class="mw-composer-toolbar">
+                      <div class="mw-composer-left">
+                        <span class="meta chat-hint mw-composer-hint" id="chat-hint">Replies use this member's live pages and model.</span>
+                      </div>
+                      <div class="mw-composer-right">
+                        <button type="submit" class="mw-send-circle" id="chat-send" title="Send reply" aria-label="Send reply">
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="19" x2="12" y2="5"></line>
+                            <polyline points="5 12 12 5 19 12"></polyline>
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </section>
+
+          <section class="panel gh-files-panel detail-page hidden" data-section-page="workspace" aria-labelledby="workspace-title">
+            <h2 id="workspace-title" class="sr-only">Workspace</h2>
+            <div class="gh-code-layout" id="workspace-files-split">
+              <aside class="gh-code-sidebar" aria-label="Workspace file tree">
+                <div class="gh-code-sidebar-head">
+                  <div class="gh-files-label">
+                    <svg class="gh-files-heading-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0113.25 16h-9.5A1.75 1.75 0 012 14.25Zm1.75-.25a.25.25 0 00-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 00.25-.25V6h-2.75A1.75 1.75 0 019 4.25V1.5Zm6.75.062V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z"/></svg>
+                    <h2 class="gh-files-heading">Files</h2>
+                    <span class="gh-files-count" id="workspace-file-count" title="Total files">0</span>
+                    <span class="workspace-app-badges hidden" id="workspace-app-badges"></span>
+                  </div>
+                </div>
+                <div class="gh-sidebar-toolbar">
+                  <button type="button" class="gh-branch-btn" id="workspace-copy-path-btn" title="Copy workspace path">
+                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.5 2.5 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"/></svg>
+                    <span id="workspace-relative-root">workspace</span>
+                    <svg class="gh-branch-caret" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z"/></svg>
+                  </button>
+                </div>
+                <div class="gh-sidebar-search">
+                  <label class="gh-go-to-file-wrap">
+                    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"/></svg>
+                    <input
+                      type="search"
+                      id="workspace-file-search"
+                      class="gh-go-to-file"
+                      placeholder="Go to file"
+                      aria-label="Go to file"
+                      autocomplete="off"
+                    />
+                  </label>
+                </div>
+                <span id="workspace-path-display" hidden></span>
+                <div id="workspace-files-list" class="gh-tree" role="tree"></div>
+              </aside>
+
+              <div class="gh-code-main">
+                <nav class="gh-path-crumbs" id="workspace-file-path-crumbs" aria-label="File path"></nav>
+                <div class="gh-blob-box" id="workspace-file-preview-card">
+                  <div class="gh-blob-toolbar">
+                    <div class="gh-blob-tabs" id="workspace-blob-tabs" role="tablist" aria-label="View">
+                      <button type="button" class="gh-blob-tab is-active" id="workspace-blob-tab-code" data-workspace-view="code" role="tab" aria-selected="true">Code</button>
+                      <button type="button" class="gh-blob-tab" id="workspace-blob-tab-preview" data-workspace-view="preview" role="tab" aria-selected="false" hidden>Preview</button>
+                    </div>
+                    <span class="gh-blob-meta" id="workspace-preview-meta"></span>
+                    <div class="gh-blob-toolbar-actions">
+                      <button type="button" class="gh-btn gh-btn-sm" id="workspace-file-copy-contents-btn" title="Copy raw file">Copy</button>
+                      <button type="button" class="gh-btn gh-btn-sm gh-btn-danger" id="workspace-file-delete-btn" title="Delete file" disabled>Delete</button>
+                    </div>
+                  </div>
+                  <div id="workspace-preview-content" class="gh-blob-code" tabindex="0">
+                    <div class="gh-files-empty">Select a file to view its contents.</div>
+                  </div>
+                  <div id="workspace-preview-media" class="workspace-preview-media hidden"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel detail-page hidden" data-section-page="settings" aria-labelledby="settings-title">
+            <div class="panel-head"><h2 id="settings-title">Settings</h2></div>
+            <form id="member-settings-form" class="settings-form" autocomplete="off">
+              <div class="grid-2">
+                <label>Provider
+                  <select id="settings-provider" name="provider" required></select>
+                </label>
+                <label>Name<input id="settings-name" name="name" required /></label>
+                <label>Model
+                  <select id="settings-model" name="model" required>
+                    <option value="auto">Auto</option>
+                  </select>
+                </label>
+              </div>
+              <p class="meta" id="settings-provider-hint"></p>
+              <label>Description<textarea id="settings-description" name="description" rows="3" required></textarea></label>
+              <label class="check hidden">
+                <input id="settings-autonomous" type="checkbox" name="autonomous" disabled />
+                Autonomous delegation
+              </label>
+              <div class="form-actions">
+                <button type="submit" class="primary" id="settings-save">Save settings</button>
+              </div>
+            </form>
+
+            <div class="danger-zone">
+              <h3>Danger Zone</h3>
+              <p class="meta">Permanently delete this member. You can choose whether to keep or purge the workspace directory.</p>
+              <div class="danger-actions">
+                <label class="check">
+                  <input type="checkbox" id="member-delete-purge-check" />
+                  Also purge workspace files, chats, and logs
+                </label>
+                <button type="button" class="danger" id="member-delete-btn">Delete member</button>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel detail-page hidden" data-section-page="apps" aria-labelledby="skills-title">
+            <div class="panel-head"><h2 id="skills-title">Apps</h2></div>
+            <p class="desc skills-intro">
+              Toggle an app on to connect it. Connected apps stay at the top; turn one off to remove it.
+            </p>
+            <div id="detail-skills" class="stack skill-toggle-list"></div>
+          </section>
+
+          <section class="panel detail-page hidden" data-section-page="skills" aria-labelledby="emp-skills-title">
+            <div class="panel-head"><h2 id="emp-skills-title">Skills</h2></div>
+            <p class="desc skills-intro">
+              Toggle team-enabled SkillMD skills on or off for this member.
+            </p>
+            <div id="detail-skillmd-skills" class="stack skill-toggle-list"></div>
+          </section>
+
+          <section class="panel detail-page hidden" data-section-page="workflows" aria-labelledby="detail-workflows-title">
+            <div class="panel-head">
+              <h2 id="detail-workflows-title">Workflows</h2>
+              <button type="button" class="primary" id="toggle-workflow-form">New workflow</button>
+            </div>
+            <p class="meta">Workflows this member can run. Run counts are for this member only — open a row to edit.</p>
+            <form id="workflow-link-form" class="workflow-assign-form" autocomplete="off">
+              <label class="workflow-assign-field" for="workflow-link-select">
+                <span>Existing workflow</span>
+                <select id="workflow-link-select" aria-label="Select an existing workflow"></select>
+              </label>
+              <fieldset class="workflow-assign-mode">
+                <legend>How should it be assigned?</legend>
+                <label class="workflow-assign-choice">
+                  <input type="radio" name="workflow-assign-mode" value="existing" checked />
+                  <span>
+                    <strong>Use existing workflow</strong>
+                    <span class="meta">Assign as-is. Edits affect everyone sharing this workflow.</span>
+                  </span>
+                </label>
+                <label class="workflow-assign-choice">
+                  <input type="radio" name="workflow-assign-mode" value="duplicate" />
+                  <span>
+                    <strong>Duplicate workflow</strong>
+                    <span class="meta">Create an independent copy this member can customize without changing the original.</span>
+                  </span>
+                </label>
+              </fieldset>
+              <div class="form-actions">
+                <button type="submit" class="ghost" id="workflow-link-submit">Assign workflow</button>
+              </div>
+            </form>
+            <div id="detail-workflows" class="stack"></div>
+          </section>
+
+          <section class="panel detail-page hidden" data-section-page="instructions" aria-labelledby="instructions-title">
+            <div class="panel-head mw-instr-head">
+              <div>
+                <h2 id="instructions-title">Instructions &amp; AGENTS.md</h2>
+                <p class="meta" style="margin:4px 0 0;">Standard <code>AGENTS.md</code> entrypoint referencing <code>instructions.md</code> and modular <code>policies/</code> &amp; <code>rules/</code> files.</p>
+              </div>
+              <div class="mw-instr-tabs" role="tablist" aria-label="Instruction file">
+                <button type="button" class="mw-instr-tab active" data-instr-file="agents_md" role="tab" aria-selected="true">AGENTS.md</button>
+                <button type="button" class="mw-instr-tab" data-instr-file="instructions" role="tab" aria-selected="false">instructions.md</button>
+              </div>
+            </div>
+            <div class="mw-instr-path-bar">
+              <code id="detail-instructions-path">AGENTS.md</code>
+              <span class="meta" id="detail-instructions-guidance-summary"></span>
+            </div>
+            <form id="member-instructions-form" class="stack">
+              <textarea id="detail-instructions" name="instructions" class="instructions" rows="18" spellcheck="true" aria-labelledby="instructions-title"></textarea>
+              <div class="form-actions">
+                <button type="submit" class="primary" id="instructions-save">Save AGENTS.md</button>
+              </div>
+            </form>
+          </section>
+
+
+
+          <section class="panel detail-page hidden" data-section-page="executions" aria-labelledby="detail-executions-title">
+            <div class="panel-head">
+              <h2 id="detail-executions-title">Executions</h2>
+            </div>
+            <p class="meta">Workflow runs for this member. Search, filter, or sort — open a row to inspect steps and events.</p>
+            <div class="emp-toolbar emp-exec-toolbar" role="search">
+              <input type="search" id="emp-exec-search" placeholder="Search id, workflow, app, status…" aria-label="Search executions" />
+              <select id="emp-exec-status" aria-label="Filter by status">
+                <option value="">All statuses</option>
+                <option value="completed">Completed</option>
+                <option value="running">Running</option>
+                <option value="failed">Failed</option>
+                <option value="queued">Queued / pending</option>
+              </select>
+              <select id="emp-exec-sort" aria-label="Sort executions">
+                <option value="created_desc">Newest first</option>
+                <option value="created_asc">Oldest first</option>
+                <option value="updated_desc">Recently updated</option>
+                <option value="cost_desc">Highest cost</option>
+                <option value="cost_asc">Lowest cost</option>
+                <option value="duration_desc">Longest duration</option>
+                <option value="duration_asc">Shortest duration</option>
+                <option value="status">Status</option>
+                <option value="workflow">Workflow A–Z</option>
+              </select>
+              <button type="button" class="ghost" id="emp-exec-clear">Clear</button>
+            </div>
+            <div id="emp-exec-kpis" class="emp-analytics-kpis emp-exec-kpis" hidden></div>
+            <p class="meta" id="emp-exec-count"></p>
+            <div id="detail-executions" class="stack"></div>
+          </section>
+
+          <section class="panel detail-page hidden" data-section-page="logs" aria-labelledby="detail-logs-title">
+            <div class="panel-head">
+              <h2 id="detail-logs-title">Logs</h2>
+            </div>
+            <p class="meta">Own chat/Slack activity, plus assists requested by other members.</p>
+            <div class="emp-toolbar emp-logs-toolbar" role="search">
+              <input type="search" id="member-logs-search" placeholder="Search message, source, chat, execution…" aria-label="Search logs" />
+              <select id="member-logs-type-filter" aria-label="Filter logs">
+                <option value="all">All</option>
+                <option value="from-members">From other members</option>
+                <option value="own">Own activity</option>
+                <option value="action">Action</option>
+                <option value="info">Info</option>
+                <option value="error">Error</option>
+              </select>
+              <button type="button" class="ghost" id="member-logs-clear">Clear</button>
+            </div>
+            <div id="emp-logs-kpis" class="emp-analytics-kpis emp-logs-kpis" hidden></div>
+            <p class="meta" id="emp-logs-count"></p>
+            <div id="detail-logs" class="stack log-feed"></div>
+          </section>
+
+          <section class="panel detail-page hidden" data-section-page="analytics" aria-labelledby="detail-analytics-title">
+            <div class="panel-head">
+              <h2 id="detail-analytics-title">AI Analytics</h2>
+            </div>
+            <p class="meta">Token usage, model breakdown, latency, and cost across this member's AI turns.</p>
+            <div id="detail-analytics" class="emp-analytics"></div>
+          </section>
+
+          <section class="panel detail-page hidden" data-section-page="webhook" aria-labelledby="detail-webhook-title">
+            <div class="wh-tabs" role="tablist" aria-label="Webhook views">
+              <button type="button" class="wh-tab is-active" role="tab" aria-selected="true" data-wh-tab="api" id="detail-webhook-title">Webhook API</button>
+              <button type="button" class="wh-tab" role="tab" aria-selected="false" data-wh-tab="docs">Webhook Documentation</button>
+            </div>
+
+            <div data-wh-panel="api">
+              <div class="wh-doc-card wh-secret-card">
+                <div class="wf-field-head">
+                  <div>
+                    <h3 style="display:inline;margin-right:8px;">Bearer token</h3>
+                    <span id="emp-wh-secret-status" class="meta">Checking…</span>
+                  </div>
+                  <div class="row-actions">
+                    <button type="button" class="ghost wf-add-input-btn" id="emp-wh-rotate-btn">Generate</button>
+                    <button type="button" class="ghost wf-add-input-btn hidden" id="emp-wh-clear-btn">Clear</button>
+                  </div>
+                </div>
+                <form id="emp-wh-set-secret-form" class="wh-token-form" autocomplete="off">
+                  <input id="emp-wh-custom-secret" type="text" minlength="16" placeholder="Custom token (min 16 chars)" spellcheck="false" />
+                  <button type="submit" class="ghost wf-add-input-btn">Save</button>
+                </form>
+                <div id="emp-wh-new-secret-box" class="wh-new-secret hidden">
+                  <span class="meta">Copy now — shown once:</span>
+                  <div class="wh-endpoint-bar" style="margin:6px 0 0;">
+                    <code id="emp-wh-new-secret-val" class="wh-endpoint-url"></code>
+                    <button type="button" class="ghost wf-add-input-btn" id="emp-wh-copy-secret-btn">Copy</button>
+                  </div>
+                </div>
+              </div>
+
+              <details class="wh-doc-card wh-try-card wh-collapsible">
+                <summary class="wh-collapsible-summary">Chat</summary>
+                <div class="wh-collapsible-body">
+                  <div class="wh-endpoint-bar">
+                    <span class="wh-method-badge">POST</span>
+                    <code id="emp-wh-url" class="wh-endpoint-url"></code>
+                  </div>
+                  <form id="emp-wh-try-form" class="stack" autocomplete="off">
+                    <label>Message
+                      <textarea id="emp-wh-message" rows="3" placeholder="Enter a test prompt">Hello! Confirm you received this webhook test.</textarea>
+                    </label>
+                    <div class="wh-try-row">
+                      <label>Chat ID
+                        <input id="emp-wh-chat-id" placeholder="Optional" />
+                      </label>
+                      <label>Bearer token
+                        <input id="emp-wh-secret" type="password" placeholder="Optional" />
+                      </label>
+                    </div>
+                    <div class="form-actions">
+                      <button type="submit" class="primary" id="emp-wh-send-btn">Send</button>
+                    </div>
+                  </form>
+
+                  <details class="wh-code-box" data-wh-code="chat">
+                    <summary>Code</summary>
+                    <div class="wh-code-body">
+                      <div class="wh-code-bar">
+                        <label>Language <select class="wh-code-lang" aria-label="Code language"></select></label>
+                        <button type="button" class="ghost wf-add-input-btn wh-code-copy">Copy</button>
+                      </div>
+                      <pre class="wh-response-pre wh-code-pre"><code></code></pre>
+                    </div>
+                  </details>
+                  <div id="emp-wh-response-wrap" class="wh-response-wrap hidden">
+                    <div class="wh-response-head">
+                      <strong>Response</strong>
+                      <span id="emp-wh-status-badge" class="badge"></span>
+                      <span id="emp-wh-latency" class="meta"></span>
+                    </div>
+                    <pre id="emp-wh-response-body" class="wh-response-pre"></pre>
+                  </div>
+                </div>
+              </details>
+
+              <details class="wh-doc-card wh-try-card wh-collapsible" style="margin-top:14px;">
+                <summary class="wh-collapsible-summary">Workflow</summary>
+                <div class="wh-collapsible-body">
+                  <div class="panel-head" style="margin-bottom:8px;">
+                    <label style="flex:1;margin:0;">Workflow
+                      <select id="emp-wh-wf-select"></select>
+                    </label>
+                    <div class="row-actions" style="align-self:flex-end;">
+                      <button type="button" class="ghost wf-add-input-btn" id="emp-wh-wf-copy-url">Copy URL</button>
+                      <button type="button" class="ghost wf-add-input-btn" id="emp-wh-wf-copy-curl">Copy curl</button>
+                    </div>
+                  </div>
+                  <div class="wh-endpoint-bar">
+                    <span class="wh-method-badge">POST</span>
+                    <code id="emp-wh-wf-url" class="wh-endpoint-url"></code>
+                  </div>
+                  <form id="emp-wh-wf-try-form" class="stack" autocomplete="off">
+                    <label>Payload (JSON)
+                      <textarea id="emp-wh-wf-body" rows="3" placeholder='{"ticket_id":"27460501123"}'>{}</textarea>
+                    </label>
+                    <div class="form-actions">
+                      <button type="submit" class="primary" id="emp-wh-wf-send-btn">Run</button>
+                    </div>
+                  </form>
+
+                  <details class="wh-code-box" data-wh-code="workflow">
+                    <summary>Code</summary>
+                    <div class="wh-code-body">
+                      <div class="wh-code-bar">
+                        <label>Language <select class="wh-code-lang" aria-label="Code language"></select></label>
+                        <button type="button" class="ghost wf-add-input-btn wh-code-copy">Copy</button>
+                      </div>
+                      <pre class="wh-response-pre wh-code-pre"><code></code></pre>
+                    </div>
+                  </details>
+                  <div id="emp-wh-wf-response-wrap" class="wh-response-wrap hidden">
+                    <div class="wh-response-head">
+                      <strong>Response</strong>
+                      <span id="emp-wh-wf-status-badge" class="badge"></span>
+                      <span id="emp-wh-wf-latency" class="meta"></span>
+                    </div>
+                    <pre id="emp-wh-wf-response-body" class="wh-response-pre"></pre>
+                  </div>
+                </div>
+              </details>
+            </div>
+
+            <div data-wh-panel="docs" class="hidden">
+              <div class="wh-doc-card">
+                <h3>Authentication</h3>
+                <p class="meta">When a Bearer token is set for your organization, send it in the <code>Authorization</code> header on every webhook request:</p>
+                <pre class="wh-response-pre"><code>Authorization: Bearer &lt;TOKEN&gt;</code></pre>
+                <p class="meta" style="margin-top:8px;">If no token is set, webhook endpoints accept unauthenticated requests.</p>
+              </div>
+
+              <div class="wh-doc-card" style="margin-top:14px;">
+                <h3>Member Chat Webhook</h3>
+                <div class="wh-endpoint-bar">
+                  <span class="wh-method-badge">POST</span>
+                  <code class="wh-endpoint-url">/api/webhooks/team/:orgId/members/:memberId</code>
+                </div>
+                <ul class="wh-doc-list">
+                  <li><code>Content-Type</code>: <code>application/json</code> <span class="meta">(required)</span></li>
+                  <li><code>Authorization</code>: <code>Bearer &lt;TOKEN&gt;</code> <span class="meta">(required when a token is set)</span></li>
+                  <li><code>message</code> <span class="meta">(string, required) — prompt to send to the member (also accepts <code>prompt</code> or <code>text</code>)</span></li>
+                  <li><code>chat_id</code> <span class="meta">(string, optional) — continue an existing chat session instead of starting a new one</span></li>
+                </ul>
+              </div>
+
+              <div class="wh-doc-card" style="margin-top:14px;">
+                <h3>Workflow Webhook</h3>
+                <div class="wh-endpoint-bar">
+                  <span class="wh-method-badge">POST</span>
+                  <code class="wh-endpoint-url">/api/webhooks/team/:orgId/members/:memberId/workflows/:workflowId</code>
+                </div>
+                <p class="meta">POST any JSON key/value object (or <code>{ "input": { ... } }</code>) to pass inputs to the workflow.</p>
+              </div>
+
+              <div class="wh-doc-card" style="margin-top:14px;">
+                <h3>Status Codes</h3>
+                <ul class="wh-doc-list">
+                  <li><code>200</code> <span class="meta">— request succeeded; body contains the reply or workflow result</span></li>
+                  <li><code>400</code> <span class="meta">— invalid JSON or missing required fields</span></li>
+                  <li><code>401</code> <span class="meta">— missing or invalid Bearer token</span></li>
+                  <li><code>404</code> <span class="meta">— organization, member, or workflow not found</span></li>
+                  <li><code>500</code> <span class="meta">— unexpected server error</span></li>
+                </ul>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel detail-page hidden" data-section-page="scheduler" aria-labelledby="detail-scheduler-title">
+            <div class="panel-head">
+              <h2 id="detail-scheduler-title">Scheduler</h2>
+            </div>
+
+            <div class="wh-doc-card" style="margin-bottom:16px;">
+              <h3 id="emp-sch-form-title" style="margin:0 0 12px;">Add to Scheduler</h3>
+              <p id="emp-sch-edit-hint" class="meta hidden" style="margin:0 0 12px;"></p>
+              <form id="emp-sch-form" class="stack" autocomplete="off">
+                <input type="hidden" id="emp-sch-edit-id" value="" />
+                <div class="wh-try-row">
+                  <label>Workflow
+                    <select id="emp-sch-workflow" required></select>
+                  </label>
+                  <label>Type
+                    <select id="emp-sch-mode">
+                      <option value="once">One-time</option>
+                      <option value="recurring">Recurring</option>
+                    </select>
+                  </label>
+                </div>
+                <div class="wh-try-row">
+                  <label id="emp-sch-run-at-wrap">Run at
+                    <input id="emp-sch-run-at" type="datetime-local" />
+                  </label>
+                  <label id="emp-sch-interval-wrap" class="hidden">Repeat every
+                    <select id="emp-sch-interval">
+                      <option value="15">15 minutes</option>
+                      <option value="60" selected>1 hour</option>
+                      <option value="360">6 hours</option>
+                      <option value="1440">Daily (24 hours)</option>
+                      <option value="10080">Weekly (7 days)</option>
+                    </select>
+                  </label>
+                  <label id="emp-sch-next-run-wrap" class="hidden">Next run
+                    <input id="emp-sch-next-run" type="datetime-local" />
+                  </label>
+                  <label>Label (optional)
+                    <input id="emp-sch-name" placeholder="e.g. Morning ticket sweep" />
+                  </label>
+                </div>
+                <label>Input payload (JSON, optional)
+                  <textarea id="emp-sch-input" rows="2" placeholder='{}'>{}</textarea>
+                </label>
+                <div class="form-actions">
+                  <button type="submit" class="primary" id="emp-sch-create-btn">Create schedule</button>
+                  <button type="button" class="ghost hidden" id="emp-sch-cancel-btn">Cancel</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="wh-doc-card">
+              <h3 style="margin:0 0 12px;">Scheduled</h3>
+              <p class="meta" style="margin:0 0 12px;">Active and paused schedules for this member.</p>
+              <div id="emp-sch-list" class="stack"></div>
+            </div>
+          </section>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <main id="builder-view" class="builder-shell hidden" aria-label="Workforce Builder Studio">
+      <section class="panel builder-header">
+        <div>
+          <h2 style="margin:0;">Workforce Builder</h2>
+          <p class="meta" style="margin:4px 0 0;">
+            Ask questions, create members, generate workflows, and build declarative integrations 100% in-app.
+            Shareable config saves to <code>team/</code>; credentials save strictly to gitignored <code>runtime/</code>.
+          </p>
+        </div>
+        <div class="builder-header-controls">
+          <select id="builder-session-select" aria-label="Builder sessions"></select>
+          <select id="builder-provider-select" aria-label="AI provider">
+            <option value="">Team default provider</option>
+          </select>
+          <button type="button" class="primary" id="builder-new-session-btn">+ New Build</button>
+        </div>
+      </section>
+
+      <div class="builder-split">
+        <section class="panel builder-chat-pane" aria-label="Builder interview and chat">
+          <div id="builder-chat-feed" class="builder-chat-feed"></div>
+          <form id="builder-chat-form" class="builder-composer" autocomplete="off">
+            <textarea
+              id="builder-chat-input"
+              rows="2"
+              placeholder="Describe the member, workflow, or integration you want to build… (never paste API keys here)"
+            ></textarea>
+            <button type="submit" class="primary" id="builder-send-btn">Send</button>
+          </form>
+        </section>
+
+        <section class="panel builder-right-pane" aria-label="Shareable config and runtime credentials">
+          <div class="builder-right-tabs" role="tablist">
+            <button type="button" class="builder-right-tab active" data-tab="artifacts" role="tab">
+              Build Artifacts
+            </button>
+            <button type="button" class="builder-right-tab" data-tab="integrations" role="tab">
+              Integrations &amp; Runtime Vault
+            </button>
+          </div>
+          <div id="builder-right-body" class="builder-right-body"></div>
+        </section>
+      </div>
+    </main>
+      </div>
+    </div>
+
+    <p id="toast" class="toast hidden" role="status"></p>
+    <script src="/app.js?v=marketplace-team-scope-2" type="module"></script>
+  </body>
+</html>

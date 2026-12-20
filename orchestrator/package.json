@@ -1,0 +1,25 @@
+{
+  "name": "orchestrator",
+  "private": true,
+  "type": "module",
+  "description": "agent project: orchestrator",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --env-file-if-exists=.env.local --import tsx --test $(find test catalog/apps -name '*.test.ts' | sort)",
+    "dev": "agent-sdk dev",
+    "ui": "node --env-file-if-exists=.env.local --import tsx ui/server.ts",
+    "ui:open": "node --env-file-if-exists=.env.local ui/open.mjs"
+  },
+  "dependencies": {
+    "@cursor/sdk": "^1.5.5",
+    "@grok/agent-sdk": "^0.7.8",
+    "js-yaml": "^5.5.1",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.14.0",
+    "tsx": "^4.23.15",
+    "typescript": "6.0.3"
+  }
+}

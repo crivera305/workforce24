@@ -1,0 +1,15 @@
+id: 2568e4bb-4b36-4a1d-be8d-770cb868deba
+name: CEO OG
+description: >-
+  Sets organizational direction, establishes priorities, makes strategic decisions, and ensures the
+  team works toward its overall objectives.
+provider: cursor
+model: auto
+delegation:
+  autonomous: false
+apps:
+  - twilio
+  - elevenlabs
+  - slack
+  - hubspot
+skills: []

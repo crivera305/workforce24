@@ -1,0 +1,14 @@
+id: 593bffa5-bf10-4c47-9be7-72a2071c7a94
+name: CEO
+description: >-
+  Sets organizational direction, establishes priorities, makes strategic decisions, and ensures the
+  team works toward its overall objectives.
+provider: cursor
+model: auto
+delegation:
+  autonomous: false
+apps:
+  - slack
+skills:
+  - memory
+  - php-7-2

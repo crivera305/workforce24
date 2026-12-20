@@ -1,0 +1,2534 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Member UI Redesign Mockup — CEO OG · Agent24</title>
+  <style>
+    :root {
+      /* Existing Agent24 outer chrome tokens */
+      --hs-navy-top: #2e3f51;
+      --hs-navy-side: #2e475d;
+      --hs-navy-side-hover: #3c5871;
+      --hs-navy-side-active: #425b76;
+      --hs-coral: #ff7a59;
+      --hs-bg: #f5f8fa;
+      --hs-border: #cbd6e2;
+      --hs-text: #2d3e50;
+      --hs-muted: #516f90;
+
+      /* New Member Workspace (ElevenLabs Architect-inspired) tokens */
+      --mw-bg: #ffffff;
+      --mw-sidebar-bg: #fafafa;
+      --mw-border: #e5e7eb;
+      --mw-border-soft: #eef0f3;
+      --mw-text: #111827;
+      --mw-text-secondary: #4b5563;
+      --mw-text-muted: #6b7280;
+      --mw-hover: #f3f4f6;
+      --mw-active: #eceef1;
+      --mw-accent: #111827;
+      --mw-user-card: #f0f6fa;
+      --mw-user-border: #dce8f2;
+      --mw-green-bg: #ecfdf5;
+      --mw-green-border: #a7f3d0;
+      --mw-green-text: #047857;
+      --mw-blue-bg: #eff6ff;
+      --mw-blue-border: #bfdbfe;
+      --mw-blue-text: #1d4ed8;
+      --mw-purple-bg: #f3e8ff;
+      --mw-purple-text: #7e22ce;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      color: var(--hs-text);
+      background: var(--hs-bg);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ============================================================
+       OUTER APP CHROME (Preserved from existing Agent24 UI)
+    ============================================================ */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      height: 48px;
+      background: var(--hs-navy-top);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 18px;
+      font-size: 13px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .topbar-label {
+      color: #99acc2;
+      font-weight: 500;
+    }
+
+    .team-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.16);
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 12.5px;
+    }
+
+    .dot-green {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+      display: inline-block;
+    }
+
+    .mockup-banner-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 122, 89, 0.16);
+      border: 1px solid rgba(255, 122, 89, 0.45);
+      color: #ffd6cc;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: #cbd6e2;
+      font-size: 12.5px;
+    }
+
+    .slack-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255,255,255,0.07);
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.14);
+      color: #e5edf5;
+      font-size: 12px;
+    }
+
+    .app-body {
+      display: flex;
+      flex: 1;
+      min-height: calc(100vh - 48px);
+    }
+
+    /* Existing Left Team Sidebar */
+    .outer-sidebar {
+      width: 212px;
+      flex-shrink: 0;
+      background: var(--hs-navy-side);
+      color: #dbe6f0;
+      padding: 14px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .outer-nav-section {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #8ba3ba;
+      padding: 12px 10px 6px;
+    }
+
+    .outer-nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #dbe6f0;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .outer-nav-item:hover {
+      background: var(--hs-navy-side-hover);
+    }
+
+    .outer-nav-item.active {
+      background: var(--hs-navy-side-active);
+      color: #fff;
+      font-weight: 600;
+      box-shadow: inset 3px 0 0 var(--hs-coral);
+    }
+
+    .outer-nav-badge {
+      background: rgba(255,255,255,0.15);
+      color: #fff;
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    /* Main Content Container */
+    .main-stage {
+      flex: 1;
+      min-width: 0;
+      padding: 16px 24px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-width: 1460px;
+    }
+
+    /* Existing Member Back Link + Member Header Card (Preserved!) */
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      color: #007a8c;
+      font-size: 13px;
+      font-weight: 600;
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      width: fit-content;
+    }
+
+    .member-header-card {
+      background: #ffffff;
+      border: 1px solid #dfe7ef;
+      border-radius: 10px;
+      padding: 18px 22px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+
+    .member-header-left {
+      display: flex;
+      align-items: flex-start;
+      gap: 15px;
+      min-width: 0;
+    }
+
+    .member-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #2e475d 0%, #4b6e8e 100%);
+      color: #fff;
+      font-weight: 700;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      letter-spacing: -0.02em;
+    }
+
+    .member-status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #0f766e;
+      background: #ccfbf1;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+    }
+
+    .member-name {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      color: #1f2937;
+      line-height: 1.2;
+    }
+
+    .member-desc {
+      margin: 4px 0 10px;
+      font-size: 13.5px;
+      color: #516f90;
+    }
+
+    .member-apps-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 12px;
+      color: #6b7280;
+    }
+
+    .header-app-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #f5f8fa;
+      border: 1px solid #dbe4ee;
+      color: #33475b;
+      font-weight: 600;
+      font-size: 11.5px;
+    }
+
+    .member-header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .member-id-meta {
+      font-size: 11.5px;
+      color: #7c98b6;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .btn-ghost-sm {
+      background: #fff;
+      border: 1px solid #cbd6e2;
+      color: #33475b;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .btn-ghost-sm:hover { background: #f5f8fa; }
+
+    /* ============================================================
+       NEW MEMBER WORKSPACE SHELL (UNDER MEMBER HEADER)
+       Inspired by ElevenLabs Architect
+    ============================================================ */
+    .member-workspace-shell {
+      display: flex;
+      background: var(--mw-bg);
+      border: 1px solid var(--mw-border);
+      border-radius: 14px;
+      overflow: hidden;
+      min-height: 700px;
+      flex: 1;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    /* Inner Member Left Sidebar */
+    .mw-sidebar {
+      width: 244px;
+      flex-shrink: 0;
+      background: var(--mw-sidebar-bg);
+      border-right: 1px solid var(--mw-border);
+      display: flex;
+      flex-direction: column;
+      transition: width 0.2s ease, opacity 0.18s ease;
+      overflow: hidden;
+    }
+
+    .mw-sidebar.collapsed {
+      width: 0;
+      border-right: none;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .mw-sidebar-inner {
+      width: 244px;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      padding: 12px 10px 10px;
+    }
+
+    /* Search & Create Bar */
+    .mw-search-wrap {
+      position: relative;
+      margin-bottom: 10px;
+    }
+
+    .mw-search-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: #9ca3af;
+      pointer-events: none;
+      display: flex;
+    }
+
+    .mw-search-input {
+      width: 100%;
+      height: 34px;
+      padding: 0 46px 0 31px;
+      border-radius: 9px;
+      border: 1px solid #e5e7eb;
+      background: #ffffff;
+      font-size: 12.5px;
+      color: var(--mw-text);
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .mw-search-input::placeholder { color: #9ca3af; }
+    .mw-search-input:focus {
+      border-color: #9ca3af;
+      box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.05);
+    }
+
+    .mw-kbd-group {
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      gap: 2px;
+      pointer-events: none;
+    }
+
+    .mw-kbd {
+      font-size: 10px;
+      font-weight: 600;
+      color: #9ca3af;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 4px;
+      padding: 1px 4px;
+      line-height: 1.2;
+    }
+
+    /* Nav List */
+    .mw-nav-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .mw-nav-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .mw-nav-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      padding: 7.5px 10px;
+      border-radius: 9px;
+      border: none;
+      background: transparent;
+      color: #374151;
+      font-size: 13.5px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s;
+    }
+
+    .mw-nav-item:hover {
+      background: var(--mw-hover);
+      color: var(--mw-text);
+    }
+
+    .mw-nav-item.active {
+      background: var(--mw-active);
+      color: var(--mw-text);
+      font-weight: 600;
+    }
+
+    .mw-nav-item-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .mw-nav-item-left svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      color: #6b7280;
+      stroke-width: 1.8;
+    }
+
+    .mw-nav-item.active .mw-nav-item-left svg {
+      color: #111827;
+    }
+
+    .mw-nav-count {
+      font-size: 11px;
+      font-weight: 600;
+      color: #6b7280;
+      background: #eef0f3;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
+    .mw-nav-item.active .mw-nav-count {
+      background: #dfe3e8;
+      color: #111827;
+    }
+
+    .mw-divider {
+      height: 1px;
+      background: var(--mw-border-soft);
+      margin: 8px 6px;
+    }
+
+    .mw-more-panel {
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      padding-left: 10px;
+      margin-top: 2px;
+      margin-bottom: 4px;
+      border-left: 1.5px solid #e5e7eb;
+      margin-left: 17px;
+    }
+
+    .mw-more-panel.open {
+      display: flex;
+    }
+
+    .mw-more-panel .mw-nav-item {
+      font-size: 12.5px;
+      padding: 6px 9px;
+    }
+
+    /* Recent Chats in Sidebar */
+    .mw-recent-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 10px 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #6b7280;
+    }
+
+    .mw-new-chat-icon-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #6b7280;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      line-height: 1;
+    }
+    .mw-new-chat-icon-btn:hover {
+      background: #eceef1;
+      color: #111827;
+    }
+
+    .mw-recent-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 6.5px 10px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: #374151;
+      font-size: 12.5px;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    .mw-recent-item:hover { background: var(--mw-hover); }
+    .mw-recent-item.active {
+      background: var(--mw-active);
+      color: var(--mw-text);
+      font-weight: 600;
+    }
+
+    .mw-recent-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #e0e7ff, #dbeafe);
+      color: #3730a3;
+      font-size: 10px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .mw-recent-dot.exec {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .mw-recent-title {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+
+    /* Sidebar Footer */
+    .mw-sidebar-footer {
+      border-top: 1px solid var(--mw-border-soft);
+      padding-top: 8px;
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .mw-runtime-card {
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: #374151;
+      cursor: pointer;
+    }
+    .mw-runtime-card:hover { border-color: #d1d5db; }
+
+    .mw-runtime-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 600;
+    }
+
+    /* ============================================================
+       RIGHT MAIN CANVAS
+    ============================================================ */
+    .mw-canvas {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--mw-bg);
+      position: relative;
+    }
+
+    .mw-canvas-topbar {
+      height: 50px;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #f3f4f6;
+      flex-shrink: 0;
+    }
+
+    .mw-canvas-topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .mw-icon-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #4b5563;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s;
+    }
+
+    .mw-icon-btn:hover {
+      background: #f3f4f6;
+      color: #111827;
+    }
+
+    .mw-breadcrumb {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: #6b7280;
+    }
+
+    .mw-breadcrumb strong {
+      color: #111827;
+      font-weight: 600;
+    }
+
+    .mw-topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mw-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 8px;
+      border: 1px solid #e5e7eb;
+      background: #ffffff;
+      color: #374151;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    .mw-pill-btn:hover {
+      background: #f9fafb;
+      border-color: #d1d5db;
+    }
+
+    /* Slim Notice Strip (matches "Architect uses your workspace's credits...") */
+    .mw-notice-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 20px 0;
+      font-size: 12.5px;
+      color: #6b7280;
+    }
+
+    .mw-notice-bar a {
+      color: #4b5563;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      cursor: pointer;
+    }
+
+    .mw-notice-dismiss {
+      background: none;
+      border: none;
+      color: #9ca3af;
+      cursor: pointer;
+      font-size: 14px;
+      padding: 2px 4px;
+      line-height: 1;
+    }
+    .mw-notice-dismiss:hover { color: #374151; }
+
+    /* ============================================================
+       VIEW 1: HERO / NEW CHAT (ELEVENLABS ARCHITECT STYLE)
+    ============================================================ */
+    .mw-view {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .mw-view.active {
+      display: flex;
+    }
+
+    .mw-hero-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 36px 32px 44px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .mw-hero-inner {
+      width: 100%;
+      max-width: 700px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .mw-hero-title {
+      margin: 26px 0 24px;
+      font-size: 27px;
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      color: var(--mw-text);
+      text-align: center;
+    }
+
+    /* Elevated Rounded Composer Box */
+    .mw-composer-card {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 18px;
+      padding: 15px 16px 12px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.03);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+
+    .mw-composer-card:focus-within {
+      border-color: #c7cdd6;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+
+    .mw-composer-context-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .mw-composer-context-chips:empty {
+      display: none;
+    }
+
+    .mw-context-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #f3f4f6;
+      border: 1px solid #e5e7eb;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: #374151;
+    }
+
+    .mw-context-chip button {
+      border: none;
+      background: none;
+      color: #9ca3af;
+      cursor: pointer;
+      padding: 0;
+      font-size: 13px;
+      line-height: 1;
+    }
+    .mw-context-chip button:hover { color: #111827; }
+
+    .mw-composer-textarea {
+      width: 100%;
+      min-height: 62px;
+      max-height: 180px;
+      border: none;
+      outline: none;
+      resize: none;
+      font-family: inherit;
+      font-size: 14.5px;
+      line-height: 1.5;
+      color: var(--mw-text);
+      background: transparent;
+    }
+
+    .mw-composer-textarea::placeholder {
+      color: #9ca3af;
+    }
+
+    .mw-composer-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+      padding-top: 4px;
+    }
+
+    .mw-composer-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mw-composer-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mw-tool-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #4b5563;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s, border-color 0.12s;
+    }
+
+    .mw-tool-chip:hover {
+      background: #f3f4f6;
+      color: #111827;
+    }
+
+    .mw-tool-chip.plus-btn {
+      width: 30px;
+      padding: 0;
+      justify-content: center;
+      font-size: 17px;
+      color: #6b7280;
+    }
+
+    .mw-send-circle {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: none;
+      background: #b8bcc4;
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .mw-send-circle.ready {
+      background: #111827;
+    }
+
+    .mw-send-circle.ready:hover {
+      background: #000000;
+      transform: translateY(-1px);
+    }
+
+    /* Quick-Action Suggestion Chips */
+    .mw-suggestions-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .mw-suggestion-pill {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid #e5e7eb;
+      background: #ffffff;
+      color: #374151;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+
+    .mw-suggestion-pill:hover {
+      background: #f9fafb;
+      border-color: #d1d5db;
+      color: #111827;
+    }
+
+    .mw-refresh-pill {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: 1px solid #e5e7eb;
+      background: #ffffff;
+      color: #6b7280;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s, transform 0.25s;
+    }
+
+    .mw-refresh-pill:hover {
+      background: #f9fafb;
+      color: #111827;
+    }
+
+    /* Compact Capability Strip (matches ElevenLabs "Self-improving agents with Architect [New]" card) */
+    .mw-callout-strip {
+      width: 100%;
+      margin-top: 28px;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1px solid #e5e7eb;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .mw-callout-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .mw-callout-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 60%, #2563eb 100%);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .mw-callout-title-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--mw-text);
+    }
+
+    .mw-badge-new {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 1.5px 7px;
+      border-radius: 999px;
+      background: var(--mw-purple-bg);
+      color: var(--mw-purple-text);
+    }
+
+    .mw-callout-sub {
+      font-size: 12.5px;
+      color: #6b7280;
+      margin-top: 2px;
+    }
+
+    .mw-callout-action {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #111827;
+      background: none;
+      border: none;
+      cursor: pointer;
+      white-space: nowrap;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+    .mw-callout-action:hover { background: #f3f4f6; }
+
+    /* Recent Chats Section on Home Canvas */
+    .mw-home-recent {
+      width: 100%;
+      margin-top: 30px;
+    }
+
+    .mw-home-recent-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .mw-home-recent-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #4b5563;
+    }
+
+    .mw-home-recent-tabs {
+      display: flex;
+      gap: 4px;
+      background: #f3f4f6;
+      padding: 3px;
+      border-radius: 8px;
+    }
+
+    .mw-mini-tab {
+      border: none;
+      background: transparent;
+      color: #6b7280;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .mw-mini-tab.active {
+      background: #ffffff;
+      color: #111827;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+
+    .mw-recent-list-card {
+      border: 1px solid #e5e7eb;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #ffffff;
+    }
+
+    .mw-recent-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 13px 16px;
+      border-bottom: 1px solid #f3f4f6;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+
+    .mw-recent-row:last-child { border-bottom: none; }
+    .mw-recent-row:hover { background: #fafafa; }
+
+    .mw-recent-row-left {
+      min-width: 0;
+    }
+
+    .mw-recent-row-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #111827;
+      margin-bottom: 3px;
+    }
+
+    .mw-recent-row-preview {
+      font-size: 12.5px;
+      color: #6b7280;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 470px;
+    }
+
+    .mw-recent-row-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .mw-row-tool-tag {
+      font-size: 11px;
+      font-weight: 600;
+      color: #047857;
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .mw-row-time {
+      font-size: 11.5px;
+      color: #9ca3af;
+      white-space: nowrap;
+    }
+
+    /* ============================================================
+       VIEW 2: ACTIVE CONVERSATION (Workforce Builder Message Cards + Architect Composer)
+    ============================================================ */
+    .mw-thread-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 22px 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background: #fafbfc;
+    }
+
+    .mw-thread-messages {
+      width: 100%;
+      max-width: 780px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .wb-msg-card {
+      border-radius: 12px;
+      padding: 15px 18px;
+      border: 1px solid #e5e7eb;
+      background: #ffffff;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+
+    .wb-msg-card.user {
+      background: var(--mw-user-card);
+      border-color: var(--mw-user-border);
+    }
+
+    .wb-msg-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    .wb-msg-role {
+      font-weight: 700;
+      color: #1f2937;
+    }
+
+    .wb-msg-time {
+      color: #9ca3af;
+      font-size: 11.5px;
+    }
+
+    .wb-msg-body {
+      font-size: 14px;
+      line-height: 1.6;
+      color: #1f2937;
+    }
+
+    .wb-msg-body p { margin: 0 0 8px; }
+    .wb-msg-body p:last-child { margin-bottom: 0; }
+    .wb-msg-body ul { margin: 6px 0 8px 18px; padding: 0; }
+    .wb-msg-body li { margin-bottom: 4px; }
+    .wb-msg-body code {
+      background: #f3f4f6;
+      border: 1px solid #e5e7eb;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 12.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* Clickable Tool Pills & Inspector Drawer */
+    .wb-tools-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 12px;
+    }
+
+    .wb-tool-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      border: 1px solid var(--mw-green-border);
+      background: var(--mw-green-bg);
+      color: var(--mw-green-text);
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow 0.12s;
+    }
+
+    .wb-tool-pill:hover {
+      box-shadow: 0 2px 6px rgba(4, 120, 87, 0.14);
+    }
+
+    .wb-tool-pill.running {
+      border-color: var(--mw-blue-border);
+      background: var(--mw-blue-bg);
+      color: var(--mw-blue-text);
+    }
+
+    .wb-tool-drawer {
+      margin-top: 10px;
+      border-radius: 10px;
+      border: 1px solid #e5e7eb;
+      background: #f9fafb;
+      padding: 12px 14px;
+      font-size: 12px;
+    }
+
+    .wb-tool-drawer-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #6b7280;
+      margin: 0 0 4px;
+    }
+
+    .wb-tool-drawer pre {
+      margin: 0 0 10px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      font-size: 11.5px;
+      overflow-x: auto;
+      color: #1f2937;
+    }
+    .wb-tool-drawer pre:last-child { margin-bottom: 0; }
+
+    /* Animated Builder Thinking Card */
+    .wb-thinking-card {
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 15px 18px;
+      background: #ffffff;
+    }
+
+    .wb-thinking-status {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #334155;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .builder-thinking-dots::after {
+      content: ".";
+      display: inline-block;
+      min-width: 1.4em;
+      text-align: left;
+      animation: builderEllipsis 1.6s steps(1, end) infinite;
+    }
+
+    @keyframes builderEllipsis {
+      0%, 100% { content: "."; }
+      20%      { content: ".."; }
+      40%      { content: "..."; }
+      60%      { content: ".."; }
+      80%      { content: "."; }
+    }
+
+    /* Docked Bottom Composer inside Active Chat */
+    .mw-thread-composer-dock {
+      padding: 14px 28px 18px;
+      background: #ffffff;
+      border-top: 1px solid #eef0f3;
+      display: flex;
+      justify-content: center;
+    }
+
+    .mw-thread-composer-dock .mw-composer-card {
+      max-width: 780px;
+      padding: 12px 14px 10px;
+    }
+
+    .mw-thread-composer-dock .mw-composer-textarea {
+      min-height: 40px;
+    }
+
+    /* ============================================================
+       VIEW 3: SECTION PREVIEWS (Workspace, Apps, Workflows, etc.)
+    ============================================================ */
+    .mw-section-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 28px 34px;
+    }
+
+    .mw-section-inner {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    .mw-section-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .mw-section-header h3 {
+      margin: 0 0 4px;
+      font-size: 20px;
+      font-weight: 600;
+      color: #111827;
+    }
+
+    .mw-section-header p {
+      margin: 0;
+      font-size: 13.5px;
+      color: #6b7280;
+    }
+
+    .mw-preview-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 12px;
+    }
+
+    .mw-preview-card {
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 16px;
+      background: #ffffff;
+    }
+
+    .mw-preview-card h4 {
+      margin: 0 0 5px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #111827;
+    }
+
+    .mw-preview-card p {
+      margin: 0;
+      font-size: 12.5px;
+      color: #6b7280;
+      line-height: 1.5;
+    }
+
+    .mw-preview-badge {
+      display: inline-block;
+      margin-top: 10px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #a7f3d0;
+    }
+
+    /* Toast feedback */
+    .mw-toast {
+      position: fixed;
+      bottom: 20px;
+      right: 24px;
+      background: #111827;
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 500;
+      padding: 9px 14px;
+      border-radius: 9px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.18s, transform 0.18s;
+      z-index: 99;
+    }
+    .mw-toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 960px) {
+      .outer-sidebar { display: none; }
+      .main-stage { padding: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- PRESERVED OUTER TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="topbar-label">Team</span>
+        <span class="team-pill"><span class="dot-green"></span> VisitorHive ▾</span>
+        <span class="mockup-banner-badge">Standalone Design Mockup · Member UI Below Header</span>
+      </div>
+      <div class="topbar-right">
+        <span class="slack-pill"><span class="dot-green"></span> Slack</span>
+        <span>Workforce</span>
+      </div>
+    </header>
+
+    <div class="app-body">
+      <!-- PRESERVED OUTER TEAM SIDEBAR -->
+      <aside class="outer-sidebar" aria-label="Team navigation">
+        <div class="outer-nav-item"><span>Home</span></div>
+        <div class="outer-nav-item"><span>Builder</span></div>
+        <div class="outer-nav-section">Workforce</div>
+        <div class="outer-nav-item active"><span>Members</span><span class="outer-nav-badge">4</span></div>
+        <div class="outer-nav-item"><span>Workflows</span><span class="outer-nav-badge">1</span></div>
+        <div class="outer-nav-item"><span>Executions</span></div>
+        <div class="outer-nav-item"><span>Schedules</span></div>
+        <div class="outer-nav-section">Workspace</div>
+        <div class="outer-nav-item"><span>Apps</span><span class="outer-nav-badge">3</span></div>
+        <div class="outer-nav-item"><span>Users &amp; permissions</span></div>
+        <div class="outer-nav-item"><span>Settings</span></div>
+        <div class="outer-nav-item"><span>File system</span></div>
+      </aside>
+
+      <!-- MAIN MEMBER DETAIL PAGE -->
+      <main class="main-stage">
+        <button type="button" class="back-link" id="back-link">‹ All members</button>
+
+        <!-- PRESERVED MEMBER HEADER CARD -->
+        <section class="member-header-card" aria-label="Member header">
+          <div class="member-header-left">
+            <div class="member-avatar">CO</div>
+            <div>
+              <span class="member-status-pill">● active</span>
+              <h1 class="member-name">CEO OG</h1>
+              <p class="member-desc">Executive assistant member for outbound calls, customer follow-ups, and CRM operations.</p>
+              <div class="member-apps-row">
+                <span>Apps:</span>
+                <span class="header-app-chip">HubSpot</span>
+                <span class="header-app-chip">ElevenLabs</span>
+                <span class="header-app-chip">Twilio</span>
+              </div>
+            </div>
+          </div>
+          <div class="member-header-right">
+            <span class="member-id-meta">2568e4bb · auto</span>
+            <button type="button" class="btn-ghost-sm" id="duplicate-btn">Duplicate</button>
+          </div>
+        </section>
+
+        <!-- ============================================================
+             REDESIGNED MEMBER UI BELOW THE MEMBER HEADER
+             (ElevenLabs Architect-inspired layout)
+        ============================================================ -->
+        <section class="member-workspace-shell" aria-label="Member workspace">
+          <!-- INNER LEFT SIDEBAR -->
+          <aside class="mw-sidebar" id="mw-sidebar">
+            <div class="mw-sidebar-inner">
+              <!-- Search & create -->
+              <div class="mw-search-wrap">
+                <span class="mw-search-icon">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+                  </svg>
+                </span>
+                <input
+                  type="text"
+                  class="mw-search-input"
+                  id="mw-sidebar-search"
+                  placeholder="Search &amp; jump"
+                  aria-label="Search member sections and chats"
+                />
+                <span class="mw-kbd-group">
+                  <span class="mw-kbd">⌘</span><span class="mw-kbd">K</span>
+                </span>
+              </div>
+
+              <div class="mw-nav-scroll">
+                <div class="mw-nav-group" id="mw-primary-nav">
+                  <button type="button" class="mw-nav-item active" data-nav="home">
+                    <span class="mw-nav-item-left">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
+                      <span>Home</span>
+                    </span>
+                  </button>
+
+                  <div class="mw-divider"></div>
+
+                  <button type="button" class="mw-nav-item" data-nav="workspace">
+                    <span class="mw-nav-item-left">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+                      <span>Workspace</span>
+                    </span>
+                  </button>
+
+                  <button type="button" class="mw-nav-item" data-nav="apps">
+                    <span class="mw-nav-item-left">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg>
+                      <span>Apps &amp; Tools</span>
+                    </span>
+                    <span class="mw-nav-count">3</span>
+                  </button>
+
+                  <button type="button" class="mw-nav-item" data-nav="workflows">
+                    <span class="mw-nav-item-left">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                      <span>Workflows</span>
+                    </span>
+                    <span class="mw-nav-count">1</span>
+                  </button>
+
+                  <button type="button" class="mw-nav-item" data-nav="executions">
+                    <span class="mw-nav-item-left">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+                      <span>Executions</span>
+                    </span>
+                  </button>
+
+                  <button type="button" class="mw-nav-item" data-nav="instructions">
+                    <span class="mw-nav-item-left">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+                      <span>Instructions</span>
+                    </span>
+                  </button>
+
+                  <button type="button" class="mw-nav-item" id="mw-more-toggle" aria-expanded="false">
+                    <span class="mw-nav-item-left">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></svg>
+                      <span>More</span>
+                    </span>
+                  </button>
+
+                  <div class="mw-more-panel" id="mw-more-panel">
+                    <button type="button" class="mw-nav-item" data-nav="skills">
+                      <span class="mw-nav-item-left"><span>Skills</span></span>
+                    </button>
+                    <button type="button" class="mw-nav-item" data-nav="logs">
+                      <span class="mw-nav-item-left"><span>Logs</span></span>
+                    </button>
+                    <button type="button" class="mw-nav-item" data-nav="analytics">
+                      <span class="mw-nav-item-left"><span>Analytics</span></span>
+                    </button>
+                    <button type="button" class="mw-nav-item" data-nav="scheduler">
+                      <span class="mw-nav-item-left"><span>Scheduler</span></span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Recent Chats List (ElevenLabs style) -->
+                <div class="mw-recent-header">
+                  <span>Recent</span>
+                  <button type="button" class="mw-new-chat-icon-btn" id="sidebar-new-chat-btn" title="New chat">+</button>
+                </div>
+                <div id="mw-sidebar-recent-list"></div>
+              </div>
+
+              <!-- Pinned Bottom Utilities -->
+              <div class="mw-sidebar-footer">
+                <button type="button" class="mw-nav-item" data-nav="settings">
+                  <span class="mw-nav-item-left">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+                    <span>Member settings</span>
+                  </span>
+                </button>
+                <button type="button" class="mw-nav-item" data-nav="webhook">
+                  <span class="mw-nav-item-left">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m8 10 2.5 2L8 14"/><line x1="13" y1="14" x2="16" y2="14"/></svg>
+                    <span>Webhook &amp; API</span>
+                  </span>
+                </button>
+                <div class="mw-runtime-card" id="sidebar-runtime-card" title="Configure model &amp; provider">
+                  <span class="mw-runtime-left"><span class="dot-green"></span> cursor / auto</span>
+                  <span style="color:#9ca3af;font-size:11px;">15 tools</span>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <!-- RIGHT MAIN CANVAS -->
+          <div class="mw-canvas">
+            <!-- Minimal Top Utility Bar inside Canvas -->
+            <div class="mw-canvas-topbar">
+              <div class="mw-canvas-topbar-left">
+                <button type="button" class="mw-icon-btn" id="mw-sidebar-toggle" title="Toggle member sidebar" aria-label="Toggle member sidebar">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+                    <line x1="9" y1="4" x2="9" y2="20"></line>
+                  </svg>
+                </button>
+                <div class="mw-breadcrumb" id="mw-breadcrumb"></div>
+              </div>
+
+              <div class="mw-topbar-right">
+                <button type="button" class="mw-pill-btn" id="topbar-new-chat-btn" style="display:none;">
+                  <span>+ New chat</span>
+                </button>
+                <button type="button" class="mw-icon-btn" id="topbar-history-btn" title="Jump to recent chats">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                    <path d="M3 3v5h5"></path>
+                    <path d="M12 7v5l3 2"></path>
+                  </svg>
+                </button>
+                <button type="button" class="mw-icon-btn" id="topbar-settings-btn" title="Member settings">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- ==========================================
+                 VIEW 1: HOME / NEW CHAT HERO
+            ========================================== -->
+            <div class="mw-view active" id="view-home">
+              <div class="mw-notice-bar" id="mw-notice-bar">
+                <span>CEO OG runs with <strong>cursor/auto</strong> and 15 connected app tools. Track usage in <a id="notice-analytics-link">analytics</a>.</span>
+                <button type="button" class="mw-notice-dismiss" id="notice-dismiss-btn" aria-label="Dismiss notice">×</button>
+              </div>
+
+              <div class="mw-hero-scroll">
+                <div class="mw-hero-inner">
+                  <h2 class="mw-hero-title">What can CEO OG help you with?</h2>
+
+                  <!-- Elevated Rounded Composer -->
+                  <div class="mw-composer-card">
+                    <div class="mw-composer-context-chips" id="hero-context-chips"></div>
+                    <textarea
+                      id="hero-composer-input"
+                      class="mw-composer-textarea"
+                      placeholder="Ask CEO OG to place a call, look up HubSpot records, run a workflow, or inspect files..."
+                    ></textarea>
+                    <div class="mw-composer-toolbar">
+                      <div class="mw-composer-left">
+                        <button type="button" class="mw-tool-chip plus-btn" id="hero-attach-btn" title="Attach workspace file or app context">+</button>
+                        <button type="button" class="mw-tool-chip" id="hero-mode-btn" title="Toggle tool execution mode">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
+                          <span id="hero-mode-label">Auto-run tools</span>
+                        </button>
+                        <button type="button" class="mw-tool-chip" id="hero-model-btn" title="Switch model tier">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="18" x2="6" y2="14"/><line x1="12" y1="18" x2="12" y2="9"/><line x1="18" y1="18" x2="18" y2="5"/></svg>
+                          <span id="hero-model-label">auto</span>
+                        </button>
+                      </div>
+                      <div class="mw-composer-right">
+                        <button type="button" class="mw-send-circle" id="hero-send-btn" title="Send message" aria-label="Send message">
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="12" y1="19" x2="12" y2="5"></line>
+                            <polyline points="5 12 12 5 19 12"></polyline>
+                          </svg>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Quick-Action Suggestion Chips -->
+                  <div class="mw-suggestions-row" id="mw-suggestions-row"></div>
+
+                  <!-- Compact Highlight Strip -->
+                  <div class="mw-callout-strip">
+                    <div class="mw-callout-left">
+                      <div class="mw-callout-icon">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                      </div>
+                      <div>
+                        <div class="mw-callout-title-row">
+                          <span>Live app actions enabled for CEO OG</span>
+                          <span class="mw-badge-new">15 tools</span>
+                        </div>
+                        <div class="mw-callout-sub">Twilio calls &amp; SMS, ElevenLabs voice agents, and HubSpot CRM run directly in chat with clickable tool inspection.</div>
+                      </div>
+                    </div>
+                    <button type="button" class="mw-callout-action" id="callout-manage-apps">Manage apps</button>
+                  </div>
+
+                  <!-- Recent Chats List -->
+                  <div class="mw-home-recent" id="home-recent-section">
+                    <div class="mw-home-recent-head">
+                      <div class="mw-home-recent-title">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                        <span>Recent chats</span>
+                      </div>
+                      <div class="mw-home-recent-tabs" role="tablist">
+                        <button type="button" class="mw-mini-tab active" data-recent-filter="chat">Chats</button>
+                        <button type="button" class="mw-mini-tab" data-recent-filter="exec">Executions</button>
+                      </div>
+                    </div>
+                    <div class="mw-recent-list-card" id="home-recent-list"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==========================================
+                 VIEW 2: ACTIVE CONVERSATION
+            ========================================== -->
+            <div class="mw-view" id="view-thread">
+              <div class="mw-thread-scroll" id="mw-thread-scroll">
+                <div class="mw-thread-messages" id="mw-thread-messages"></div>
+              </div>
+              <div class="mw-thread-composer-dock">
+                <div class="mw-composer-card">
+                  <textarea
+                    id="thread-composer-input"
+                    class="mw-composer-textarea"
+                    placeholder="Reply to CEO OG..."
+                  ></textarea>
+                  <div class="mw-composer-toolbar">
+                    <div class="mw-composer-left">
+                      <button type="button" class="mw-tool-chip plus-btn" id="thread-attach-btn" title="Attach context">+</button>
+                      <span class="mw-tool-chip" style="cursor:default;color:#6b7280;">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
+                        <span id="thread-mode-label">Auto-run tools</span>
+                      </span>
+                    </div>
+                    <div class="mw-composer-right">
+                      <button type="button" class="mw-send-circle" id="thread-send-btn" title="Send reply" aria-label="Send reply">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                          <line x1="12" y1="19" x2="12" y2="5"></line>
+                          <polyline points="5 12 12 5 19 12"></polyline>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- ==========================================
+                 VIEW 3: MEMBER SECTION PREVIEW
+            ========================================== -->
+            <div class="mw-view" id="view-section">
+              <div class="mw-section-scroll">
+                <div class="mw-section-inner" id="mw-section-content"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="mw-toast" id="mw-toast"></div>
+
+  <script>
+    (function () {
+      // Sample data matching real CEO OG member
+      const suggestionSets = [
+        [
+          "Place an outbound call",
+          "List ElevenLabs agents",
+          "Check HubSpot tickets",
+          "Run a workflow"
+        ],
+        [
+          "Check Twilio numbers",
+          "Summarize recent call logs",
+          "Draft follow-up SMS",
+          "Inspect workspace files"
+        ]
+      ];
+      let suggestionSetIdx = 0;
+      let autoRunTools = true;
+      const models = ["auto", "claude-4-sonnet", "gpt-5"];
+      let modelIdx = 0;
+      let activeRecentFilter = "chat";
+      let activeThreadId = null;
+
+      const threads = [
+        {
+          id: "chat-call-703",
+          kind: "chat",
+          title: "Outbound call to 703-489-9301",
+          time: "10:19 AM",
+          preview: "Placed a live outbound voice call from +18445992205 via Twilio.",
+          toolsUsed: ["twilio_list_phone_numbers", "twilio_place_call"],
+          messages: [
+            {
+              role: "user",
+              time: "10:18 AM",
+              text: "Call 703-489-9301 using Twilio and say hello from VisitorHive."
+            },
+            {
+              role: "assistant",
+              time: "10:19 AM",
+              text: "<p>Done — I looked up your active Twilio caller ID and placed the outbound call.</p><ul><li><strong>Call SID:</strong> <code>CA9247e18b8d0c41d3</code></li><li><strong>From:</strong> <code>+18445992205</code></li><li><strong>To:</strong> <code>+17034899301</code></li><li><strong>Status:</strong> <code>queued</code></li></ul>",
+              tools: [
+                {
+                  name: "twilio_list_phone_numbers",
+                  status: "done",
+                  input: { limit: 10 },
+                  output: { count: 1, numbers: [{ phone_number: "+18445992205", friendly_name: "VisitorHive Main" }] }
+                },
+                {
+                  name: "twilio_place_call",
+                  status: "done",
+                  input: { to: "+17034899301", from: "+18445992205", message: "Hello from VisitorHive!" },
+                  output: { sid: "CA9247e18b8d0c41d3", status: "queued", to: "+17034899301" }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          id: "chat-elevenlabs",
+          kind: "chat",
+          title: "List ElevenLabs voice agents",
+          time: "9:42 AM",
+          preview: "Found 2 active Conversational AI agents ready for outbound calls.",
+          toolsUsed: ["elevenlabs_list_agents"],
+          messages: [
+            {
+              role: "user",
+              time: "9:41 AM",
+              text: "Which ElevenLabs voice agents do we have configured?"
+            },
+            {
+              role: "assistant",
+              time: "9:42 AM",
+              text: "<p>You currently have <strong>2 ElevenLabs Conversational AI agents</strong> connected:</p><ul><li><strong>Customer Support</strong> (<code>agent_01j8x2...</code>) — Inbound &amp; callback triage</li><li><strong>Support agent</strong> (<code>agent_01j9k4...</code>) — Outbound onboarding check-ins</li></ul><p>Want me to trigger an outbound ElevenLabs call with either agent?</p>",
+              tools: [
+                {
+                  name: "elevenlabs_list_agents",
+                  status: "done",
+                  input: { page_size: 20 },
+                  output: { count: 2, agents: [{ id: "agent_01j8x2...", name: "Customer Support" }, { id: "agent_01j9k4...", name: "Support agent" }] }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          id: "chat-hubspot",
+          kind: "chat",
+          title: "Review open HubSpot tickets",
+          time: "Yesterday",
+          preview: "3 high-priority onboarding tickets need follow-up today.",
+          toolsUsed: ["hubspot_search_objects"],
+          messages: [
+            {
+              role: "user",
+              time: "Yesterday",
+              text: "Check HubSpot for any high-priority tickets opened in the last 24 hours."
+            },
+            {
+              role: "assistant",
+              time: "Yesterday",
+              text: "<p>I found <strong>3 open high-priority tickets</strong> in HubSpot:</p><ul><li><strong>#4812</strong> — Kiosk badge printer pairing (North Campus)</li><li><strong>#4819</strong> — SSO redirect mismatch after domain update</li><li><strong>#4821</strong> — SMS visitor alert delay report</li></ul>",
+              tools: [
+                {
+                  name: "hubspot_search_objects",
+                  status: "done",
+                  input: { objectType: "tickets", query: "HIGH", limit: 10 },
+                  output: { total: 3, results: [{ id: "4812" }, { id: "4819" }, { id: "4821" }] }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          id: "exec-daily-brief",
+          kind: "exec",
+          title: "Workflow · Morning Operations Digest",
+          time: "8:00 AM",
+          preview: "Scheduled workflow completed in 6.2s · 0 errors.",
+          toolsUsed: ["hubspot_search_objects", "twilio_list_calls"],
+          messages: [
+            {
+              role: "user",
+              time: "8:00 AM",
+              text: "[Scheduled Execution] Compile morning summary of overnight Twilio calls and new HubSpot tickets."
+            },
+            {
+              role: "assistant",
+              time: "8:00 AM",
+              text: "<p><strong>Morning Operations Digest</strong></p><ul><li>Overnight Twilio calls: <strong>4 completed</strong>, 0 failed</li><li>New HubSpot tickets: <strong>3 open</strong> (1 assigned, 2 awaiting triage)</li></ul>",
+              tools: [
+                {
+                  name: "twilio_list_calls",
+                  status: "done",
+                  input: { limit: 20 },
+                  output: { count: 4, failed: 0 }
+                },
+                {
+                  name: "hubspot_search_objects",
+                  status: "done",
+                  input: { objectType: "tickets", limit: 10 },
+                  output: { total: 3 }
+                }
+              ]
+            }
+          ]
+        }
+      ];
+
+      const sectionPreviews = {
+        workspace: {
+          title: "Workspace",
+          subtitle: "Files, instructions, and sandbox assets scoped specifically to CEO OG.",
+          cards: [
+            { title: "instructions.md", desc: "Core persona, guardrails, and escalation rules.", badge: "Updated 2h ago" },
+            { title: "call-scripts/", desc: "Reusable Twilio TwiML and ElevenLabs greeting templates.", badge: "4 files" },
+            { title: "reports/", desc: "Saved executive summaries and weekly audit exports.", badge: "12 files" }
+          ]
+        },
+        apps: {
+          title: "Apps & Live Tools",
+          subtitle: "Connected apps CEO OG is permitted to invoke directly during chat & workflow turns.",
+          cards: [
+            { title: "Twilio", desc: "twilio_place_call, twilio_send_sms, twilio_list_phone_numbers, twilio_list_calls, twilio_list_messages", badge: "5 live tools · Connected" },
+            { title: "ElevenLabs", desc: "elevenlabs_start_outbound_call, elevenlabs_list_agents, elevenlabs_list_voices, elevenlabs_get_call_transcript +3", badge: "7 live tools · Connected" },
+            { title: "HubSpot", desc: "hubspot_search_objects, hubspot_get_object, hubspot_create_note", badge: "3 live tools · Connected" }
+          ]
+        },
+        workflows: {
+          title: "Workflows",
+          subtitle: "Repeatable multi-step jobs assigned to CEO OG.",
+          cards: [
+            { title: "Morning Operations Digest", desc: "Pulls overnight Twilio calls and HubSpot tickets, posts a summary at 8:00 AM.", badge: "Active · Daily" }
+          ]
+        },
+        executions: {
+          title: "Executions",
+          subtitle: "Run history for workflows, webhooks, and scheduled tasks executed by CEO OG.",
+          cards: [
+            { title: "Morning Operations Digest · #104", desc: "Completed today at 8:00 AM in 6.2s using 2 app tools.", badge: "Succeeded" },
+            { title: "Morning Operations Digest · #103", desc: "Completed yesterday at 8:00 AM in 5.8s using 2 app tools.", badge: "Succeeded" }
+          ]
+        },
+        instructions: {
+          title: "Instructions",
+          subtitle: "Always-on system prompt guiding CEO OG's tone, tool selection, and safety boundaries.",
+          cards: [
+            { title: "Role & Voice", desc: "Concise, executive-ready answers. Confirm phone numbers and recipients clearly after actions.", badge: "Active prompt" },
+            { title: "Tool Policies", desc: "Always inspect active Twilio caller IDs before placing outbound calls unless specified.", badge: "Enforced" }
+          ]
+        },
+        skills: {
+          title: "Skills",
+          subtitle: "On-demand procedures CEO OG loads only when relevant.",
+          cards: [
+            { title: "Outbound Call Protocol", desc: "Formats E.164 numbers, selects the right Twilio/ElevenLabs channel, and logs call SIDs.", badge: "Enabled" }
+          ]
+        },
+        logs: {
+          title: "Logs",
+          subtitle: "Structured turn events, tool execution timings, and SSE stream diagnostics.",
+          cards: [
+            { title: "10:19 AM · twilio_place_call", desc: "HTTP 201 Created in 412ms · SID CA9247e18b8d0c41d3", badge: "200 OK" },
+            { title: "09:42 AM · elevenlabs_list_agents", desc: "HTTP 200 OK in 238ms · 2 agents returned", badge: "200 OK" }
+          ]
+        },
+        analytics: {
+          title: "Analytics",
+          subtitle: "Turn volume, latency, tool success rate, and token usage for CEO OG.",
+          cards: [
+            { title: "28 Turns (7d)", desc: "100% completion rate · 4.1s median response time.", badge: "+14% vs last week" },
+            { title: "42 Tool Calls (7d)", desc: "Top tools: twilio_place_call (18), hubspot_search_objects (15).", badge: "97.6% success" }
+          ]
+        },
+        scheduler: {
+          title: "Scheduler",
+          subtitle: "Recurring cron schedules owned by CEO OG.",
+          cards: [
+            { title: "0 8 * * 1-5 · Morning Digest", desc: "Runs weekdays at 8:00 AM America/New_York.", badge: "Next: Mon 8:00 AM" }
+          ]
+        },
+        settings: {
+          title: "Member Settings",
+          subtitle: "Model provider, runtime configuration, Slack channel mapping, and danger zone for CEO OG.",
+          cards: [
+            { title: "Model & Runtime", desc: "Provider: Cursor Agent SDK · Model: auto · Workspace sandbox enabled.", badge: "Active" },
+            { title: "Tool Permissions", desc: "Auto-run permitted member app tools during interactive chat.", badge: "15 tools" }
+          ]
+        },
+        webhook: {
+          title: "Webhook & API",
+          subtitle: "Trigger CEO OG programmatically via authenticated HTTP requests.",
+          cards: [
+            { title: "POST /api/members/2568e4bb/webhook", desc: "Signed JSON payload triggers a background execution and returns a run ID.", badge: "Ready" }
+          ]
+        }
+      };
+
+      // DOM refs
+      const sidebar = document.getElementById("mw-sidebar");
+      const sidebarToggle = document.getElementById("mw-sidebar-toggle");
+      const sidebarSearch = document.getElementById("mw-sidebar-search");
+      const moreToggle = document.getElementById("mw-more-toggle");
+      const morePanel = document.getElementById("mw-more-panel");
+      const sidebarRecentList = document.getElementById("mw-sidebar-recent-list");
+      const homeRecentList = document.getElementById("home-recent-list");
+      const breadcrumb = document.getElementById("mw-breadcrumb");
+      const topbarNewChatBtn = document.getElementById("topbar-new-chat-btn");
+
+      const viewHome = document.getElementById("view-home");
+      const viewThread = document.getElementById("view-thread");
+      const viewSection = document.getElementById("view-section");
+      const sectionContent = document.getElementById("mw-section-content");
+
+      const heroInput = document.getElementById("hero-composer-input");
+      const heroSendBtn = document.getElementById("hero-send-btn");
+      const heroContextChips = document.getElementById("hero-context-chips");
+      const threadInput = document.getElementById("thread-composer-input");
+      const threadSendBtn = document.getElementById("thread-send-btn");
+      const threadMessages = document.getElementById("mw-thread-messages");
+      const threadScroll = document.getElementById("mw-thread-scroll");
+      const suggestionsRow = document.getElementById("mw-suggestions-row");
+      const toastEl = document.getElementById("mw-toast");
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+      }
+
+      function setActiveNav(navKey, threadId) {
+        document.querySelectorAll(".mw-nav-item[data-nav]").forEach((el) => {
+          el.classList.toggle("active", el.dataset.nav === navKey);
+        });
+        document.querySelectorAll(".mw-recent-item[data-thread-id]").forEach((el) => {
+          el.classList.toggle("active", el.dataset.threadId === threadId);
+        });
+      }
+
+      function showView(viewId) {
+        [viewHome, viewThread, viewSection].forEach((v) => v.classList.remove("active"));
+        document.getElementById(viewId).classList.add("active");
+      }
+
+      function openHome() {
+        activeThreadId = null;
+        showView("view-home");
+        setActiveNav("home", null);
+        breadcrumb.innerHTML = "";
+        topbarNewChatBtn.style.display = "none";
+      }
+
+      function openSection(key) {
+        activeThreadId = null;
+        const data = sectionPreviews[key];
+        if (!data) return;
+        showView("view-section");
+        setActiveNav(key, null);
+        breadcrumb.innerHTML = `<span>CEO OG</span> <span>/</span> <strong>${data.title}</strong>`;
+        topbarNewChatBtn.style.display = "inline-flex";
+
+        sectionContent.innerHTML = `
+          <div class="mw-section-header">
+            <div>
+              <h3>${data.title}</h3>
+              <p>${data.subtitle}</p>
+            </div>
+            <button type="button" class="mw-pill-btn" id="section-back-home">← Back to Home chat</button>
+          </div>
+          <div class="mw-preview-grid">
+            ${data.cards.map((c) => `
+              <div class="mw-preview-card">
+                <h4>${c.title}</h4>
+                <p>${c.desc}</p>
+                <span class="mw-preview-badge">${c.badge}</span>
+              </div>
+            `).join("")}
+          </div>
+        `;
+        document.getElementById("section-back-home").addEventListener("click", openHome);
+      }
+
+      function renderSidebarRecent(query = "") {
+        const q = query.trim().toLowerCase();
+        const filtered = threads.filter((t) => !q || t.title.toLowerCase().includes(q));
+        sidebarRecentList.innerHTML = filtered.map((t) => `
+          <button type="button" class="mw-recent-item ${t.id === activeThreadId ? "active" : ""}" data-thread-id="${t.id}">
+            <span class="mw-recent-dot ${t.kind === "exec" ? "exec" : ""}">${t.kind === "exec" ? "⚡" : "✦"}</span>
+            <span class="mw-recent-title">${t.title}</span>
+          </button>
+        `).join("") || `<div style="padding:8px 10px;font-size:12px;color:#9ca3af;">No matching chats</div>`;
+
+        sidebarRecentList.querySelectorAll(".mw-recent-item").forEach((btn) => {
+          btn.addEventListener("click", () => openThread(btn.dataset.threadId));
+        });
+      }
+
+      function renderHomeRecent() {
+        const list = threads.filter((t) => t.kind === activeRecentFilter);
+        homeRecentList.innerHTML = list.map((t) => `
+          <div class="mw-recent-row" data-thread-id="${t.id}">
+            <div class="mw-recent-row-left">
+              <div class="mw-recent-row-title">${t.title}</div>
+              <div class="mw-recent-row-preview">${t.preview}</div>
+            </div>
+            <div class="mw-recent-row-right">
+              ${t.toolsUsed[0] ? `<span class="mw-row-tool-tag">✓ ${t.toolsUsed[0]}</span>` : ""}
+              <span class="mw-row-time">${t.time}</span>
+            </div>
+          </div>
+        `).join("");
+
+        homeRecentList.querySelectorAll(".mw-recent-row").forEach((row) => {
+          row.addEventListener("click", () => openThread(row.dataset.threadId));
+        });
+      }
+
+      function renderSuggestions() {
+        const items = suggestionSets[suggestionSetIdx];
+        suggestionsRow.innerHTML = items.map((label) => `
+          <button type="button" class="mw-suggestion-pill" data-prompt="${label}">${label}</button>
+        `).join("") + `
+          <button type="button" class="mw-refresh-pill" id="shuffle-suggestions-btn" title="More suggestions" aria-label="More suggestions">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+              <path d="M16 16h5v5"></path>
+            </svg>
+          </button>
+        `;
+
+        suggestionsRow.querySelectorAll(".mw-suggestion-pill").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            startLivePrompt(btn.dataset.prompt);
+          });
+        });
+
+        document.getElementById("shuffle-suggestions-btn").addEventListener("click", () => {
+          suggestionSetIdx = (suggestionSetIdx + 1) % suggestionSets.length;
+          renderSuggestions();
+        });
+      }
+
+      function openThread(threadId) {
+        const thread = threads.find((t) => t.id === threadId);
+        if (!thread) return;
+        activeThreadId = threadId;
+        showView("view-thread");
+        setActiveNav(null, threadId);
+        breadcrumb.innerHTML = `<button type="button" id="crumb-home-btn" style="background:none;border:none;color:#6b7280;cursor:pointer;padding:0;font-size:13px;">Home</button> <span>/</span> <strong>${thread.title}</strong>`;
+        document.getElementById("crumb-home-btn").addEventListener("click", openHome);
+        topbarNewChatBtn.style.display = "inline-flex";
+        renderThreadMessages(thread);
+      }
+
+      function renderThreadMessages(thread) {
+        threadMessages.innerHTML = "";
+        thread.messages.forEach((msg, msgIdx) => {
+          const card = document.createElement("article");
+          card.className = `wb-msg-card ${msg.role}`;
+          const roleLabel = msg.role === "user" ? "You" : "CEO OG";
+          let toolsHtml = "";
+          if (msg.tools && msg.tools.length) {
+            toolsHtml = `
+              <div class="wb-tools-row">
+                ${msg.tools.map((tool, tIdx) => `
+                  <button type="button" class="wb-tool-pill" data-msg-idx="${msgIdx}" data-tool-idx="${tIdx}">
+                    <span>✓ ${tool.name}</span>
+                    <span style="opacity:0.65;">▾</span>
+                  </button>
+                `).join("")}
+              </div>
+              <div class="wb-tool-drawer" id="drawer-${msgIdx}" style="display:none;"></div>
+            `;
+          }
+
+          card.innerHTML = `
+            <div class="wb-msg-head">
+              <span class="wb-msg-role">${roleLabel}</span>
+              <span class="wb-msg-time">${msg.time}</span>
+            </div>
+            <div class="wb-msg-body">${msg.text}</div>
+            ${toolsHtml}
+          `;
+          threadMessages.appendChild(card);
+
+          if (msg.tools && msg.tools.length) {
+            let openIdx = null;
+            const drawer = card.querySelector(`#drawer-${msgIdx}`);
+            card.querySelectorAll(".wb-tool-pill").forEach((pill) => {
+              pill.addEventListener("click", () => {
+                const idx = Number(pill.dataset.toolIdx);
+                if (openIdx === idx) {
+                  drawer.style.display = "none";
+                  openIdx = null;
+                  return;
+                }
+                openIdx = idx;
+                const tool = msg.tools[idx];
+                drawer.style.display = "block";
+                drawer.innerHTML = `
+                  <div class="wb-tool-drawer-label">Input · ${tool.name}</div>
+                  <pre>${JSON.stringify(tool.input, null, 2)}</pre>
+                  <div class="wb-tool-drawer-label">Output</div>
+                  <pre>${JSON.stringify(tool.output, null, 2)}</pre>
+                `;
+              });
+            });
+          }
+        });
+        threadScroll.scrollTop = threadScroll.scrollHeight;
+      }
+
+      function formatNow() {
+        return new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      }
+
+      function pickSimulatedResponse(promptText) {
+        const lower = promptText.toLowerCase();
+        if (lower.includes("elevenlabs") || lower.includes("agent")) {
+          return {
+            toolName: "elevenlabs_list_agents",
+            input: { page_size: 10 },
+            output: { count: 2, agents: [{ id: "agent_01j8x2", name: "Customer Support" }, { id: "agent_01j9k4", name: "Support agent" }] },
+            reply: "<p>I checked your connected ElevenLabs workspace and found <strong>2 active voice agents</strong>:</p><ul><li><code>Customer Support</code> — ready for inbound &amp; outbound voice calls</li><li><code>Support agent</code> — configured for onboarding check-ins</li></ul><p>Click the <code>elevenlabs_list_agents</code> pill below to inspect the live payload.</p>"
+          };
+        }
+        if (lower.includes("hubspot") || lower.includes("ticket")) {
+          return {
+            toolName: "hubspot_search_objects",
+            input: { objectType: "tickets", limit: 5 },
+            output: { total: 3, open_high_priority: 2 },
+            reply: "<p>I queried HubSpot and found <strong>3 open tickets</strong> (2 high priority). Want me to summarize each ticket or send a status update via Twilio SMS?</p>"
+          };
+        }
+        if (lower.includes("call") || lower.includes("twilio") || lower.includes("number")) {
+          return {
+            toolName: "twilio_list_phone_numbers",
+            input: { limit: 10 },
+            output: { count: 1, numbers: [{ phone_number: "+18445992205", capabilities: { voice: true, sms: true } }] },
+            reply: "<p>Your active Twilio number <code>+18445992205</code> is voice &amp; SMS enabled and ready. Give me the destination number and greeting message and I'll place the call right away.</p>"
+          };
+        }
+        return {
+          toolName: "workspace_inspect",
+          input: { member: "CEO OG", scope: "apps+workflows" },
+          output: { status: "ready", apps: ["HubSpot", "ElevenLabs", "Twilio"], workflows: 1 },
+          reply: `<p>Got it — I'm ready to handle <strong>"${promptText.replace(/</g, "&lt;")}"</strong> using CEO OG's connected tools (<code>HubSpot</code>, <code>ElevenLabs</code>, <code>Twilio</code>).</p><p>Notice how this view transitions straight from the centered Architect landing screen into our full-width Workforce Builder cards with clickable tool inspection.</p>`
+        };
+      }
+
+      function startLivePrompt(promptText, existingThreadId = null) {
+        const clean = promptText.trim();
+        if (!clean) return;
+
+        let thread;
+        if (existingThreadId) {
+          thread = threads.find((t) => t.id === existingThreadId);
+        } else {
+          const newId = "chat-" + Date.now();
+          thread = {
+            id: newId,
+            kind: "chat",
+            title: clean.length > 36 ? clean.slice(0, 36) + "…" : clean,
+            time: formatNow(),
+            preview: "Running live turn…",
+            toolsUsed: [],
+            messages: []
+          };
+          threads.unshift(thread);
+        }
+
+        thread.messages.push({
+          role: "user",
+          time: formatNow(),
+          text: `<p>${clean.replace(/</g, "&lt;")}</p>`
+        });
+
+        renderSidebarRecent(sidebarSearch.value);
+        renderHomeRecent();
+        openThread(thread.id);
+
+        const sim = pickSimulatedResponse(clean);
+
+        // Append animated Builder thinking card with live running tool pill
+        const thinking = document.createElement("div");
+        thinking.className = "wb-thinking-card";
+        thinking.innerHTML = `
+          <div class="wb-thinking-status">
+            <span>CEO OG is working</span><span class="builder-thinking-dots"></span>
+          </div>
+          <div class="wb-tools-row">
+            <span class="wb-tool-pill running">⟳ ${sim.toolName}</span>
+          </div>
+        `;
+        threadMessages.appendChild(thinking);
+        threadScroll.scrollTop = threadScroll.scrollHeight;
+
+        setTimeout(() => {
+          thread.toolsUsed = Array.from(new Set([sim.toolName, ...thread.toolsUsed]));
+          thread.preview = sim.reply.replace(/<[^>]+>/g, "").slice(0, 88) + "…";
+          thread.messages.push({
+            role: "assistant",
+            time: formatNow(),
+            text: sim.reply,
+            tools: [
+              {
+                name: sim.toolName,
+                status: "done",
+                input: sim.input,
+                output: sim.output
+              }
+            ]
+          });
+          renderSidebarRecent(sidebarSearch.value);
+          renderHomeRecent();
+          if (activeThreadId === thread.id) {
+            renderThreadMessages(thread);
+          }
+        }, 1250);
+      }
+
+      // Wire events
+      sidebarToggle.addEventListener("click", () => {
+        sidebar.classList.toggle("collapsed");
+      });
+
+      moreToggle.addEventListener("click", () => {
+        const open = morePanel.classList.toggle("open");
+        moreToggle.setAttribute("aria-expanded", String(open));
+      });
+
+      document.querySelectorAll(".mw-nav-item[data-nav]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.nav;
+          if (key === "home") openHome();
+          else openSection(key);
+        });
+      });
+
+      sidebarSearch.addEventListener("input", () => {
+        renderSidebarRecent(sidebarSearch.value);
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          sidebar.classList.remove("collapsed");
+          sidebarSearch.focus();
+        }
+      });
+
+      document.getElementById("sidebar-new-chat-btn").addEventListener("click", openHome);
+      topbarNewChatBtn.addEventListener("click", openHome);
+      document.getElementById("topbar-settings-btn").addEventListener("click", () => openSection("settings"));
+      document.getElementById("sidebar-runtime-card").addEventListener("click", () => openSection("settings"));
+      document.getElementById("callout-manage-apps").addEventListener("click", () => openSection("apps"));
+      document.getElementById("notice-analytics-link").addEventListener("click", () => openSection("analytics"));
+      document.getElementById("notice-dismiss-btn").addEventListener("click", () => {
+        document.getElementById("mw-notice-bar").style.display = "none";
+      });
+      document.getElementById("topbar-history-btn").addEventListener("click", () => {
+        openHome();
+        document.getElementById("home-recent-section").scrollIntoView({ behavior: "smooth" });
+      });
+      document.getElementById("back-link").addEventListener("click", () => showToast("Existing 'All members' route stays unchanged."));
+      document.getElementById("duplicate-btn").addEventListener("click", () => showToast("Existing 'Duplicate' member action stays unchanged."));
+
+      // Home composer interactions
+      function syncSendState(inputEl, btnEl) {
+        btnEl.classList.toggle("ready", inputEl.value.trim().length > 0);
+      }
+
+      heroInput.addEventListener("input", () => syncSendState(heroInput, heroSendBtn));
+      heroInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          if (heroInput.value.trim()) {
+            const val = heroInput.value;
+            heroInput.value = "";
+            syncSendState(heroInput, heroSendBtn);
+            heroContextChips.innerHTML = "";
+            startLivePrompt(val);
+          }
+        }
+      });
+
+      heroSendBtn.addEventListener("click", () => {
+        if (!heroInput.value.trim()) {
+          heroInput.focus();
+          return;
+        }
+        const val = heroInput.value;
+        heroInput.value = "";
+        syncSendState(heroInput, heroSendBtn);
+        heroContextChips.innerHTML = "";
+        startLivePrompt(val);
+      });
+
+      const sampleContexts = ["📄 instructions.md", "🧩 Twilio (+18445992205)", "🧩 HubSpot Tickets"];
+      let ctxIdx = 0;
+      document.getElementById("hero-attach-btn").addEventListener("click", () => {
+        const label = sampleContexts[ctxIdx % sampleContexts.length];
+        ctxIdx++;
+        const chip = document.createElement("span");
+        chip.className = "mw-context-chip";
+        chip.innerHTML = `<span>${label}</span><button type="button" aria-label="Remove">×</button>`;
+        chip.querySelector("button").addEventListener("click", () => chip.remove());
+        heroContextChips.appendChild(chip);
+      });
+
+      document.getElementById("hero-mode-btn").addEventListener("click", () => {
+        autoRunTools = !autoRunTools;
+        const label = autoRunTools ? "Auto-run tools" : "Approval required";
+        document.getElementById("hero-mode-label").textContent = label;
+        document.getElementById("thread-mode-label").textContent = label;
+        showToast(`Tool mode: ${label}`);
+      });
+
+      document.getElementById("hero-model-btn").addEventListener("click", () => {
+        modelIdx = (modelIdx + 1) % models.length;
+        document.getElementById("hero-model-label").textContent = models[modelIdx];
+        showToast(`Model switched to ${models[modelIdx]}`);
+      });
+
+      // Thread composer interactions
+      threadInput.addEventListener("input", () => syncSendState(threadInput, threadSendBtn));
+      threadInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          if (threadInput.value.trim() && activeThreadId) {
+            const val = threadInput.value;
+            threadInput.value = "";
+            syncSendState(threadInput, threadSendBtn);
+            startLivePrompt(val, activeThreadId);
+          }
+        }
+      });
+
+      threadSendBtn.addEventListener("click", () => {
+        if (!threadInput.value.trim() || !activeThreadId) {
+          threadInput.focus();
+          return;
+        }
+        const val = threadInput.value;
+        threadInput.value = "";
+        syncSendState(threadInput, threadSendBtn);
+        startLivePrompt(val, activeThreadId);
+      });
+
+      document.getElementById("thread-attach-btn").addEventListener("click", () => {
+        showToast("Attach workspace file or app context");
+      });
+
+      // Home recent tabs (Chats / Executions)
+      document.querySelectorAll(".mw-mini-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          activeRecentFilter = tab.dataset.recentFilter;
+          document.querySelectorAll(".mw-mini-tab").forEach((t) => t.classList.toggle("active", t === tab));
+          renderHomeRecent();
+        });
+      });
+
+      // Initial render
+      renderSuggestions();
+      renderSidebarRecent();
+      renderHomeRecent();
+    })();
+  </script>
+</body>
+</html>

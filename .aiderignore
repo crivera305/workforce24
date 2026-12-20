@@ -1,0 +1,17 @@
+# Generated, mutable, or binary paths that a local LLM should not index.
+orchestrator/runtime/
+orchestrator/.agent-serve/
+orchestrator/node_modules/
+node_modules/
+orchestrator/package-lock.json
+
+# Local secrets and config
+orchestrator/.env
+orchestrator/.env.local
+**/secrets.json
+
+# Large binary assets and mockups
+orchestrator/ui/public/media/
+orchestrator/mockups/
+*.mp4
+*.zip

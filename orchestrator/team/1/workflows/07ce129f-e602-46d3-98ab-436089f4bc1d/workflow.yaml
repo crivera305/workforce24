@@ -1,0 +1,118 @@
+id: 07ce129f-e602-46d3-98ab-436089f4bc1d
+name: Prequalify Backlog Tickets
+description: >-
+  Pull HubSpot Backlog tickets, classify whether they have enough detail to validate, attempt
+  reproduction on VisitorHive, and promote reproducible tickets to Open with concrete findings.
+members:
+  - software-engineer-copy
+inputs:
+  - key: ticket_id
+    label: HubSpot ticket ID (optional — leave blank to auto-pick from Backlog)
+    required: false
+    placeholder: '49246083393'
+  - key: limit
+    label: Backlog fetch limit
+    required: false
+    placeholder: '10'
+steps:
+  - name: Fetch Backlog tickets
+    type: hubspot.list_tickets
+    config:
+      stage: Backlog
+      limit: '{{input.limit}}'
+      query: ''
+  - name: Classify if ticket has enough detail
+    type: ai.run
+    config:
+      prompt: >-
+        You are prequalifying VisitorHive (PHP 7.2 / Symfony 4.4 / vh-webserver) support tickets
+        from the HubSpot Backlog.
+
+
+        ## Backlog tickets
+
+        {{steps.1.output.text}}
+
+
+        ## Operator-selected ticket_id (may be blank)
+
+        {{input.ticket_id}}
+
+
+        Rules:
+
+        1. If ticket_id is provided above, evaluate that ticket only. 2. If blank, pick the single
+        best Backlog ticket that has enough information to attempt reproduction. 3. "Enough detail"
+        means: clear problem statement, expected vs actual behavior, and either explicit repro steps
+        or enough context to derive them (tenant/environment hints when relevant).
+
+
+        Write a short human summary of your decision. Then end with exactly this JSON fence (no
+        other fences after it):
+
+        ```json
+
+        {
+          "ticket_id": "<numeric id, or empty string if none are ready>",
+          "enough_detail": true,
+          "missing_info": [],
+          "reason": "one sentence"
+        }
+
+        ```
+
+        Set enough_detail to false when the ticket is not ready; list what is missing in
+        missing_info.
+  - name: Pull full ticket details
+    type: hubspot.get_ticket
+    config:
+      ticket_id: '{{steps.2.output.ticket_id}}'
+      when: '{{steps.2.output.enough_detail}}'
+  - name: Attempt reproduction
+    type: ai.run
+    config:
+      when: '{{steps.3.output.id}}'
+      prompt: >-
+        Attempt to reproduce this VisitorHive ticket on the local stack (Docker container
+        vh-webserver, PHP 7.2, Symfony 4.4).
+
+
+        ## Ticket
+
+        {{steps.3.output.text}}
+
+
+        ## Classification notes
+
+        {{steps.2.output.text}}
+
+
+        Do the following:
+
+        1. Inspect the codebase for the likely area. 2. Try to reproduce the issue (or explain
+        precisely why you cannot). 3. If reproducible, write concrete findings: exact steps, what
+        you observed, likely files/area, and anything an engineer needs to start fixing.
+
+
+        End with exactly this JSON fence:
+
+        ```json
+
+        {
+          "ticket_id": "{{steps.2.output.ticket_id}}",
+          "reproducible": true,
+          "ticket_update": "Markdown note to prepend on the HubSpot ticket (repro steps + findings). Empty if not reproducible.",
+          "reason": "one sentence"
+        }
+
+        ```
+
+        Set reproducible to false when you cannot reproduce; leave ticket_update empty and explain
+        in reason.
+  - name: Update ticket and move to Open
+    type: hubspot.update_ticket
+    config:
+      ticket_id: '{{steps.2.output.ticket_id}}'
+      append_note: '{{steps.4.output.ticket_update}}'
+      stage: Open
+      when: '{{steps.4.output.reproducible}}'

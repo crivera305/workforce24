@@ -1,0 +1,157 @@
+id: ticket-autopilot
+name: Ticket Autopilot
+description: >-
+  Unattended software engineering ticket pipeline executed by software-engineer. Pulls the oldest
+  HubSpot ticket in Open, then implements and commits. If Open is empty, the workflow exits
+  successfully after fetch (remaining steps are not run).
+members:
+  - software-engineer
+steps:
+  - name: fetch-ticket
+    type: hubspot.list_tickets
+    config:
+      stage: Open
+      limit: '1'
+      sort: oldest
+      require: 'false'
+      query: ''
+  - name: exit-if-no-ticket
+    type: workflow.exit
+    config:
+      when: '{{steps.1.output.empty}}'
+      message: No Open HubSpot tickets — nothing to do.
+  - name: validate-issue
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 3/14: validate — Here is the ticket to work on:
+
+        {{steps.1.output.text}}
+
+        Summarize the requirements. If this is a bug ticket, inspect the codebase and reproduce the
+        issue on the local/ticket stack. If it cannot be reproduced or requirements are ambiguous,
+        state the blockers clearly.
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: ''
+  - name: git-branch
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 4/14: branch — Create and check out a clean git branch for ticket {{steps.1.output.id}}
+        (e.g. {{steps.1.output.id}}/fix-or-feat-<short-slug>) from the base branch. Report the
+        branch name.
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: ''
+  - name: update ticket status in progress
+    type: hubspot.update_ticket
+    config:
+      ticket_id: '{{steps.1.output.id}}'
+      stage: In Progress
+      append_note: ''
+      content: ''
+      priority: ''
+  - name: implement
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 7/14: implement — Implement the changes for ticket {{steps.1.output.id}} following TDD
+        and surgical diffs. Run app/test commands in the project's Docker container or isolated
+        stack.
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: ''
+  - name: code-coverage
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 8/14: pcov — Check test coverage on all changed source files for ticket
+        {{steps.1.output.id}} (pcov or the project's coverage runner) and add tests for any
+        uncovered lines.
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: ''
+  - name: browser-validation
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 9/14: browser-validation — If ticket {{steps.1.output.id}} introduces new UI or UI
+        changes, validate the UI in the browser and record proof under tmp/browser-validation/.
+        Otherwise skip and state the reason.
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: ''
+  - name: test-your-work
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 11/14: test-your-work — Run the full relevant test suite and smoke checks for ticket
+        {{steps.1.output.id}} and confirm everything passes.
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: ''
+  - name: documentation
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 12/14: docs — For bug tickets, write a brief RCA and Solution summary for ticket
+        {{steps.1.output.id}}; for features, summarize the behavior and any usage notes.
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: ''
+  - name: commit
+    type: github.commit
+    config:
+      message: '{{steps.1.output.id}}: implement ticket changes'
+      repo: ''
+      member: ''
+      path: ''
+  - name: push
+    type: github.push
+    config:
+      repo: ''
+      member: ''
+      path: ''
+  - name: open-pull-request
+    type: github.create_pr
+    config:
+      title: '{{steps.1.output.id}}: {{steps.1.output.subject}}'
+      head: '{{steps.12.output.branch}}'
+      base: master
+      body: '{{steps.10.output.text}}'
+      repo: ''
+  - name: leave-testing-note
+    type: hubspot.create_note
+    config:
+      ticket_id: '{{steps.1.output.id}}'
+      body: |-
+        Autopilot moved this ticket to Testing.
+        {{steps.10.output.text}}
+        PR: {{steps.13.output.url}}
+  - name: update-ticket-status-testing
+    type: hubspot.update_ticket
+    config:
+      ticket_id: '{{steps.1.output.id}}'
+      stage: Testing
+      append_note: ''
+      content: ''
+      priority: ''
+  - name: slack-notify-testing
+    type: slack.send_channel
+    config:
+      channel: '#development'
+      text: >-
+        Ticket Autopilot: HubSpot ticket {{steps.1.output.id}} ({{steps.1.output.subject}}) moved to
+        Testing.
+
+        PR: {{steps.13.output.url}}
+
+        Ticket: {{steps.15.output.url}}

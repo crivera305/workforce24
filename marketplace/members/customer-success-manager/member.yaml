@@ -1,0 +1,6 @@
+id: customer-success-manager
+name: 'Customer Success Manager'
+description: 'Helps customers achieve their desired outcomes, monitors customer satisfaction, identifies risks, and develops strategies to improve retention.'
+delegation:
+  autonomous: false
+skills: []

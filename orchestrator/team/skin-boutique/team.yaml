@@ -1,0 +1,40 @@
+id: skin-boutique
+name: Skin Boutique
+description: Sample team (not an SMB front-desk pilot).
+settings:
+  default_provider: cursor
+  enabled_providers:
+    - cursor
+  enabled_apps:
+    - ftp
+  enabled_skills: []
+  disabled_workflows: []
+  disabled_members:
+    - ceo
+  installed_apps:
+    - elevenlabs
+    - ftp
+    - github
+    - hubspot
+    - slack
+    - twilio
+  installed_members:
+    - software-engineer
+    - ceo
+  installed_workflows:
+    - bug-ticket-triage
+    - github-vulnerabilities-to-hubspot
+    - local-ops-digest
+    - pr-review-risk-brief
+    - prequalify-tickets
+    - ticket-autopilot
+  openai:
+    base_url: https://api.openai.com/v1
+  anthropic:
+    base_url: https://api.anthropic.com
+  local:
+    base_url: http://127.0.0.1:11434/v1
+    default_model: ''
+    splash:
+      base_url: ''
+      default_model: ''

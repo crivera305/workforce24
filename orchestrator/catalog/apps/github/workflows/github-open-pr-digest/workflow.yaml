@@ -1,0 +1,26 @@
+id: github-open-pr-digest
+name: Open PR Digest
+description: >-
+  Lists open pull requests in the GitHub repository and drafts a short review-priority digest.
+members: []
+inputs:
+  - key: repo
+    label: GitHub repo (optional, uses member default)
+    required: false
+    placeholder: owner/repo
+steps:
+  - name: List open pull requests
+    type: github.list_prs
+    config:
+      repo: '{{input.repo}}'
+      state: open
+      limit: '20'
+  - name: Draft PR digest
+    type: ai.run
+    config:
+      prompt: >-
+        Draft a short digest of these open GitHub pull requests. Rank them by review urgency,
+        call out stale or high-risk changes, and recommend the next review action. If there are
+        no open pull requests, say so in one line. Keep it under 220 words.
+
+        {{steps.1.output.text}}

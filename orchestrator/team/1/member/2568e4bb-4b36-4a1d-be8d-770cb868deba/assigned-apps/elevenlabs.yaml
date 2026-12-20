@@ -1,0 +1,13 @@
+app_id: elevenlabs
+permissions:
+  tools:
+    - elevenlabs.agents
+    - elevenlabs.voices
+    - elevenlabs.calls
+    - elevenlabs.tts
+  procedures:
+    - elevenlabs.list-voice-agents
+    - elevenlabs.get-voice-agent
+    - elevenlabs.start-outbound-voice-call
+    - elevenlabs.inspect-call-transcript
+    - elevenlabs.synthesize-speech

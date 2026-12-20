@@ -1,0 +1,20 @@
+id: ftp-publish-file
+name: FTP Publish File
+description: Uploads a workspace file to the team FTP server.
+members: []
+inputs:
+  - key: local_path
+    label: Workspace file
+    required: true
+    placeholder: ftp/report.csv
+  - key: remote_path
+    label: Remote destination
+    required: true
+    placeholder: drops/report.csv
+steps:
+  - name: Upload workspace file
+    type: ftp.upload
+    config:
+      local_path: '{{input.local_path}}'
+      remote_path: '{{input.remote_path}}'
+      overwrite: 'false'

@@ -1,0 +1,14 @@
+id: software-engineer
+name: Software Engineer
+description: >-
+  Builds, debugs, and reviews software changes to keep product delivery moving.
+provider: cursor
+model: auto
+delegation:
+  autonomous: false
+apps:
+  - github
+  - hubspot
+  - slack
+  - ftp
+skills: []

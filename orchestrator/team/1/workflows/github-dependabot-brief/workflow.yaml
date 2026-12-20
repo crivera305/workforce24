@@ -1,0 +1,25 @@
+id: github-dependabot-brief
+name: Dependabot Brief
+description: Lists open Dependabot alerts and drafts a short security brief.
+members: []
+inputs:
+  - key: repo
+    label: GitHub repo (optional, uses member default)
+    required: false
+    placeholder: owner/repo
+steps:
+  - name: List open Dependabot alerts
+    type: github.list_dependabot_alerts
+    config:
+      repo: '{{input.repo}}'
+      state: open
+      limit: '20'
+  - name: Draft security brief
+    type: ai.run
+    config:
+      prompt: >-
+        Draft a short security brief from these Dependabot alerts. Group by severity, name affected
+        packages, and recommend the next remediation action. If there are no open alerts, say so in
+        one line. Keep it under 200 words.
+
+        {{steps.1.output.text}}

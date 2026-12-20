@@ -1,0 +1,29 @@
+id: elevenlabs-agent-roster
+name: ElevenLabs Agent Roster
+description: >-
+  Lists ElevenLabs Conversational AI voice agents and drafts a short roster summary.
+members: []
+inputs:
+  - key: search
+    label: Search (optional)
+    required: false
+    placeholder: Support agent
+steps:
+  - name: List voice agents
+    type: elevenlabs.list_agents
+    config:
+      search: '{{input.search}}'
+      limit: '20'
+  - name: Exit if no agents
+    type: workflow.exit
+    config:
+      when: '{{steps.1.output.empty}}'
+      message: No ElevenLabs voice agents found.
+  - name: Summarize roster
+    type: ai.run
+    config:
+      prompt: >-
+        Summarize these ElevenLabs voice agents. Include names, ids, and which agent looks
+        ready for outbound or support calls. Do not invent agents that are not listed.
+
+        {{steps.1.output.text}}

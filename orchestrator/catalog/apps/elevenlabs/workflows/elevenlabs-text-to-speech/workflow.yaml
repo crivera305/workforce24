@@ -1,0 +1,20 @@
+id: elevenlabs-text-to-speech
+name: ElevenLabs Text to Speech
+description: >-
+  Synthesizes spoken audio from text and saves the MP3 in the member workspace.
+members: []
+inputs:
+  - key: text
+    label: Text to speak
+    required: true
+    placeholder: Daily support briefing
+  - key: filename
+    label: Output filename (optional)
+    required: false
+    placeholder: briefing.mp3
+steps:
+  - name: Synthesize speech
+    type: elevenlabs.text_to_speech
+    config:
+      text: '{{input.text}}'
+      filename: '{{input.filename}}'

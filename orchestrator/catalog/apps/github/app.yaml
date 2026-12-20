@@ -1,0 +1,25 @@
+id: github
+name: GitHub
+version: 1.0.0
+description: Access repositories, search and read code, inspect issues and pull requests, and review changes. Each member stores its own GitHub token and default repository.
+software:
+  - GitHub
+tools:
+  - github.repos
+  - github.files
+  - github.pull_requests
+  - github.issues
+procedures:
+  - github.read-codebase
+  - github.search-code
+  - github.inspect-pull-request
+  - github.open-pull-request
+ui:
+  mark: GH
+  color: "#24292f"
+  step_color: "#111827"
+  chat_suggestions:
+    primary:
+      - Check open GitHub PRs
+    secondary:
+      - Review recent repository issues

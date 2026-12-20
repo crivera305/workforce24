@@ -1,0 +1,6 @@
+id: ceo
+name: 'CEO'
+description: 'Sets organizational direction, establishes priorities, makes strategic decisions, and ensures the team works toward its overall objectives.'
+delegation:
+  autonomous: false
+skills: []

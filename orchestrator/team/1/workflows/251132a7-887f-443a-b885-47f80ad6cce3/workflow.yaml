@@ -1,0 +1,162 @@
+id: 251132a7-887f-443a-b885-47f80ad6cce3
+name: Ticket Autopilot (14-Step Pipeline)
+description: >-
+  Unattended 14-step software engineering ticket pipeline executed by software-engineer. Pulls the
+  oldest HubSpot ticket in Open, creates a per-ticket git worktree (main workspace checkout stays on
+  master), then implements and commits from that worktree so concurrent tickets do not conflict. If
+  Open is empty, the workflow exits successfully after fetch (remaining steps are not run).
+members:
+  - software-engineer-copy-2
+steps:
+  - name: memory
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 1/14: memory — Prepare to pull the oldest Open HubSpot ticket. Read AI/memory.md and
+        any relevant domain memory files in the workspace and briefly note key conventions to
+        follow.
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: ''
+  - name: fetch-ticket
+    type: hubspot.list_tickets
+    config:
+      stage: Open
+      limit: '1'
+      sort: oldest
+      require: 'false'
+      query: ''
+  - name: exit-if-no-ticket
+    type: workflow.exit
+    config:
+      when: '{{steps.2.output.empty}}'
+      message: No Open HubSpot tickets — nothing to do.
+  - name: validate
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 3/14: validate — Here is the ticket to work on:
+
+        {{steps.2.output.text}}
+
+        Summarize the requirements. Inspect the main repo checkout on master (read-only). Do not
+        create or check out feature branches on the main clone — a dedicated worktree is created in
+        the next step. If this is a bug ticket, note how you would reproduce it. If requirements are
+        ambiguous, state the blockers clearly.
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: ''
+  - name: git-worktree
+    type: github.worktree
+    config:
+      ticket: '{{steps.2.output.id}}'
+      slug: work
+      base: origin/master
+      repo: ''
+      member: ''
+  - name: plan
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 5/14: plan — Worktree is ready at {{steps.5.output.path}} (branch
+        {{steps.5.output.branch}}). Write a concise, concrete implementation plan for ticket
+        {{steps.2.output.id}} (files to change, tests to add/update, and verification steps). Do not
+        wait for approval. Do not edit the main clone.
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: '{{steps.5.output.path}}'
+  - name: start-work
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 6/14: start-work — Confirm work is starting on ticket {{steps.2.output.id}} in worktree
+        {{steps.5.output.path}} and, if publishing is enabled, note/update ticket status to In
+        Progress.
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: '{{steps.5.output.path}}'
+  - name: implement
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 7/14: implement — Work ONLY in the ticket worktree at {{steps.5.output.path}} (branch
+        {{steps.5.output.branch}}). Do not edit or check out branches on the main clone. Implement
+        the changes for ticket {{steps.2.output.id}} following TDD and surgical diffs. Run app/test
+        commands in the project's Docker container or isolated stack from that worktree.
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: '{{steps.5.output.path}}'
+  - name: code coverage
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 8/14: pcov — Stay in the worktree {{steps.5.output.path}}. Check test coverage on all
+        changed source files for ticket {{steps.2.output.id}} (pcov or the project's coverage
+        runner) and add tests for any uncovered lines. Do not touch the main clone or other tickets'
+        worktrees.
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: '{{steps.5.output.path}}'
+  - name: browser validation
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 9/14: browser-validation — Stay in the worktree {{steps.5.output.path}}. If ticket
+        {{steps.2.output.id}} introduces new UI or UI changes, validate the UI in the browser and
+        record proof under tmp/browser-validation/. Otherwise skip and state the reason.
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: '{{steps.5.output.path}}'
+  - name: automated test suite
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 11/14: test-your-work — Stay in the worktree {{steps.5.output.path}}. Run the full
+        relevant test suite and smoke checks for ticket {{steps.2.output.id}} and confirm everything
+        passes.
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: '{{steps.5.output.path}}'
+  - name: docs
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 12/14: docs — Stay in the worktree {{steps.5.output.path}}. For bug tickets, write a
+        brief RCA and Solution summary for ticket {{steps.2.output.id}}; for features, summarize the
+        behavior and any usage notes.
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: '{{steps.5.output.path}}'
+  - name: commit
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 13/14: commit — Stay in the worktree {{steps.5.output.path}} (branch
+        {{steps.5.output.branch}}). Review git status and git diff there, then create a clean local
+        git commit for ticket {{steps.2.output.id}} once all gates are green. Do not commit on the
+        main clone.
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: '{{steps.5.output.path}}'
+  - name: publish-or-done
+    type: ai.run
+    config:
+      prompt: >-
+        STEP 14/14: publish-or-done — Summarize the completed work for ticket {{steps.2.output.id}}
+        (worktree {{steps.5.output.path}}, branch {{steps.5.output.branch}}, commit SHA, files
+        changed, tests run, and verification results). Only push from that worktree if explicitly
+        enabled; otherwise stop after the local commit. Leave the main clone on master.
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: '{{steps.5.output.path}}'

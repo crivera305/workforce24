@@ -1,0 +1,6 @@
+id: database-administrator
+name: 'Database Administrator'
+description: 'Manages database performance, reliability, availability, backups, access controls, and data integrity.'
+delegation:
+  autonomous: false
+skills: []

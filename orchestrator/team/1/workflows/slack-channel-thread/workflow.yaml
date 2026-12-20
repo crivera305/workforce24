@@ -1,0 +1,41 @@
+id: slack-channel-thread
+name: Slack Channel Thread
+description: Posts a short Slack channel update, then adds a follow-up reply in that message thread.
+members: []
+inputs:
+  - key: channel
+    label: Slack channel
+    required: true
+    placeholder: '#support'
+  - key: topic
+    label: Update topic
+    required: true
+    placeholder: Overnight incident recap
+steps:
+  - name: Draft channel update
+    type: ai.run
+    config:
+      prompt: >-
+        Write a short Slack channel update about this topic. Keep it scannable, under 80 words, and
+        ready to post with no extra preamble.
+
+        {{input.topic}}
+  - name: Post to channel
+    type: slack.send_channel
+    config:
+      channel: '{{input.channel}}'
+      text: '{{steps.1.output.text}}'
+  - name: Draft thread follow-up
+    type: ai.run
+    config:
+      prompt: >-
+        Write a short Slack thread follow-up for this topic. Add the next action and any owner or
+        timing that belongs in the thread. Keep it under 80 words.
+
+        {{input.topic}}
+  - name: Post thread reply
+    type: slack.send_thread
+    config:
+      channel: '{{steps.2.output.channel}}'
+      thread_ts: '{{steps.2.output.ts}}'
+      text: '{{steps.3.output.text}}'

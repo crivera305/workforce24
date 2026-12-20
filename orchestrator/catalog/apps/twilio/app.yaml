@@ -1,0 +1,23 @@
+id: twilio
+name: Twilio
+version: 1.0.0
+description: Connect a Twilio mobile phone number to send and read SMS messages, place voice calls, and pair numbers with voice agents.
+software:
+  - Twilio
+tools:
+  - twilio.numbers
+  - twilio.sms
+  - twilio.calls
+procedures:
+  - twilio.send-sms
+  - twilio.list-recent-messages
+  - twilio.place-voice-call
+  - twilio.list-phone-numbers
+ui:
+  mark: TW
+  color: "#f22f46"
+  chat_suggestions:
+    primary:
+      - Place an outbound call
+    secondary:
+      - List Twilio phone numbers

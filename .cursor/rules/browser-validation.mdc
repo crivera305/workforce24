@@ -1,0 +1,25 @@
+---
+description: Require browser validation and testing of all deliverables before marking work completed or done
+alwaysApply: true
+---
+
+# Browser Validation Required
+
+Never mark a task, feature, bug fix, or deliverable as **completed** or **done** until it has been verified in a real browser.
+
+## Requirements
+
+1. **Test all deliverables in the browser** after making changes—do not rely solely on unit tests, builds, or code inspection.
+2. **Verify interactive flows end-to-end**: navigate to the affected page(s), exercise the changed UI/behavior, and confirm expected state and rendering.
+3. **Check for runtime errors**: confirm there are no console errors, uncaught exceptions, or failed network requests caused by the change.
+4. **Report what was verified**: include the URL/page tested and what was observed in the browser before declaring completion.
+
+## Examples
+
+```markdown
+// ❌ BAD
+"I updated the login form and `npm run build` passed. This task is done."
+
+// ✅ GOOD
+"I updated the login form, opened `http://localhost:3000/login` in the browser, submitted valid and invalid credentials, confirmed error states and redirect behavior, and verified there were no console or network errors."
+```

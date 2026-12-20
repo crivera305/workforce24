@@ -1,0 +1,31 @@
+services:
+  orchestrator:
+    container_name: agent24-orchestrator
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${WORKFORCE_UI_PORT:-3924}:3924"
+    environment:
+      WORKFORCE_UI_HOST: "0.0.0.0"
+      WORKFORCE_UI_PORT: "3924"
+      WORKFORCE_DOCKER_REWRITE_LOCALHOST: "${WORKFORCE_DOCKER_REWRITE_LOCALHOST:-1}"
+      WORKFORCE_MARKETPLACE_ROOT: "/marketplace"
+      WORKFORCE_STATE_ROOT: "/state"
+      WORKFORCE_TEAM_ID: "${WORKFORCE_TEAM_ID:-}"
+      CURSOR_API_KEY: "${CURSOR_API_KEY:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+    env_file:
+      - path: .env
+        required: false
+      - path: .env.local
+        required: false
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - ../marketplace:/marketplace
+      - "${WORKFORCE_STATE_ROOT_HOST:-${HOME}/.local/state/agent24/runtime}:/state"
+    restart: unless-stopped

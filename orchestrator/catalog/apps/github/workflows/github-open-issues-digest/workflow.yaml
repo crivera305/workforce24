@@ -1,0 +1,26 @@
+id: github-open-issues-digest
+name: Open Issues Digest
+description: >-
+  Lists open GitHub issues and drafts a short triage digest for the engineering team.
+members: []
+inputs:
+  - key: repo
+    label: GitHub repo (optional, uses member default)
+    required: false
+    placeholder: owner/repo
+steps:
+  - name: List open issues
+    type: github.list_issues
+    config:
+      repo: '{{input.repo}}'
+      state: open
+      limit: '20'
+  - name: Draft issues digest
+    type: ai.run
+    config:
+      prompt: >-
+        Draft a short digest of these open GitHub issues. Group by urgency, call out blockers
+        and unanswered questions, and recommend the next triage action. If there are no open
+        issues, say so in one line. Keep it under 220 words.
+
+        {{steps.1.output.text}}

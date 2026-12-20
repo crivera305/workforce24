@@ -1,0 +1,28 @@
+id: twilio-sms-digest
+name: Twilio SMS Digest
+description: Lists recent Twilio SMS messages and drafts a short inbound/outbound digest.
+members: []
+inputs:
+  - key: limit
+    label: Max messages
+    required: false
+    placeholder: '20'
+steps:
+  - name: List recent SMS
+    type: twilio.list_messages
+    config:
+      limit: '20'
+  - name: Exit if no messages
+    type: workflow.exit
+    config:
+      when: '{{steps.1.output.empty}}'
+      message: No recent Twilio messages — nothing to digest.
+  - name: Draft SMS digest
+    type: ai.run
+    config:
+      prompt: >-
+        Draft a short digest of these Twilio SMS messages. Separate inbound requests from outbound
+        notices, call out anything unanswered, and recommend the next action. Keep it under 180
+        words.
+
+        {{steps.1.output.text}}

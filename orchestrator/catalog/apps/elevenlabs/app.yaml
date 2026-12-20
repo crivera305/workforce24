@@ -1,0 +1,26 @@
+id: elevenlabs
+name: ElevenLabs
+version: 1.0.0
+description: Manage ElevenLabs Conversational AI voice agents, voices, text-to-speech synthesis, and outbound voice calls.
+software:
+  - ElevenLabs
+tools:
+  - elevenlabs.agents
+  - elevenlabs.voices
+  - elevenlabs.calls
+  - elevenlabs.tts
+procedures:
+  - elevenlabs.list-voice-agents
+  - elevenlabs.get-voice-agent
+  - elevenlabs.start-outbound-voice-call
+  - elevenlabs.inspect-call-transcript
+  - elevenlabs.synthesize-speech
+ui:
+  mark: "11"
+  wizard_mark: 11L
+  color: "#111827"
+  chat_suggestions:
+    primary:
+      - List ElevenLabs agents
+    secondary:
+      - Check recent ElevenLabs calls
