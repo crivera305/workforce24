@@ -964,6 +964,29 @@ function showContribTooltip(cell) {
   positionContribTooltip(tip, cell);
 }
 
+/**
+ * The ~53-week grid can be wider than its panel. Default to the latest week
+ * (right edge) so recent activity is visible, or center an active day filter.
+ * Hidden panels report clientWidth 0; callers re-run this when the panel shows.
+ */
+function scrollContribScrollToActivity(scroll, selectedDay = workspaceExecFilters.day) {
+  if (!scroll || scroll.clientWidth <= 0) return;
+  const selected = selectedDay ? scroll.querySelector(".contrib-cell.is-selected") : null;
+  if (selected) {
+    const cellRect = selected.getBoundingClientRect();
+    const scrollRect = scroll.getBoundingClientRect();
+    scroll.scrollLeft += cellRect.left - scrollRect.left - (scroll.clientWidth - cellRect.width) / 2;
+  } else {
+    scroll.scrollLeft = scroll.scrollWidth;
+  }
+}
+
+function syncVisibleContribScrolls() {
+  document.querySelectorAll("[data-contrib-graph] .contrib-scroll").forEach((scroll) => {
+    scrollContribScrollToActivity(scroll);
+  });
+}
+
 function renderExecutionContributionGraph(executions) {
   const hosts = document.querySelectorAll("[data-contrib-graph]");
   if (!hosts.length) return;
@@ -1034,6 +1057,9 @@ function renderExecutionContributionGraph(executions) {
     const panel = host.closest(".contrib-panel");
     panel?.querySelectorAll("[data-contrib-total]").forEach((el) => {
       el.textContent = String(total);
+    });
+    host.querySelectorAll(".contrib-scroll").forEach((scroll) => {
+      scrollContribScrollToActivity(scroll, selectedDay);
     });
   });
 }
@@ -1993,6 +2019,7 @@ function setWorkspaceExecTab(tab, { persist = true } = {}) {
     const active = panel.getAttribute("data-ws-exec-panel") === next;
     panel.hidden = !active;
   });
+  if (next === "analytics") syncVisibleContribScrolls();
 }
 
 function showExecutionsPage() {
