@@ -6,7 +6,7 @@ import {
 } from "../../bot/lib/ai-analytics.js";
 import { getChat } from "../../bot/lib/member-chat.js";
 import { listLogsForExecution } from "../../bot/lib/member-logs.js";
-import { getMemberDetail, listMembers, listWorkflows, workflowExists } from "../../bot/lib/org.js";
+import { getMemberDetail, listMembers, listWorkflows, workflowExists } from "../../bot/lib/team.js";
 import { teamPaths } from "../../bot/lib/paths.js";
 import {
   assignTask,
@@ -25,7 +25,7 @@ import {
   startExecution,
 } from "../../bot/lib/runtime.js";
 import { queryExecutionsFromDb, type StoredExecutionSummary } from "../../bot/lib/runtime-db.js";
-import { readOrgSchedules } from "../../bot/lib/schedules.js";
+import { readTeamSchedules } from "../../bot/lib/schedules.js";
 import type { JsonObject } from "../../bot/lib/types.js";
 import {
   buildStepEventPayload,
@@ -75,7 +75,7 @@ export async function handleExecutionRoutes({ req, res, url, pathname, kv }: Rou
     const memberName = new Map(members.map((m) => [m.id, m.name || m.id]));
     const workflowName = new Map(workflows.map((w) => [w.id, w.name || w.id]));
     const runCounts = countExecutionsByMemberWorkflow();
-    const schedules = readOrgSchedules().map((sch) => ({
+    const schedules = readTeamSchedules().map((sch) => ({
       ...sch,
       member_name: memberName.get(sch.member_id) || sch.member_id || null,
       workflow_name: workflowName.get(sch.workflow_id) || sch.workflow_id || null,
@@ -161,7 +161,7 @@ export async function handleExecutionRoutes({ req, res, url, pathname, kv }: Rou
       const match = ref.match(/(?:^|\/)members\/([^/]+)\//);
       return match?.[1] ?? null;
     };
-    const memberIdFromSchedule = readOrgSchedules().find(
+    const memberIdFromSchedule = readTeamSchedules().find(
       (s) => s.last_execution_id === executionId,
     )?.member_id;
     const memberIdFromTask = tasks.find(

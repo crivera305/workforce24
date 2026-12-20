@@ -1,18 +1,18 @@
-import { createOrganization, deleteOrganization, ensureInstalledPackageLists } from "../bot/lib/team-settings.js";
+import { createTeam, deleteTeam, ensureInstalledPackageLists } from "../bot/lib/team-settings.js";
 import { teamPaths, withTeam } from "../bot/lib/paths.js";
 import { readYamlFile, writeYamlFile } from "../bot/lib/yaml.js";
 
 export function createMaterializedTempTeam(prefix: string): string {
   const id = `${prefix}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
-  createOrganization({ id, name: id });
+  createTeam({ id, name: id });
   withTeam(id, () => {
     const path = teamPaths(id).teamPath;
-    const org = readYamlFile<{ settings?: Record<string, unknown> }>(path);
-    const settings = { ...(org.settings || {}) };
+    const team = readYamlFile<{ settings?: Record<string, unknown> }>(path);
+    const settings = { ...(team.settings || {}) };
     delete settings.installed_apps;
     delete settings.installed_members;
     delete settings.installed_workflows;
-    writeYamlFile(path, { ...org, settings });
+    writeYamlFile(path, { ...team, settings });
     ensureInstalledPackageLists();
   });
   return id;
@@ -20,7 +20,7 @@ export function createMaterializedTempTeam(prefix: string): string {
 
 export function removeTempTeam(id: string): void {
   try {
-    deleteOrganization(id);
+    deleteTeam(id);
   } catch {
     // already removed
   }

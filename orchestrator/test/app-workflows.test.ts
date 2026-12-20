@@ -14,7 +14,7 @@ import {
   dismissAppWorkflowStarter,
   ensureEnabledAppWorkflows,
 } from "../bot/lib/app-workflow-starters.js";
-import { deleteWorkflow, listWorkflowIds, readWorkflow, workflowConfigRef } from "../bot/lib/org.js";
+import { deleteWorkflow, listWorkflowIds, readWorkflow, workflowConfigRef } from "../bot/lib/team.js";
 import { catalogAppsRoot, catalogWorkflowsRoot, teamPaths, withTeam } from "../bot/lib/paths.js";
 import { createZip, readZip } from "../bot/lib/zip-archive.js";
 import { loadCatalogAppPlugins } from "../bot/lib/app-registry.js";

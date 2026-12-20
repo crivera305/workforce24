@@ -127,7 +127,7 @@ function applySlackHealthAlert(health = slackHealthState) {
     const next = wrap.firstElementChild;
     if (next) host.replaceWith(next);
   }
-  const row = document.querySelector('[data-org-app-id="slack"]');
+  const row = document.querySelector('[data-team-app-id="slack"]');
   if (row && row.classList.contains("is-on")) {
     row.classList.remove("is-health-ok", "is-health-attention");
     row.classList.add(health?.level === "ok" ? "is-health-ok" : "is-health-attention");
@@ -150,7 +150,7 @@ function renderPill(pill, health) {
 
 async function refreshSlackStatus(pill, ctx) {
   if (ctx.isWorkforceHost) return;
-  if (!ctx.getOrgId()) {
+  if (!ctx.getTeamId()) {
     pill.classList.remove("is-ok", "is-warn", "is-down");
     pill.classList.add("is-unknown");
     pill.title = "Select a team to check Slack.";
@@ -200,14 +200,14 @@ export default {
       activePillEl = pill;
 
       const onClick = async () => {
-        if (!ctx.getOrgId()) {
+        if (!ctx.getTeamId()) {
           ctx.toast("Open a team first.", true);
           return;
         }
         try {
           if (!slackHealthState) await refreshSlackStatus(pill, ctx);
           const info = describeSlackHealth(slackHealthState || { level: "down" });
-          const opened = await ctx.focusOrgAppSettings("slack");
+          const opened = await ctx.focusTeamAppSettings("slack");
           if (!opened) {
             ctx.toast("Opened Apps, but Slack settings did not load. Refresh and try again.", true);
             return;
@@ -238,7 +238,7 @@ export default {
     },
   },
 
-  orgSettings: {
+  teamSettings: {
     title: "Slack credentials",
     headerHtml: () =>
       slackHealthState
@@ -288,7 +288,7 @@ export default {
         trim: false,
       },
     ],
-    validateEndpoint: "/api/org/secrets/slack/validate",
+    validateEndpoint: "/api/team-settings/secrets/slack/validate",
     validateLabel: "Validate bot token",
     validatingMessage: "Checking with Slack…",
     buildValidatePayload: (values) => ({ SLACK_BOT_TOKEN: values.SLACK_BOT_TOKEN.trim() }),

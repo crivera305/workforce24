@@ -12,7 +12,7 @@ export type ElevenLabsValidation = {
   source: "input" | "saved";
 };
 
-/** Validate a pasted ElevenLabs API key (or the saved org secret when blank), and optionally verify a voice agent id and linked phone number id. */
+/** Validate a pasted ElevenLabs API key (or the saved team secret when blank), and optionally verify a voice agent id and linked phone number id. */
 export async function validateElevenLabsCredentials(
   apiKeyCandidate?: string | null,
   agentIdCandidate?: string | null,

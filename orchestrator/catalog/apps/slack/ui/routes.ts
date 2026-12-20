@@ -3,7 +3,7 @@ import { listSlackChannels } from "../host/slack.js";
 import {
   getSlackInboundHealth,
   startSlackInbound,
-  startSlackInboundForConfiguredOrgs,
+  startSlackInboundForConfiguredTeams,
 } from "../host/slack-inbound.js";
 import { validateSlackBotToken } from "../host/credentials.js";
 import { readBody, sendJson } from "../../../../ui/http.js";
@@ -13,16 +13,16 @@ const slackPlugin: IntegrationRoutePlugin = {
   id: "slack",
 
   onBoot() {
-    startSlackInboundForConfiguredOrgs();
+    startSlackInboundForConfiguredTeams();
   },
 
-  onOrgSecretsUpdated(teamId: string) {
+  onTeamSecretsUpdated(teamId: string) {
     // Start Socket Mode once both Slack tokens exist (idempotent).
     startSlackInbound(teamId);
   },
 
-  async handleOrgRoute({ req, res, pathname }) {
-    if (req.method === "POST" && pathname === "/api/org/secrets/slack/validate") {
+  async handleTeamRoute({ req, res, pathname }) {
+    if (req.method === "POST" && pathname === "/api/team-settings/secrets/slack/validate") {
       const body = (await readBody(req)) as { SLACK_BOT_TOKEN?: string };
       const result = await validateSlackBotToken(body.SLACK_BOT_TOKEN);
       sendJson(res, result.ok ? 200 : 400, result);
@@ -35,7 +35,7 @@ const slackPlugin: IntegrationRoutePlugin = {
         sendJson(res, 200, health);
       } catch (err) {
         sendJson(res, 200, {
-          orgId: currentTeamId(),
+          teamId: currentTeamId(),
           level: "down",
           ok: false,
           connected: false,

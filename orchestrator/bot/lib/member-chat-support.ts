@@ -1,5 +1,5 @@
 import { appendMemberLog } from "./member-logs.js";
-import { getMemberDetail, memberExists, readMember } from "./org.js";
+import { getMemberDetail, memberExists, readMember } from "./team.js";
 
 export function memberAssignedApp(memberId: string, appId: string) {
   const detail = getMemberDetail(memberId);

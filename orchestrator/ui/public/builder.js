@@ -51,7 +51,7 @@ const DEFAULT_CREDENTIALS_SAMPLE = JSON.stringify(
   2,
 );
 
-export function createBuilderStudio({ api, toast, navigate, orgHash, getOrgId }) {
+export function createBuilderStudio({ api, toast, navigate, teamHash, getTeamId }) {
   const state = {
     sessions: [],
     activeSessionId: null,
@@ -102,19 +102,19 @@ export function createBuilderStudio({ api, toast, navigate, orgHash, getOrgId })
   }
 
   async function refreshSideData() {
-    const [orgRes, appsRes, membersRes, workflowsRes] = await Promise.all([
-      api("/api/org").catch(() => null),
+    const [teamRes, appsRes, membersRes, workflowsRes] = await Promise.all([
+      api("/api/team-settings").catch(() => null),
       api("/api/declarative-apps").catch(() => ({ apps: [] })),
       api("/api/members").catch(() => ({ members: [] })),
       api("/api/workflows").catch(() => ({ workflows: [] })),
     ]);
-    if (orgRes?.organization?.settings) {
-      const settings = orgRes.organization.settings;
+    if (teamRes?.team?.settings) {
+      const settings = teamRes.team.settings;
       const enabledIds = Array.isArray(settings.enabled_providers) ? settings.enabled_providers : [];
-      const registryList = Array.isArray(orgRes.all_providers)
-        ? orgRes.all_providers
-        : Array.isArray(orgRes.providers)
-          ? orgRes.providers
+      const registryList = Array.isArray(teamRes.all_providers)
+        ? teamRes.all_providers
+        : Array.isArray(teamRes.providers)
+          ? teamRes.providers
           : [];
       const registryById = new Map(registryList.map((p) => [p.id, p]));
       state.defaultProvider = String(settings.default_provider || "");
@@ -377,7 +377,7 @@ export function createBuilderStudio({ api, toast, navigate, orgHash, getOrgId })
           <h3>Build members, workflows &amp; integrations 100% in-app</h3>
           <p class="meta">
             Tell the Builder what you want automated. It asks quick questions, writes shareable
-            <code>team/${esc(getOrgId() || "1")}/</code> config (zero secrets), collects credentials directly
+            <code>team/${esc(getTeamId() || "1")}/</code> config (zero secrets), collects credentials directly
             into gitignored <code>runtime/</code>, and tests connections automatically.
           </p>
           <div class="builder-starters">
@@ -444,7 +444,7 @@ export function createBuilderStudio({ api, toast, navigate, orgHash, getOrgId })
   function renderArtifactsTab() {
     const host = el("builder-right-body");
     if (!host) return;
-    const teamId = getOrgId() || "1";
+    const teamId = getTeamId() || "1";
     const artifacts = state.session?.artifacts || { apps: [], members: [], workflows: [] };
     const tests = state.session?.test_results || [];
 
@@ -484,7 +484,7 @@ export function createBuilderStudio({ api, toast, navigate, orgHash, getOrgId })
                     ${isSession ? `<span class="builder-pill">This build</span>` : ""}
                     <div class="meta">${esc(m.description || "")}</div>
                   </div>
-                  <button type="button" class="ghost builder-nav-btn" data-route="${esc(orgHash(`/members/${encodeURIComponent(m.id)}`))}">Open</button>
+                  <button type="button" class="ghost builder-nav-btn" data-route="${esc(teamHash(`/members/${encodeURIComponent(m.id)}`))}">Open</button>
                 </div>
               `;
             })
@@ -503,7 +503,7 @@ export function createBuilderStudio({ api, toast, navigate, orgHash, getOrgId })
                     ${isSession ? `<span class="builder-pill">This build</span>` : ""}
                     <div class="meta">${(w.steps || []).length} step(s)</div>
                   </div>
-                  <button type="button" class="ghost builder-nav-btn" data-route="${esc(orgHash(`/workflows/${encodeURIComponent(w.id)}`))}">Open</button>
+                  <button type="button" class="ghost builder-nav-btn" data-route="${esc(teamHash(`/workflows/${encodeURIComponent(w.id)}`))}">Open</button>
                 </div>
               `;
             })
@@ -562,7 +562,7 @@ export function createBuilderStudio({ api, toast, navigate, orgHash, getOrgId })
   function renderIntegrationsTab() {
     const host = el("builder-right-body");
     if (!host) return;
-    const teamId = getOrgId() || "1";
+    const teamId = getTeamId() || "1";
     const selected = state.declarativeApps.find((a) => a.id === state.selectedAppId) || null;
 
     const appPicker = state.declarativeApps
@@ -698,7 +698,7 @@ export function createBuilderStudio({ api, toast, navigate, orgHash, getOrgId })
               <strong>${esc(selected.name)}</strong> <code>${esc(selected.id)}</code>
               <div class="meta">${esc(selected.description || selected.integration.base_url)}</div>
             </div>
-            <span class="builder-pill">${esc(selected.source === "org" ? `team/${teamId}/apps/` : "catalog/apps/")}</span>
+            <span class="builder-pill">${esc(selected.source === "team" ? `team/${teamId}/apps/` : "catalog/apps/")}</span>
           </div>
           <div>
             <div class="meta" style="margin-bottom:6px;">Declared Actions (usable via <code>app.action</code> workflow step):</div>

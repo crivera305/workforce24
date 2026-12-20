@@ -15,7 +15,7 @@ import {
   setInstalledWorkflows,
   teamHasInstalledMember,
   teamHasInstalledWorkflow,
-  updateOrganization,
+  updateTeam,
 } from "./team-settings.js";
 import {
   getMarketplaceMember,
@@ -161,7 +161,7 @@ function requireInstalledMember(id: string): void {
 
 export function enableMarketplaceMember(id: string): MarketplacePackageStateResult {
   requireInstalledMember(id);
-  updateOrganization({
+  updateTeam({
     settings: { disabled_members: listDisabledMembers().filter((memberId) => memberId !== id) },
   });
   return { id, installed: true, enabled: true };
@@ -171,7 +171,7 @@ export function disableMarketplaceMember(id: string): MarketplacePackageStateRes
   requireInstalledMember(id);
   const disabled = new Set(listDisabledMembers());
   disabled.add(id);
-  updateOrganization({ settings: { disabled_members: [...disabled] } });
+  updateTeam({ settings: { disabled_members: [...disabled] } });
   return { id, installed: true, enabled: false };
 }
 
@@ -218,7 +218,7 @@ function requireInstalledWorkflow(id: string): void {
 
 export function enableMarketplaceWorkflow(id: string): MarketplacePackageStateResult {
   requireInstalledWorkflow(id);
-  updateOrganization({
+  updateTeam({
     settings: { disabled_workflows: listDisabledWorkflows().filter((workflowId) => workflowId !== id) },
   });
   return { id, installed: true, enabled: true };
@@ -228,7 +228,7 @@ export function disableMarketplaceWorkflow(id: string): MarketplacePackageStateR
   requireInstalledWorkflow(id);
   const disabled = new Set(listDisabledWorkflows());
   disabled.add(id);
-  updateOrganization({ settings: { disabled_workflows: [...disabled] } });
+  updateTeam({ settings: { disabled_workflows: [...disabled] } });
   return { id, installed: true, enabled: false };
 }
 

@@ -49,10 +49,10 @@ export type IntegrationWebhookAdapter = {
 
 export type IntegrationRoutePlugin = {
   id: string;
-  handleOrgRoute?: (ctx: RouteContext) => Promise<boolean>;
+  handleTeamRoute?: (ctx: RouteContext) => Promise<boolean>;
   webhookAdapter?: IntegrationWebhookAdapter;
   onBoot?: () => void | Promise<void>;
-  onOrgSecretsUpdated?: (teamId: string) => void | Promise<void>;
+  onTeamSecretsUpdated?: (teamId: string) => void | Promise<void>;
 };
 
 const plugins: IntegrationRoutePlugin[] = [];
@@ -99,10 +99,10 @@ export async function loadIntegrationRoutePlugins(): Promise<IntegrationRoutePlu
   return plugins;
 }
 
-export async function dispatchIntegrationOrgRoutes(ctx: RouteContext): Promise<boolean> {
+export async function dispatchIntegrationTeamRoutes(ctx: RouteContext): Promise<boolean> {
   for (const plugin of plugins) {
-    if (!plugin.handleOrgRoute) continue;
-    if (await plugin.handleOrgRoute(ctx)) return true;
+    if (!plugin.handleTeamRoute) continue;
+    if (await plugin.handleTeamRoute(ctx)) return true;
   }
   return false;
 }
@@ -126,8 +126,8 @@ export async function runIntegrationBootHooks(): Promise<void> {
   }
 }
 
-export async function notifyIntegrationOrgSecretsUpdated(teamId: string): Promise<void> {
+export async function notifyIntegrationTeamSecretsUpdated(teamId: string): Promise<void> {
   for (const plugin of plugins) {
-    if (plugin.onOrgSecretsUpdated) await plugin.onOrgSecretsUpdated(teamId);
+    if (plugin.onTeamSecretsUpdated) await plugin.onTeamSecretsUpdated(teamId);
   }
 }

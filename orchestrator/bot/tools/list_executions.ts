@@ -5,7 +5,7 @@ import { listExecutions } from "../lib/runtime.js";
 
 export default defineTool({
   description: prompt`
-    List workflow executions from kv indexes and the org runtime folder.
+    List workflow executions from kv indexes and the team runtime folder.
   `,
   inputSchema: z.object({}).strict(),
   effect: "read",

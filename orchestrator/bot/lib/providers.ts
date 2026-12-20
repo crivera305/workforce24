@@ -2,7 +2,7 @@
  * Single source of truth for all supported AI model providers.
  *
  * Add a new provider entry to `PROVIDER_REGISTRY` here and every backend type,
- * schema, org setting, API payload, and UI dropdown picks it up automatically.
+ * schema, team setting, API payload, and UI dropdown picks it up automatically.
  */
 
 export const PROVIDER_REGISTRY = [

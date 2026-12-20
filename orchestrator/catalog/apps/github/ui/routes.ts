@@ -18,7 +18,7 @@ import {
   listGitHubWorkflowRuns,
   searchGitHubCode,
 } from "../host/github.js";
-import { getMemberDetail, listMembers, listWorkflows } from "../../../../bot/lib/org.js";
+import { getMemberDetail, listMembers, listWorkflows } from "../../../../bot/lib/team.js";
 import { resolveSecret } from "../../../../bot/lib/team-settings.js";
 import { validateGitHubToken } from "../host/credentials.js";
 import { readBody, sendJson } from "../../../../ui/http.js";
@@ -27,8 +27,8 @@ import type { IntegrationRoutePlugin } from "../../../../ui/routes/integrations/
 const githubPlugin: IntegrationRoutePlugin = {
   id: "github",
 
-  async handleOrgRoute({ req, res, url, pathname }) {
-    if (req.method === "POST" && pathname === "/api/org/secrets/github/validate") {
+  async handleTeamRoute({ req, res, url, pathname }) {
+    if (req.method === "POST" && pathname === "/api/team-settings/secrets/github/validate") {
       const body = (await readBody(req)) as { GITHUB_TOKEN?: string; GITHUB_REPO?: string };
       const result = await validateGitHubToken(body.GITHUB_TOKEN, body.GITHUB_REPO);
       sendJson(res, result.ok ? 200 : 400, result);

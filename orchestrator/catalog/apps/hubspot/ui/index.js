@@ -1,7 +1,7 @@
 export default {
   id: "hubspot",
 
-  orgSettings: {
+  teamSettings: {
     title: "HubSpot credentials",
     introHtml: `
       <p class="meta">Create or open a HubSpot <strong>legacy private app</strong> with CRM scopes (contacts, deals, tickets, notes), then paste its access token here.</p>
@@ -22,7 +22,7 @@ export default {
         trim: false,
       },
     ],
-    validateEndpoint: "/api/org/secrets/hubspot/validate",
+    validateEndpoint: "/api/team-settings/secrets/hubspot/validate",
     validateLabel: "Validate token",
     validatingMessage: "Checking with HubSpot…",
     formatValidation: (result) => {

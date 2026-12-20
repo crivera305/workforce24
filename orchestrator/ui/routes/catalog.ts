@@ -26,15 +26,15 @@ import {
   updateCatalogSkill,
   updateCatalogWorkflow,
 } from "../../bot/lib/catalog.js";
-import { normalizeWorkflowStepsInput } from "../../bot/lib/org.js";
+import { normalizeWorkflowStepsInput } from "../../bot/lib/team.js";
 import { DEFAULT_TEAM_ID } from "../../bot/lib/paths.js";
 import { SkillMdError, importSkillMd, searchSkillMd } from "../../bot/lib/skillmd.js";
 import {
-  createOrganization,
-  deleteOrganization,
-  getOrganization,
-  listOrganizations,
-  updateOrganizationRecord,
+  createTeam,
+  deleteTeam,
+  getTeam,
+  listTeams,
+  updateTeamRecord,
 } from "../../bot/lib/team-settings.js";
 import { assistWorkflow } from "../../bot/lib/workflow-assist.js";
 import { WORKFLOW_STEP_TYPES } from "../../bot/lib/workflow-steps.js";
@@ -42,7 +42,7 @@ import { readBody, sendJson, type RouteContext } from "../http.js";
 
 export async function handleCatalogAndTeamRoutes({ req, res, url, pathname }: RouteContext): Promise<boolean> {
   if (req.method === "GET" && pathname === "/api/team") {
-    sendJson(res, 200, { teams: listOrganizations(), default: DEFAULT_TEAM_ID });
+    sendJson(res, 200, { teams: listTeams(), default: DEFAULT_TEAM_ID });
     return true;
   }
 
@@ -368,31 +368,31 @@ export async function handleCatalogAndTeamRoutes({ req, res, url, pathname }: Ro
       sendJson(res, 400, { error: "id and name are required" });
       return true;
     }
-    const organization = createOrganization({
+    const team = createTeam({
       id: body.id,
       name: body.name,
       description: body.description,
     });
-    sendJson(res, 201, { organization });
+    sendJson(res, 201, { team });
     return true;
   }
 
-  // Platform org record routes (no subpath): GET/PATCH/DELETE /api/team/:id
-  const orgRecordMatch = pathname.match(/^\/api\/team\/([^/]+)$/);
-  if (orgRecordMatch) {
-    const orgId = decodeURIComponent(orgRecordMatch[1]);
+  // Platform team record routes (no subpath): GET/PATCH/DELETE /api/team/:id
+  const teamRecordMatch = pathname.match(/^\/api\/team\/([^/]+)$/);
+  if (teamRecordMatch) {
+    const teamId = decodeURIComponent(teamRecordMatch[1]);
     if (req.method === "GET") {
-      sendJson(res, 200, { organization: getOrganization(orgId) });
+      sendJson(res, 200, { team: getTeam(teamId) });
       return true;
     }
     if (req.method === "PATCH") {
       const body = (await readBody(req)) as { name?: string; description?: string };
-      const organization = updateOrganizationRecord(orgId, body);
-      sendJson(res, 200, { organization });
+      const team = updateTeamRecord(teamId, body);
+      sendJson(res, 200, { team });
       return true;
     }
     if (req.method === "DELETE") {
-      sendJson(res, 200, deleteOrganization(orgId));
+      sendJson(res, 200, deleteTeam(teamId));
       return true;
     }
   }

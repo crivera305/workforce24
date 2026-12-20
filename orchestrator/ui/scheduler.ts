@@ -10,7 +10,7 @@ import {
   updateSchedule,
   type WorkflowSchedule,
 } from "../bot/lib/schedules.js";
-import { listOrganizations } from "../bot/lib/team-settings.js";
+import { listTeams } from "../bot/lib/team-settings.js";
 import type { JsonObject } from "../bot/lib/types.js";
 import {
   buildStepEventPayload,
@@ -68,14 +68,14 @@ export function startSchedulerLoop(kv: KvStore): void {
     if (schedulerTickBusy) return;
     schedulerTickBusy = true;
     try {
-      for (const org of listOrganizations()) {
-        await withTeam(org.id, async () => {
+      for (const team of listTeams()) {
+        await withTeam(team.id, async () => {
           const due = getDueSchedules();
           for (const sch of due) {
             try {
               await executeSchedule(kv, sch);
             } catch (err) {
-              console.error(`[scheduler] org=${org.id} schedule=${sch.id} failed:`, err);
+              console.error(`[scheduler] team=${team.id} schedule=${sch.id} failed:`, err);
             }
           }
         });

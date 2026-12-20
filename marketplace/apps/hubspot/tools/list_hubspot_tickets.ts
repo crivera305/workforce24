@@ -5,7 +5,7 @@ import { searchHubSpotTickets } from "../host/hubspot.js";
 
 export default defineTool({
   description: prompt`
-    List or search HubSpot tickets for the current organization.
+    List or search HubSpot tickets for the current team.
     Requires HUBSPOT_ACCESS_TOKEN in Team Settings with tickets scope.
   `,
   inputSchema: z

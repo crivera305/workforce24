@@ -195,10 +195,11 @@ export function checkFtpTlsIdentity(
   return primary;
 }
 
-function tlsSocketOptions(
-  host: string,
-  extra: tls.ConnectionOptions = {},
-): tls.ConnectionOptions {
+// tls.connect forwards unknown options to net.connect, which accepts autoSelectFamily
+// even though the TLS type declaration omits it.
+type FtpTlsOptions = tls.ConnectionOptions & { autoSelectFamily?: boolean };
+
+function tlsSocketOptions(host: string, extra: FtpTlsOptions = {}): FtpTlsOptions {
   const servername = net.isIP(host) ? undefined : host;
   return {
     ...extra,

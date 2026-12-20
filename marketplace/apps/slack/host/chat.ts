@@ -10,7 +10,7 @@ import {
 } from "./slack.js";
 import { appendMemberLog } from "../../../../bot/lib/member-logs.js";
 import { getSecretStatus } from "../../../../bot/lib/team-settings.js";
-import { getMemberDetail, readMember } from "../../../../bot/lib/org.js";
+import { getMemberDetail, readMember } from "../../../../bot/lib/team.js";
 import {
   formatDelegationPrefix,
   logDelegation,

@@ -86,7 +86,7 @@
 
       <section class="docs-card">
         <h2>Authentication</h2>
-        <p>When a Bearer token is configured for your organization, include it in the <code>Authorization</code> header on every webhook request:</p>
+        <p>When a Bearer token is configured for your team, include it in the <code>Authorization</code> header on every webhook request:</p>
         <pre class="docs-pre"><code>Authorization: Bearer &lt;TOKEN&gt;</code></pre>
         <p class="meta" style="margin-top:10px;">If no token is set, webhook endpoints accept unauthenticated requests.</p>
       </section>
@@ -95,7 +95,7 @@
         <h2>Member Chat Webhook</h2>
         <div class="wh-endpoint-bar">
           <span class="wh-method-badge">POST</span>
-          <code class="wh-endpoint-url">/api/webhooks/team/:orgId/members/:memberId</code>
+          <code class="wh-endpoint-url">/api/webhooks/team/:teamId/members/:memberId</code>
         </div>
 
         <h3>Headers</h3>
@@ -138,7 +138,7 @@
         <h2>Workflow Webhook</h2>
         <div class="wh-endpoint-bar">
           <span class="wh-method-badge">POST</span>
-          <code class="wh-endpoint-url">/api/webhooks/team/:orgId/members/:memberId/workflows/:workflowId</code>
+          <code class="wh-endpoint-url">/api/webhooks/team/:teamId/members/:memberId/workflows/:workflowId</code>
         </div>
 
         <h3>Request Body (JSON)</h3>
@@ -164,7 +164,7 @@
             <tr><td><code>200</code></td><td>Request succeeded; response body contains the member reply or workflow result.</td></tr>
             <tr><td><code>400</code></td><td>Invalid JSON or missing required fields.</td></tr>
             <tr><td><code>401</code></td><td>Missing or invalid Bearer token.</td></tr>
-            <tr><td><code>404</code></td><td>Organization, member, or workflow not found.</td></tr>
+            <tr><td><code>404</code></td><td>Team, member, or workflow not found.</td></tr>
             <tr><td><code>500</code></td><td>Unexpected server error while running the request.</td></tr>
           </tbody>
         </table>

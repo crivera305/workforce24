@@ -2,7 +2,7 @@ COMPOSE := docker compose
 SERVICE := orchestrator
 PORT := $(or $(WORKFORCE_UI_PORT),3924)
 
-.PHONY: docker-build docker-up docker-down docker-bash docker-logs docker-test
+.PHONY: docker-build docker-up docker-down docker-bash docker-logs docker-test docker-verify
 
 docker-build:
 	$(COMPOSE) build
@@ -26,3 +26,6 @@ docker-logs:
 
 docker-test:
 	$(COMPOSE) run --rm $(SERVICE) npm test
+
+docker-verify:
+	$(COMPOSE) run --rm $(SERVICE) npm run verify

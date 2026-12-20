@@ -32,7 +32,7 @@ import {
   packMarketplaceWorkflow,
 } from "../../bot/lib/marketplace-store.js";
 import { reloadCatalogAppPlugins } from "../../bot/lib/app-registry.js";
-import { readRawBuffer, sendJson, type RouteContext } from "../http.js";
+import { readRawBuffer, sendJson, type Json, type RouteContext } from "../http.js";
 import { reloadIntegrationRoutePlugins } from "./integrations/registry.js";
 
 async function activateInstalledApp(action: "installed" | "updated"): Promise<boolean> {
@@ -117,16 +117,16 @@ function sendZip(res: RouteContext["res"], id: string, zip: Buffer): void {
   res.end(zip);
 }
 
-async function sendMarketplacePackage(
+async function sendMarketplacePackage<T>(
   req: RouteContext["req"],
   res: RouteContext["res"],
   pathname: string,
   set: "apps" | "members" | "workflows",
   handlers: {
-    get: (id: string) => unknown;
+    get: (id: string) => T | null | undefined;
     pack: (id: string) => Buffer;
     missing: (id: string) => string;
-    wrap: (asset: unknown) => unknown;
+    wrap: (asset: T) => Json;
   },
 ): Promise<boolean> {
   const prefix = `/marketplace/v1/${set}/`;

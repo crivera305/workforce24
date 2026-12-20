@@ -10,8 +10,6 @@ orchestrator/.env
 orchestrator/.env.local
 **/secrets.json
 
-# Large binary assets and mockups
-orchestrator/ui/public/media/
-orchestrator/mockups/
+# Binary archives
 *.mp4
 *.zip

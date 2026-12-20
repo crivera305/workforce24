@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { projectRoot } from "../bot/lib/paths.js";
+import { readClientAppSource } from "../ui/client-source.js";
 
 describe("workspace marketplace page", () => {
-  const src = () => readFileSync(join(projectRoot, "ui/public/app.js"), "utf8");
+  const src = () => readClientAppSource();
   const html = () => readFileSync(join(projectRoot, "ui/public/index.html"), "utf8");
 
   it("opens Marketplace as a browse page for installable sets", () => {

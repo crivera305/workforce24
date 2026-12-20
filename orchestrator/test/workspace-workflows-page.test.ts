@@ -3,10 +3,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { projectRoot } from "../bot/lib/paths.js";
+import { readClientAppSource } from "../ui/client-source.js";
 
 describe("workspace workflows page", () => {
   const html = () => readFileSync(join(projectRoot, "ui/public/index.html"), "utf8");
-  const js = () => readFileSync(join(projectRoot, "ui/public/app.js"), "utf8");
+  const js = () => readClientAppSource();
 
   it("shows Assigned and Available Workflows tabs", () => {
     const page = html();

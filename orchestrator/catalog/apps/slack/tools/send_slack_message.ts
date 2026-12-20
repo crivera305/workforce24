@@ -5,7 +5,7 @@ import { postSlackMessage } from "../host/slack.js";
 
 export default defineTool({
   description: prompt`
-    Send a message to a Slack channel for the current organization.
+    Send a message to a Slack channel for the current team.
     Requires SLACK_BOT_TOKEN in Team Settings.
     channel may be a channel id (C…) or a public channel name (#support).
   `,

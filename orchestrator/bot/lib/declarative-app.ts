@@ -6,7 +6,7 @@ import {
   redactSecrets,
   resolveAllAppCredentials,
 } from "./app-credentials.js";
-import { isAppEnabled, updateOrganization, readOrganization } from "./team-settings.js";
+import { isAppEnabled, updateTeam, readTeam } from "./team-settings.js";
 import { catalogAppsRoot, teamPaths } from "./paths.js";
 import type {
   DeclarativeActionInput,
@@ -33,10 +33,10 @@ function assertAppId(appId: string): string {
   return id;
 }
 
-function resolveAppConfigPath(appId: string): { dir: string; source: "org" | "catalog" } | null {
+function resolveAppConfigPath(appId: string): { dir: string; source: "team" | "catalog" } | null {
   const safeId = assertAppId(appId);
-  const orgDir = join(teamPaths().appsRoot, safeId);
-  if (existsSync(join(orgDir, "app.yaml"))) return { dir: orgDir, source: "org" };
+  const teamDir = join(teamPaths().appsRoot, safeId);
+  if (existsSync(join(teamDir, "app.yaml"))) return { dir: teamDir, source: "team" };
   const catDir = join(catalogAppsRoot, safeId);
   if (existsSync(join(catDir, "app.yaml"))) return { dir: catDir, source: "catalog" };
   return null;
@@ -206,7 +206,7 @@ export function normalizeIntegrationSpec(raw: unknown): DeclarativeIntegrationSp
 }
 
 export type ResolvedDeclarativeApp = DeclarativeAppConfig & {
-  source: "org" | "catalog";
+  source: "team" | "catalog";
   instructions: string;
 };
 
@@ -333,17 +333,17 @@ export function saveTeamDeclarativeApp(input: {
   writeTextFile(join(dir, "instructions.md"), instructions);
 
   if (input.enableForTeam !== false) {
-    const org = readOrganization();
-    const enabled = new Set(org.settings?.enabled_apps ?? []);
+    const team = readTeam();
+    const enabled = new Set(team.settings?.enabled_apps ?? []);
     if (!enabled.has(id)) {
       enabled.add(id);
-      updateOrganization({ settings: { enabled_apps: [...enabled] } });
+      updateTeam({ settings: { enabled_apps: [...enabled] } });
     }
   }
 
   return {
     ...yamlPayload,
-    source: "org",
+    source: "team",
     instructions,
   };
 }

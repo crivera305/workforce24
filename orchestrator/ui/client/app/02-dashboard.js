@@ -1,0 +1,460 @@
+// 02-dashboard.js — Execution contribution heatmap, dashboard, members list, and page helpers. (source lines 788-1246; concatenated in filename order into /app.js)
+function setKpi(id, value) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = value;
+}
+
+/** Local calendar YYYY-MM-DD (not UTC), matching contribution-cell days. */
+function toLocalDateKey(value) {
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function startOfLocalDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function addLocalDays(date, days) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+
+/**
+ * Build a GitHub-style contribution calendar for the last ~52 weeks.
+ * Weeks start on Sunday; intensity is based on executions that day.
+ */
+function buildExecutionContributionData(executions) {
+  const byDay = new Map();
+  for (const ex of executions || []) {
+    const key = toLocalDateKey(ex.created_at);
+    if (!key) continue;
+    const list = byDay.get(key) || [];
+    list.push(ex);
+    byDay.set(key, list);
+  }
+  for (const list of byDay.values()) {
+    list.sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+  }
+
+  const today = startOfLocalDay(new Date());
+  const end = addLocalDays(today, 6 - today.getDay()); // Saturday of this week
+  const start = addLocalDays(end, -(52 * 7 - 1)); // 53 weeks of days, Sunday-aligned
+
+  const days = [];
+  for (let cursor = start; cursor <= end; cursor = addLocalDays(cursor, 1)) {
+    const key = toLocalDateKey(cursor);
+    const items = byDay.get(key) || [];
+    days.push({
+      date: key,
+      count: items.length,
+      items,
+      dow: cursor.getDay(),
+      month: cursor.getMonth(),
+      year: cursor.getFullYear(),
+      future: cursor > today,
+    });
+  }
+
+  const activeCounts = days.filter((d) => d.count > 0).map((d) => d.count);
+  const max = activeCounts.length ? Math.max(...activeCounts) : 0;
+  const levelFor = (count) => {
+    if (!count || max <= 0) return 0;
+    if (count <= Math.max(1, Math.ceil(max * 0.25))) return 1;
+    if (count <= Math.max(2, Math.ceil(max * 0.5))) return 2;
+    if (count <= Math.max(3, Math.ceil(max * 0.75))) return 3;
+    return 4;
+  };
+
+  const weeks = [];
+  for (let i = 0; i < days.length; i += 7) {
+    weeks.push(days.slice(i, i + 7).map((d) => ({ ...d, level: d.future ? 0 : levelFor(d.count) })));
+  }
+
+  const monthLabels = [];
+  let lastMonth = -1;
+  weeks.forEach((week, weekIndex) => {
+    const first = week.find((d) => !d.future) || week[0];
+    if (!first) return;
+    if (first.month !== lastMonth) {
+      monthLabels.push({
+        weekIndex,
+        label: new Date(first.year, first.month, 1).toLocaleString(undefined, { month: "short" }),
+      });
+      lastMonth = first.month;
+    }
+  });
+
+  const total = days.reduce((sum, d) => sum + (d.future ? 0 : d.count), 0);
+  return { weeks, monthLabels, total, start: toLocalDateKey(start), end: toLocalDateKey(today) };
+}
+
+function formatContribDayLabel(day) {
+  return new Date(`${day.date}T12:00:00`).toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function formatContribTooltip(day) {
+  if (day.future) return "No executions yet";
+  const when = formatContribDayLabel(day);
+  if (!day.count) return `No executions on ${when}`;
+  return `${day.count} execution${day.count === 1 ? "" : "s"} on ${when}`;
+}
+
+/** Count + date only for the floating day hover tip. */
+function formatContribTooltipHtml(day) {
+  if (day.future) {
+    return `<div class="contrib-tip-title">No executions yet</div>`;
+  }
+  const when = formatContribDayLabel(day);
+  if (!day.count) {
+    return `<div class="contrib-tip-title">No executions on ${escapeHtml(when)}</div>`;
+  }
+  return `<div class="contrib-tip-title">${day.count} execution${day.count === 1 ? "" : "s"} on ${escapeHtml(when)}</div>`;
+}
+
+/** Day lookup for hover tips; rebuilt whenever the graph renders. */
+let contribDayByDate = new Map();
+let contribTipHideTimer = 0;
+
+function getContribTooltipEl() {
+  let tip = document.getElementById("dash-contrib-tooltip");
+  if (tip) return tip;
+  tip = document.createElement("div");
+  tip.id = "dash-contrib-tooltip";
+  tip.className = "contrib-tooltip";
+  tip.setAttribute("role", "tooltip");
+  tip.hidden = true;
+  document.body.appendChild(tip);
+  return tip;
+}
+
+function hideContribTooltip() {
+  window.clearTimeout(contribTipHideTimer);
+  const tip = document.getElementById("dash-contrib-tooltip");
+  if (!tip) return;
+  tip.hidden = true;
+  tip.classList.remove("is-visible");
+  tip.innerHTML = "";
+}
+
+function positionContribTooltip(tip, cell) {
+  const rect = cell.getBoundingClientRect();
+  const tipRect = tip.getBoundingClientRect();
+  const pad = 8;
+  let left = rect.left + rect.width / 2 - tipRect.width / 2;
+  left = Math.max(pad, Math.min(left, window.innerWidth - tipRect.width - pad));
+  let top = rect.top - tipRect.height - 10;
+  let placement = "above";
+  if (top < pad) {
+    top = rect.bottom + 10;
+    placement = "below";
+  }
+  tip.style.left = `${Math.round(left)}px`;
+  tip.style.top = `${Math.round(top)}px`;
+  tip.dataset.placement = placement;
+}
+
+function showContribTooltip(cell) {
+  window.clearTimeout(contribTipHideTimer);
+  const date = cell.getAttribute("data-date");
+  if (!date) return;
+  const day = contribDayByDate.get(date);
+  if (!day) return;
+
+  const tip = getContribTooltipEl();
+  tip.innerHTML = formatContribTooltipHtml(day);
+  tip.hidden = false;
+  tip.classList.add("is-visible");
+  // Measure then place (tip may change size when content updates).
+  tip.style.left = "0px";
+  tip.style.top = "0px";
+  positionContribTooltip(tip, cell);
+}
+
+/**
+ * The ~53-week grid can be wider than its panel. Default to the latest week
+ * (right edge) so recent activity is visible, or center an active day filter.
+ * Hidden panels report clientWidth 0; callers re-run this when the panel shows.
+ */
+function scrollContribScrollToActivity(scroll, selectedDay = workspaceExecFilters.day) {
+  if (!scroll || scroll.clientWidth <= 0) return;
+  const selected = selectedDay ? scroll.querySelector(".contrib-cell.is-selected") : null;
+  if (selected) {
+    const cellRect = selected.getBoundingClientRect();
+    const scrollRect = scroll.getBoundingClientRect();
+    scroll.scrollLeft += cellRect.left - scrollRect.left - (scroll.clientWidth - cellRect.width) / 2;
+  } else {
+    scroll.scrollLeft = scroll.scrollWidth;
+  }
+}
+
+function syncVisibleContribScrolls() {
+  document.querySelectorAll("[data-contrib-graph] .contrib-scroll").forEach((scroll) => {
+    scrollContribScrollToActivity(scroll);
+  });
+}
+
+function renderExecutionContributionGraph(executions) {
+  const hosts = document.querySelectorAll("[data-contrib-graph]");
+  if (!hosts.length) return;
+
+  hideContribTooltip();
+  const { weeks, monthLabels, total } = buildExecutionContributionData(executions);
+  const selectedDay = workspaceExecFilters.day || "";
+
+  contribDayByDate = new Map();
+  for (const week of weeks) {
+    for (const day of week) {
+      contribDayByDate.set(day.date, day);
+    }
+  }
+
+  const monthRow = monthLabels
+    .map(
+      (m) =>
+        `<span class="contrib-month" style="grid-column: ${m.weekIndex + 2}">${escapeHtml(m.label)}</span>`,
+    )
+    .join("");
+
+  const weekCols = weeks
+    .map((week) => {
+      const cells = week
+        .map((day) => {
+          const selected = selectedDay && day.date === selectedDay ? " is-selected" : "";
+          return `
+          <button
+            type="button"
+            class="contrib-cell level-${day.level}${day.future ? " is-future" : ""}${selected}"
+            data-date="${escapeHtml(day.date)}"
+            data-count="${day.count}"
+            aria-label="${escapeHtml(formatContribTooltip(day))}"
+            ${selected ? 'aria-pressed="true"' : ""}
+          ></button>`;
+        })
+        .join("");
+      return `<div class="contrib-week">${cells}</div>`;
+    })
+    .join("");
+
+  const html = `
+    <div class="contrib-scroll">
+      <div class="contrib-months" style="grid-template-columns: 28px repeat(${weeks.length}, 11px);">${monthRow}</div>
+      <div class="contrib-body">
+        <div class="contrib-dow" aria-hidden="true">
+          <span></span><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span>
+        </div>
+        <div class="contrib-weeks">${weekCols}</div>
+      </div>
+    </div>
+    <div class="contrib-footer">
+      <button type="button" class="contrib-link contrib-learn">How executions are counted</button>
+      <div class="contrib-legend" aria-hidden="true">
+        <span>Less</span>
+        <span class="contrib-cell level-0"></span>
+        <span class="contrib-cell level-1"></span>
+        <span class="contrib-cell level-2"></span>
+        <span class="contrib-cell level-3"></span>
+        <span class="contrib-cell level-4"></span>
+        <span>More</span>
+      </div>
+    </div>`;
+
+  hosts.forEach((host) => {
+    host.innerHTML = html;
+    const panel = host.closest(".contrib-panel");
+    panel?.querySelectorAll("[data-contrib-total]").forEach((el) => {
+      el.textContent = String(total);
+    });
+    host.querySelectorAll(".contrib-scroll").forEach((scroll) => {
+      scrollContribScrollToActivity(scroll, selectedDay);
+    });
+  });
+}
+
+function renderDashboard() {
+  const members = state.members || [];
+  const workflows = state.workflows || [];
+  const executions = state.executions || [];
+  const users = state.users || [];
+  const providers = state.enabledProviders || [];
+  const apps = state.enabledApps || [];
+  const running = executions.filter((ex) => ["running", "queued", "pending"].includes(ex.status)).length;
+  const autonomous = members.filter((e) => e.delegation?.autonomous).length;
+  const admins = users.filter((u) => u.role === "team_admin").length;
+  setKpi("kpi-members-value", members.length);
+  setKpi("kpi-members-sub", `${autonomous} autonomous`);
+  const assignedWorkflows = workflows.filter((w) => (w.assigned_members || []).length > 0);
+  setKpi("kpi-workflows-value", workflows.length);
+  setKpi("kpi-workflows-sub", `${assignedWorkflows.length} assigned to members`);
+  setKpi("kpi-executions-value", executions.length);
+  setKpi("kpi-executions-sub", `${running} running`);
+  setKpi("kpi-providers-value", providers.length);
+  setKpi("kpi-providers-sub", providers.join(", ") || "none enabled");
+  setKpi("kpi-apps-value", apps.length);
+  setKpi("kpi-apps-sub", "Connectable by members");
+  setKpi("kpi-users-value", users.length);
+  setKpi("kpi-users-sub", `${admins} admin${admins === 1 ? "" : "s"}`);
+
+  renderExecutionContributionGraph(executions);
+
+  const teamEl = document.getElementById("dash-members");
+  if (teamEl) {
+    teamEl.innerHTML = members.length
+      ? members
+          .slice(0, 6)
+          .map(
+            (e) => `
+        <button type="button" class="dash-person" data-dash-open-member="${escapeHtml(e.id)}">
+          <span class="member-avatar" aria-hidden="true">${escapeHtml((e.name || "E").slice(0, 1).toUpperCase())}</span>
+          <span class="dash-person-text">
+            <strong>${escapeHtml(e.name)}</strong>
+          </span>
+        </button>`,
+          )
+          .join("")
+      : `<p class="empty">No members yet.</p>`;
+  }
+
+  renderDashExecutions(executions);
+}
+
+let dashExecTab = "latest";
+
+function dashExecutionsByWorkflow(executions) {
+  const groups = new Map();
+  for (const ex of executions) {
+    const id = String(ex.workflow_id || "unknown");
+    const current = groups.get(id);
+    if (!current) {
+      groups.set(id, { workflow_id: id, latest: ex, count: 1 });
+      continue;
+    }
+    current.count += 1;
+    if (String(ex.created_at || "").localeCompare(String(current.latest.created_at || "")) > 0) {
+      current.latest = ex;
+    }
+  }
+  return [...groups.values()].sort((a, b) =>
+    String(b.latest.created_at || "").localeCompare(String(a.latest.created_at || "")),
+  );
+}
+
+function syncDashExecTabs() {
+  document.querySelectorAll("[data-dash-exec-tab]").forEach((btn) => {
+    const active = btn.getAttribute("data-dash-exec-tab") === dashExecTab;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+  });
+}
+
+function renderDashExecutions(executions = state.executions || []) {
+  const execEl = document.getElementById("dash-executions");
+  if (!execEl) return;
+  syncDashExecTabs();
+  const recent = [...executions].sort((a, b) =>
+    String(b.created_at || "").localeCompare(String(a.created_at || "")),
+  );
+  if (!recent.length) {
+    execEl.innerHTML = `<p class="empty">No executions yet. Start a workflow to create one.</p>`;
+    return;
+  }
+  if (dashExecTab === "workflow") {
+    execEl.innerHTML = dashExecutionsByWorkflow(recent)
+      .map((group) => {
+        const ex = group.latest;
+        const runs = `${group.count} run${group.count === 1 ? "" : "s"}`;
+        return `
+        <div class="dash-exec exec-clickable" role="button" tabindex="0" data-execution-id="${escapeHtml(ex.id)}" data-workflow-id="${escapeHtml(group.workflow_id)}">
+          <div class="item-title">
+            <strong>${escapeHtml(execWorkflowLabel(ex))}</strong>
+            <span class="badge ${escapeHtml(ex.status)}">${escapeHtml(ex.status)}</span>
+          </div>
+          <span class="meta">${escapeHtml(runs)} · latest ${escapeHtml(ex.id)} · ${escapeHtml(ex.created_at)}</span>
+        </div>`;
+      })
+      .join("");
+    return;
+  }
+  execEl.innerHTML = recent
+    .slice(0, 6)
+    .map(
+      (ex) => `
+        <div class="dash-exec exec-clickable" role="button" tabindex="0" data-execution-id="${escapeHtml(ex.id)}">
+          <div class="item-title">
+            <strong>${escapeHtml(ex.id)}</strong>
+            <span class="badge ${escapeHtml(ex.status)}">${escapeHtml(ex.status)}</span>
+          </div>
+          <span class="meta">workflow ${escapeHtml(workflowLabel(ex.workflow_id))} · ${escapeHtml(ex.created_at)}</span>
+        </div>`,
+    )
+    .join("");
+}
+
+function setWorkspaceNavActive(id, activeAppId = null) {
+  document.querySelectorAll("#hs-workspace-nav .hs-nav-item").forEach((a) => {
+    if (a.dataset.workspaceAppNav) {
+      a.classList.toggle("active", Boolean(activeAppId) && a.dataset.workspaceAppNav === activeAppId);
+    } else {
+      a.classList.toggle("active", a.id === id);
+    }
+  });
+}
+
+function showMembersPage() {
+  hideAllViews();
+  membersViewEl.classList.remove("hidden");
+  delete membersViewEl.dataset.mode;
+  stopMemberLogsPolling();
+  activeMemberId = null;
+  activeMemberName = null;
+  activeChatId = null;
+  activeWorkflowId = null;
+  const intro = document.getElementById("members-intro");
+  if (intro) {
+    intro.textContent =
+      "AI members for this team — open a member to chat, run workflows, or refine settings, apps, and skills.";
+  }
+  setChromeMode("team");
+  setWorkspaceNavActive("hs-nav-members");
+  populateMemberFilters();
+  renderMembers();
+  document.title = `Members · ${document.getElementById("team-name").textContent || "Team"} · Team`;
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    area.remove();
+    if (!ok) throw new Error("copy failed");
+  }
+}
+
+function workflowStepApps(workflow) {
+  const apps = new Set();
+  for (const step of Array.isArray(workflow?.steps) ? workflow.steps : []) {
+    const type = String(step?.type || "");
+    if (!type || type === "set_value" || type === "workflow.exit") continue;
+    if (type === "ai.run") {
+      apps.add("AI");
+      continue;
+    }
+    apps.add((type.split(".")[0] || type).toUpperCase());
+  }
+  return [...apps];
+}
+

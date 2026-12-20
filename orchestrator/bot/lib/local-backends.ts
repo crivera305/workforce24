@@ -1,4 +1,4 @@
-import { readOrganization } from "./team-settings.js";
+import { readTeam } from "./team-settings.js";
 import type { LocalBackend, MemberDef } from "./types.js";
 
 export type { LocalBackend };
@@ -39,7 +39,7 @@ export function rewriteLoopbackForDocker(url: string): string {
 }
 
 export function getLocalBaseUrlForBackend(backend: LocalBackend): string {
-  const settings = readOrganization().settings;
+  const settings = readTeam().settings;
   if (backend === "splash") {
     const fromSettings = settings?.local?.splash?.base_url?.trim();
     if (fromSettings) return rewriteLoopbackForDocker(fromSettings.replace(/\/$/, ""));
@@ -204,7 +204,7 @@ export async function resolveLocalChatTarget(
 }
 
 export function defaultLocalModelForBackend(backend: LocalBackend): string {
-  const settings = readOrganization().settings;
+  const settings = readTeam().settings;
   if (backend === "splash") {
     return (
       settings?.local?.splash?.default_model?.trim() ||

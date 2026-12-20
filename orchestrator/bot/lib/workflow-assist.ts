@@ -7,7 +7,7 @@ import { cursorModelSelection, defaultModelForProvider, type ModelProvider } fro
 import { runAnthropicChat, runLocalChat, runOpenAiChat } from "./external-chat.js";
 import { getDefaultProvider, resolveSecret } from "./team-settings.js";
 import { getCatalogWorkflow, updateCatalogWorkflow } from "./catalog.js";
-import { normalizeWorkflowStepsInput, readWorkflow, updateWorkflow } from "./org.js";
+import { normalizeWorkflowStepsInput, readWorkflow, updateWorkflow } from "./team.js";
 import { WORKFLOW_STEP_TYPES } from "./workflow-steps.js";
 import type { WorkflowDef } from "./types.js";
 
@@ -122,7 +122,7 @@ export async function assistWorkflow(
   workflowId: string,
   message: string,
   history: WorkflowAssistTurn[] = [],
-  scope: "org" | "catalog" = "org",
+  scope: "team" | "catalog" = "team",
 ): Promise<WorkflowAssistResult> {
   const text = String(message || "").trim();
   if (!text) throw new Error("message is required");

@@ -83,7 +83,7 @@ export function parseHubSpotPipelineRequest(
     nameHint = undefined;
   }
   if (!nameHint && /\bsupport\b/i.test(trimmed)) nameHint = "Support";
-  // Bare "pipeline stages" defaults to Support — the org's primary ticket pipeline.
+  // Bare "pipeline stages" defaults to Support — the team's primary ticket pipeline.
   if (!nameHint && barePipelineStages) nameHint = "Support";
   return { nameHint };
 }

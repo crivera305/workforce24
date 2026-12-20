@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, it } from "node:test";
-import { projectRoot } from "../bot/lib/paths.js";
+import { readClientAppSource } from "../ui/client-source.js";
 
 describe("workspace apps page", () => {
-  const src = () => readFileSync(join(projectRoot, "ui/public/app.js"), "utf8");
+  const src = () => readClientAppSource();
 
   it("shows Installed Apps and Apps for Install tabs", () => {
     const js = src();

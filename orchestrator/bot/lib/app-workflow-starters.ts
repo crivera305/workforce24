@@ -5,7 +5,7 @@ import {
   normalizeWorkflowInputs,
   normalizeWorkflowStepsInput,
   serializeWorkflowStepsForYaml,
-} from "./org.js";
+} from "./team.js";
 import { teamPaths } from "./paths.js";
 import { listEnabledApps } from "./team-settings.js";
 import type { WorkflowDef } from "./types.js";

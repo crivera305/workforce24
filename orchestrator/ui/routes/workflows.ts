@@ -14,7 +14,7 @@ import {
   updateWorkflow,
   workflowConfigRef,
   workflowExists,
-} from "../../bot/lib/org.js";
+} from "../../bot/lib/team.js";
 import {
   countExecutionsByWorkflow,
   finishExecution,

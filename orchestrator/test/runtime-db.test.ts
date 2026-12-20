@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { createFileKv } from "../bot/lib/file-kv.js";
 import { createChat, listChatSummaries } from "../bot/lib/member-chat.js";
-import { createMember, createWorkflow } from "../bot/lib/org.js";
+import { createMember, createWorkflow } from "../bot/lib/team.js";
 import { teamPaths, withTeam } from "../bot/lib/paths.js";
 import {
   countExecutionsByMemberWorkflow,
@@ -19,7 +19,7 @@ import {
   queryExecutionsFromDb,
   queryRecentEventsForExecutions,
 } from "../bot/lib/runtime-db.js";
-import { createOrganization, deleteOrganization } from "../bot/lib/team-settings.js";
+import { createTeam, deleteTeam } from "../bot/lib/team-settings.js";
 import { writeYamlFile } from "../bot/lib/yaml.js";
 
 const TEST_TEAM_ID = `test-runtime-db-${Date.now()}`;
@@ -28,14 +28,14 @@ describe("SQLite runtime store (runtime-db)", () => {
   after(() => {
     try {
       closeTeamRuntimeDb(TEST_TEAM_ID);
-      deleteOrganization(TEST_TEAM_ID);
+      deleteTeam(TEST_TEAM_ID);
     } catch {
       // Already cleaned up.
     }
   });
 
   it("migrates legacy kv.json, backfills existing executions from disk, and indexes live writes", async () => {
-    createOrganization({ id: TEST_TEAM_ID, name: "Runtime DB Test Team" });
+    createTeam({ id: TEST_TEAM_ID, name: "Runtime DB Test Team" });
     const paths = teamPaths(TEST_TEAM_ID);
 
     // Seed a legacy kv.json and one pre-existing execution on disk BEFORE opening runtime.db.
@@ -113,7 +113,7 @@ describe("SQLite runtime store (runtime-db)", () => {
       assert.equal(backfilled.executions[0].cost_usd, 0.0125);
 
       // 3. Create a member & workflow and run a live execution through runtime.ts.
-      createMember({ id: "eng-one", name: "Eng One", description: "Test engineer" });
+      await createMember({ id: "eng-one", name: "Eng One", description: "Test engineer", model: "auto" });
       const wf = createWorkflow({
         name: "Live Test Workflow",
         description: "Test",

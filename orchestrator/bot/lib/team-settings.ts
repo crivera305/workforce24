@@ -28,58 +28,27 @@ import {
   type ProviderCatalogItem,
 } from "./providers.js";
 import { readYamlFile, writeYamlFile } from "./yaml.js";
+import type {
+  TeamConfigFile,
+  TeamRecord,
+  TeamSummary,
+  TeamSecrets,
+  TeamSecretStatus,
+  TeamUser,
+  TeamUserRole,
+  TeamSettings,
+} from "./types.js";
 
-export type OrganizationRecord = {
-  id: string;
-  name: string;
-  description: string;
-  settings?: TeamSettings;
-};
-
-export type TeamSettings = {
-  default_provider: ModelProvider;
-  enabled_providers: ModelProvider[];
-  /** Catalog app ids this team has enabled for members. */
-  enabled_apps: string[];
-  /** Catalog / SkillMD skill ids this team has enabled for members. */
-  enabled_skills: string[];
-  /** Installed workflow package ids this team has disabled. */
-  disabled_workflows: string[];
-  /** Installed member package ids this team has disabled. */
-  disabled_members: string[];
-  /** Catalog app ids this team has installed from Marketplace. */
-  installed_apps: string[];
-  /** Catalog member ids this team has installed from Marketplace. */
-  installed_members: string[];
-  /** Catalog workflow ids this team has installed from Marketplace. */
-  installed_workflows: string[];
-  openai?: {
-    base_url?: string;
-  };
-  anthropic?: {
-    base_url?: string;
-  };
-  local?: {
-    /** LM Studio classic, Ollama, vLLM, etc. */
-    base_url?: string;
-    default_model?: string;
-    /** Inco Splash (`splash serve` or LM Studio Bionic + Splash runtime). */
-    splash?: {
-      base_url?: string;
-      default_model?: string;
-    };
-  };
-};
-
-export type OrgSecrets = {
-  CURSOR_API_KEY?: string;
-  OPENAI_API_KEY?: string;
-  ANTHROPIC_API_KEY?: string;
-  /** Optional bearer token for a local OpenAI-compatible model server (Ollama, LM Studio, vLLM, etc.). */
-  LOCAL_API_KEY?: string;
-  /** Secret for authenticating inbound webhook requests. */
-  WEBHOOK_SECRET?: string;
-  [key: string]: string | undefined;
+// Re-export the team settings types from the canonical contract in ./types.js.
+export type {
+  TeamConfigFile,
+  TeamRecord,
+  TeamSummary,
+  TeamSecrets,
+  TeamSecretStatus,
+  TeamUser,
+  TeamUserRole,
+  TeamSettings,
 };
 
 function registryDefaultBaseUrl(id: ModelProvider): string {
@@ -140,30 +109,28 @@ function writeJsonSecure(path: string, value: unknown): void {
   renameSync(tmp, path);
 }
 
-export function readOrganization(): OrganizationRecord {
-  const org = readYamlFile<OrganizationRecord>(teamPaths().teamPath);
+export function readTeam(): TeamRecord {
+  const team = readYamlFile<TeamRecord>(teamPaths().teamPath);
   return {
-    ...org,
-    // The directory name is the org id; the yaml copy can drift.
+    ...team,
+    // The directory name is the team id; the yaml copy can drift.
     id: teamPaths().teamId,
-    settings: normalizeSettings(org.settings),
+    settings: normalizeSettings(team.settings),
   };
 }
 
-export type OrganizationSummary = { id: string; name: string; description: string };
-
-export function listOrganizations(): OrganizationSummary[] {
+export function listTeams(): TeamSummary[] {
   return listTeamIds().map((id) => {
-    const org = readYamlFile<OrganizationRecord>(teamPaths(id).teamPath);
-    return { id, name: org.name || id, description: org.description || "" };
+    const team = readYamlFile<TeamRecord>(teamPaths(id).teamPath);
+    return { id, name: team.name || id, description: team.description || "" };
   });
 }
 
-export function createOrganization(input: {
+export function createTeam(input: {
   id: string;
   name: string;
   description?: string;
-}): OrganizationRecord {
+}): TeamRecord {
   const id = input.id.trim();
   if (!teamIdPattern.test(id)) {
     throw new Error(`Invalid team id "${input.id}". Use lowercase letters, numbers, and hyphens.`);
@@ -177,7 +144,7 @@ export function createOrganization(input: {
   mkdirSync(paths.workflowsRoot, { recursive: true });
   mkdirSync(paths.executionsRoot, { recursive: true });
   mkdirSync(join(paths.runtimeRoot, "member"), { recursive: true });
-  const org: OrganizationRecord = {
+  const team: TeamRecord = {
     id,
     name,
     description: input.description?.trim() ?? "",
@@ -187,27 +154,27 @@ export function createOrganization(input: {
       installed_workflows: [],
     }),
   };
-  writeYamlFile(paths.teamPath, org);
-  return org;
+  writeYamlFile(paths.teamPath, team);
+  return team;
 }
 
-export function getOrganization(id: string): OrganizationRecord {
+export function getTeam(id: string): TeamRecord {
   if (!teamExists(id)) throw new Error(`Team "${id}" not found.`);
-  const org = readYamlFile<OrganizationRecord>(teamPaths(id).teamPath);
+  const team = readYamlFile<TeamRecord>(teamPaths(id).teamPath);
   return {
-    ...org,
+    ...team,
     id,
-    settings: normalizeSettings(org.settings),
+    settings: normalizeSettings(team.settings),
   };
 }
 
-export function updateOrganizationRecord(
+export function updateTeamRecord(
   id: string,
   patch: { name?: string; description?: string },
-): OrganizationRecord {
+): TeamRecord {
   if (!teamExists(id)) throw new Error(`Team "${id}" not found.`);
   const paths = teamPaths(id);
-  const current = getOrganization(id);
+  const current = getTeam(id);
   if (typeof patch.name === "string") {
     const name = patch.name.trim();
     if (!name) throw new Error("team name cannot be empty");
@@ -220,8 +187,8 @@ export function updateOrganizationRecord(
   return current;
 }
 
-/** Deletes org config and runtime. Cannot be undone. */
-export function deleteOrganization(id: string): { deleted: true; id: string } {
+/** Deletes team config and runtime. Cannot be undone. */
+export function deleteTeam(id: string): { deleted: true; id: string } {
   if (!teamExists(id)) throw new Error(`Team "${id}" not found.`);
   const paths = teamPaths(id);
   closeTeamRuntimeDb(id);
@@ -302,7 +269,7 @@ export function normalizeSettings(input?: Partial<TeamSettings> | null): TeamSet
 }
 
 export function listEnabledApps(): string[] {
-  return normalizeSettings(readOrganization().settings).enabled_apps;
+  return normalizeSettings(readTeam().settings).enabled_apps;
 }
 
 export function isAppEnabled(appId: string): boolean {
@@ -310,7 +277,7 @@ export function isAppEnabled(appId: string): boolean {
 }
 
 export function listDisabledWorkflows(): string[] {
-  return normalizeSettings(readOrganization().settings).disabled_workflows;
+  return normalizeSettings(readTeam().settings).disabled_workflows;
 }
 
 export function isWorkflowDisabled(workflowId: string): boolean {
@@ -318,18 +285,18 @@ export function isWorkflowDisabled(workflowId: string): boolean {
 }
 
 export function listDisabledMembers(): string[] {
-  return normalizeSettings(readOrganization().settings).disabled_members;
+  return normalizeSettings(readTeam().settings).disabled_members;
 }
 
 export function isMemberDisabled(memberId: string): boolean {
   return listDisabledMembers().includes(memberId);
 }
 
-function readTeamRecordSafe(teamId: string): OrganizationRecord | null {
+function readTeamRecordSafe(teamId: string): TeamRecord | null {
   const path = teamPaths(teamId).teamPath;
   if (!existsSync(path)) return null;
   try {
-    return readYamlFile<OrganizationRecord>(path) || null;
+    return readYamlFile<TeamRecord>(path) || null;
   } catch {
     return null;
   }
@@ -338,9 +305,9 @@ function readTeamRecordSafe(teamId: string): OrganizationRecord | null {
 /** Snapshot shared catalog packages onto this team the first time Marketplace is team-scoped. */
 export function ensureInstalledPackageLists(): void {
   const path = teamPaths().teamPath;
-  const org = readTeamRecordSafe(teamPaths().teamId);
-  if (!org) return;
-  const settings = { ...(org.settings || {}) };
+  const team = readTeamRecordSafe(teamPaths().teamId);
+  if (!team) return;
+  const settings = { ...(team.settings || {}) };
   let changed = false;
   if (!Array.isArray(settings.installed_apps)) {
     settings.installed_apps = listCatalogMarkerIds(catalogAppsRoot, "app.yaml");
@@ -355,7 +322,7 @@ export function ensureInstalledPackageLists(): void {
     changed = true;
   }
   if (!changed) return;
-  writeYamlFile(path, { ...org, settings });
+  writeYamlFile(path, { ...team, settings });
 }
 
 /** Freeze every existing team's catalog snapshot before one team installs a new package. */
@@ -367,7 +334,7 @@ export function ensureAllTeamsInstalledPackageLists(): void {
 
 export function listInstalledApps(): string[] {
   ensureAllTeamsInstalledPackageLists();
-  return normalizeSettings(readOrganization().settings).installed_apps;
+  return normalizeSettings(readTeam().settings).installed_apps;
 }
 
 export function isAppInstalled(appId: string): boolean {
@@ -376,7 +343,7 @@ export function isAppInstalled(appId: string): boolean {
 
 export function listInstalledMembers(): string[] {
   ensureAllTeamsInstalledPackageLists();
-  return normalizeSettings(readOrganization().settings).installed_members;
+  return normalizeSettings(readTeam().settings).installed_members;
 }
 
 export function isMemberInstalled(memberId: string): boolean {
@@ -385,7 +352,7 @@ export function isMemberInstalled(memberId: string): boolean {
 
 export function listInstalledWorkflows(): string[] {
   ensureAllTeamsInstalledPackageLists();
-  return normalizeSettings(readOrganization().settings).installed_workflows;
+  return normalizeSettings(readTeam().settings).installed_workflows;
 }
 
 export function isWorkflowInstalled(workflowId: string): boolean {
@@ -397,17 +364,17 @@ export function isWorkflowInstalled(workflowId: string): boolean {
 
 export function setInstalledApps(ids: string[]): void {
   ensureAllTeamsInstalledPackageLists();
-  updateOrganization({ settings: { installed_apps: asIdList(ids) } });
+  updateTeam({ settings: { installed_apps: asIdList(ids) } });
 }
 
 export function setInstalledMembers(ids: string[]): void {
   ensureAllTeamsInstalledPackageLists();
-  updateOrganization({ settings: { installed_members: asIdList(ids) } });
+  updateTeam({ settings: { installed_members: asIdList(ids) } });
 }
 
 export function setInstalledWorkflows(ids: string[]): void {
   ensureAllTeamsInstalledPackageLists();
-  updateOrganization({ settings: { installed_workflows: asIdList(ids) } });
+  updateTeam({ settings: { installed_workflows: asIdList(ids) } });
 }
 
 export function teamHasInstalledApp(appId: string): boolean {
@@ -444,19 +411,19 @@ export function teamHasInstalledWorkflow(workflowId: string): boolean {
 }
 
 export function listEnabledSkills(): string[] {
-  return normalizeSettings(readOrganization().settings).enabled_skills;
+  return normalizeSettings(readTeam().settings).enabled_skills;
 }
 
 export function isSkillEnabled(skillId: string): boolean {
   return listEnabledSkills().includes(skillId);
 }
 
-export function updateOrganization(patch: {
+export function updateTeam(patch: {
   name?: string;
   description?: string;
   settings?: Partial<TeamSettings>;
-}): OrganizationRecord {
-  const current = readOrganization();
+}): TeamRecord {
+  const current = readTeam();
   if (typeof patch.name === "string") {
     const name = patch.name.trim();
     if (!name) throw new Error("team name cannot be empty");
@@ -495,20 +462,20 @@ export function updateOrganization(patch: {
   return current;
 }
 
-export function readOrgSecrets(): OrgSecrets {
+export function readTeamSecrets(): TeamSecrets {
   const secretsPath = teamPaths().secretsPath;
   if (!existsSync(secretsPath)) return {};
   try {
-    return JSON.parse(readFileSync(secretsPath, "utf8")) as OrgSecrets;
+    return JSON.parse(readFileSync(secretsPath, "utf8")) as TeamSecrets;
   } catch {
     return {};
   }
 }
 
-export function updateOrgSecrets(patch: OrgSecrets): {
-  configured: OrgSecretStatus;
+export function updateTeamSecrets(patch: TeamSecrets): {
+  configured: TeamSecretStatus;
 } {
-  const current = readOrgSecrets();
+  const current = readTeamSecrets();
   for (const key of Object.keys(patch)) {
     if (!/^[A-Z][A-Z0-9_]*$/.test(key)) continue;
     if (typeof patch[key] !== "string") continue;
@@ -525,18 +492,12 @@ export function updateOrgSecrets(patch: OrgSecrets): {
   return { configured: getSecretStatusFrom(current) };
 }
 
-/**
- * Which credentials are configured, plus the non-secret values the settings UI
- * needs to show. Passwords and tokens are reported only as booleans.
- */
-export type OrgSecretStatus = Record<string, boolean | string>;
-
-function secretOrEnv(secrets: OrgSecrets, name: string): string {
+function secretOrEnv(secrets: TeamSecrets, name: string): string {
   return (secrets[name] || process.env[name]?.trim() || "").trim();
 }
 
-function getSecretStatusFrom(secrets: OrgSecrets): OrgSecretStatus {
-  const status: OrgSecretStatus = {};
+function getSecretStatusFrom(secrets: TeamSecrets): TeamSecretStatus {
+  const status: TeamSecretStatus = {};
   const pluginMeta = listCatalogPluginSecretMetaSync();
   const keys = new Set<string>([...PLATFORM_SECRET_KEYS, ...pluginMeta.secretKeys]);
   for (const key of keys) {
@@ -548,19 +509,19 @@ function getSecretStatusFrom(secrets: OrgSecrets): OrgSecretStatus {
   return status;
 }
 
-export function getSecretStatus(): OrgSecretStatus {
-  return getSecretStatusFrom(readOrgSecrets());
+export function getSecretStatus(): TeamSecretStatus {
+  return getSecretStatusFrom(readTeamSecrets());
 }
 
-export function resolveSecret(name: keyof OrgSecrets): string | null {
-  const secrets = readOrgSecrets();
+export function resolveSecret(name: keyof TeamSecrets): string | null {
+  const secrets = readTeamSecrets();
   const fromFile = secrets[name]?.trim();
   if (fromFile) return fromFile;
   const fromEnv = process.env[name]?.trim();
   return fromEnv || null;
 }
 
-export function requireSecret(name: keyof OrgSecrets): string {
+export function requireSecret(name: keyof TeamSecrets): string {
   const value = resolveSecret(name);
   if (!value) {
     throw new Error(
@@ -571,7 +532,7 @@ export function requireSecret(name: keyof OrgSecrets): string {
 }
 
 export function getProviderBaseUrl(provider: ModelProvider): string {
-  const settings = (readOrganization().settings || DEFAULT_SETTINGS) as Record<string, unknown>;
+  const settings = (readTeam().settings || DEFAULT_SETTINGS) as Record<string, unknown>;
   const def = getProviderDefinition(provider);
   const configured = (settings[provider] as { base_url?: string } | undefined)?.base_url?.trim();
   const envName = def && "baseUrlEnv" in def ? def.baseUrlEnv : undefined;
@@ -582,11 +543,11 @@ export function getProviderBaseUrl(provider: ModelProvider): string {
 }
 
 export function listEnabledProviders(): ModelProvider[] {
-  return normalizeSettings(readOrganization().settings).enabled_providers;
+  return normalizeSettings(readTeam().settings).enabled_providers;
 }
 
 export function getDefaultProvider(): ModelProvider {
-  return normalizeSettings(readOrganization().settings).default_provider;
+  return normalizeSettings(readTeam().settings).default_provider;
 }
 
 function providerSecretConfigured(provider: ModelProvider): boolean {
@@ -599,7 +560,7 @@ function providerSecretConfigured(provider: ModelProvider): boolean {
   return Boolean(secrets[def.secret]);
 }
 
-/** Providers that are both enabled for the org and have credentials configured. */
+/** Providers that are both enabled for the team and have credentials configured. */
 export function listConfiguredEnabledProviders(): ModelProvider[] {
   return listEnabledProviders().filter(providerSecretConfigured);
 }
@@ -617,28 +578,19 @@ export function providerCatalog() {
   }));
 }
 
-export type OrgUserRole = "org_admin" | "member";
-
-export type OrgUser = {
-  id: string;
-  name: string;
-  email: string;
-  role: OrgUserRole;
-  created_at: string;
-};
-
-function orgUsersPath(): string {
+function teamUsersPath(): string {
   return join(dirname(teamPaths().teamPath), "users.yaml");
 }
 
-function normalizeUserRole(value: unknown): OrgUserRole {
-  return value === "org_admin" ? "org_admin" : "member";
+function normalizeUserRole(value: unknown): TeamUserRole {
+  // Accept the legacy "org_admin" value when reading existing users.yaml files.
+  return value === "team_admin" || value === "org_admin" ? "team_admin" : "member";
 }
 
-export function listOrgUsers(): OrgUser[] {
-  const path = orgUsersPath();
+export function listTeamUsers(): TeamUser[] {
+  const path = teamUsersPath();
   if (!existsSync(path)) return [];
-  const raw = readYamlFile<{ users?: Array<Partial<OrgUser>> }>(path);
+  const raw = readYamlFile<{ users?: Array<Partial<TeamUser>> }>(path);
   const rows = Array.isArray(raw?.users) ? raw.users : [];
   return rows
     .filter((u) => typeof u?.id === "string" && typeof u?.email === "string")
@@ -651,22 +603,22 @@ export function listOrgUsers(): OrgUser[] {
     }));
 }
 
-function writeOrgUsers(users: OrgUser[]): void {
-  writeYamlFile(orgUsersPath(), { users });
+function writeTeamUsers(users: TeamUser[]): void {
+  writeYamlFile(teamUsersPath(), { users });
 }
 
-export function addOrgUser(input: {
+export function addTeamUser(input: {
   name?: string;
   email?: string;
   role?: string;
-}): OrgUser {
+}): TeamUser {
   const email = String(input.email || "").trim().toLowerCase();
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new Error("A valid email address is required.");
   }
   const name = String(input.name || "").trim() || email.split("@")[0];
   const role = normalizeUserRole(input.role);
-  const users = listOrgUsers();
+  const users = listTeamUsers();
   if (users.some((u) => u.email === email)) {
     throw new Error(`User "${email}" is already in this team.`);
   }
@@ -679,47 +631,41 @@ export function addOrgUser(input: {
   while (users.some((u) => u.id === id)) {
     id = `${slugBase}-${n++}`;
   }
-  const user: OrgUser = {
+  const user: TeamUser = {
     id,
     name,
     email,
     role,
     created_at: new Date().toISOString(),
   };
-  writeOrgUsers([...users, user]);
+  writeTeamUsers([...users, user]);
   return user;
 }
 
-export function updateOrgUserRole(userId: string, role: string): OrgUser {
-  const users = listOrgUsers();
+export function updateTeamUserRole(userId: string, role: string): TeamUser {
+  const users = listTeamUsers();
   const idx = users.findIndex((u) => u.id === userId);
   if (idx < 0) {
     throw new Error(`Unknown user "${userId}".`);
   }
-  const updated: OrgUser = { ...users[idx], role: normalizeUserRole(role) };
+  const updated: TeamUser = { ...users[idx], role: normalizeUserRole(role) };
   users[idx] = updated;
-  writeOrgUsers(users);
+  writeTeamUsers(users);
   return updated;
 }
 
-export function removeOrgUser(userId: string): OrgUser[] {
-  const users = listOrgUsers();
+export function removeTeamUser(userId: string): TeamUser[] {
+  const users = listTeamUsers();
   const next = users.filter((u) => u.id !== userId);
   if (next.length === users.length) {
     throw new Error(`Unknown user "${userId}".`);
   }
-  writeOrgUsers(next);
+  writeTeamUsers(next);
   return next;
 }
 
-export type OrgConfigFile = {
-  path: string;
-  size: number;
-  modified_at: string;
-};
-
 /** Secret-bearing files that may appear in the tree but cannot be previewed. */
-function isBlockedOrgPreviewPath(relPath: string): boolean {
+function isBlockedTeamPreviewPath(relPath: string): boolean {
   const base = basename(relPath);
   return base === "secrets.json" || base === "ftp.json";
 }
@@ -728,7 +674,7 @@ function isBlockedOrgPreviewPath(relPath: string): boolean {
  * Resolve a File system path to an absolute file. Config lives under
  * `team/<id>/`; runtime under `runtime/team/<id>/`, exposed as `runtime/…`.
  */
-function resolveOrgFilePath(relPath: string): { safeRel: string; full: string; root: string } {
+function resolveTeamFilePath(relPath: string): { safeRel: string; full: string; root: string } {
   const paths = teamPaths();
   const safeRel = normalize(relPath)
     .replace(/\\/g, "/")
@@ -763,24 +709,24 @@ function resolveOrgFilePath(relPath: string): { safeRel: string; full: string; r
 }
 
 /**
- * Lists org File system entries: committed config under `team/<id>/` plus
+ * Lists team File system entries: committed config under `team/<id>/` plus
  * runtime state under `runtime/team/<id>/` (shown with a `runtime/` prefix).
- * Secret files remain listed but cannot be opened via `readOrgConfigFile`.
+ * Secret files remain listed but cannot be opened via `readTeamConfigFile`.
  */
-export function listOrgConfigFiles(
+export function listTeamConfigFiles(
   limit = 2000,
   query = "",
 ): {
   root: string;
   runtime_root: string;
   relative_root: string;
-  files: OrgConfigFile[];
+  files: TeamConfigFile[];
   total: number;
   truncated: boolean;
 } {
   const paths = teamPaths();
   const needle = query.trim().toLowerCase();
-  const files: OrgConfigFile[] = [];
+  const files: TeamConfigFile[] = [];
 
   const walk = (absRoot: string, prefix: string) => {
     if (!existsSync(absRoot)) return;
@@ -823,9 +769,9 @@ export function listOrgConfigFiles(
  * Read text content of a File system entry under config or `runtime/`.
  * Safe against directory traversal. Secret files are blocked.
  */
-export function readOrgConfigFile(relPath: string): { path: string; size: number; content: string } {
-  const { safeRel, full } = resolveOrgFilePath(relPath);
-  if (isBlockedOrgPreviewPath(safeRel)) {
+export function readTeamConfigFile(relPath: string): { path: string; size: number; content: string } {
+  const { safeRel, full } = resolveTeamFilePath(relPath);
+  if (isBlockedTeamPreviewPath(safeRel)) {
     throw new Error(`Preview blocked for secret file: ${safeRel}`);
   }
   if (!existsSync(full) || !statSync(full).isFile()) {

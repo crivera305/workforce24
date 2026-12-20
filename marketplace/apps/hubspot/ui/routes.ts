@@ -6,8 +6,8 @@ import type { IntegrationRoutePlugin } from "../../../../ui/routes/integrations/
 const hubspotPlugin: IntegrationRoutePlugin = {
   id: "hubspot",
 
-  async handleOrgRoute({ req, res, pathname }) {
-    if (req.method === "POST" && pathname === "/api/org/secrets/hubspot/validate") {
+  async handleTeamRoute({ req, res, pathname }) {
+    if (req.method === "POST" && pathname === "/api/team-settings/secrets/hubspot/validate") {
       const body = (await readBody(req)) as { HUBSPOT_ACCESS_TOKEN?: string };
       const result = await validateHubSpotAccessToken(body.HUBSPOT_ACCESS_TOKEN);
       sendJson(res, result.ok ? 200 : 400, result);

@@ -10,5 +10,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["bot/**/*", "evals/**/*", "ui/**/*.ts", "catalog/apps/**/*.ts"]
+  "include": ["bot/**/*", "evals/**/*", "test/**/*", "ui/**/*.ts", "catalog/apps/**/*.ts"]
 }

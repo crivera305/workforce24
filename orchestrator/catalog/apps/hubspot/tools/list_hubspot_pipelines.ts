@@ -9,7 +9,7 @@ import {
 
 export default defineTool({
   description: prompt`
-    List HubSpot ticket pipelines and their stages for the current organization.
+    List HubSpot ticket pipelines and their stages for the current team.
     Optionally filter by pipeline name (e.g. Support).
     Requires HUBSPOT_ACCESS_TOKEN in Team Settings.
   `,

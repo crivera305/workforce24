@@ -35,7 +35,7 @@ import {
   updateMemberPermissions,
   updateMemberSkillPermissions,
   workflowExists,
-} from "../../bot/lib/org.js";
+} from "../../bot/lib/team.js";
 import {
   countExecutionsByMemberWorkflow,
   memberWorkflowExecutionKey,
@@ -527,7 +527,7 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
   }
 
   // Note: integration-specific GET/PUT /api/members/:id/apps/<appId> routes run earlier
-  // in dispatchIntegrationOrgRoutes; POST/PATCH/DELETE here manage assignments & permissions.
+  // in dispatchIntegrationTeamRoutes; POST/PATCH/DELETE here manage assignments & permissions.
   const memberAppsMatch = pathname.match(
     /^\/api\/members\/([a-z0-9]+(?:-[a-z0-9]+)*)\/apps(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?$/,
   );

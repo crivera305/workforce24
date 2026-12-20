@@ -2,31 +2,16 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { teamPaths } from "./paths.js";
+import type { ScheduleMode, WorkflowSchedule } from "./types.js";
 
-export type ScheduleMode = "once" | "recurring";
-
-export type WorkflowSchedule = {
-  id: string;
-  member_id: string;
-  workflow_id: string;
-  name: string;
-  mode: ScheduleMode;
-  run_at: string | null;
-  interval_minutes: number | null;
-  input: Record<string, unknown>;
-  enabled: boolean;
-  next_run_at: string | null;
-  last_run_at: string | null;
-  last_execution_id: string | null;
-  last_status: "completed" | "failed" | null;
-  created_at: string;
-};
+// Re-export the schedule types from the canonical contract in ./types.js.
+export type { ScheduleMode, WorkflowSchedule };
 
 function schedulesFilePath(): string {
   return join(teamPaths().runtimeRoot, "schedules.json");
 }
 
-export function readOrgSchedules(): WorkflowSchedule[] {
+export function readTeamSchedules(): WorkflowSchedule[] {
   const path = schedulesFilePath();
   if (!existsSync(path)) return [];
   try {
@@ -37,14 +22,14 @@ export function readOrgSchedules(): WorkflowSchedule[] {
   }
 }
 
-function writeOrgSchedules(items: WorkflowSchedule[]): void {
+function writeTeamSchedules(items: WorkflowSchedule[]): void {
   const path = schedulesFilePath();
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, JSON.stringify(items, null, 2) + "\n", "utf8");
 }
 
 export function listMemberSchedules(memberId: string): WorkflowSchedule[] {
-  return readOrgSchedules().filter((s) => s.member_id === memberId);
+  return readTeamSchedules().filter((s) => s.member_id === memberId);
 }
 
 function parseScheduleDateTime(raw: string | null | undefined, label: string): string {
@@ -109,9 +94,9 @@ export function createSchedule(input: {
     created_at: now.toISOString(),
   };
 
-  const all = readOrgSchedules();
+  const all = readTeamSchedules();
   all.unshift(schedule);
-  writeOrgSchedules(all);
+  writeTeamSchedules(all);
   return schedule;
 }
 
@@ -149,7 +134,7 @@ export function updateSchedule(
   scheduleId: string,
   patch: ScheduleUpdatePatch,
 ): WorkflowSchedule | null {
-  const all = readOrgSchedules();
+  const all = readTeamSchedules();
   const idx = all.findIndex((s) => s.id === scheduleId);
   if (idx === -1) return null;
   const current = all[idx];
@@ -206,20 +191,20 @@ export function updateSchedule(
   }
 
   all[idx] = next;
-  writeOrgSchedules(all);
+  writeTeamSchedules(all);
   return next;
 }
 
 export function deleteSchedule(scheduleId: string): boolean {
-  const all = readOrgSchedules();
+  const all = readTeamSchedules();
   const next = all.filter((s) => s.id !== scheduleId);
   if (next.length === all.length) return false;
-  writeOrgSchedules(next);
+  writeTeamSchedules(next);
   return true;
 }
 
 export function getDueSchedules(nowMs = Date.now()): WorkflowSchedule[] {
-  return readOrgSchedules().filter(
+  return readTeamSchedules().filter(
     (s) => s.enabled && s.next_run_at && Date.parse(s.next_run_at) <= nowMs,
   );
 }

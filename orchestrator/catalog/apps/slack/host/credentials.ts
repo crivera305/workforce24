@@ -9,7 +9,7 @@ export type SlackTokenValidation = {
   source: "input" | "saved";
 };
 
-/** Validate a pasted token, or the saved org secret when input is blank. */
+/** Validate a pasted token, or the saved team secret when input is blank. */
 export async function validateSlackBotToken(
   candidate?: string | null,
 ): Promise<SlackTokenValidation> {

@@ -24,12 +24,12 @@ import {
   saveTeamDeclarativeApp,
   testDeclarativeAppConnection,
 } from "../bot/lib/declarative-app.js";
-import { createMember, createWorkflow } from "../bot/lib/org.js";
+import { createMember, createWorkflow } from "../bot/lib/team.js";
 import {
   allProvidersCatalog,
-  createOrganization,
-  deleteOrganization,
-  updateOrganization,
+  createTeam,
+  deleteTeam,
+  updateTeam,
 } from "../bot/lib/team-settings.js";
 import { PROVIDER_IDS, PROVIDER_REGISTRY } from "../bot/lib/providers.js";
 import { teamPaths, withTeam } from "../bot/lib/paths.js";
@@ -45,10 +45,10 @@ let lastAuthHeader = "";
 let lastReceivedBody = "";
 
 before(async () => {
-  createOrganization({
+  createTeam({
     id: TEST_TEAM_ID,
-    name: "Test Builder Org",
-    description: "Temporary org for declarative app + runtime credential tests",
+    name: "Test Builder Team",
+    description: "Temporary team for declarative app + runtime credential tests",
   });
 
   mockServer = createServer((req, res) => {
@@ -114,7 +114,7 @@ before(async () => {
 after(async () => {
   await new Promise<void>((resolve) => mockServer.close(() => resolve()));
   try {
-    deleteOrganization(TEST_TEAM_ID);
+    deleteTeam(TEST_TEAM_ID);
   } catch {
     // already removed
   }
@@ -341,7 +341,7 @@ describe("declarative integrations and runtime credential separation", () => {
       assert.equal(listBuilderSessions().some((s) => s.id === session.id), false);
 
       // Restrict team to only "local" and confirm disabled providers are rejected.
-      updateOrganization({
+      updateTeam({
         settings: {
           default_provider: "local",
           enabled_providers: ["local"],

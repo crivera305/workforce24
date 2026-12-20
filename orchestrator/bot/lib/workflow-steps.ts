@@ -6,7 +6,7 @@ import {
 } from "./ai-analytics.js";
 import { runDeclarativeAppAction } from "./declarative-app.js";
 import { createChat, sendChatMessage } from "./member-chat.js";
-import { memberExists, readWorkflow, workflowExists } from "./org.js";
+import { memberExists, readWorkflow, workflowExists } from "./team.js";
 import {
   executePluginWorkflowStep,
   listPluginWorkflowStepTypes,
@@ -17,40 +17,26 @@ import {
   workflowConfigString,
   workflowIsTruthyWhen,
 } from "./workflow-step-kit.js";
-import type { WorkflowDef, WorkflowStep, WorkflowStepType } from "./types.js";
+import type {
+  StepRunContext,
+  WorkflowDef,
+  WorkflowStep,
+  WorkflowStepField,
+  WorkflowStepFieldOption,
+  WorkflowStepOptionSource,
+  WorkflowStepOutputPreset,
+  WorkflowStepType,
+  WorkflowStepTypeDef,
+} from "./types.js";
 
-
-export type WorkflowStepFieldOption = { value: string; label: string };
-
-export type WorkflowStepOptionSource = {
-  /** API endpoint returning `{ [itemsKey]: Array<{ value, label }>, error?: string }`. */
-  endpoint: string;
-  itemsKey: string;
-  emptyLabel?: string;
-  refreshable?: boolean;
-};
-
-export type WorkflowStepOutputPreset = { key: string; label: string };
-
-export type WorkflowStepField = {
-  key: string;
-  label: string;
-  placeholder?: string;
-  /** The step cannot run until this field has a value. */
-  required?: boolean;
-  /** Prefilled when the step is added to a workflow. */
-  defaultValue?: string;
-  /**
-   * Render as a dropdown. Either a core built-in source ("ai-providers",
-   * "ai-models", "team-members"), or a static list of `{ value, label }` choices.
-   */
-  options?:
-    | "ai-providers"
-    | "ai-models"
-    | "team-members"
-    | WorkflowStepFieldOption[];
-  /** Live org API option source (replaces per-app hardcoded dropdown fetchers in the UI). */
-  optionsSource?: WorkflowStepOptionSource;
+// Re-export the workflow step definition types from the canonical contract in ./types.js.
+export type {
+  StepRunContext,
+  WorkflowStepField,
+  WorkflowStepFieldOption,
+  WorkflowStepOptionSource,
+  WorkflowStepOutputPreset,
+  WorkflowStepTypeDef,
 };
 
 /** Shared gate: skip the step (without failing the run) unless the template resolves truthy. */
@@ -60,13 +46,7 @@ const WHEN_FIELD: WorkflowStepField = {
   placeholder: "{{steps.2.output.enough_detail}}",
 };
 
-const WORKFLOW_STEP_TYPES_BASE: Array<{
-  type: WorkflowStepType;
-  label: string;
-  description: string;
-  fields: WorkflowStepField[];
-  outputs?: WorkflowStepOutputPreset[];
-}> = [
+const WORKFLOW_STEP_TYPES_BASE: WorkflowStepTypeDef[] = [
   {
     type: "set_value",
     label: "Set value",
@@ -178,19 +158,6 @@ export const WORKFLOW_STEP_TYPES = [
   ...WORKFLOW_STEP_TYPES_BASE,
   ...listPluginWorkflowStepTypes(),
 ].map(withWhenField);
-
-export type StepRunContext = {
-  input: Record<string, unknown>;
-  steps: Record<string, { output: unknown }>;
-  previous: unknown;
-  /** Default member assigned to the workflow (used by ai.run steps). */
-  defaultMemberId?: string;
-  /** Shared chat session IDs per member within a single workflow run. */
-  memberChats?: Record<string, string>;
-  /** When set, AI turns created by ai.run are attributed to this execution. */
-  executionId?: string | null;
-  workflowId?: string | null;
-};
 
 /** A value a workflow needs before it can run. */
 export type WorkflowRequirementIssue = {

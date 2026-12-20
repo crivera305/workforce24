@@ -1,7 +1,10 @@
 # Marketplace
 
 Installable templates for Teams. This directory is the local stand-in for a
-future remote marketplace webservice.
+future remote marketplace webservice, and it is the source of truth for shipped
+packages. Installed copies under `orchestrator/catalog/` are working state for
+teams and can diverge from these templates after updates, local edits, or
+uninstall.
 
 People browse Marketplace sets — Apps, Members, and Workflows. Packages
 install with one click, then can be disabled or deleted, like WordPress

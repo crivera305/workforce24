@@ -204,3 +204,279 @@ export type DeclarativeAppConfig = {
   integration: DeclarativeIntegrationSpec;
 };
 
+// ---------------------------------------------------------------------------
+// Catalog / member view shapes
+// ---------------------------------------------------------------------------
+
+/** Shared shape of a catalog-backed skill or app definition (`catalog/` or team override). */
+export type CatalogItemSummary = {
+  id: string;
+  name: string;
+  description: string;
+  software: string[];
+  tools: string[];
+  procedures: string[];
+  ui?: AppUiConfig;
+  version?: string;
+  /** Where the definition came from: this team's override ("team") or the shared catalog. */
+  source?: "team" | "catalog";
+};
+
+/** Procedural / SkillMD skill definition. Same shape as `AppSummary` by design. */
+export type SkillSummary = CatalogItemSummary;
+
+/** Product integration definition (`catalog/apps` or team override). */
+export type AppSummary = CatalogItemSummary;
+
+export type MemberPermissions = {
+  members: string[];
+  knowledge: string[];
+  tools: string[];
+  workflows: string[];
+};
+
+export type SkillPermissions = {
+  tools: string[];
+  procedures: string[];
+};
+
+export type AppPermissions = SkillPermissions;
+
+export type AssignedSkill = {
+  skill_id: string;
+  permissions: SkillPermissions;
+};
+
+export type AssignedApp = {
+  app_id: string;
+  permissions: AppPermissions;
+};
+
+export type AssignedSkillView = SkillSummary & {
+  assignment: AssignedSkill;
+};
+
+export type AssignedAppView = AppSummary & {
+  assignment: AssignedApp;
+};
+
+export type MemberGuidanceFile = {
+  name: string;
+  path: string;
+  content: string;
+};
+
+export type MemberWorkspaceFile = {
+  path: string;
+  size: number;
+  modified_at: string;
+};
+
+// ---------------------------------------------------------------------------
+// Workflow step definitions (shared by bot/lib/workflow-steps.ts and app plugins)
+// ---------------------------------------------------------------------------
+
+export type WorkflowStepFieldOption = { value: string; label: string };
+
+export type WorkflowStepOptionSource = {
+  /** API endpoint returning `{ [itemsKey]: Array<{ value, label }>, error?: string }`. */
+  endpoint: string;
+  itemsKey: string;
+  emptyLabel?: string;
+  refreshable?: boolean;
+};
+
+export type WorkflowStepOutputPreset = { key: string; label: string };
+
+export type WorkflowStepField = {
+  key: string;
+  label: string;
+  placeholder?: string;
+  /** The step cannot run until this field has a value. */
+  required?: boolean;
+  /** Prefilled when the step is added to a workflow. */
+  defaultValue?: string;
+  /**
+   * Render as a dropdown. Either a core built-in source ("ai-providers",
+   * "ai-models", "team-members"), or a static list of `{ value, label }` choices.
+   */
+  options?:
+    | "ai-providers"
+    | "ai-models"
+    | "team-members"
+    | WorkflowStepFieldOption[];
+  /** Live API option source. */
+  optionsSource?: WorkflowStepOptionSource;
+};
+
+export type StepRunContext = {
+  input: Record<string, unknown>;
+  steps: Record<string, { output: unknown }>;
+  previous: unknown;
+  /** Default member assigned to the workflow (used by ai.run steps). */
+  defaultMemberId?: string;
+  /** Shared chat session IDs per member within a single workflow run. */
+  memberChats?: Record<string, string>;
+  /** When set, AI turns created by ai.run are attributed to this execution. */
+  executionId?: string | null;
+  workflowId?: string | null;
+};
+
+export type WorkflowStepTypeDef = {
+  type: WorkflowStepType;
+  label: string;
+  description: string;
+  fields: WorkflowStepField[];
+  outputs?: WorkflowStepOutputPreset[];
+};
+
+// ---------------------------------------------------------------------------
+// Team settings and config files (persisted keys are snake_case)
+// ---------------------------------------------------------------------------
+
+/**
+ * Persisted `team/<id>/team.yaml` record.
+ */
+export type TeamRecord = {
+  id: string;
+  name: string;
+  description: string;
+  settings?: TeamSettings;
+};
+
+export type TeamSettings = {
+  default_provider: ModelProvider;
+  enabled_providers: ModelProvider[];
+  /** Catalog app ids this team has enabled for members. */
+  enabled_apps: string[];
+  /** Catalog / SkillMD skill ids this team has enabled for members. */
+  enabled_skills: string[];
+  /** Installed workflow package ids this team has disabled. */
+  disabled_workflows: string[];
+  /** Installed member package ids this team has disabled. */
+  disabled_members: string[];
+  /** Catalog app ids this team has installed from Marketplace. */
+  installed_apps: string[];
+  /** Catalog member ids this team has installed from Marketplace. */
+  installed_members: string[];
+  /** Catalog workflow ids this team has installed from Marketplace. */
+  installed_workflows: string[];
+  openai?: {
+    base_url?: string;
+  };
+  anthropic?: {
+    base_url?: string;
+  };
+  local?: {
+    /** LM Studio classic, Ollama, vLLM, etc. */
+    base_url?: string;
+    default_model?: string;
+    /** Inco Splash (`splash serve` or LM Studio Bionic + Splash runtime). */
+    splash?: {
+      base_url?: string;
+      default_model?: string;
+    };
+  };
+};
+
+/** Summary row returned by `listTeams()` and `GET /api/team`. */
+export type TeamSummary = { id: string; name: string; description: string };
+
+export type TeamSecrets = {
+  CURSOR_API_KEY?: string;
+  OPENAI_API_KEY?: string;
+  ANTHROPIC_API_KEY?: string;
+  /** Optional bearer token for a local OpenAI-compatible model server (Ollama, LM Studio, vLLM, etc.). */
+  LOCAL_API_KEY?: string;
+  /** Secret for authenticating inbound webhook requests. */
+  WEBHOOK_SECRET?: string;
+  [key: string]: string | undefined;
+};
+
+/**
+ * Which credentials are configured, plus the non-secret values the settings UI
+ * needs to show. Passwords and tokens are reported only as booleans.
+ */
+export type TeamSecretStatus = Record<string, boolean | string>;
+
+export type TeamUserRole = "team_admin" | "member";
+
+export type TeamUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: TeamUserRole;
+  created_at: string;
+};
+
+export type TeamConfigFile = {
+  path: string;
+  size: number;
+  modified_at: string;
+};
+
+// ---------------------------------------------------------------------------
+// Runtime SQLite index rows
+// ---------------------------------------------------------------------------
+
+export type ExecutionModelUsage = {
+  model: string;
+  provider: string;
+  steps: number;
+  tokens: number;
+};
+
+export type StoredExecutionSummary = ExecutionSummary & {
+  member_id: string | null;
+  duration_ms: number | null;
+  steps: {
+    total: number;
+    succeeded: number;
+    failed: number;
+    skipped: number;
+  };
+  apps: string[];
+  event_count: number;
+  tokens: {
+    input: number;
+    output: number;
+    total: number;
+  };
+  cost_usd: number | null;
+  models: ExecutionModelUsage[];
+};
+
+export type ChatSummaryRow = {
+  id: string;
+  title: string;
+  updated_at: string;
+  created_at: string;
+  message_count: number;
+  source: string;
+  execution_id: string | null;
+  workflow_id: string | null;
+};
+
+// ---------------------------------------------------------------------------
+// Schedules
+// ---------------------------------------------------------------------------
+
+export type ScheduleMode = "once" | "recurring";
+
+export type WorkflowSchedule = {
+  id: string;
+  member_id: string;
+  workflow_id: string;
+  name: string;
+  mode: ScheduleMode;
+  run_at: string | null;
+  interval_minutes: number | null;
+  input: Record<string, unknown>;
+  enabled: boolean;
+  next_run_at: string | null;
+  last_run_at: string | null;
+  last_execution_id: string | null;
+  last_status: "completed" | "failed" | null;
+  created_at: string;
+};
+

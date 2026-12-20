@@ -6,10 +6,10 @@
 - Members have responsibilities, expertise, permissions, and access.
 - Members work independently and collaborate via delegation.
 - Full visibility into activity, execution history, collaboration, and cost.
-- Extensible: orgs create their own members, skills, workflows, and capabilities.
-- Multi-org: each organization has its own members, settings, secrets, and
+- Extensible: teams create their own members, skills, workflows, and capabilities.
+- Multi-team: each team has its own members, settings, secrets, and
   runtime. Skills and workflows are shared from the main-repo catalog and can
-  be overridden per org.
+  be overridden per team.
 - Scope is company-wide (support, ops, HR, finance, compliance, engineering).
 
 ## AI Members
@@ -71,11 +71,11 @@
 
 ## Architectural principles
 
-- Filesystem + Git: authoritative organizational definitions.
+- Filesystem + Git: authoritative team definitions.
 - PostgreSQL (Phase 2): authoritative operational runtime state.
 - v1 runtime: filesystem workspaces + `ctx.host.kv` indexes.
 - Caches/indexes derived and rebuildable, never authoritative over definitions.
-- Organizations independently cloneable and recoverable.
+- Teams independently cloneable and recoverable.
 
 ## Core product philosophy
 

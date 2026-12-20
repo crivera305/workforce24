@@ -7,7 +7,7 @@ import {
   type LocalBackend,
 } from "./local-backends.js";
 import { currentTeamId } from "./paths.js";
-import { getProviderBaseUrl, readOrganization, resolveSecret } from "./team-settings.js";
+import { getProviderBaseUrl, readTeam, resolveSecret } from "./team-settings.js";
 import {
   getProviderDefinition,
   normalizeProvider,
@@ -89,8 +89,8 @@ function sortLocalModelOptions(a: ModelOption, b: ModelOption): number {
 }
 
 function requireCursorApiKey(): string | null {
-  const fromOrg = resolveSecret("CURSOR_API_KEY");
-  if (fromOrg) return fromOrg;
+  const fromTeam = resolveSecret("CURSOR_API_KEY");
+  if (fromTeam) return fromTeam;
   const resolved = resolveApiKeySync({});
   if (resolved?.apiKey) return resolved.apiKey;
   return null;
@@ -295,8 +295,8 @@ export async function assertSupportedModel(
 export function defaultModelForProvider(provider: ModelProvider): string {
   if (provider === "local") {
     return (
-      readOrganization().settings?.local?.default_model?.trim() ||
-      readOrganization().settings?.local?.splash?.default_model?.trim() ||
+      readTeam().settings?.local?.default_model?.trim() ||
+      readTeam().settings?.local?.splash?.default_model?.trim() ||
       KNOWN_SPLASH_MODEL_IDS[0]
     );
   }

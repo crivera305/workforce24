@@ -25,6 +25,7 @@ export const marketplaceMembersRoot = join(marketplaceRoot, "members");
 export const marketplaceWorkflowsRoot = join(marketplaceRoot, "workflows");
 export const catalogSkillsRoot = join(catalogRoot, "skills");
 export const catalogWorkflowsRoot = join(catalogRoot, "workflows");
+export const catalogDefaultsPath = join(catalogRoot, "defaults.yaml");
 
 /** Per-team configuration (committed). One Teams instance = one directory. */
 export const teamRoot = join(projectRoot, "team");
@@ -45,6 +46,10 @@ export const stateRoot = resolveStateRoot();
 
 /** Per-team runtime state (mostly gitignored). */
 export const runtimeTeamRoot = join(stateRoot, "team");
+
+/** Cross-team registry (remote Teams connections). */
+export const workforceRoot = join(stateRoot, "workforce");
+export const workforceTeamsFile = join(workforceRoot, "teams.yaml");
 
 export const teamIdPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 

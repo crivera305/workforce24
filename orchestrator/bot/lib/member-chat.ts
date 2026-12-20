@@ -15,7 +15,7 @@ import { createFileKv } from "./file-kv.js";
 import { resolveLocalChatTarget } from "./local-backends.js";
 import { cursorModelSelection, normalizeProvider } from "./models.js";
 import { importedSkillGuidanceLines } from "./skillmd.js";
-import { memberExists, getMemberDetail, readMember } from "./org.js";
+import { memberExists, getMemberDetail, readMember } from "./team.js";
 import {
   listConfiguredEnabledProviders,
   listEnabledProviders,
@@ -91,8 +91,8 @@ export type ChatAttribution = {
 };
 
 function requireApiKey(): string {
-  const fromOrg = resolveSecret("CURSOR_API_KEY");
-  if (fromOrg) return fromOrg;
+  const fromTeam = resolveSecret("CURSOR_API_KEY");
+  if (fromTeam) return fromTeam;
   const resolved = resolveApiKeySync({});
   if (resolved?.apiKey) return resolved.apiKey;
   throw new Error(

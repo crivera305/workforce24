@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "
 import { dirname, join } from "node:path";
 import { createChat, getChat, listChats, sendChatMessage } from "../../../../bot/lib/member-chat.js";
 import { appendMemberLog } from "../../../../bot/lib/member-logs.js";
-import { listMembers, readMember } from "../../../../bot/lib/org.js";
+import { listMembers, readMember } from "../../../../bot/lib/team.js";
 import { resolveSecret } from "../../../../bot/lib/team-settings.js";
 import { ensureMemberWorkspace, listTeamIds, teamPaths, withTeam } from "../../../../bot/lib/paths.js";
 import {
@@ -41,11 +41,11 @@ type ThreadBinding = {
   updated_at: string;
 };
 
-const startedOrgs = new Set<string>();
+const startedTeams = new Set<string>();
 const recentEventIds = new Map<string, number>();
 
 export type SlackInboundHealth = {
-  orgId: string;
+  teamId: string;
   /** ok = green, warn = amber (connected but missing capability), down = red */
   level: "ok" | "warn" | "down";
   ok: boolean;
@@ -76,8 +76,8 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-function ensureRuntime(orgId: string): SlackInboundRuntime {
-  let state = inboundRuntime.get(orgId);
+function ensureRuntime(teamId: string): SlackInboundRuntime {
+  let state = inboundRuntime.get(teamId);
   if (!state) {
     state = {
       connected: false,
@@ -88,13 +88,13 @@ function ensureRuntime(orgId: string): SlackInboundRuntime {
       filesRead: null,
       filesReadCheckedAt: null,
     };
-    inboundRuntime.set(orgId, state);
+    inboundRuntime.set(teamId, state);
   }
   return state;
 }
 
-function setInboundConnected(orgId: string, connected: boolean, error?: string | null): void {
-  const state = ensureRuntime(orgId);
+function setInboundConnected(teamId: string, connected: boolean, error?: string | null): void {
+  const state = ensureRuntime(teamId);
   state.connected = connected;
   if (error !== undefined) state.lastError = error;
   if (connected) state.lastError = null;
@@ -115,12 +115,12 @@ async function probeFilesReadScope(botToken: string): Promise<boolean> {
   }
 }
 
-export async function getSlackInboundHealth(orgId: string): Promise<SlackInboundHealth> {
-  return withTeam(orgId, async () => {
+export async function getSlackInboundHealth(teamId: string): Promise<SlackInboundHealth> {
+  return withTeam(teamId, async () => {
     const bot = Boolean(resolveSecret("SLACK_BOT_TOKEN"));
     const app = Boolean(resolveSecret("SLACK_APP_TOKEN"));
     const botToken = resolveSecret("SLACK_BOT_TOKEN");
-    const state = ensureRuntime(orgId);
+    const state = ensureRuntime(teamId);
 
     if (botToken && (state.filesRead == null || !state.filesReadCheckedAt || Date.now() - state.filesReadCheckedAt > 60_000)) {
       state.filesRead = await probeFilesReadScope(botToken);
@@ -151,7 +151,7 @@ export async function getSlackInboundHealth(orgId: string): Promise<SlackInbound
     }
 
     return {
-      orgId,
+      teamId,
       level,
       ok: level === "ok",
       connected: state.connected,
@@ -645,15 +645,15 @@ async function resolveBotUserId(botToken: string): Promise<string | null> {
   }
 }
 
-async function runSocketLoop(orgId: string, appToken: string, botToken: string): Promise<void> {
+async function runSocketLoop(teamId: string, appToken: string, botToken: string): Promise<void> {
   let backoffMs = 1_000;
-  const runtime = ensureRuntime(orgId);
+  const runtime = ensureRuntime(teamId);
   const botUserId = await resolveBotUserId(botToken);
   runtime.botUserId = botUserId;
   if (botUserId) {
-    console.log(`[slack-inbound] org=${orgId} bot_user=${botUserId}`);
+    console.log(`[slack-inbound] team=${teamId} bot_user=${botUserId}`);
   } else {
-    console.warn(`[slack-inbound] org=${orgId} could not resolve bot user id from auth.test`);
+    console.warn(`[slack-inbound] team=${teamId} could not resolve bot user id from auth.test`);
   }
 
   while (true) {
@@ -666,7 +666,7 @@ async function runSocketLoop(orgId: string, appToken: string, botToken: string):
         const done = (err?: Error) => {
           if (settled) return;
           settled = true;
-          setInboundConnected(orgId, false, err ? err.message : "Socket Mode disconnected");
+          setInboundConnected(teamId, false, err ? err.message : "Socket Mode disconnected");
           try {
             ws.close();
           } catch {
@@ -678,8 +678,8 @@ async function runSocketLoop(orgId: string, appToken: string, botToken: string):
 
         ws.addEventListener("open", () => {
           backoffMs = 1_000;
-          setInboundConnected(orgId, true);
-          console.log(`[slack-inbound] org=${orgId} Socket Mode connected`);
+          setInboundConnected(teamId, true);
+          console.log(`[slack-inbound] team=${teamId} Socket Mode connected`);
         });
 
         ws.addEventListener("message", (raw) => {
@@ -690,7 +690,7 @@ async function runSocketLoop(orgId: string, appToken: string, botToken: string):
               envelope = JSON.parse(text) as SocketEnvelope;
             } catch (err) {
               console.warn(
-                `[slack-inbound] org=${orgId} bad envelope:`,
+                `[slack-inbound] team=${teamId} bad envelope:`,
                 err instanceof Error ? err.message : err,
               );
               return;
@@ -701,16 +701,16 @@ async function runSocketLoop(orgId: string, appToken: string, botToken: string):
             }
 
             if (envelope.type === "hello") {
-              const state = ensureRuntime(orgId);
+              const state = ensureRuntime(teamId);
               state.connected = true;
               state.lastHelloAt = nowIso();
               state.lastError = null;
-              console.log(`[slack-inbound] org=${orgId} hello`);
+              console.log(`[slack-inbound] team=${teamId} hello`);
               return;
             }
 
             if (envelope.type === "disconnect") {
-              console.log(`[slack-inbound] org=${orgId} server disconnect`);
+              console.log(`[slack-inbound] team=${teamId} server disconnect`);
               done();
               return;
             }
@@ -718,28 +718,28 @@ async function runSocketLoop(orgId: string, appToken: string, botToken: string):
             const event = envelope.payload?.event;
             if (!event) {
               if (envelope.type && envelope.type !== "events_api") {
-                console.log(`[slack-inbound] org=${orgId} envelope type=${envelope.type}`);
+                console.log(`[slack-inbound] team=${teamId} envelope type=${envelope.type}`);
               }
               return;
             }
 
-            ensureRuntime(orgId).lastEventAt = nowIso();
+            ensureRuntime(teamId).lastEventAt = nowIso();
             console.log(
-              `[slack-inbound] org=${orgId} event type=${event.type || "?"} channel=${
+              `[slack-inbound] team=${teamId} event type=${event.type || "?"} channel=${
                 event.channel || "?"
               }`,
             );
             if (event.type !== "app_mention" && event.type !== "message") return;
 
             try {
-              await withTeam(orgId, () => handleSlackEvent(event, botUserId));
+              await withTeam(teamId, () => handleSlackEvent(event, botUserId));
             } catch (err) {
               console.error(
-                `[slack-inbound] org=${orgId} handle failed:`,
+                `[slack-inbound] team=${teamId} handle failed:`,
                 err instanceof Error ? err.message : err,
               );
               try {
-                await withTeam(orgId, () => {
+                await withTeam(teamId, () => {
                   const threadTs = event.thread_ts || event.ts || "";
                   const binding =
                     event.channel && threadTs
@@ -779,8 +779,8 @@ async function runSocketLoop(orgId: string, appToken: string, botToken: string):
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      setInboundConnected(orgId, false, message);
-      console.error(`[slack-inbound] org=${orgId} disconnected:`, message);
+      setInboundConnected(teamId, false, message);
+      console.error(`[slack-inbound] team=${teamId} disconnected:`, message);
     }
 
     await new Promise((r) => setTimeout(r, backoffMs));
@@ -788,13 +788,13 @@ async function runSocketLoop(orgId: string, appToken: string, botToken: string):
   }
 }
 
-export function startSlackInbound(orgId: string): void {
-  if (startedOrgs.has(orgId)) return;
+export function startSlackInbound(teamId: string): void {
+  if (startedTeams.has(teamId)) return;
   const bot = resolveSecret("SLACK_BOT_TOKEN");
   const app = resolveSecret("SLACK_APP_TOKEN");
   if (!bot || !app) {
     setInboundConnected(
-      orgId,
+      teamId,
       false,
       !bot && !app
         ? "Slack tokens are not configured"
@@ -803,17 +803,17 @@ export function startSlackInbound(orgId: string): void {
           : "Missing SLACK_APP_TOKEN",
     );
     console.log(
-      `[slack-inbound] org=${orgId} idle — set SLACK_BOT_TOKEN and SLACK_APP_TOKEN (xapp-…, connections:write) to answer @mentions.`,
+      `[slack-inbound] team=${teamId} idle — set SLACK_BOT_TOKEN and SLACK_APP_TOKEN (xapp-…, connections:write) to answer @mentions.`,
     );
     return;
   }
-  startedOrgs.add(orgId);
-  setInboundConnected(orgId, false, "Connecting to Socket Mode…");
-  void runSocketLoop(orgId, app, bot);
+  startedTeams.add(teamId);
+  setInboundConnected(teamId, false, "Connecting to Socket Mode…");
+  void runSocketLoop(teamId, app, bot);
 }
 
-export function startSlackInboundForConfiguredOrgs(): void {
-  for (const orgId of listTeamIds()) {
-    withTeam(orgId, () => startSlackInbound(orgId));
+export function startSlackInboundForConfiguredTeams(): void {
+  for (const teamId of listTeamIds()) {
+    withTeam(teamId, () => startSlackInbound(teamId));
   }
 }

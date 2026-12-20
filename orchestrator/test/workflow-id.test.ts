@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { newWorkflowId } from "../bot/lib/org.js";
+import { newWorkflowId } from "../bot/lib/team.js";
 
 const UUID_V4 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-/** The id shape every route regex in ui/server.ts and ui/public/app.js accepts. */
+/** The id shape every route regex in ui/server.ts and ui/client/app/ accepts. */
 const ROUTE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 describe("newWorkflowId", () => {

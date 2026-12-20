@@ -1,5 +1,5 @@
 import { createChat, sendChatMessage } from "../../bot/lib/member-chat.js";
-import { linkedWorkflowIds, listMembers, workflowExists } from "../../bot/lib/org.js";
+import { linkedWorkflowIds, listMembers, workflowExists } from "../../bot/lib/team.js";
 import { teamExists, withTeam } from "../../bot/lib/paths.js";
 import {
   finishExecution,
@@ -29,9 +29,9 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
     return false;
   }
 
-  const targetOrgId = decodeURIComponent((workflowMatch || memberMatch)![1]);
-  if (!teamExists(targetOrgId)) {
-    sendJson(res, 404, { error: `Team "${targetOrgId}" not found.` });
+  const targetTeamId = decodeURIComponent((workflowMatch || memberMatch)![1]);
+  if (!teamExists(targetTeamId)) {
+    sendJson(res, 404, { error: `Team "${targetTeamId}" not found.` });
     return true;
   }
 
@@ -51,7 +51,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
   }
 
   const configuredBearerSecret = withTeam(
-    targetOrgId,
+    targetTeamId,
     () => resolveSecret("WEBHOOK_SECRET")?.trim() || "",
   );
   const authHeader = String(req.headers["authorization"] || "");
@@ -66,7 +66,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
       req,
       rawBody,
       body,
-      teamId: targetOrgId,
+      teamId: targetTeamId,
       bearerValid,
       configuredBearerSecret,
     });
@@ -83,7 +83,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
   }
 
   if (workflowMatch) {
-    const orgId = decodeURIComponent(workflowMatch[1]);
+    const teamId = decodeURIComponent(workflowMatch[1]);
     const memberId = workflowMatch[2];
     const workflowId = workflowMatch[3];
     const stageOverride = url.searchParams.get("stage")?.trim() || undefined;
@@ -99,7 +99,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
         req,
         body,
         url,
-        teamId: orgId,
+        teamId: teamId,
         workflowId,
         stageOverride,
       });
@@ -124,7 +124,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
       if (stageOverride && !input.stage) input.stage = stageOverride;
     }
 
-    return withTeam(orgId, async () => {
+    return withTeam(teamId, async () => {
       if (!listMembers().some((e) => e.id === memberId)) {
         sendJson(res, 404, { error: `Unknown member "${memberId}".` });
         return true;
@@ -184,12 +184,12 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
           accepted: true,
           async: true,
           ...(responseMeta || {}),
-          team_id: orgId,
+          team_id: teamId,
           member_id: memberId,
           workflow_id: workflowId,
           execution: started.execution,
         });
-        void withTeam(orgId, executeAndRecord).catch((err) => {
+        void withTeam(teamId, executeAndRecord).catch((err) => {
           console.error(
             `[webhook async] workflow=${workflowId} execution=${started.execution.id} failed:`,
             err instanceof Error ? err.message : String(err),
@@ -201,7 +201,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
       const { run, finished } = await executeAndRecord();
       sendJson(res, run.ok ? 200 : 500, {
         ok: run.ok,
-        team_id: orgId,
+        team_id: teamId,
         member_id: memberId,
         workflow_id: workflowId,
         execution: finished ?? started.execution,
@@ -212,7 +212,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
   }
 
   if (memberMatch) {
-    const orgId = decodeURIComponent(memberMatch[1]);
+    const teamId = decodeURIComponent(memberMatch[1]);
     const memberId = memberMatch[2];
     const memberBody = body as {
       message?: string;
@@ -225,7 +225,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
       sendJson(res, 400, { error: "message (or prompt/text) is required." });
       return true;
     }
-    return withTeam(orgId, async () => {
+    return withTeam(teamId, async () => {
       if (!listMembers().some((e) => e.id === memberId)) {
         sendJson(res, 404, { error: `Unknown member "${memberId}".` });
         return true;
@@ -248,7 +248,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
         const finished = await finishExecution(kv, started.execution.id, "completed");
         sendJson(res, 200, {
           ok: true,
-          team_id: orgId,
+          team_id: teamId,
           member_id: memberId,
           chat_id: chat.id,
           execution: finished ?? started.execution,

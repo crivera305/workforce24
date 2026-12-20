@@ -220,7 +220,7 @@ created_at: 2026-12-08T21:00:00.000Z
 config_ref: catalog/workflows/intake/workflow.yaml
 ```
 
-`config_ref` points at the definition the org actually used (catalog or
+`config_ref` points at the definition the team actually used (catalog or
 `team/<id>/workflows/...` override).
 
 ### state.yaml

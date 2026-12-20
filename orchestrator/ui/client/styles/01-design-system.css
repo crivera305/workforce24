@@ -1,0 +1,327 @@
+/* 01-design-system.css — Design tokens, resets, and base typography. (source lines 1-326; concatenated in filename order into /styles.css) */
+/* ==========================================================================
+   HubSpot Design System for AI Workforce Orchestrator
+   Resembles app.hubspot.com with Canvas design tokens, dark sidebar & topbar
+   ========================================================================== */
+
+:root {
+  /* HubSpot Brand Tokens */
+  --hs-orange: #ff7a59;
+  --hs-orange-hover: #ff8f73;
+  --hs-orange-dark: #e6603d;
+  --hs-dark-navy: #182531;
+  --hs-dark-header: #182531;
+  --hs-dark-search: #2e3f53;
+  --hs-dark-hover: #26384a;
+  --hs-canvas: #f5f8fa;
+  --hs-card-bg: #ffffff;
+  --hs-border: #cbd6e2;
+  --hs-border-light: #dfe3eb;
+  --hs-border-dark: #99acc2;
+  --hs-text-dark: #33475b;
+  --hs-text-muted: #516f90;
+  --hs-text-subtle: #7c98b6;
+  --hs-blue: #0091ae;
+  --hs-blue-hover: #007a87;
+  --hs-teal: #00a38d;
+  --hs-red: #e02424;
+  --hs-red-dark: #bc1c1c;
+
+  /* Semantic Framework Mappings */
+  --ink: var(--hs-text-dark);
+  --ink-soft: var(--hs-text-muted);
+  --paper: var(--hs-canvas);
+  --paper-2: #eaf0f6;
+  --line: var(--hs-border-light);
+  --accent: var(--hs-orange);
+  --accent-deep: var(--hs-orange-dark);
+  --warn: #b45d1f;
+  --ok: var(--hs-teal);
+  --panel: var(--hs-card-bg);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  --shadow-hover: 0 3px 8px rgba(0, 0, 0, 0.12);
+  --radius: 6px;
+  --radius-pill: 999px;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body.hs-app {
+  font-family: var(--font);
+  color: var(--ink);
+  background: var(--hs-canvas);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ==========================================================================
+   Top Navigation Bar (Dark Obsidian)
+   ========================================================================== */
+
+.hs-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: 54px;
+  background: var(--hs-dark-navy);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.hs-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.hs-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  text-decoration: none;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+}
+
+.hs-sprocket {
+  display: block;
+}
+
+.hs-search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.hs-search-box input {
+  width: 250px;
+  height: 32px;
+  background: var(--hs-dark-search);
+  border: 1px solid #3d4f63;
+  border-radius: var(--radius-pill);
+  color: #ffffff;
+  padding: 0 2rem 0 0.85rem;
+  font-size: 0.85rem;
+  font-family: inherit;
+  transition: width 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+
+.hs-search-box input::placeholder {
+  color: #99acc2;
+}
+
+.hs-search-box input:focus {
+  outline: none;
+  width: 320px;
+  background: #374b62;
+  border-color: var(--hs-orange);
+}
+
+.hs-search-icon {
+  position: absolute;
+  right: 10px;
+  color: #99acc2;
+  pointer-events: none;
+}
+
+.hs-breeze-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  background: rgba(255, 92, 53, 0.15);
+  border: 1px solid rgba(255, 92, 53, 0.3);
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #ff9176;
+}
+
+.hs-breeze-sparkle {
+  color: #ff5c35;
+  font-size: 0.95rem;
+}
+
+.hs-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.hs-status-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.hs-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 28px;
+  padding: 0 0.7rem 0 0.55rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #d7e2ee;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.hs-status-pill:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.hs-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8ea0b5;
+  box-shadow: 0 0 0 3px rgba(142, 160, 181, 0.18);
+  flex: 0 0 auto;
+}
+
+.hs-status-pill.is-ok .hs-status-dot {
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22);
+}
+
+.hs-status-pill.is-ok {
+  border-color: rgba(34, 197, 94, 0.35);
+  color: #d8f5e3;
+}
+
+.hs-status-pill.is-warn .hs-status-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+}
+
+.hs-status-pill.is-warn {
+  border-color: rgba(245, 158, 11, 0.4);
+  color: #ffeccc;
+}
+
+.hs-status-pill.is-down .hs-status-dot {
+  background: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.22);
+}
+
+.hs-status-pill.is-down {
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #ffd6d6;
+}
+
+.hs-status-pill.is-unknown .hs-status-dot {
+  background: #8ea0b5;
+}
+
+/* Slack health alert styles live in /integrations/slack/styles.css */
+
+.hs-top-icons {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.hs-icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  border: none;
+  color: #b0c1d4;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.hs-icon-btn:hover {
+  background: var(--hs-dark-hover);
+  color: #ffffff;
+}
+
+.hs-badge-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  background: #e02424;
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+.hs-account-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--hs-dark-search);
+  border: 1px solid #3d4f63;
+  color: #ffffff;
+  padding: 0.32rem 0.75rem;
+  border-radius: var(--radius-pill);
+  text-decoration: none;
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.hs-account-pill:hover {
+  background: var(--hs-dark-hover);
+}
+
+.hs-account-avatar {
+  color: #00a38d;
+  font-size: 0.75rem;
+}
+
+.hs-caret {
+  color: #99acc2;
+}
+
+.hs-super-admin-link {
+  color: #cbd6e2;
+  font-size: 0.82rem;
+  text-decoration: none;
+  font-weight: 500;
+  padding: 0.3rem 0.6rem;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.hs-super-admin-link:hover {
+  color: #ffffff;
+  background: var(--hs-dark-hover);
+}
+

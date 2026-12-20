@@ -5,7 +5,7 @@ let mountEl = null;
 let isMounted = false;
 
 const workspaceGitHubState = {
-  orgId: null,
+  teamId: null,
   tab: "pulls", // "pulls" | "commits" | "issues" | "actions" | "members"
   loading: false,
   loaded: false,
@@ -59,8 +59,8 @@ const workspaceGitHubState = {
   },
 };
 
-function resetWorkspaceGitHubState(orgId) {
-  workspaceGitHubState.orgId = orgId;
+function resetWorkspaceGitHubState(teamId) {
+  workspaceGitHubState.teamId = teamId;
   workspaceGitHubState.tab = "pulls";
   workspaceGitHubState.loading = false;
   workspaceGitHubState.loaded = false;
@@ -1067,8 +1067,8 @@ function renderWorkspaceGitHubApp() {
 
 async function loadWorkspaceGitHubApp({ force = false, silent = false } = {}) {
   const st = workspaceGitHubState;
-  if (st.orgId !== ctx.getOrgId()) {
-    resetWorkspaceGitHubState(ctx.getOrgId());
+  if (st.teamId !== ctx.getTeamId()) {
+    resetWorkspaceGitHubState(ctx.getTeamId());
   }
   if (st.loading) return;
   if (st.loaded && !force) {
@@ -1477,7 +1477,7 @@ function mountGitHubWorkspace(container, hostCtx) {
 export default {
   id: "github",
 
-  orgSettings: {
+  teamSettings: {
     needsCredentials: false,
     isConfigured: () => true,
     noticeHtml: `<p class="meta">GitHub is enabled at the team level. Configure each member's token and default repository under <strong>Member → Apps → GitHub</strong> so different people can use different accounts and repos.</p>`,
@@ -1540,6 +1540,6 @@ export default {
     tagline: "Connected members & repositories, pull requests, commits, issues, Actions runs, security alerts, and local workspace checkouts.",
     iconSvg: `<svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M10 1.667a8.333 8.333 0 00-2.634 16.24c.417.077.568-.181.568-.402 0-.198-.007-.724-.011-1.421-2.318.503-2.807-1.117-2.807-1.117-.379-.963-.926-1.22-.926-1.22-.757-.517.057-.507.057-.507.837.059 1.278.86 1.278.86.744 1.275 1.952.907 2.428.693.076-.539.291-.907.53-1.115-1.85-.21-3.796-.925-3.796-4.119 0-.91.325-1.653.858-2.236-.086-.21-.372-1.058.082-2.206 0 0 .7-.224 2.292.854a7.98 7.98 0 014.174 0c1.591-1.078 2.29-.854 2.29-.854.455 1.148.169 1.996.083 2.206.535.583.857 1.326.857 2.236 0 3.202-1.949 3.906-3.805 4.112.299.257.565.766.565 1.544 0 1.115-.01 2.014-.01 2.288 0 .223.15.483.572.401A8.334 8.334 0 0010 1.667z"/></svg>`,
     mount: mountGitHubWorkspace,
-    onOrgChange: resetWorkspaceGitHubState,
+    onTeamChange: resetWorkspaceGitHubState,
   },
 };

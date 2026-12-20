@@ -33,7 +33,7 @@ function saveTwilioVoice(voice) {
 }
 
 const workspaceTwilioState = {
-  orgId: null,
+  teamId: null,
   tab: "calls", // "calls" | "messages" | "alerts" | "numbers"
   loading: false,
   loaded: false,
@@ -67,8 +67,8 @@ const workspaceTwilioState = {
   },
 };
 
-function resetWorkspaceTwilioState(orgId) {
-  workspaceTwilioState.orgId = orgId;
+function resetWorkspaceTwilioState(teamId) {
+  workspaceTwilioState.teamId = teamId;
   workspaceTwilioState.tab = "calls";
   workspaceTwilioState.loading = false;
   workspaceTwilioState.loaded = false;
@@ -1006,8 +1006,8 @@ function renderWorkspaceTwilioApp() {
 
 async function loadWorkspaceTwilioApp({ force = false, silent = false } = {}) {
   const st = workspaceTwilioState;
-  if (st.orgId !== ctx.getOrgId()) {
-    resetWorkspaceTwilioState(ctx.getOrgId());
+  if (st.teamId !== ctx.getTeamId()) {
+    resetWorkspaceTwilioState(ctx.getTeamId());
   }
   if (st.loading) return;
   if (st.loaded && !force) {
@@ -1387,7 +1387,7 @@ function mountTwilioWorkspace(container, hostCtx) {
 export default {
   id: "twilio",
 
-  orgSettings: {
+  teamSettings: {
     title: "Twilio Mobile Number credentials",
     introHtml: `<p class="meta">Connect a Twilio mobile/local number (E.164 format like <span class="mono">+15551234567</span>) so members and workflows can send/read SMS messages, place voice calls, and pair the number with ElevenLabs voice agents.</p>`,
     isConfigured: (secrets) =>
@@ -1428,11 +1428,11 @@ export default {
         placeholder: "+15551234567",
       },
     ],
-    validateEndpoint: "/api/org/secrets/twilio/validate",
+    validateEndpoint: "/api/team-settings/secrets/twilio/validate",
     validateLabel: "Validate credentials",
     validatingMessage: "Checking with Twilio…",
     formatValidation: (result, values, panel) => {
-      const phoneInput = panel?.querySelector('[data-org-field="TWILIO_PHONE_NUMBER"]');
+      const phoneInput = panel?.querySelector('[data-team-field="TWILIO_PHONE_NUMBER"]');
       if (phoneInput && !values.TWILIO_PHONE_NUMBER && result.owned_numbers?.length) {
         phoneInput.value = result.owned_numbers[0];
       }
@@ -1460,6 +1460,6 @@ export default {
     tagline: "Account balance, Trust Hub compliance, phone numbers & webhooks, voice calls, SMS delivery, and Monitor error logs.",
     iconSvg: `<svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z"/></svg>`,
     mount: mountTwilioWorkspace,
-    onOrgChange: resetWorkspaceTwilioState,
+    onTeamChange: resetWorkspaceTwilioState,
   },
 };

@@ -12,7 +12,7 @@ import {
   listInstalledApps,
   setInstalledApps,
   teamHasInstalledApp,
-  updateOrganization,
+  updateTeam,
 } from "./team-settings.js";
 import { readYamlFile } from "./yaml.js";
 import { createZip, readZip, type ZipEntries } from "./zip-archive.js";
@@ -250,13 +250,13 @@ export function enableMarketplaceApp(id: string): MarketplaceAppStateResult {
   requireInstalledApp(id);
   const enabled = new Set(listEnabledApps());
   enabled.add(id);
-  updateOrganization({ settings: { enabled_apps: [...enabled] } });
+  updateTeam({ settings: { enabled_apps: [...enabled] } });
   return { id, installed: true, enabled: true };
 }
 
 export function disableMarketplaceApp(id: string): MarketplaceAppStateResult {
   requireInstalledApp(id);
-  updateOrganization({
+  updateTeam({
     settings: { enabled_apps: listEnabledApps().filter((appId) => appId !== id) },
   });
   return { id, installed: true, enabled: false };

@@ -8,7 +8,7 @@ export type HubSpotTokenValidation = {
   source: "input" | "saved";
 };
 
-/** Validate a pasted HubSpot private-app token, or the saved org secret when blank. */
+/** Validate a pasted HubSpot private-app token, or the saved team secret when blank. */
 export async function validateHubSpotAccessToken(
   candidate?: string | null,
 ): Promise<HubSpotTokenValidation> {

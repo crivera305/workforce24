@@ -1,12 +1,12 @@
 import { hostname } from "node:os";
 import { Cursor } from "@cursor/sdk";
 import { resolveApiKeySync } from "@grok/agent-sdk";
-import { getSecretStatus, updateOrgSecrets } from "./team-settings.js";
+import { getSecretStatus, updateTeamSecrets } from "./team-settings.js";
 import { currentTeamId, withTeam } from "./paths.js";
 
 export type CursorLoginStatus = {
   status: "idle" | "pending" | "completed" | "failed";
-  orgId: string;
+  teamId: string;
   loginUrl?: string;
   email?: string;
   error?: string;
@@ -14,7 +14,7 @@ export type CursorLoginStatus = {
 };
 
 type LoginJob = {
-  orgId: string;
+  teamId: string;
   status: "idle" | "pending" | "completed" | "failed";
   loginUrl?: string;
   email?: string;
@@ -22,67 +22,67 @@ type LoginJob = {
   startedAt: number;
 };
 
-/** One login job per organization so a mid-login org switch cannot steal the key. */
+/** One login job per team so a mid-login team switch cannot steal the key. */
 const jobs = new Map<string, LoginJob>();
 
-function jobFor(orgId: string = currentTeamId()): LoginJob {
-  return jobs.get(orgId) ?? { orgId, status: "idle", startedAt: 0 };
+function jobFor(teamId: string = currentTeamId()): LoginJob {
+  return jobs.get(teamId) ?? { teamId, status: "idle", startedAt: 0 };
 }
 
 function setJob(job: LoginJob): void {
-  jobs.set(job.orgId, job);
+  jobs.set(job.teamId, job);
 }
 
-function configured(orgId: string = currentTeamId()): boolean {
-  return withTeam(orgId, () => Boolean(getSecretStatus().CURSOR_API_KEY));
+function configured(teamId: string = currentTeamId()): boolean {
+  return withTeam(teamId, () => Boolean(getSecretStatus().CURSOR_API_KEY));
 }
 
 export function getCursorLoginStatus(): CursorLoginStatus {
-  const orgId = currentTeamId();
-  const job = jobFor(orgId);
+  const teamId = currentTeamId();
+  const job = jobFor(teamId);
   return {
     status: job.status,
-    orgId,
+    teamId,
     loginUrl: job.loginUrl,
     email: job.email,
     error: job.error,
-    configured: configured(orgId),
+    configured: configured(teamId),
   };
 }
 
 /**
  * If a Cursor login/API key is already available on this host, copy it into
- * the current organization's secrets without opening a browser.
+ * the current team's secrets without opening a browser.
  */
 export function importExistingCursorCredential(): {
   imported: boolean;
   source?: string;
   configured: boolean;
-  orgId: string;
+  teamId: string;
 } {
-  const orgId = currentTeamId();
+  const teamId = currentTeamId();
   const resolved = resolveApiKeySync({});
   if (!resolved?.apiKey) {
-    return { imported: false, configured: configured(orgId), orgId };
+    return { imported: false, configured: configured(teamId), teamId };
   }
-  withTeam(orgId, () => updateOrgSecrets({ CURSOR_API_KEY: resolved.apiKey }));
+  withTeam(teamId, () => updateTeamSecrets({ CURSOR_API_KEY: resolved.apiKey }));
   setJob({
-    orgId,
+    teamId,
     status: "completed",
     email: undefined,
     startedAt: Date.now(),
   });
-  return { imported: true, source: resolved.source, configured: true, orgId };
+  return { imported: true, source: resolved.source, configured: true, teamId };
 }
 
 /**
  * Start browser Cursor login, mint an API key, and store it in the current
- * organization's secrets. Returns the login URL immediately so the UI can
+ * team's secrets. Returns the login URL immediately so the UI can
  * show/open it.
  */
 export async function startCursorLogin(): Promise<CursorLoginStatus> {
-  const orgId = currentTeamId();
-  const existingJob = jobFor(orgId);
+  const teamId = currentTeamId();
+  const existingJob = jobFor(teamId);
   if (existingJob.status === "pending" && existingJob.loginUrl) {
     return getCursorLoginStatus();
   }
@@ -92,7 +92,7 @@ export async function startCursorLogin(): Promise<CursorLoginStatus> {
   if (existing.imported) {
     return {
       status: "completed",
-      orgId,
+      teamId,
       configured: true,
     };
   }
@@ -102,25 +102,25 @@ export async function startCursorLogin(): Promise<CursorLoginStatus> {
     resolveUrl = resolve;
   });
 
-  setJob({ orgId, status: "pending", startedAt: Date.now() });
+  setJob({ teamId, status: "pending", startedAt: Date.now() });
 
   void Cursor.auth
     .login({
       openBrowser: true,
-      apiKeyName: `workforce-ui org=${orgId} (${hostname()})`,
+      apiKeyName: `workforce-ui team=${teamId} (${hostname()})`,
       onLoginUrl: (url) => {
-        const job = jobFor(orgId);
+        const job = jobFor(teamId);
         setJob({ ...job, loginUrl: url });
         resolveUrl?.(url);
       },
     })
     .then((result) => {
-      // Always write to the org that started this login, even if the user
-      // switched orgs in the UI while the browser flow was open.
-      withTeam(orgId, () => updateOrgSecrets({ CURSOR_API_KEY: result.apiKey }));
-      const job = jobFor(orgId);
+      // Always write to the team that started this login, even if the user
+      // switched teams in the UI while the browser flow was open.
+      withTeam(teamId, () => updateTeamSecrets({ CURSOR_API_KEY: result.apiKey }));
+      const job = jobFor(teamId);
       setJob({
-        orgId,
+        teamId,
         status: "completed",
         loginUrl: job.loginUrl,
         email: result.email,
@@ -128,9 +128,9 @@ export async function startCursorLogin(): Promise<CursorLoginStatus> {
       });
     })
     .catch((error) => {
-      const job = jobFor(orgId);
+      const job = jobFor(teamId);
       setJob({
-        orgId,
+        teamId,
         status: "failed",
         loginUrl: job.loginUrl,
         error: error instanceof Error ? error.message : String(error),
@@ -145,12 +145,12 @@ export async function startCursorLogin(): Promise<CursorLoginStatus> {
         setTimeout(() => reject(new Error("Timed out waiting for Cursor login URL")), 8000),
       ),
     ]);
-    setJob({ ...jobFor(orgId), loginUrl });
+    setJob({ ...jobFor(teamId), loginUrl });
   } catch (error) {
-    const job = jobFor(orgId);
+    const job = jobFor(teamId);
     if (!job.loginUrl) {
       setJob({
-        orgId,
+        teamId,
         status: "failed",
         error: error instanceof Error ? error.message : String(error),
         startedAt: job.startedAt,

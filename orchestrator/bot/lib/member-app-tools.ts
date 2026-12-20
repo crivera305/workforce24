@@ -1,4 +1,4 @@
-import { getMemberDetail } from "./org.js";
+import { getMemberDetail } from "./team.js";
 import { appendMemberLog } from "./member-logs.js";
 import { getSecretStatus, isAppEnabled } from "./team-settings.js";
 import { listDeclarativeApps, runDeclarativeAppAction } from "./declarative-app.js";

@@ -8,21 +8,23 @@ import {
   markResponseGzipSupport,
   sendJson,
   serveStatic,
+  serveTextAsset,
   type RouteContext,
   type RouteHandler,
 } from "./http.js";
+import { readClientAsset } from "./client-source.js";
 import { handleBuilderRoutes } from "./routes/builder.js";
 import { handleCatalogAndTeamRoutes } from "./routes/catalog.js";
 import { handleMarketplaceRoutes, handleMarketplaceServiceRoutes } from "./routes/marketplace.js";
 import { handleExecutionRoutes } from "./routes/executions.js";
 import { loadCatalogAppPlugins } from "../bot/lib/app-registry.js";
 import {
-  dispatchIntegrationOrgRoutes,
+  dispatchIntegrationTeamRoutes,
   loadIntegrationRoutePlugins,
   runIntegrationBootHooks,
 } from "./routes/integrations/registry.js";
 import { handleMemberRoutes } from "./routes/members.js";
-import { handleOrgRoutes } from "./routes/org.js";
+import { handleTeamRoutes } from "./routes/team.js";
 import { handleWebhookRoutes } from "./routes/webhooks.js";
 import { handleWorkflowRoutes } from "./routes/workflows.js";
 import { handleWorkforceRoutes } from "./routes/workforce.js";
@@ -39,10 +41,10 @@ const globalRoutes: RouteHandler[] = [
   handleCatalogAndTeamRoutes,
 ];
 
-const orgRoutes: RouteHandler[] = [
+const teamRoutes: RouteHandler[] = [
   handleMarketplaceRoutes,
-  handleOrgRoutes,
-  dispatchIntegrationOrgRoutes,
+  handleTeamRoutes,
+  dispatchIntegrationTeamRoutes,
   handleMemberRoutes,
   handleWorkflowRoutes,
   handleBuilderRoutes,
@@ -97,11 +99,11 @@ function serveCatalogIntegrationAsset(pathname: string): string | null {
   return filePath;
 }
 
-async function handleOrgApi(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
+async function handleTeamApi(req: IncomingMessage, res: ServerResponse, url: URL): Promise<boolean> {
   const ctx = makeContext(req, res, url);
   try {
     assertTeamPresent();
-    for (const handler of orgRoutes) {
+    for (const handler of teamRoutes) {
       if (await handler(ctx)) return true;
     }
     sendJson(res, 404, { error: "not_found" });
@@ -133,16 +135,16 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
       if (await handler(ctx)) return true;
     }
 
-    // Team-scoped routes: /api/team/:orgId/<route> runs /api/<route> inside that team.
-    const orgRoute = pathname.match(/^\/api\/team\/([^/]+)(\/.+)$/);
-    if (orgRoute) {
-      const orgId = decodeURIComponent(orgRoute[1]);
-      if (!teamExists(orgId)) {
-        sendJson(res, 404, { error: `Team "${orgId}" not found.` });
+    // Team-scoped routes: /api/team/:teamId/<route> runs /api/<route> inside that team.
+    const teamRoute = pathname.match(/^\/api\/team\/([^/]+)(\/.+)$/);
+    if (teamRoute) {
+      const teamId = decodeURIComponent(teamRoute[1]);
+      if (!teamExists(teamId)) {
+        sendJson(res, 404, { error: `Team "${teamId}" not found.` });
         return true;
       }
-      const scopedUrl = new URL(`/api${orgRoute[2]}${url.search}`, url);
-      return withTeam(orgId, () => handleOrgApi(req, res, scopedUrl));
+      const scopedUrl = new URL(`/api${teamRoute[2]}${url.search}`, url);
+      return withTeam(teamId, () => handleTeamApi(req, res, scopedUrl));
     }
 
     sendJson(res, 404, { error: "not_found" });
@@ -169,6 +171,19 @@ const server = createServer(async (req, res) => {
     return;
   }
   if (req.method === "GET" || req.method === "HEAD") {
+    if (url.pathname === "/app.js" || url.pathname === "/styles.css") {
+      const asset = readClientAsset(url.pathname === "/app.js" ? "app.js" : "styles.css");
+      serveTextAsset(
+        req,
+        res,
+        url.pathname === "/app.js"
+          ? "text/javascript; charset=utf-8"
+          : "text/css; charset=utf-8",
+        asset.text,
+        asset.version,
+      );
+      return;
+    }
     const catalogAsset = serveCatalogIntegrationAsset(url.pathname);
     if (catalogAsset) {
       const fileName = catalogAsset.slice(catalogAsset.lastIndexOf("/") + 1);

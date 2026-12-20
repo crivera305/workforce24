@@ -6,6 +6,7 @@
   "scripts": {
     "check": "tsc --noEmit",
     "test": "node --env-file-if-exists=.env.local --import tsx --test $(find test catalog/apps -name '*.test.ts' | sort)",
+    "verify": "npm run check && npm test",
     "dev": "agent-sdk dev",
     "ui": "node --env-file-if-exists=.env.local --import tsx ui/server.ts",
     "ui:open": "node --env-file-if-exists=.env.local ui/open.mjs"

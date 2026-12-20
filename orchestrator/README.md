@@ -74,7 +74,8 @@ Slack Socket Mode attaches to **`ui/server.ts`**, not `bot/channels/`.
 ## Checks
 
 ```bash
-npm run check          # tsc
+npm run verify         # tsc --noEmit then npm test (use this before calling work done)
+npm run check          # tsc --noEmit only
 npm test               # platform tests + catalog/apps/*/test/
 agent-sdk validate --dir .
 agent-sdk eval --dir . # needs Cursor credential for model turns
@@ -86,7 +87,7 @@ Follow [`docs/adding-skills-apps-workflows.md`](docs/adding-skills-apps-workflow
 
 Schemas: [`bot/skills/ai-workforce/reference-layout.md`](bot/skills/ai-workforce/reference-layout.md).
 
-Coding-agent notes: [`AGENTS.md`](AGENTS.md).
+Coding-agent notes: [`AGENTS.md`](AGENTS.md). Architecture map for local LLMs: [`../CONTEXT.md`](../CONTEXT.md).
 
 ## Seed teams
 

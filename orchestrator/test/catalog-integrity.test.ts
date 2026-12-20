@@ -14,11 +14,20 @@ import {
 import { getSecretStatus } from "../bot/lib/team-settings.js";
 import { loadCatalogAppPlugins } from "../bot/lib/app-registry.js";
 
+/**
+ * Test fixtures such as `zipdrop-fixture` are installed into catalog/apps
+ * transiently by parallel suites; they are not first-class catalog packages.
+ */
+function isTestFixture(id: string): boolean {
+  return id.endsWith("-fixture");
+}
+
 function listYamlDirs(root: string, marker: string): string[] {
   if (!existsSync(root)) return [];
   return readdirSync(root, { withFileTypes: true })
     .filter((d) => d.isDirectory() && existsSync(join(root, d.name, marker)))
-    .map((d) => d.name);
+    .map((d) => d.name)
+    .filter((id) => !isTestFixture(id));
 }
 
 function appExists(id: string): boolean {

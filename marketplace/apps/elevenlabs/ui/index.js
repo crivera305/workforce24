@@ -12,7 +12,7 @@ let currentMemberId = null;
 
 // ---------------- Workspace App State & Rendering ----------------
 const workspaceElevenLabsState = {
-  orgId: null,
+  teamId: null,
   tab: "calls", // "calls" | "agents"
   loading: false,
   loaded: false,
@@ -45,8 +45,8 @@ const workspaceElevenLabsState = {
   },
 };
 
-function resetWorkspaceElevenLabsState(orgId) {
-  workspaceElevenLabsState.orgId = orgId;
+function resetWorkspaceElevenLabsState(teamId) {
+  workspaceElevenLabsState.teamId = teamId;
   workspaceElevenLabsState.tab = "calls";
   workspaceElevenLabsState.loading = false;
   workspaceElevenLabsState.loaded = false;
@@ -262,7 +262,7 @@ function renderWorkspaceElevenLabsInspectorHtml(filtered) {
     : Array.isArray(listRow?.members)
       ? listRow.members
       : [];
-  const audioUrl = `/api/team/${encodeURIComponent(ctx.getOrgId() || "1")}/elevenlabs/conversations/${encodeURIComponent(convId)}/audio`;
+  const audioUrl = `/api/team/${encodeURIComponent(ctx.getTeamId() || "1")}/elevenlabs/conversations/${encodeURIComponent(convId)}/audio`;
 
   const hasFailure =
     String(d.status || "").toLowerCase() === "failed" ||
@@ -899,8 +899,8 @@ function renderWorkspaceElevenLabsApp() {
 
 async function loadWorkspaceElevenLabsApp({ force = false, silent = false } = {}) {
   const st = workspaceElevenLabsState;
-  if (st.orgId !== ctx.getOrgId()) {
-    resetWorkspaceElevenLabsState(ctx.getOrgId());
+  if (st.teamId !== ctx.getTeamId()) {
+    resetWorkspaceElevenLabsState(ctx.getTeamId());
   }
   if (st.loading) return;
   if (st.loaded && !force) {
@@ -1317,7 +1317,7 @@ function renderElevenLabsCallDetailHtml(convId, opts = {}) {
 
   const audioUrl =
     opts.audioUrl ||
-    `/api/team/${encodeURIComponent(ctx.getOrgId() || "1")}/members/${encodeURIComponent(currentMemberId || "")}/apps/elevenlabs/conversations/${encodeURIComponent(convId)}/audio`;
+    `/api/team/${encodeURIComponent(ctx.getTeamId() || "1")}/members/${encodeURIComponent(currentMemberId || "")}/apps/elevenlabs/conversations/${encodeURIComponent(convId)}/audio`;
 
   const turns = Array.isArray(d.transcript) ? d.transcript : [];
   const transcriptHtml = turns.length
@@ -1722,7 +1722,7 @@ function syncElevenLabsCatalogPickers(root) {
 }
 
 async function loadElevenLabsCatalog(force = false) {
-  const teamKey = ctx.getOrgId() || "default";
+  const teamKey = ctx.getTeamId() || "default";
   if (elevenLabsCatalog.loading) return elevenLabsCatalog;
   if (!force && elevenLabsCatalog.loaded && elevenLabsCatalog.teamId === teamKey) {
     syncElevenLabsCatalogPickers(document.querySelector("[data-member-elevenlabs-root]"));
@@ -2078,11 +2078,11 @@ function mountElevenLabsWorkspace(container, hostCtx) {
   };
 }
 
-function mountWorkflowWebhook(container, { workflow, steps, orgId, signal, ctx: hostCtx }) {
+function mountWorkflowWebhook(container, { workflow, steps, teamId, signal, ctx: hostCtx }) {
   ctx = hostCtx;
   const ownerEmp = (workflow?.members || [])[0] || hostCtx.getActiveMemberId?.() || "";
   if (!ownerEmp) return false;
-  const baseWebhookUrl = `${location.origin}/api/webhooks/team/${encodeURIComponent(orgId)}/members/${encodeURIComponent(ownerEmp)}/workflows/${encodeURIComponent(workflow.id)}`;
+  const baseWebhookUrl = `${location.origin}/api/webhooks/team/${encodeURIComponent(teamId)}/members/${encodeURIComponent(ownerEmp)}/workflows/${encodeURIComponent(workflow.id)}`;
   const elStep = (steps || []).find((s) => String(s?.type || "").startsWith("elevenlabs.") && s?.config?.agent_id);
   const pinnedAgentId = String(elStep?.config?.agent_id || "").trim();
   const elWebhookUrl =
@@ -2116,7 +2116,7 @@ function mountWorkflowWebhook(container, { workflow, steps, orgId, signal, ctx: 
     const clearBtn = container.querySelector("#wf-webhook-el-secret-clear");
     if (!statusEl) return;
     try {
-      const data = await hostCtx.api("/api/org/elevenlabs-webhook-secret");
+      const data = await hostCtx.api("/api/team-settings/elevenlabs-webhook-secret");
       if (data.configured) {
         statusEl.textContent = `Signing secret active (${data.preview})`;
         clearBtn?.classList.remove("hidden");
@@ -2147,7 +2147,7 @@ function mountWorkflowWebhook(container, { workflow, steps, orgId, signal, ctx: 
       return;
     }
     try {
-      await hostCtx.api("/api/org/elevenlabs-webhook-secret", {
+      await hostCtx.api("/api/team-settings/elevenlabs-webhook-secret", {
         method: "PUT",
         body: JSON.stringify({ secret }),
       });
@@ -2161,7 +2161,7 @@ function mountWorkflowWebhook(container, { workflow, steps, orgId, signal, ctx: 
 
   container.querySelector("#wf-webhook-el-secret-clear")?.addEventListener("click", async () => {
     try {
-      await hostCtx.api("/api/org/elevenlabs-webhook-secret", { method: "DELETE" });
+      await hostCtx.api("/api/team-settings/elevenlabs-webhook-secret", { method: "DELETE" });
       hostCtx.toast("ElevenLabs webhook signing secret cleared.");
       await refreshSecretStatus();
     } catch (err) {
@@ -2176,7 +2176,7 @@ function mountWorkflowWebhook(container, { workflow, steps, orgId, signal, ctx: 
 export default {
   id: "elevenlabs",
 
-  orgSettings: {
+  teamSettings: {
     title: "ElevenLabs API key",
     introHtml: `<p class="meta">Shared team API key for ElevenLabs Conversational AI. Voice Agent IDs, linked Phone Number IDs (<span class="mono">phnum_…</span>), and default Voice IDs are configured per member under <strong>Member → Apps → ElevenLabs</strong> so different members can use different voice agents and phone numbers.</p>`,
     isConfigured: (secrets) => Boolean(secrets.ELEVENLABS_API_KEY),
@@ -2194,7 +2194,7 @@ export default {
         trim: false,
       },
     ],
-    validateEndpoint: "/api/org/secrets/elevenlabs/validate",
+    validateEndpoint: "/api/team-settings/secrets/elevenlabs/validate",
     validateLabel: "Validate key",
     validatingMessage: "Checking with ElevenLabs…",
     formatValidation: (result) => {
@@ -2578,6 +2578,6 @@ export default {
     tagline: "Voice agents, connected phone lines, call history, audio playback, transcripts, and failure diagnostics.",
     iconSvg: `<svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M9.383 3.076A1 1 0 0110 4v12a1 1 0 01-1.707.707L4.586 13H2a1 1 0 01-1-1V8a1 1 0 011-1h2.586l3.707-3.707a1 1 0 011.09-.217zM14.657 2.929a1 1 0 011.414 0A9.972 9.972 0 0119 10a9.972 9.972 0 01-2.929 7.071 1 1 0 01-1.414-1.414A7.971 7.971 0 0017 10c0-2.21-.894-4.208-2.343-5.657a1 1 0 010-1.414zm-2.829 2.828a1 1 0 011.415 0A5.983 5.983 0 0115 10a5.984 5.984 0 01-1.757 4.243 1 1 0 01-1.415-1.415A3.984 3.984 0 0013 10a3.983 3.983 0 00-1.172-2.828 1 1 0 010-1.415z"/></svg>`,
     mount: mountElevenLabsWorkspace,
-    onOrgChange: resetWorkspaceElevenLabsState,
+    onTeamChange: resetWorkspaceElevenLabsState,
   },
 };

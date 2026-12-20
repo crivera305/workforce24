@@ -1,7 +1,7 @@
 import { prompt } from "@grok/agent-sdk";
 import { defineTool } from "@grok/agent-sdk/tools";
 import * as z from "zod/v4";
-import { createMember } from "../lib/org.js";
+import { createMember } from "../lib/team.js";
 import { assertTeamPresent } from "../lib/paths.js";
 import { DEFAULT_PROVIDER_ID, PROVIDER_IDS } from "../lib/providers.js";
 

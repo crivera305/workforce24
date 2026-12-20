@@ -2,7 +2,8 @@
 
 Agent SDK project (`@grok/agent-sdk`). This file is
 for coding agents editing the project. The served agent's prompt is
-`bot/instructions.md`. Human onboarding: [`README.md`](README.md).
+`bot/instructions.md`. Architecture map for local LLMs:
+[`../CONTEXT.md`](../CONTEXT.md). Human onboarding: [`README.md`](README.md).
 
 ## Loop
 
@@ -11,11 +12,11 @@ agent-sdk validate --dir .
 agent-sdk info --dir . --json
 agent-sdk run --dir . --message "..."
 agent-sdk eval --dir .
-npm run check
-npm test
+npm run verify        # tsc --noEmit && npm test (run before claiming done)
 ```
 
-Run the CLI under Node, never Bun.
+Run the CLI under Node, never Bun. `npm test` alone skips typechecking —
+always finish code changes with `npm run verify`.
 
 ## Layout
 
@@ -23,6 +24,7 @@ Run the CLI under Node, never Bun.
 - `bot/tools/<name>.ts` is one platform tool per file. The filename is the tool name. First-class app tools live only in `catalog/apps/<id>/tools/`.
 - `bot/lib/` is shared platform code. Never discovered. First-class app clients, chat shortcuts, workflow runners, and credential validators live in `catalog/apps/<id>/`.
 - `catalog/` is installed apps, members, and workflows, plus shared skills.
+- `../marketplace/` (repo root) is the installable package source — the local stand-in for the remote Marketplace service. `catalog/` is what teams have installed from it. Edit the template under `marketplace/<kind>/<id>/`, then install/update into `catalog/<kind>/<id>/`. Do not assume the two stay byte-identical: uninstalls, deletes, and local edits legitimately diverge, and marketplace holds templates not installed anywhere yet.
 - `team/<id>/` is per-team config (`team.yaml`, `member/<memberId>/`, optional overrides).
 - `runtime/team/<id>/` is per-team secrets, kv, executions, and per-member runtime under `member/<memberId>/` (gitignored; excluded from local LLM indexing). Set `WORKFORCE_STATE_ROOT` in `.env.local` only to relocate it outside the checkout.
 - `evals/` is filesystem evals (`evals/evals.config.ts` required).
@@ -31,6 +33,31 @@ Run the CLI under Node, never Bun.
 - Workforce UI: `npm run ui` → `/team/<id>/…` and `/api/team/<id>/…`.
 
 Default team id is `1`. Override with `WORKFORCE_TEAM_ID` (legacy: `WORKFORCE_ORG_ID`).
+
+## Data shapes and naming conventions
+
+One source of truth for domain types: [`bot/lib/types.ts`](bot/lib/types.ts).
+Modules such as `team-settings.ts`, `schedules.ts`, `app-plugin.ts`, and
+`workflow-steps.ts` re-export from it for compatibility. Add or change shared
+domain shapes there, not in a route or component.
+
+| Surface | Convention | Examples |
+| --- | --- | --- |
+| TypeScript code (variables, functions, locals) | `camelCase` | `activeTeamId`, `listMembers`, `runWorkflow` |
+| Wire / persisted payloads (JSON API, YAML, SQLite columns, tool inputs) | `snake_case` | `member_id`, `workflow_id`, `created_at`, `team_id`, `config_ref` |
+| Workflow step `type` values | dotted `namespace.name` | `ai.run`, `workflow.exit` |
+| Catalog ids (apps, skills, members, workflows) | kebab-case, directory name = id | `visitorhive`, `send-slack-message` |
+| Team ids | kebab-case (default `1`) | `1`, `acme-support` |
+| Server-generated ids | UUID / prefixed | workflow UUID, `EX-00001`, schedule `sch_...` |
+| Runtime step ids | positional, not authored | `step-1`, `step-2` |
+| UI client source | ordered parts `NN-name.js` / `NN-name.css` | `ui/client/app/14-admin.js` |
+| Catalog app package folders | fixed names | `app.yaml`, `instructions.md`, `host/`, `ui/`, `tools/` |
+
+Canonical terms are **team** and **member** (e.g. `TeamRecord`,
+`/api/team-settings/*`, `activeTeamId`, role `team_admin`). Legacy read aliases
+remain only for old data: env `WORKFORCE_ORG_ID`, workforce YAML `org_id`, and
+role `org_admin` (normalized to `team_admin`). Do not introduce new org/employee
+names.
 
 ## Extending the catalog
 

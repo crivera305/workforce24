@@ -1,6 +1,6 @@
 import type { WorkflowStep } from "../../../../bot/lib/types.js";
 import type { StepRunContext, WorkflowExecuteHelpers, WorkflowStepTypeDef } from "../../../../bot/lib/app-plugin.js";
-import { readMember } from "../../../../bot/lib/org.js";
+import { readMember } from "../../../../bot/lib/team.js";
 import {
   listSlackUsers,
   lookupSlackUserByEmail,

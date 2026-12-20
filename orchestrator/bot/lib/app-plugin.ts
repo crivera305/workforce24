@@ -1,49 +1,28 @@
-import type { WorkflowStep, WorkflowStepType } from "./types.js";
+import type {
+  StepRunContext,
+  WorkflowStep,
+  WorkflowStepField,
+  WorkflowStepFieldOption,
+  WorkflowStepOptionSource,
+  WorkflowStepOutputPreset,
+  WorkflowStepTypeDef,
+} from "./types.js";
+
+// Re-export the workflow step definition types from the canonical contract in ./types.js.
+export type {
+  StepRunContext,
+  WorkflowStepField,
+  WorkflowStepFieldOption,
+  WorkflowStepOptionSource,
+  WorkflowStepOutputPreset,
+  WorkflowStepTypeDef,
+};
 
 export type MemberAppTool = {
   name: string;
   description: string;
   parameters: Record<string, unknown>;
   execute: (input: Record<string, unknown>) => Promise<unknown>;
-};
-
-export type WorkflowStepFieldOption = { value: string; label: string };
-
-export type WorkflowStepOptionSource = {
-  endpoint: string;
-  itemsKey: string;
-  emptyLabel?: string;
-  refreshable?: boolean;
-};
-
-export type WorkflowStepOutputPreset = { key: string; label: string };
-
-export type WorkflowStepField = {
-  key: string;
-  label: string;
-  placeholder?: string;
-  required?: boolean;
-  defaultValue?: string;
-  options?: "ai-providers" | "ai-models" | "team-members" | WorkflowStepFieldOption[];
-  optionsSource?: WorkflowStepOptionSource;
-};
-
-export type StepRunContext = {
-  input: Record<string, unknown>;
-  steps: Record<string, { output: unknown }>;
-  previous: unknown;
-  defaultMemberId?: string;
-  memberChats?: Record<string, string>;
-  executionId?: string | null;
-  workflowId?: string | null;
-};
-
-export type WorkflowStepTypeDef = {
-  type: WorkflowStepType;
-  label: string;
-  description: string;
-  fields: WorkflowStepField[];
-  outputs?: WorkflowStepOutputPreset[];
 };
 
 export type WorkflowExecuteHelpers = {

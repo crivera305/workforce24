@@ -17,8 +17,8 @@ import type { IntegrationRoutePlugin } from "../../../../ui/routes/integrations/
 const twilioPlugin: IntegrationRoutePlugin = {
   id: "twilio",
 
-  async handleOrgRoute({ req, res, url, pathname }) {
-    if (req.method === "POST" && pathname === "/api/org/secrets/twilio/validate") {
+  async handleTeamRoute({ req, res, url, pathname }) {
+    if (req.method === "POST" && pathname === "/api/team-settings/secrets/twilio/validate") {
       const body = (await readBody(req)) as {
         TWILIO_ACCOUNT_SID?: string;
         TWILIO_AUTH_TOKEN?: string;

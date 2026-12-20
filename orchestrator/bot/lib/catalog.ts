@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { listCatalogWorkflowSources, resolveCatalogWorkflowSource } from "./catalog-workflow-paths.js";
 import {
   catalogAppsRoot,
+  catalogDefaultsPath,
   catalogMembersRoot,
-  catalogRoot,
   catalogSkillsRoot,
   catalogWorkflowsRoot,
 } from "./paths.js";
@@ -14,7 +14,7 @@ import {
   normalizeWorkflowInputs,
   normalizeWorkflowStepsInput,
   serializeWorkflowStepsForYaml,
-} from "./org.js";
+} from "./team.js";
 import { readYamlFile, writeTextFile, writeYamlFile } from "./yaml.js";
 
 const idPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -111,7 +111,7 @@ export type CatalogMemberTemplate = {
   is_default: boolean;
 };
 
-const defaultsPath = join(catalogRoot, "defaults.yaml");
+const defaultsPath = catalogDefaultsPath;
 
 function listDirIds(root: string, file: string): string[] {
   if (!existsSync(root)) return [];

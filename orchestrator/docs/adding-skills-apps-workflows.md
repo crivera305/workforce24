@@ -42,7 +42,7 @@ catalog/apps/<app-id>/
   host/               # API client, chat shortcuts, workflow runners, credentials
   tools/              # Agent SDK tools for this app; stay in the package
   ui/
-    routes.ts         # org/member HTTP routes + webhooks
+    routes.ts         # team/member HTTP routes + webhooks
     index.js          # Team Settings / member Apps UI
     styles.css        # optional
   workflows/          # optional app-specific workflow templates
@@ -51,7 +51,7 @@ catalog/apps/<app-id>/
   test/               # package tests (`*.test.ts`); picked up by `npm test`
 ```
 
-Back up and import a first-class app by copying the whole package folder, or by installing it from **Marketplace**. Publish installable templates in repo-root `marketplace/apps/<app-id>/`, `marketplace/members/<member-id>/`, and `marketplace/workflows/<workflow-id>/`. App zip roots are the app folder (`hubspot/app.yaml`, `hubspot/plugin.ts`, …). Install extracts apps to `catalog/apps/<app-id>/`, members to `catalog/members/<member-id>/`, and workflows to `catalog/workflows/<workflow-id>/`. Marketplace packages install with one click, then can be disabled or deleted like WordPress plugins. Install, disable, and delete apply to the current team only. If Marketplace is unavailable, already installed catalog packages stay available. The local marketplace webservice is `GET /marketplace/v1`. The host loads `plugin.ts` and reads secret keys from that plugin. App tools stay in `tools/` inside that package. App-specific workflows live in `workflows/` inside that same package and appear as catalog templates after install. Team enablement and credentials stay on the destination team (`team/<id>/team.yaml` + `runtime/team/<id>/`). `npm test` discovers every `catalog/apps/*/test/*.test.ts` file.
+Back up and import a first-class app by copying the whole package folder, or by installing it from **Marketplace**. `marketplace/` is the package source (the local stand-in for the remote Marketplace service); `catalog/` is the installed state for teams. Change a shipped template in `marketplace/` first, then install or update it into `catalog/`. Do not expect them to stay identical — uninstalls, deletes, and local edits make `catalog/` diverge legitimately, and `marketplace/` keeps templates that are not installed anywhere. Publish installable templates in repo-root `marketplace/apps/<app-id>/`, `marketplace/members/<member-id>/`, and `marketplace/workflows/<workflow-id>/`. App zip roots are the app folder (`hubspot/app.yaml`, `hubspot/plugin.ts`, …). Install extracts apps to `catalog/apps/<app-id>/`, members to `catalog/members/<member-id>/`, and workflows to `catalog/workflows/<workflow-id>/`. Marketplace packages install with one click, then can be disabled or deleted like WordPress plugins. Install, disable, and delete apply to the current team only. If Marketplace is unavailable, already installed catalog packages stay available. The local marketplace webservice is `GET /marketplace/v1`. The host loads `plugin.ts` and reads secret keys from that plugin. App tools stay in `tools/` inside that package. App-specific workflows live in `workflows/` inside that same package and appear as catalog templates after install. Team enablement and credentials stay on the destination team (`team/<id>/team.yaml` + `runtime/team/<id>/`). `npm test` discovers every `catalog/apps/*/test/*.test.ts` file.
 
 Skills (procedures / SkillMD) stay under `catalog/skills/<id>/skill.yaml`.
 
@@ -248,12 +248,12 @@ Prefer `ai.run` for judgment; prefer host steps for side effects that must not b
 1. Create `catalog/workflows/<id>/workflow.yaml`, or `catalog/apps/<app-id>/workflows/<id>/workflow.yaml` when the workflow belongs to one app.
 2. Declare `inputs` for anything a run must supply.
 3. Use only registered step types (see `bot/lib/workflow-steps.ts` / `WORKFLOW_STEP_TYPES`).
-4. Keep catalog `members: []`; orgs assign who runs it.
+4. Keep catalog `members: []`; teams assign who runs it.
 5. If steps need a new integration, add the skill/app **and** register the step type first.
 6. Wire into member docs when it is a recommended path.
 7. Smoke: create from UI or API, fill inputs, run one execution.
 
-### Org override
+### Team override
 
 Same id under `team/<id>/workflows/<id>/` overrides catalog for that team.
 
@@ -312,11 +312,11 @@ skills: []
 From `orchestrator/`:
 
 ```bash
-npm run check
+npm run verify
 agent-sdk validate --dir .
 # optional: exercise a workflow via Workforce UI → Workflows → Run
 ```
 
-Do not mark a catalog change done until an org can enable the app (if host-backed),
+Do not mark a catalog change done until a team can enable the app (if host-backed),
 assign the app to a member, and run a related workflow without inventing files
 off this schema.

@@ -56,17 +56,18 @@ function startMockFtp(files: Map<string, Buffer>, opts: { mlsd?: boolean } = {})
             break;
           case "EPSV":
           case "PASV": {
-            dataServer = createServer();
-            listeners.add(dataServer);
-            dataServer.on("close", () => listeners.delete(dataServer));
+            const server = createServer();
+            dataServer = server;
+            listeners.add(server);
+            server.on("close", () => listeners.delete(server));
             dataSock = new Promise((resolve) =>
-              dataServer!.once("connection", (sock) => {
+              server.once("connection", (sock) => {
                 sock.on("error", () => {});
                 resolve(sock);
               }),
             );
-            dataServer.listen(0, "127.0.0.1", () => {
-              const port = (dataServer!.address() as AddressInfo).port;
+            server.listen(0, "127.0.0.1", () => {
+              const port = (server.address() as AddressInfo).port;
               if (cmd.toUpperCase() === "EPSV") {
                 send(`229 Entering Extended Passive Mode (|||${port}|)`);
               } else {

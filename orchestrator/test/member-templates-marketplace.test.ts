@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { listCatalogMemberTemplates } from "../bot/lib/catalog.js";
-import { listMemberTemplates } from "../bot/lib/org.js";
+import { listMemberTemplates } from "../bot/lib/team.js";
 import { catalogMembersRoot, marketplaceMembersRoot, projectRoot, withTeam } from "../bot/lib/paths.js";
 import { listInstalledMembers, setInstalledMembers } from "../bot/lib/team-settings.js";
 import { createMaterializedTempTeam, removeTempTeam } from "./temp-team.js";
@@ -65,7 +65,7 @@ describe("installed member packages", { concurrency: 1 }, () => {
           "tsx",
           "--input-type=module",
           "-e",
-          "import { listCatalogMemberTemplates } from './bot/lib/catalog.js'; import { listMemberTemplates } from './bot/lib/org.js'; console.log(JSON.stringify({ catalog: listCatalogMemberTemplates(), wizard: listMemberTemplates() }));",
+          "import { listCatalogMemberTemplates } from './bot/lib/catalog.js'; import { listMemberTemplates } from './bot/lib/team.js'; console.log(JSON.stringify({ catalog: listCatalogMemberTemplates(), wizard: listMemberTemplates() }));",
         ],
         {
           cwd: projectRoot,

@@ -22,9 +22,9 @@ import {
   isElevenLabsWebhookRequest,
   verifyElevenLabsSignature,
 } from "../host/elevenlabs-webhook.js";
-import { getMemberDetail, listMembers } from "../../../../bot/lib/org.js";
+import { getMemberDetail, listMembers } from "../../../../bot/lib/team.js";
 import { withTeam } from "../../../../bot/lib/paths.js";
-import { resolveSecret, updateOrgSecrets } from "../../../../bot/lib/team-settings.js";
+import { resolveSecret, updateTeamSecrets } from "../../../../bot/lib/team-settings.js";
 import { validateElevenLabsCredentials } from "../host/credentials.js";
 import { readBody, sendJson } from "../../../../ui/http.js";
 import type { IntegrationRoutePlugin } from "../../../../ui/routes/integrations/registry.js";
@@ -168,15 +168,15 @@ const elevenlabsPlugin: IntegrationRoutePlugin = {
     },
   },
 
-  async handleOrgRoute({ req, res, url, pathname }) {
-    if (req.method === "GET" && pathname === "/api/org/elevenlabs-webhook-secret") {
+  async handleTeamRoute({ req, res, url, pathname }) {
+    if (req.method === "GET" && pathname === "/api/team-settings/elevenlabs-webhook-secret") {
       const secret = resolveSecret("ELEVENLABS_WEBHOOK_SECRET");
       const preview = secret ? `${secret.slice(0, 8)}…${secret.slice(-4)}` : null;
       sendJson(res, 200, { configured: Boolean(secret), preview });
       return true;
     }
 
-    if (req.method === "PUT" && pathname === "/api/org/elevenlabs-webhook-secret") {
+    if (req.method === "PUT" && pathname === "/api/team-settings/elevenlabs-webhook-secret") {
       const body = (await readBody(req)) as { secret?: string };
       const secret = String(body.secret ?? "").trim();
       if (secret.length < 12 || /\s/.test(secret)) {
@@ -185,19 +185,19 @@ const elevenlabsPlugin: IntegrationRoutePlugin = {
         });
         return true;
       }
-      updateOrgSecrets({ ELEVENLABS_WEBHOOK_SECRET: secret });
+      updateTeamSecrets({ ELEVENLABS_WEBHOOK_SECRET: secret });
       const preview = `${secret.slice(0, 8)}…${secret.slice(-4)}`;
       sendJson(res, 200, { configured: true, preview });
       return true;
     }
 
-    if (req.method === "DELETE" && pathname === "/api/org/elevenlabs-webhook-secret") {
-      updateOrgSecrets({ ELEVENLABS_WEBHOOK_SECRET: "-" });
+    if (req.method === "DELETE" && pathname === "/api/team-settings/elevenlabs-webhook-secret") {
+      updateTeamSecrets({ ELEVENLABS_WEBHOOK_SECRET: "-" });
       sendJson(res, 200, { configured: false, preview: null });
       return true;
     }
 
-    if (req.method === "POST" && pathname === "/api/org/secrets/elevenlabs/validate") {
+    if (req.method === "POST" && pathname === "/api/team-settings/secrets/elevenlabs/validate") {
       const body = (await readBody(req)) as { ELEVENLABS_API_KEY?: string };
       const result = await validateElevenLabsCredentials(body.ELEVENLABS_API_KEY);
       sendJson(res, result.ok ? 200 : 400, result);

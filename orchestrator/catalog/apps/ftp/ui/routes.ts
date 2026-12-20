@@ -3,15 +3,15 @@ import {
   saveMemberFtpSettings,
   validateFtpSettings,
 } from "../host/ftp-app.js";
-import { getMemberDetail } from "../../../../bot/lib/org.js";
+import { getMemberDetail } from "../../../../bot/lib/team.js";
 import { readBody, sendJson } from "../../../../ui/http.js";
 import type { IntegrationRoutePlugin } from "../../../../ui/routes/integrations/registry.js";
 
 const ftpPlugin: IntegrationRoutePlugin = {
   id: "ftp",
 
-  async handleOrgRoute({ req, res, pathname }) {
-    if (req.method === "POST" && pathname === "/api/org/secrets/ftp/validate") {
+  async handleTeamRoute({ req, res, pathname }) {
+    if (req.method === "POST" && pathname === "/api/team-settings/secrets/ftp/validate") {
       const body = (await readBody(req)) as {
         FTP_HOST?: string;
         FTP_PORT?: string;

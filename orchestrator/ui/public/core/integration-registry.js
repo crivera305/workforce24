@@ -94,18 +94,18 @@ export function stepIconOverride(stepType) {
 }
 
 // ---------------------------------------------------------------------------
-// Team Settings → Apps (orgSettings)
+// Team Settings → Apps (teamSettings)
 // ---------------------------------------------------------------------------
 
-export function orgAppNeedsCredentials(appId) {
-  const cfg = getIntegration(appId)?.orgSettings;
+export function teamAppNeedsCredentials(appId) {
+  const cfg = getIntegration(appId)?.teamSettings;
   if (!cfg) return false;
   if (typeof cfg.needsCredentials === "boolean") return cfg.needsCredentials;
   return Array.isArray(cfg.fields) && cfg.fields.length > 0;
 }
 
-export function orgAppConfigured(appId, secrets = {}) {
-  const cfg = getIntegration(appId)?.orgSettings;
+export function teamAppConfigured(appId, secrets = {}) {
+  const cfg = getIntegration(appId)?.teamSettings;
   if (!cfg) return true;
   if (typeof cfg.isConfigured === "function") return Boolean(cfg.isConfigured(secrets, hostCtx));
   if (Array.isArray(cfg.fields) && cfg.fields.length > 0) {
@@ -116,18 +116,18 @@ export function orgAppConfigured(appId, secrets = {}) {
   return true;
 }
 
-export function orgAppHealthClass(appId, on, configured) {
-  const cfg = getIntegration(appId)?.orgSettings;
+export function teamAppHealthClass(appId, on, configured) {
+  const cfg = getIntegration(appId)?.teamSettings;
   if (typeof cfg?.healthClass === "function") {
     return cfg.healthClass(on, configured, hostCtx) || "";
   }
   if (!on) return "";
-  if (orgAppNeedsCredentials(appId) && !configured) return "is-health-attention";
+  if (teamAppNeedsCredentials(appId) && !configured) return "is-health-attention";
   return "";
 }
 
-export function orgAppAttentionBadge(appId, on, configured) {
-  const cfg = getIntegration(appId)?.orgSettings;
+export function teamAppAttentionBadge(appId, on, configured) {
+  const cfg = getIntegration(appId)?.teamSettings;
   if (typeof cfg?.attentionBadge === "function") {
     return cfg.attentionBadge(on, configured, hostCtx);
   }
@@ -176,12 +176,12 @@ function collectFieldValues(panelEl, fields, dataAttr) {
   return values;
 }
 
-export function renderOrgAppConfigHtml(app, secrets = {}) {
-  const cfg = getIntegration(app.id)?.orgSettings;
+export function renderTeamAppConfigHtml(app, secrets = {}) {
+  const cfg = getIntegration(app.id)?.teamSettings;
   const displayName = hostCtx?.skillDisplayName ? hostCtx.skillDisplayName(app) : app.name || app.id;
   if (!cfg) {
     return `
-      <div class="org-app-config" data-org-app-config="${esc(app.id)}">
+      <div class="team-app-config" data-team-app-config="${esc(app.id)}">
         <p class="meta">No team credentials are required for ${esc(displayName)} yet.</p>
       </div>`;
   }
@@ -189,58 +189,58 @@ export function renderOrgAppConfigHtml(app, secrets = {}) {
     return cfg.render(app, secrets, hostCtx);
   }
   if (cfg.noticeHtml) {
-    return `<div class="org-app-config" data-org-app-config="${esc(app.id)}">${cfg.noticeHtml}</div>`;
+    return `<div class="team-app-config" data-team-app-config="${esc(app.id)}">${cfg.noticeHtml}</div>`;
   }
-  const configured = orgAppConfigured(app.id, secrets);
+  const configured = teamAppConfigured(app.id, secrets);
   const status = typeof cfg.statusText === "function" ? cfg.statusText(secrets, hostCtx) : "";
   const headerHtml = typeof cfg.headerHtml === "function" ? cfg.headerHtml(hostCtx) : "";
   const fieldsHtml = (cfg.fields || [])
-    .map((f) => renderFieldControl(f, secrets, "data-org-field"))
+    .map((f) => renderFieldControl(f, secrets, "data-team-field"))
     .join("");
   const validateBtn = cfg.validateEndpoint
-    ? `<button type="button" class="ghost" data-org-app-validate="${esc(app.id)}">${esc(cfg.validateLabel || "Validate")}</button>`
+    ? `<button type="button" class="ghost" data-team-app-validate="${esc(app.id)}">${esc(cfg.validateLabel || "Validate")}</button>`
     : "";
   const docsLink = cfg.docsLink
     ? `<a class="ghost" href="${esc(cfg.docsLink.href)}" target="_blank" rel="noreferrer">${esc(cfg.docsLink.label)}</a>`
     : "";
 
   return `
-    <div class="org-app-config" data-org-app-config="${esc(app.id)}">
+    <div class="team-app-config" data-team-app-config="${esc(app.id)}">
       ${headerHtml}
       <div class="item-title">
         <strong>${esc(cfg.title || `${displayName} credentials`)}</strong>
-        <span class="badge ${configured ? "running" : "pending"}" data-org-app-secret-status>
+        <span class="badge ${configured ? "running" : "pending"}" data-team-app-secret-status>
           ${configured ? "configured" : "missing"}
         </span>
       </div>
       ${cfg.introHtml || ""}
       ${fieldsHtml}
-      <p class="meta" data-org-app-status aria-live="polite">${esc(status)}</p>
+      <p class="meta" data-team-app-status aria-live="polite">${esc(status)}</p>
       <div class="form-actions">
         ${validateBtn}
         ${docsLink}
-        <button type="button" class="primary" data-save-org-app-config="${esc(app.id)}">${esc(cfg.saveLabel || `Save ${displayName}`)}</button>
+        <button type="button" class="primary" data-save-team-app-config="${esc(app.id)}">${esc(cfg.saveLabel || `Save ${displayName}`)}</button>
       </div>
     </div>`;
 }
 
-export function afterRenderOrgApps(containerEl) {
+export function afterRenderTeamApps(containerEl) {
   for (const p of pluginsById.values()) {
-    if (typeof p.orgSettings?.afterRender === "function") {
-      p.orgSettings.afterRender(containerEl, hostCtx);
+    if (typeof p.teamSettings?.afterRender === "function") {
+      p.teamSettings.afterRender(containerEl, hostCtx);
     }
   }
 }
 
-export async function handleOrgAppConfigClick(event, { onSaved }) {
-  const validateBtn = event.target.closest?.("[data-org-app-validate]");
+export async function handleTeamAppConfigClick(event, { onSaved }) {
+  const validateBtn = event.target.closest?.("[data-team-app-validate]");
   if (validateBtn) {
-    const appId = validateBtn.dataset.orgAppValidate;
-    const cfg = getIntegration(appId)?.orgSettings;
+    const appId = validateBtn.dataset.teamAppValidate;
+    const cfg = getIntegration(appId)?.teamSettings;
     if (!cfg?.validateEndpoint) return false;
-    const panel = validateBtn.closest("[data-org-app-config]");
-    const statusEl = panel?.querySelector("[data-org-app-status]");
-    const values = collectFieldValues(panel, cfg.fields || [], "data-org-field");
+    const panel = validateBtn.closest("[data-team-app-config]");
+    const statusEl = panel?.querySelector("[data-team-app-status]");
+    const values = collectFieldValues(panel, cfg.fields || [], "data-team-field");
     const payload = typeof cfg.buildValidatePayload === "function"
       ? cfg.buildValidatePayload(values)
       : values;
@@ -270,20 +270,20 @@ export async function handleOrgAppConfigClick(event, { onSaved }) {
     return true;
   }
 
-  const saveBtn = event.target.closest?.("[data-save-org-app-config]");
+  const saveBtn = event.target.closest?.("[data-save-team-app-config]");
   if (saveBtn) {
-    const appId = saveBtn.dataset.saveOrgAppConfig;
-    const cfg = getIntegration(appId)?.orgSettings;
+    const appId = saveBtn.dataset.saveTeamAppConfig;
+    const cfg = getIntegration(appId)?.teamSettings;
     if (!cfg?.fields?.length) return false;
-    const panel = saveBtn.closest("[data-org-app-config]");
-    const values = collectFieldValues(panel, cfg.fields, "data-org-field");
+    const panel = saveBtn.closest("[data-team-app-config]");
+    const values = collectFieldValues(panel, cfg.fields, "data-team-field");
     const body = typeof cfg.buildSavePayload === "function"
       ? cfg.buildSavePayload(values)
       : values;
 
     saveBtn.disabled = true;
     try {
-      const secrets = await hostCtx.api("/api/org/secrets", {
+      const secrets = await hostCtx.api("/api/team-settings/secrets", {
         method: "PUT",
         body: JSON.stringify(body),
       });
@@ -538,10 +538,10 @@ export function getActiveWorkspaceAppId() {
   return activeWorkspaceAppId;
 }
 
-export function notifyWorkspaceAppsOrgChange(orgId) {
+export function notifyWorkspaceAppsTeamChange(teamId) {
   for (const plugin of pluginsById.values()) {
-    if (typeof plugin.workspaceApp?.onOrgChange === "function") {
-      plugin.workspaceApp.onOrgChange(orgId);
+    if (typeof plugin.workspaceApp?.onTeamChange === "function") {
+      plugin.workspaceApp.onTeamChange(teamId);
     }
   }
 }
@@ -601,7 +601,7 @@ export function renderMemberWorkspaceBadges(containerEl, detail) {
 // Workflow Webhook Extensions (e.g. ElevenLabs Post-Call Webhook)
 // ---------------------------------------------------------------------------
 
-export function syncWorkflowWebhookSections(containerEl, { workflow, steps, orgId }) {
+export function syncWorkflowWebhookSections(containerEl, { workflow, steps, teamId }) {
   if (webhookBindAbort) {
     webhookBindAbort.abort();
     webhookBindAbort = null;
@@ -618,7 +618,7 @@ export function syncWorkflowWebhookSections(containerEl, { workflow, steps, orgI
     const mounted = plugin.workflowWebhook.mount(slot, {
       workflow,
       steps,
-      orgId,
+      teamId,
       signal,
       ctx: hostCtx,
     });

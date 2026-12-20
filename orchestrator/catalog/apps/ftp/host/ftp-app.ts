@@ -158,16 +158,16 @@ export function isFtpConfigured(memberId?: string): boolean {
   return Boolean(saved?.host && saved.user && resolveFtpPassword(memberId));
 }
 
-/** Thrown when the org has not enabled the FTP app; chat turns use it to explain, not fail. */
+/** Thrown when the team has not enabled the FTP app; chat turns use it to explain, not fail. */
 export class FtpAppNotEnabledError extends Error {}
 
-/** The FTP app is enabled for this org and has usable credentials. */
+/** The FTP app is enabled for this team and has usable credentials. */
 export function isFtpReady(memberId?: string): boolean {
   return isAppEnabled(FTP_APP_ID) && isFtpConfigured(memberId);
 }
 
 /**
- * Build a client config from member FTP settings (or org secrets fallback).
+ * Build a client config from member FTP settings (or team secrets fallback).
  */
 export function requireFtpConfig(
   overrides: Partial<FtpConnectionSettings> = {},

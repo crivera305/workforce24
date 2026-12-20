@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { join } from "node:path";
-import { listMembers, listWorkflows } from "./org.js";
-import { readOrganization } from "./team-settings.js";
-import { listTeamIds, stateRoot, teamExists, withTeam } from "./paths.js";
+import { listMembers, listWorkflows } from "./team.js";
+import { readTeam } from "./team-settings.js";
+import { listTeamIds, teamExists, withTeam, workforceTeamsFile } from "./paths.js";
 import { readYamlFile, writeYamlFile } from "./yaml.js";
 
 export type WorkforceTeamKind = "local" | "remote";
@@ -37,7 +36,7 @@ type TeamsStore = {
   teams: WorkforceTeam[];
 };
 
-const TEAMS_FILE = join(stateRoot, "workforce", "teams.yaml");
+const TEAMS_FILE = workforceTeamsFile;
 
 function normalizeRemoteUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, "");
@@ -56,23 +55,23 @@ function normalizeRemoteUrl(raw: string): string {
 
 function readStore(): TeamsStore {
   if (!existsSync(TEAMS_FILE)) {
-    // Auto-seed existing local organizations on first access so Workforce is immediately useful.
+    // Auto-seed existing local teams on first access so Workforce is immediately useful.
     const now = new Date().toISOString();
     const seeded: WorkforceTeam[] = [];
-    for (const orgId of listTeamIds()) {
+    for (const teamId of listTeamIds()) {
       try {
-        const org = withTeam(orgId, () => readOrganization());
+        const team = withTeam(teamId, () => readTeam());
         seeded.push({
-          id: `local-${orgId}`,
-          name: org.name || orgId,
-          description: org.description || "",
+          id: `local-${teamId}`,
+          name: team.name || teamId,
+          description: team.description || "",
           kind: "local",
-          team_id: orgId,
+          team_id: teamId,
           created_at: now,
           updated_at: now,
         });
       } catch {
-        // skip unreadable orgs
+        // skip unreadable teams
       }
     }
     const store: TeamsStore = { teams: seeded };
@@ -81,12 +80,12 @@ function readStore(): TeamsStore {
   }
   const raw = readYamlFile<{ teams?: Array<Record<string, unknown>> }>(TEAMS_FILE);
   const teams = (Array.isArray(raw?.teams) ? raw.teams : []).map((row) => {
-    // Migrate legacy `org_id` → `team_id` (directory was renamed orgs/ → team/).
-    const legacyOrgId = typeof row.org_id === "string" ? row.org_id : undefined;
+    // Migrate legacy `org_id` → `team_id`.
+    const legacyTeamId = typeof row.org_id === "string" ? row.org_id : undefined;
     const teamId =
       typeof row.team_id === "string" && row.team_id.trim()
         ? row.team_id
-        : legacyOrgId;
+        : legacyTeamId;
     const { org_id: _legacy, ...rest } = row;
     return {
       ...(rest as unknown as WorkforceTeam),
@@ -143,8 +142,8 @@ export function createWorkforceTeam(input: {
       throw new Error(`Local team "${team_id}" is already connected.`);
     }
     if (!name) {
-      const org = withTeam(team_id, () => readOrganization());
-      name = org.name || team_id;
+      const team = withTeam(team_id, () => readTeam());
+      name = team.name || team_id;
     }
   } else {
     url = normalizeRemoteUrl(input.url || "");

@@ -1,0 +1,1004 @@
+// 09-member-chat-and-logs.js — Member chat, suggestions, logs polling/table, streaming, and member section switcher. (source lines 4879-5881; concatenated in filename order into /app.js)
+function isExecutionChat(chat) {
+  const source = String(chat?.source || "").toLowerCase();
+  if (source === "workflow" || source === "webhook") return true;
+  if (chat?.execution_id) return true;
+  // Older workflow runs often omitted source/execution_id; step titles are a reliable signal.
+  const title = String(chat?.title || "");
+  return /^STEP\s+\d+\s*\/\s*\d+/i.test(title);
+}
+
+function filteredMemberChats(chats = memberChatsCache) {
+  const list = Array.isArray(chats) ? chats : [];
+  if (memberChatScope === "executions") return list.filter(isExecutionChat);
+  return list.filter((c) => !isExecutionChat(c));
+}
+
+const MEMBER_SECTION_LABELS = {
+  chat: "Home",
+  workspace: "Workspace",
+  apps: "Apps & Tools",
+  workflows: "Workflows",
+  executions: "Executions",
+  instructions: "Instructions",
+  skills: "Skills",
+  logs: "Logs",
+  analytics: "Analytics",
+  scheduler: "Scheduler",
+  settings: "Member settings",
+  webhook: "Webhook & API",
+};
+
+const MEMBER_MORE_SECTIONS = new Set(["skills", "logs", "analytics", "scheduler"]);
+
+function syncComposerSendReady(inputEl, btnEl) {
+  if (!inputEl || !btnEl) return;
+  btnEl.classList.toggle("ready", inputEl.value.trim().length > 0);
+}
+
+function syncMemberWorkspaceTopbar() {
+  const crumb = document.getElementById("mw-breadcrumb");
+  const newChatBtn = document.getElementById("mw-topbar-new-chat-btn");
+  const homeNavBtn = document.querySelector('#mw-sidebar [data-section-link="chat"]');
+
+  if (activeMemberSection === "chat" && memberChatViewMode === "home") {
+    if (crumb) crumb.innerHTML = "";
+    newChatBtn?.classList.add("hidden");
+    homeNavBtn?.classList.add("active");
+  } else if (activeMemberSection === "chat" && memberChatViewMode === "thread") {
+    const current = (memberChatsCache || []).find((c) => c.id === activeChatId);
+    const chatTitle = current?.title || "Conversation";
+    if (crumb) {
+      crumb.innerHTML = `<button type="button" class="mw-crumb-link" id="mw-crumb-home">Home</button><span>/</span><strong>${escapeHtml(chatTitle)}</strong>`;
+    }
+    newChatBtn?.classList.remove("hidden");
+    homeNavBtn?.classList.remove("active");
+  } else {
+    const label = MEMBER_SECTION_LABELS[activeMemberSection] || activeMemberSection;
+    if (crumb) {
+      crumb.innerHTML = `<button type="button" class="mw-crumb-link" id="mw-crumb-home">${escapeHtml(activeMemberName || "Member")}</button><span>/</span><strong>${escapeHtml(label)}</strong>`;
+    }
+    newChatBtn?.classList.remove("hidden");
+  }
+}
+
+function setMemberChatViewMode(mode) {
+  memberChatViewMode = mode === "thread" ? "thread" : "home";
+  const page = document.getElementById("member-chat-page");
+  if (page) page.dataset.chatMode = memberChatViewMode;
+  syncMemberWorkspaceTopbar();
+  renderChatList();
+}
+
+function buildMemberSuggestionSets(apps) {
+  const list = Array.isArray(apps) ? apps : [];
+  const primary = [];
+  const secondary = [];
+
+  for (const app of list) {
+    const cat = app?.ui ? app : (catalogState.apps || []).find((a) => a.id === app?.id);
+    const sug = cat?.ui?.chat_suggestions;
+    if (Array.isArray(sug?.primary)) {
+      for (const p of sug.primary) {
+        if (p && !primary.includes(p)) primary.push(p);
+      }
+    }
+    if (Array.isArray(sug?.secondary)) {
+      for (const s of sug.secondary) {
+        if (s && !secondary.includes(s)) secondary.push(s);
+      }
+    }
+  }
+
+  const fallbacksPrimary = [
+    "Summarize your capabilities",
+    "Inspect workspace files",
+    "Check assigned workflows",
+    "Draft an executive update",
+  ];
+  const fallbacksSecondary = [
+    "Review recent executions",
+    "What apps can you access?",
+    "Help me plan a workflow",
+    "Summarize recent activity",
+  ];
+
+  while (primary.length < 4 && fallbacksPrimary.length) {
+    primary.push(fallbacksPrimary.shift());
+  }
+  while (secondary.length < 4 && fallbacksSecondary.length) {
+    secondary.push(fallbacksSecondary.shift());
+  }
+  return [primary.slice(0, 4), secondary.slice(0, 4)];
+}
+
+function renderMemberHomeSuggestions(apps = memberCurrentAppsCache) {
+  const row = document.getElementById("mw-suggestions-row");
+  if (!row) return;
+  const sets = buildMemberSuggestionSets(apps);
+  const items = sets[memberSuggestionSetIdx % sets.length] || [];
+  row.innerHTML =
+    items
+      .map(
+        (prompt) =>
+          `<button type="button" class="mw-suggestion-pill" data-mw-suggestion="${escapeHtml(prompt)}">${escapeHtml(prompt)}</button>`,
+      )
+      .join("") +
+    `<button type="button" class="mw-refresh-pill" id="mw-shuffle-suggestions" title="More suggestions" aria-label="More suggestions">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+        <path d="M3 3v5h5"></path>
+        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+        <path d="M16 16h5v5"></path>
+      </svg>
+    </button>`;
+}
+
+function syncMemberWorkspaceChrome(detail) {
+  const e = detail?.member;
+  if (!e) return;
+  const apps = Array.isArray(detail.apps) ? detail.apps : [];
+  const workflows = Array.isArray(detail.workflows) ? detail.workflows : [];
+  memberCurrentAppsCache = apps;
+
+  const name = e.name || "this member";
+  const provider = e.provider || "cursor";
+  const model = e.model || "auto";
+  const appNames = apps.map((a) => skillDisplayName(a)).filter(Boolean);
+
+  const setText = (id, val) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  };
+
+  setText("mw-nav-apps-count", String(apps.length));
+  setText("mw-nav-workflows-count", String(workflows.length));
+  setText("mw-runtime-model", showsModelInfo() ? `${provider} / ${model}` : "Active runtime");
+  setText("mw-runtime-apps-label", `${apps.length} ${apps.length === 1 ? "app" : "apps"}`);
+
+  setText("mw-hero-title", `What can ${name} help you with?`);
+  const heroInput = document.getElementById("mw-hero-input");
+  if (heroInput) {
+    heroInput.placeholder = appNames.length
+      ? `Ask ${name} to run a task, use ${appNames.slice(0, 3).join(", ")}, or inspect workspace…`
+      : `Ask ${name} to run a task, answer a question, or inspect workspace…`;
+  }
+  const chatInput = document.getElementById("chat-input");
+  if (chatInput) chatInput.placeholder = `Reply to ${name}…`;
+
+  setText("mw-hero-apps-label", apps.length ? `${apps.length} connected ${apps.length === 1 ? "app" : "apps"}` : "Workspace tools");
+  setText("mw-hero-model-label", model);
+
+  const noticeText = document.getElementById("mw-notice-text");
+  if (noticeText) {
+    const modelClause = showsModelInfo() ? `<strong>${escapeHtml(provider)}/${escapeHtml(model)}</strong> and ` : "";
+    const appClause = apps.length
+      ? `${apps.length} connected ${apps.length === 1 ? "app" : "apps"}`
+      : "its workspace tools";
+    noticeText.innerHTML = `${escapeHtml(name)} runs with ${modelClause}${appClause}. Track usage in <button type="button" class="mw-inline-link" id="mw-notice-analytics-btn">analytics</button>.`;
+  }
+
+  setText(
+    "mw-callout-title",
+    apps.length ? `Live app actions enabled for ${name}` : `Connect apps to supercharge ${name}`,
+  );
+  setText("mw-callout-badge", `${apps.length} ${apps.length === 1 ? "app" : "apps"}`);
+  setText(
+    "mw-callout-sub",
+    appNames.length
+      ? `${appNames.join(", ")} run directly in chat with live streaming and clickable tool inspection.`
+      : `Add Twilio, ElevenLabs, HubSpot, Slack, or GitHub so ${name} can run real actions in chat.`,
+  );
+
+  renderMemberHomeSuggestions(apps);
+  syncMemberWorkspaceTopbar();
+}
+
+function syncMemberChatScopeToggle() {
+  document.querySelectorAll("[data-chat-scope]").forEach((btn) => {
+    const active = btn.getAttribute("data-chat-scope") === memberChatScope;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  const title = document.getElementById("chat-title");
+  if (title) title.textContent = memberChatScope === "executions" ? "Execution chats" : "Chat";
+  const hint = document.getElementById("chat-hint");
+  if (hint && !chatBusy) {
+    if (memberChatScope === "executions") {
+      hint.textContent =
+        "Execution transcript · workflow & webhook runs.";
+    } else {
+      const member = (state.members || []).find((m) => m.id === activeMemberId);
+      const name = activeMemberName || member?.name || "this member";
+      const provider = member?.provider || "cursor";
+      hint.textContent = showsModelInfo()
+        ? `${provider}/${member?.model || "auto"} · live workspace & app tools`
+        : `Live workspace & connected app tools`;
+    }
+  }
+}
+
+function renderChatList(chats) {
+  if (Array.isArray(chats)) memberChatsCache = chats;
+  syncMemberChatScopeToggle();
+
+  const all = Array.isArray(memberChatsCache) ? memberChatsCache : [];
+  const q = memberSidebarSearch.trim().toLowerCase();
+
+  // 1) Left inner sidebar "Recent" list (all recent chats + executions, filtered by sidebar search)
+  const sidebarList = document.getElementById("chat-list");
+  if (sidebarList) {
+    const sidebarItems = all.filter((c) => {
+      if (!q) return true;
+      return String(c.title || "Chat").toLowerCase().includes(q);
+    });
+    if (!sidebarItems.length) {
+      sidebarList.innerHTML = `<p class="mw-recent-empty">${q ? "No matching chats." : "No chats yet."}</p>`;
+    } else {
+      sidebarList.innerHTML = sidebarItems
+        .slice(0, 18)
+        .map((c) => {
+          const isExec = isExecutionChat(c);
+          const isActive =
+            activeMemberSection === "chat" &&
+            memberChatViewMode === "thread" &&
+            c.id === activeChatId;
+          return `
+        <button type="button" class="chat-list-item ${isActive ? "active" : ""}" data-open-chat="${escapeHtml(c.id)}" title="${escapeHtml(c.title || "Chat")}">
+          <span class="mw-recent-dot ${isExec ? "exec" : ""}" aria-hidden="true">${isExec ? "⚡" : "✦"}</span>
+          <span class="mw-recent-title">${escapeHtml(c.title || "Chat")}</span>
+        </button>`;
+        })
+        .join("");
+    }
+  }
+
+  // 2) Home canvas "Recent chats" list (scoped by Chats | Executions toggle)
+  const homeList = document.getElementById("mw-home-recent-list");
+  if (homeList) {
+    const visible = filteredMemberChats();
+    if (!visible.length) {
+      homeList.innerHTML = `<p class="mw-recent-empty" style="padding:16px;">${
+        memberChatScope === "executions"
+          ? "No workflow or webhook execution chats yet."
+          : "No chats yet — ask a question above to start your first conversation."
+      }</p>`;
+    } else {
+      homeList.innerHTML = visible
+        .slice(0, 12)
+        .map((c) => {
+          const count = Number(c.message_count);
+          const countLabel = Number.isFinite(count) && count > 0
+            ? `${count} ${count === 1 ? "message" : "messages"}`
+            : "Conversation";
+          const sourceBadge = c.execution_id
+            ? c.execution_id
+            : c.source && c.source !== "chat"
+              ? c.source
+              : isExecutionChat(c)
+                ? "execution"
+                : "";
+          return `
+        <button type="button" class="mw-recent-row" data-open-chat="${escapeHtml(c.id)}">
+          <div class="mw-recent-row-left">
+            <div class="mw-recent-row-title">${escapeHtml(c.title || "Chat")}</div>
+            <div class="mw-recent-row-meta">${escapeHtml(countLabel)}</div>
+          </div>
+          <div class="mw-recent-row-right">
+            ${sourceBadge ? `<span class="mw-row-badge">${escapeHtml(sourceBadge)}</span>` : ""}
+            <span class="mw-row-time">${escapeHtml(formatDate(c.updated_at))}</span>
+          </div>
+        </button>`;
+        })
+        .join("");
+    }
+  }
+}
+
+async function openMemberChatThread(chatId, highlightAt = null) {
+  if (!activeMemberId || !chatId) return;
+  activeChatId = chatId;
+  memberChatExpandedTool = null;
+  memberChatLastError = null;
+  memberChatLiveTools = [];
+
+  if (activeMemberSection !== "chat") {
+    setActiveMemberSection("chat");
+    const targetUrl = teamHash(`${memberBasePath()}/${activeMemberId}/chat`);
+    if (window.location.pathname !== targetUrl) {
+      history.pushState(null, "", targetUrl);
+    }
+  }
+  setMemberChatViewMode("thread");
+  const full = await api(
+    `/api/members/${encodeURIComponent(activeMemberId)}/chats/${encodeURIComponent(activeChatId)}`,
+  );
+  if (full?.chat) {
+    memberChatScope = isExecutionChat(full.chat) ? "executions" : "chat";
+  }
+  renderChatList();
+  syncMemberWorkspaceTopbar();
+  renderChatMessages(full.chat?.messages || [], highlightAt);
+}
+
+async function startChatFromHome(rawPrompt) {
+  const prompt = String(rawPrompt || "").trim();
+  if (!activeMemberId || !prompt || chatBusy) return;
+  try {
+    memberChatScope = "chat";
+    memberChatExpandedTool = null;
+    memberChatLastError = null;
+    memberChatLiveTools = [];
+
+    const created = await api(`/api/members/${encodeURIComponent(activeMemberId)}/chats`, {
+      method: "POST",
+      body: "{}",
+    });
+    activeChatId = created.chat.id;
+    memberChatsCache = [
+      {
+        id: created.chat.id,
+        title: prompt.length > 48 ? `${prompt.slice(0, 48)}…` : prompt,
+        updated_at: created.chat.updated_at,
+        source: created.chat.source || "chat",
+        execution_id: created.chat.execution_id || null,
+        workflow_id: created.chat.workflow_id || null,
+        message_count: 0,
+      },
+      ...memberChatsCache.filter((c) => c.id !== created.chat.id),
+    ];
+    setMemberChatViewMode("thread");
+    renderChatMessages([]);
+    await submitMemberChatText(prompt);
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+function chatSpeakerLabel(role) {
+  if (role === "assistant") {
+    return activeMemberName || "Member";
+  }
+  if (role === "user") return "You";
+  return role;
+}
+
+function stopMemberLogsPolling() {
+  if (memberLogsPollTimer) {
+    clearInterval(memberLogsPollTimer);
+    memberLogsPollTimer = null;
+  }
+}
+
+function syncMemberLogsPolling() {
+  stopMemberLogsPolling();
+  if (activeMemberSection !== "logs" || !activeMemberId) return;
+  loadMemberLogs().catch((err) => toast(err.message, true));
+}
+
+function memberLabelById(memberId) {
+  if (!memberId) return "";
+  const match = (state.members || []).find((e) => e.id === memberId);
+  if (match?.name) return `${match.name} (${memberId})`;
+  return memberId;
+}
+
+function isInboundAssistLog(entry) {
+  const details = entry?.details || {};
+  if (details.requested_by) return true;
+  if (entry?.source === "delegation" && /^Assisting\b/i.test(entry.message || "")) return true;
+  return false;
+}
+
+function isOutboundDelegationLog(entry) {
+  const details = entry?.details || {};
+  if (details.delegated && details.actor_id) return true;
+  if (entry?.source === "delegation" && /^Delegated\b/i.test(entry.message || "")) return true;
+  return false;
+}
+
+function filteredMemberLogs(logs) {
+  const filter = memberLogsTypeFilter;
+  const q = memberLogsSearch.trim().toLowerCase();
+  let list = logs || [];
+  if (filter === "from-members") list = list.filter(isInboundAssistLog);
+  else if (filter === "own") list = list.filter((entry) => !isInboundAssistLog(entry));
+  else if (filter && filter !== "all") {
+    list = list.filter((entry) => (entry.level || "info") === filter);
+  }
+  if (!q) return list;
+  return list.filter((entry) => {
+    const details = entry.details || {};
+    const hay = [
+      entry.message,
+      entry.source,
+      entry.level,
+      entry.at,
+      details.chat_id,
+      details.execution_id,
+      details.workflow_id,
+      details.step_id,
+      details.agent_id,
+      details.reply,
+      details.text,
+      details.requested_by,
+      details.actor_id,
+      details.analytics?.model,
+      details.analytics?.provider,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+function formatLogTime(iso) {
+  if (!iso) return "—";
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return String(iso).replace("T", " ").slice(0, 19);
+  const diff = Date.now() - ms;
+  if (diff >= 0 && diff < 60_000) return "just now";
+  if (diff >= 0 && diff < 3_600_000) return `${Math.floor(diff / 60_000)}m ago`;
+  if (diff >= 0 && diff < 86_400_000) return `${Math.floor(diff / 3_600_000)}h ago`;
+  return new Date(ms).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function truncateLogText(text, max = 90) {
+  const raw = String(text || "").replace(/\s+/g, " ").trim();
+  if (!raw) return "";
+  return raw.length > max ? `${raw.slice(0, max - 1)}…` : raw;
+}
+
+function logPreviewText(entry) {
+  const details = entry.details || {};
+  if (details.reply) return truncateLogText(details.reply);
+  if (details.text) return truncateLogText(details.text);
+  return "";
+}
+
+function formatLogDuration(ms) {
+  if (typeof ms !== "number" || !Number.isFinite(ms)) return "—";
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${ms}ms`;
+}
+
+function renderLogTableRow(entry) {
+  const details = entry.details || {};
+  const analytics = details.analytics || null;
+  const inbound = isInboundAssistLog(entry);
+  const outbound = isOutboundDelegationLog(entry);
+  const logId = entry.id || `${entry.at || ""}:${entry.source || ""}:${entry.message || ""}`;
+  const expanded = memberLogsExpandedIds.has(logId);
+  const level = entry.level || "info";
+  const preview = logPreviewText(entry);
+  const detailKeys = Object.keys(details).filter(
+    (key) => !["requested_by", "actor_id", "action", "delegated"].includes(key),
+  );
+  const hasDetails = detailKeys.length > 0;
+  const detailsPayload = Object.fromEntries(detailKeys.map((k) => [k, details[k]]));
+
+  const badges = [];
+  if (inbound) badges.push(`<span class="badge badge-assist">from</span>`);
+  if (outbound) badges.push(`<span class="badge badge-delegated">out</span>`);
+
+  const executionCell = details.execution_id
+    ? `<button type="button" class="emp-analytics-chat-link" data-execution-id="${escapeHtml(details.execution_id)}">${escapeHtml(details.execution_id)}</button>${
+        details.step_id ? `<div class="meta">${escapeHtml(details.step_id)}</div>` : ""
+      }`
+    : `<span class="meta">—</span>`;
+
+  const chatCell = details.chat_id
+    ? `<button type="button" class="emp-analytics-chat-link" data-open-log-chat="${escapeHtml(details.chat_id)}">Open</button>`
+    : `<span class="meta">—</span>`;
+
+  const modelCell = analytics?.model
+    ? `<strong>${escapeHtml(analytics.model)}</strong>${
+        analytics.provider ? ` <span class="meta">${escapeHtml(analytics.provider)}</span>` : ""
+      }`
+    : `<span class="meta">—</span>`;
+
+  const tokensCell = analytics?.usage?.total_tokens
+    ? escapeHtml(formatAnalyticsTokens(analytics.usage.total_tokens))
+    : "—";
+  const costCell = formatLogCostCell(analytics);
+
+  const mainRow = `
+    <tr class="log-row log-${escapeHtml(level)}${inbound ? " log-assist" : ""}${
+      outbound ? " log-delegated-out" : ""
+    }${expanded ? " is-expanded" : ""}" data-log-id="${escapeHtml(logId)}">
+      <td class="log-col-time">
+        <time datetime="${escapeHtml(entry.at || "")}" title="${escapeHtml(entry.at || "")}">${escapeHtml(formatLogTime(entry.at))}</time>
+      </td>
+      <td class="log-col-level"><span class="badge">${escapeHtml(level)}</span></td>
+      <td class="log-col-source">
+        <strong>${escapeHtml(entry.source || "system")}</strong>
+        ${badges.length ? `<div class="log-row-badges">${badges.join("")}</div>` : ""}
+      </td>
+      <td class="log-col-message">
+        <div class="log-message-main">${escapeHtml(entry.message || "")}</div>
+        ${preview ? `<div class="meta log-message-preview">${escapeHtml(preview)}</div>` : ""}
+      </td>
+      <td class="log-col-execution">${executionCell}</td>
+      <td class="log-col-chat">${chatCell}</td>
+      <td class="log-col-model">${modelCell}</td>
+      <td class="log-col-tokens">${tokensCell}</td>
+      <td class="log-col-cost">${costCell}</td>
+      <td class="log-col-duration">${escapeHtml(formatLogDuration(analytics?.duration_ms))}</td>
+      <td class="log-col-actions">
+        ${
+          hasDetails
+            ? `<button type="button" class="ghost log-toggle" data-log-toggle="${escapeHtml(logId)}" aria-expanded="${
+                expanded ? "true" : "false"
+              }">${expanded ? "Hide" : "Details"}</button>`
+            : `<span class="meta">—</span>`
+        }
+      </td>
+    </tr>`;
+
+  const detailRow = hasDetails
+    ? `<tr class="log-detail-row"${expanded ? "" : " hidden"} data-log-detail-for="${escapeHtml(logId)}">
+        <td colspan="11">
+          <pre class="log-details">${escapeHtml(JSON.stringify(detailsPayload, null, 2))}</pre>
+        </td>
+      </tr>`
+    : "";
+
+  return `${mainRow}${detailRow}`;
+}
+
+function renderMemberLogsKpis(logs, visible) {
+  const host = document.getElementById("emp-logs-kpis");
+  const countEl = document.getElementById("emp-logs-count");
+  if (!host) return;
+  const list = logs || [];
+  const shown = visible || [];
+  if (!list.length) {
+    host.hidden = true;
+    host.innerHTML = "";
+    if (countEl) countEl.textContent = "";
+    return;
+  }
+  const scope = shown;
+  const assists = scope.filter(isInboundAssistLog).length;
+  const errors = scope.filter((e) => (e.level || "") === "error").length;
+  const actions = scope.filter((e) => (e.level || "") === "action").length;
+  const attributed = scope.filter((e) => e.details?.execution_id).length;
+  host.hidden = false;
+  host.innerHTML = `
+    <div class="emp-kpi"><span class="meta">Shown</span><strong>${shown.length}</strong><span class="meta">of ${list.length}</span></div>
+    <div class="emp-kpi"><span class="meta">Actions</span><strong>${actions}</strong><span class="meta">${errors} error${errors === 1 ? "" : "s"}</span></div>
+    <div class="emp-kpi"><span class="meta">From members</span><strong>${assists}</strong><span class="meta">assist${assists === 1 ? "" : "s"}</span></div>
+    <div class="emp-kpi"><span class="meta">Executions</span><strong>${attributed}</strong><span class="meta">linked turns</span></div>
+  `;
+  if (countEl) {
+    const bits = [];
+    if (memberLogsSearch.trim()) bits.push(`search “${memberLogsSearch.trim()}”`);
+    if (memberLogsTypeFilter && memberLogsTypeFilter !== "all") bits.push(memberLogsTypeFilter);
+    countEl.textContent = bits.length
+      ? `Filtered by ${bits.join(" · ")}`
+      : "Latest activity, newest first.";
+  }
+}
+
+function syncMemberLogsControls() {
+  const search = document.getElementById("member-logs-search");
+  const filter = document.getElementById("member-logs-type-filter");
+  if (search && search.value !== memberLogsSearch) search.value = memberLogsSearch;
+  if (filter && filter.value !== memberLogsTypeFilter) filter.value = memberLogsTypeFilter;
+}
+
+function renderMemberLogs(logs = memberLogsCache, opts = {}) {
+  const box = document.getElementById("detail-logs");
+  if (!box) return;
+  syncMemberLogsControls();
+  const visible = filteredMemberLogs(logs);
+  renderMemberLogsKpis(logs, visible);
+
+  const signature = JSON.stringify({
+    filter: memberLogsTypeFilter,
+    search: memberLogsSearch,
+    expanded: [...memberLogsExpandedIds].sort(),
+    ids: (logs || []).map((e) => e.id || `${e.at}:${e.source}:${e.message}`),
+  });
+  if (!opts.force && signature === memberLogsFeedSignature && box.childElementCount) {
+    return;
+  }
+  const scrollParent = box.closest(".detail-page") || box;
+  const prevScroll = scrollParent.scrollTop;
+  memberLogsFeedSignature = signature;
+
+  if (!logs?.length) {
+    box.innerHTML = `<p class="empty">No activity yet. Slack mentions, chat turns, and assists from other members will show up here.</p>`;
+    return;
+  }
+  if (!visible.length) {
+    const label =
+      memberLogsTypeFilter === "from-members"
+        ? "requests from other members"
+        : memberLogsTypeFilter === "own"
+          ? "own activity"
+          : memberLogsTypeFilter === "all"
+            ? "matching"
+            : memberLogsTypeFilter;
+    box.innerHTML = `<p class="empty">No ${escapeHtml(label)} logs${
+      memberLogsSearch.trim() ? " match your search" : " in the latest activity"
+    }.</p>`;
+    return;
+  }
+
+  box.innerHTML = `
+    <div class="emp-exec-table-wrap emp-logs-table-wrap">
+      <table class="emp-exec-table emp-logs-table">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Level</th>
+            <th>Source</th>
+            <th>Message</th>
+            <th>Execution</th>
+            <th>Chat</th>
+            <th>Model</th>
+            <th>Tokens</th>
+            <th>Cost</th>
+            <th>Duration</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          ${visible.map(renderLogTableRow).join("")}
+        </tbody>
+      </table>
+    </div>`;
+  scrollParent.scrollTop = prevScroll;
+}
+
+async function loadMemberLogs(opts = {}) {
+  if (!activeMemberId) return;
+  const payload = await api(
+    `/api/members/${encodeURIComponent(activeMemberId)}/logs?limit=100`,
+  );
+  memberLogsCache = payload.logs || [];
+  renderMemberLogs(memberLogsCache, opts);
+}
+
+function formatChatTime(iso) {
+  if (!iso) return "";
+  try {
+    return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  } catch {
+    return String(iso);
+  }
+}
+
+function formatChatToolValue(value) {
+  if (value === undefined) return "";
+  if (typeof value === "string") return value;
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
+function renderChatToolCalls(toolCalls, scopeKey) {
+  if (!Array.isArray(toolCalls) || toolCalls.length === 0) return "";
+  const expandedIdx =
+    memberChatExpandedTool && memberChatExpandedTool.scopeKey === scopeKey
+      ? memberChatExpandedTool.idx
+      : -1;
+  const pillsHtml = toolCalls
+    .map((tc, idx) => {
+      const isRunning = tc.status === "running";
+      const cls = isRunning ? "is-running" : tc.ok === false || tc.status === "error" ? "is-err" : "is-ok";
+      const isExpanded = expandedIdx === idx;
+      const hasDetails = tc.input !== undefined || tc.output !== undefined;
+      const icon = isRunning
+        ? `<span class="chat-tool-spinner" aria-hidden="true"></span>`
+        : tc.ok === false || tc.status === "error"
+          ? "✕"
+          : "✓";
+      const preview = tc.output !== undefined
+        ? formatChatToolValue(tc.output).slice(0, 300)
+        : tc.input !== undefined
+          ? formatChatToolValue(tc.input).slice(0, 300)
+          : "";
+      return `<button
+        type="button"
+        class="builder-tool-pill chat-tool-pill ${cls}${isExpanded ? " is-expanded" : ""}"
+        data-chat-tool-scope="${escapeHtml(scopeKey)}"
+        data-chat-tool-idx="${idx}"
+        aria-expanded="${isExpanded ? "true" : "false"}"
+        title="${escapeHtml(preview || tc.name)}"
+      >${icon} <span>${escapeHtml(tc.name || "tool")}</span>${hasDetails ? `<span class="chat-tool-caret" aria-hidden="true">${isExpanded ? "▴" : "▾"}</span>` : ""}</button>`;
+    })
+    .join("");
+
+  let detailHtml = "";
+  if (expandedIdx >= 0 && toolCalls[expandedIdx]) {
+    const tc = toolCalls[expandedIdx];
+    const inputText = tc.input !== undefined ? formatChatToolValue(tc.input) : "";
+    const outputText = tc.output !== undefined ? formatChatToolValue(tc.output) : "";
+    const statusLabel =
+      tc.status === "running"
+        ? "Running…"
+        : tc.ok === false || tc.status === "error"
+          ? "Failed"
+          : "Completed";
+    detailHtml = `<div class="chat-tool-detail">
+      <div class="chat-tool-detail-head">
+        <code>${escapeHtml(tc.name || "tool")}</code>
+        <span class="meta">${escapeHtml(statusLabel)}</span>
+      </div>
+      ${inputText ? `<div class="chat-tool-detail-section"><div class="chat-tool-detail-label">Input</div><pre>${escapeHtml(inputText)}</pre></div>` : ""}
+      ${outputText ? `<div class="chat-tool-detail-section"><div class="chat-tool-detail-label">Output</div><pre>${escapeHtml(outputText)}</pre></div>` : ""}
+      ${!inputText && !outputText ? `<p class="meta" style="margin:0;">No input or output payload recorded for this tool call.</p>` : ""}
+    </div>`;
+  }
+
+  return `<div class="chat-tools-block">
+    <div class="builder-tools-row">${pillsHtml}</div>
+    ${detailHtml}
+  </div>`;
+}
+
+function renderChatErrorCard() {
+  if (!memberChatLastError) return "";
+  return `<div class="builder-msg builder-msg-error" role="alert">
+    <div class="builder-msg-meta"><strong>${escapeHtml(chatSpeakerLabel("assistant"))} error</strong></div>
+    <div class="builder-msg-body">${escapeHtml(memberChatLastError.message)}</div>
+    <div class="form-actions" style="margin-top:8px;">
+      <button type="button" class="ghost" id="chat-retry-btn">Retry</button>
+    </div>
+  </div>`;
+}
+
+function renderChatLiveTools() {
+  const host = document.getElementById("chat-live-tools");
+  if (!host) return;
+  host.innerHTML = renderChatToolCalls(memberChatLiveTools, "live");
+  const box = document.getElementById("chat-messages");
+  if (box) box.scrollTop = box.scrollHeight;
+}
+
+function upsertLiveChatTool(toolCall) {
+  if (!toolCall || !toolCall.name) return;
+  const key = toolCall.id || null;
+  let idx = key ? memberChatLiveTools.findIndex((t) => t.id === key) : -1;
+  if (idx === -1 && !key) {
+    idx = memberChatLiveTools.findIndex((t) => t.name === toolCall.name && t.status === "running");
+  }
+  if (idx >= 0) {
+    memberChatLiveTools[idx] = { ...memberChatLiveTools[idx], ...toolCall };
+  } else {
+    memberChatLiveTools.push({ ...toolCall });
+  }
+  renderChatLiveTools();
+}
+
+function renderChatMessages(messages, highlightAt = null) {
+  const box = document.getElementById("chat-messages");
+  if (!box) return;
+  memberChatMessagesCache = Array.isArray(messages) ? messages : [];
+  if (!memberChatMessagesCache.length && !memberChatLastError) {
+    box.innerHTML = `<p class="empty">Start a conversation with this member.</p>`;
+    return;
+  }
+  const cardsHtml = memberChatMessagesCache
+    .map((m, idx) => {
+      const toolHtml =
+        m.role === "assistant" ? renderChatToolCalls(m.tool_calls, `msg:${idx}`) : "";
+      const displayTime = formatChatTime(m.at);
+      return `
+    <div class="bubble ${escapeHtml(m.role)} md" data-message-at="${escapeHtml(m.at || "")}">
+      <div class="chat-msg-meta">
+        <strong>${escapeHtml(chatSpeakerLabel(m.role))}</strong>
+        <span class="meta" title="${escapeHtml(m.at || "")}">${escapeHtml(displayTime)}</span>
+      </div>
+      <div class="chat-msg-body">${renderMarkdown(m.content)}</div>
+      ${toolHtml}
+    </div>`;
+    })
+    .join("");
+  box.innerHTML = `${cardsHtml}${renderChatErrorCard()}`;
+  if (highlightAt) {
+    const target = [...box.querySelectorAll(".bubble[data-message-at]")].find(
+      (el) => el.dataset.messageAt === highlightAt,
+    );
+    if (target) {
+      target.classList.add("is-highlighted");
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      setTimeout(() => target.classList.remove("is-highlighted"), 2600);
+      return;
+    }
+  }
+  box.scrollTop = box.scrollHeight;
+}
+
+function appendOptimisticChatTurn(message) {
+  const box = document.getElementById("chat-messages");
+  if (!box) return;
+  memberChatLiveTools = [];
+  memberChatLastError = null;
+  box.querySelector(".empty")?.remove();
+  box.querySelector(".builder-msg-error")?.remove();
+  box.querySelector(".bubble.pending")?.remove();
+  box.querySelector(".bubble.thinking")?.remove();
+  const now = new Date().toISOString();
+  const memberLabel = chatSpeakerLabel("assistant");
+  box.insertAdjacentHTML(
+    "beforeend",
+    `<div class="bubble user pending md" data-optimistic="1">
+      <div class="chat-msg-meta">
+        <strong>${escapeHtml(chatSpeakerLabel("user"))}</strong>
+        <span class="meta" title="${escapeHtml(now)}">${escapeHtml(formatChatTime(now))}</span>
+      </div>
+      <div class="chat-msg-body">${renderMarkdown(message)}</div>
+    </div>
+    <div class="bubble assistant thinking" data-thinking="1" aria-live="polite" aria-busy="true">
+      <div class="chat-thinking-header">
+        <span class="builder-thinking-dot" aria-hidden="true"></span>
+        <span>${escapeHtml(memberLabel)} is thinking &amp; running tools<span class="builder-thinking-dots" aria-hidden="true"></span></span>
+      </div>
+      <div id="chat-live-tools"></div>
+    </div>`,
+  );
+  box.scrollTop = box.scrollHeight;
+}
+
+function clearChatThinking() {
+  document.getElementById("chat-messages")?.querySelector(".bubble.thinking")?.remove();
+}
+
+async function streamMemberChatMessage(memberId, chatId, message, onEvent) {
+  if (!activeTeamId) {
+    throw new Error("No team selected. Open a team from Super Admin.");
+  }
+  const url = `/api/team/${encodeURIComponent(activeTeamId)}/members/${encodeURIComponent(memberId)}/chats/${encodeURIComponent(chatId)}/messages?stream=1`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "text/event-stream",
+    },
+    body: JSON.stringify({ message }),
+  });
+  const contentType = String(res.headers.get("content-type") || "");
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.error || `Request failed (${res.status})`);
+  }
+  if (!contentType.includes("text/event-stream") || !res.body) {
+    return res.json();
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let finalResult = null;
+  let streamError = null;
+
+  const processBlock = (block) => {
+    const lines = block.split(/\r?\n/);
+    let eventName = "message";
+    const dataLines = [];
+    for (const line of lines) {
+      if (!line || line.startsWith(":")) continue;
+      if (line.startsWith("event:")) {
+        eventName = line.slice("event:".length).trim();
+      } else if (line.startsWith("data:")) {
+        dataLines.push(line.slice("data:".length).trimStart());
+      }
+    }
+    if (!dataLines.length) return;
+    let payload;
+    try {
+      payload = JSON.parse(dataLines.join("\n"));
+    } catch {
+      return;
+    }
+    if (eventName === "tool_call" && payload?.tool_call) {
+      onEvent?.({ type: "tool_call", tool_call: payload.tool_call });
+    } else if (eventName === "status") {
+      onEvent?.({ type: "status", status: payload?.status });
+    } else if (eventName === "done") {
+      finalResult = payload;
+    } else if (eventName === "error") {
+      streamError = new Error(payload?.error || "Member chat failed");
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let sepIndex;
+    while ((sepIndex = buffer.indexOf("\n\n")) !== -1) {
+      const block = buffer.slice(0, sepIndex);
+      buffer = buffer.slice(sepIndex + 2);
+      processBlock(block);
+    }
+  }
+  if (buffer.trim()) {
+    processBlock(buffer);
+  }
+  if (streamError) throw streamError;
+  if (!finalResult) throw new Error("Member chat stream ended without a reply.");
+  return finalResult;
+}
+
+function setActiveMemberSection(section) {
+  const allowed = new Set([
+    "chat",
+    "workspace",
+    "settings",
+    "apps",
+    "skills",
+    "workflows",
+    "executions",
+    "instructions",
+    "logs",
+    "analytics",
+    "webhook",
+    "scheduler",
+  ]);
+  activeMemberSection = allowed.has(section) ? section : "chat";
+
+  document.querySelectorAll("[data-section-page]").forEach((el) => {
+    el.classList.toggle("hidden", el.dataset.sectionPage !== activeMemberSection);
+  });
+  syncMemberLogsPolling();
+  document.querySelectorAll("[data-section-link]").forEach((el) => {
+    const isChatLink = el.dataset.sectionLink === "chat";
+    const isActive = isChatLink
+      ? activeMemberSection === "chat" && memberChatViewMode === "home"
+      : el.dataset.sectionLink === activeMemberSection;
+    el.classList.toggle("active", isActive);
+  });
+  if (MEMBER_MORE_SECTIONS.has(activeMemberSection)) {
+    const morePanel = document.getElementById("mw-more-panel");
+    const moreToggle = document.getElementById("mw-more-toggle");
+    morePanel?.classList.add("open");
+    moreToggle?.setAttribute("aria-expanded", "true");
+  }
+  const sectionSelect = document.getElementById("detail-section-select");
+  if (sectionSelect) sectionSelect.value = activeMemberSection;
+  syncMemberWorkspaceTopbar();
+  renderChatList();
+
+  if (activeMemberSection === "workspace" && activeMemberId) {
+    loadMemberWorkspace().catch((err) => toast(err.message, true));
+  }
+  if ((activeMemberSection === "apps" || activeMemberSection === "skills") && activeMemberId) {
+    renderMemberSkillToggles().catch((err) => toast(err.message, true));
+  }
+  if (activeMemberSection === "executions" && activeMemberId) {
+    loadMemberExecutions().catch((err) => toast(err.message, true));
+  }
+  if (activeMemberSection === "logs" && activeMemberId) {
+    loadMemberLogs().catch((err) => toast(err.message, true));
+  }
+  if (activeMemberSection === "analytics" && activeMemberId) {
+    loadMemberAnalytics().catch((err) => toast(err.message, true));
+  }
+  if (activeMemberSection === "webhook" && activeMemberId) {
+    refreshWebhookSecretStatus().catch((err) => toast(err.message, true));
+  }
+  if (activeMemberSection === "scheduler" && activeMemberId) {
+    loadMemberSchedules(activeMemberId).catch((err) => toast(err.message, true));
+  }
+  if (activeMemberSection === "settings" && activeMemberId) {
+    const settingsProvider = document.getElementById("settings-provider");
+    const settingsModel = document.getElementById("settings-model");
+    const provider = settingsProvider?.value || "cursor";
+    const currentModel = settingsModel?.dataset.selectedModel || settingsModel?.value || defaultModelForProvider(provider);
+    loadModelsForProvider(provider)
+      .then(() => fillModelSelect(settingsModel, currentModel, provider))
+      .catch((err) => toast(err.message, true));
+  }
+}
+

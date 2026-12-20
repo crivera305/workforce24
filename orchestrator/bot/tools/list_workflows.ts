@@ -2,12 +2,12 @@ import { prompt } from "@grok/agent-sdk";
 import { defineTool } from "@grok/agent-sdk/tools";
 import * as z from "zod/v4";
 import { ensureEnabledAppWorkflows } from "../lib/app-workflow-starters.js";
-import { listWorkflows } from "../lib/org.js";
+import { listWorkflows } from "../lib/team.js";
 import { assertTeamPresent } from "../lib/paths.js";
 
 export default defineTool({
   description: prompt`
-    List reusable workflows for the current organization (org workflows plus the shared catalog).
+    List reusable workflows for the current team (team workflows plus the shared catalog).
     Use before start_execution.
   `,
   inputSchema: z.object({}).strict(),

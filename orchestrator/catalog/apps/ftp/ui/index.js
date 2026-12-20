@@ -1,7 +1,7 @@
 export default {
   id: "ftp",
 
-  orgSettings: {
+  teamSettings: {
     needsCredentials: false,
     isConfigured: () => true,
     noticeHtml: `<p class="meta">FTP is enabled at the team level. Configure the server host, credentials, and root folder per member under <strong>Member → Apps</strong>.</p>`,

@@ -8,7 +8,7 @@ import {
   deleteMember,
   getMemberDetail,
   updateMember,
-} from "../bot/lib/org.js";
+} from "../bot/lib/team.js";
 import { teamPaths, withTeam } from "../bot/lib/paths.js";
 
 const TEST_MEMBER_ID = "agents-md-test-member";

@@ -77,6 +77,43 @@ export function sendText(res: ServerResponse, status: number, body: string, type
   res.end(body);
 }
 
+/** Serve an in-memory text asset (gzip + conditional GET) with the same headers as static files. */
+export function serveTextAsset(
+  req: IncomingMessage,
+  res: ServerResponse,
+  contentType: string,
+  text: string,
+  version = "",
+): void {
+  const raw = Buffer.from(text, "utf8");
+  const etag = `W/"${raw.length.toString(36)}-${version}"`;
+  if (req.headers["if-none-match"] === etag) {
+    res.writeHead(304, { etag, "cache-control": "no-cache" });
+    res.end();
+    return;
+  }
+  if (raw.length > 1024 && responseAcceptsGzip.get(res)) {
+    const compressed = gzipSync(raw);
+    res.writeHead(200, {
+      "content-type": contentType,
+      "content-encoding": "gzip",
+      "content-length": String(compressed.length),
+      etag,
+      vary: "accept-encoding",
+      "cache-control": "no-cache",
+    });
+    res.end(compressed);
+    return;
+  }
+  res.writeHead(200, {
+    "content-type": contentType,
+    "content-length": String(raw.length),
+    etag,
+    "cache-control": "no-cache",
+  });
+  res.end(raw);
+}
+
 export function parsePaginationParams(url: URL): { limit?: number; offset?: number } {
   const rawLimit = url.searchParams.get("limit");
   const rawOffset = url.searchParams.get("offset");

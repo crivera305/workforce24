@@ -22,10 +22,10 @@
         <a class="hs-brand" href="/">
           <span class="hs-brand-text">Team</span>
         </a>
-        <!-- Org Switcher Pill: opens the team menu -->
-        <button type="button" class="hs-account-pill" id="hs-topbar-org-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="hs-org-menu" title="Switch organization">
+        <!-- Team Switcher Pill: opens the team menu -->
+        <button type="button" class="hs-account-pill" id="hs-topbar-team-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="hs-team-menu" title="Switch team">
           <span class="hs-account-avatar">●</span>
-          <span class="hs-account-name" id="topbar-org-name">Organizations</span>
+          <span class="hs-account-name" id="topbar-team-name">Teams</span>
           <svg class="hs-caret" viewBox="0 0 16 16" width="12" height="12"><path fill="currentColor" d="M4 6l4 4 4-4z"/></svg>
         </button>
       </div>
@@ -36,7 +36,7 @@
         <!-- Enterprise Workforce link -->
         <a class="hs-super-admin-link" id="nav-workforce-link" href="/workforce" title="Enterprise Workforce">Workforce</a>
       </div>
-      <div id="hs-org-menu" class="hs-org-menu hidden" role="menu" aria-label="Organizations"></div>
+      <div id="hs-team-menu" class="hs-team-menu hidden" role="menu" aria-label="Teams"></div>
     </header>
 
     <div class="hs-shell">
@@ -135,7 +135,7 @@
           <a href="/workforce/teams" class="hs-nav-item" data-workforce-page="teams"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Teams</span></a>
         </nav>
         <nav class="hs-sidebar-nav hidden" id="hs-super-admin-nav" aria-label="Super Admin navigation">
-          <a href="/admin" class="hs-nav-item active" data-super-admin-page="home"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Organizations</span></a>
+          <a href="/admin" class="hs-nav-item active" data-super-admin-page="home"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Teams</span></a>
           <a href="/admin/members" class="hs-nav-item" data-super-admin-page="members"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Member templates</span></a>
           <a href="/admin/workflows" class="hs-nav-item" data-super-admin-page="workflows"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Workflows</span></a>
           <a href="/admin/apps" class="hs-nav-item" data-super-admin-page="apps"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Apps</span></a>
@@ -150,8 +150,8 @@
         <header class="top hs-canvas-header">
           <div class="brand-block">
             <p class="eyebrow" id="brand-eyebrow">Team</p>
-            <h1 id="org-name">Organizations</h1>
-            <p id="org-description" class="lede">Pick a team to run its team, or manage the shared library.</p>
+            <h1 id="team-name">Teams</h1>
+            <p id="team-description" class="lede">Pick a team to run its workspace, or manage the shared library.</p>
           </div>
         </header>
     <main id="workforce-view" class="admin-shell hidden">
@@ -181,7 +181,7 @@
           <div class="modal-head">
             <div>
               <h2 id="wf-connect-team-modal-title">Connect a Team</h2>
-              <p class="meta">Attach a local organization or a remote Team server.</p>
+              <p class="meta">Attach a local team or a remote Team server.</p>
             </div>
             <button type="button" class="ghost" id="wf-close-connect-team-modal" aria-label="Close">✕</button>
           </div>
@@ -196,7 +196,7 @@
 
             <label id="wf-team-local-wrap">
               <span>Local team</span>
-              <select id="wf-team-org-id" name="team_id"></select>
+              <select id="wf-team-id" name="team_id"></select>
             </label>
 
             <label id="wf-team-url-wrap" class="hidden">
@@ -229,41 +229,41 @@
     </main>
 
     <main id="admin-view" class="admin-shell">
-      <section id="admin-home-panel" class="admin-home" aria-labelledby="admin-orgs-title">
+      <section id="admin-home-panel" class="admin-home" aria-labelledby="admin-teams-title">
         <section id="admin-hero" class="admin-hero" aria-hidden="false">
         <div class="admin-hero-copy">
           <span class="admin-hero-badge">Team</span>
           <h2>Run your entire team<br />from one command center.</h2>
-          <p>Spin up AI members, wire them to your apps, and automate workflows across every organization.</p>
+          <p>Spin up AI members, wire them to your apps, and automate workflows across every team.</p>
         </div>
         <div class="admin-hero-orbs" aria-hidden="true"><i></i><i></i><i></i></div>
       </section>
         <div class="admin-primary">
           <div class="panel-head">
             <div>
-              <h2 id="admin-orgs-title">Your organizations</h2>
-              <p class="meta">Open one to manage members, workflows, and credentials for that company.</p>
+              <h2 id="admin-teams-title">Your teams</h2>
+              <p class="meta">Open one to manage members, workflows, and credentials for that team.</p>
             </div>
-            <button type="button" class="primary" id="new-org-btn">New organization</button>
+            <button type="button" class="primary" id="new-team-btn">New team</button>
           </div>
-          <form id="new-org-form" class="form hidden" autocomplete="off">
-            <input type="hidden" name="editing_id" id="org-editing-id" value="" />
+          <form id="new-team-form" class="form hidden" autocomplete="off">
+            <input type="hidden" name="editing_id" id="team-editing-id" value="" />
             <div class="grid-2">
-              <label>Name<input id="new-org-name" name="name" required placeholder="Acme Support" /></label>
-              <label>Id<input id="new-org-id" name="id" required placeholder="acme-support" pattern="[a-z0-9]+(-[a-z0-9]+)*" /></label>
+              <label>Name<input id="new-team-name" name="name" required placeholder="Acme Support" /></label>
+              <label>Id<input id="new-team-id" name="id" required placeholder="acme-support" pattern="[a-z0-9]+(-[a-z0-9]+)*" /></label>
             </div>
-            <label>Description<textarea name="description" id="new-org-description" rows="2" placeholder="What this team covers"></textarea></label>
+            <label>Description<textarea name="description" id="new-team-description" rows="2" placeholder="What this team covers"></textarea></label>
             <div class="form-actions">
-              <button type="submit" class="primary" id="org-form-submit">Create organization</button>
-              <button type="button" class="ghost" id="cancel-new-org">Cancel</button>
+              <button type="submit" class="primary" id="team-form-submit">Create team</button>
+              <button type="button" class="ghost" id="cancel-new-team">Cancel</button>
             </div>
           </form>
-          <div id="admin-orgs" class="org-list"></div>
+          <div id="admin-teams" class="team-list"></div>
         </div>
 
         <aside class="admin-library" aria-labelledby="admin-library-title">
           <h2 id="admin-library-title">Shared library</h2>
-          <p class="meta">Templates and apps every organization can use. Click either to browse and set defaults.</p>
+          <p class="meta">Templates and apps every team can use. Click either to browse and set defaults.</p>
           <a class="library-door" href="/admin/members">
             <span class="library-door-icon" aria-hidden="true">👥</span>
             <span class="library-door-kicker">Member templates</span>
@@ -274,7 +274,7 @@
             <span class="library-door-icon" aria-hidden="true">⚡</span>
             <span class="library-door-kicker">Workflows</span>
             <strong id="admin-library-workflows-count">0</strong>
-            <span class="library-door-copy" id="admin-library-workflows-copy">Prebuilt workflows organizations can copy</span>
+            <span class="library-door-copy" id="admin-library-workflows-copy">Prebuilt workflows teams can copy</span>
           </a>
           <a class="library-door" href="/admin/apps">
             <span class="library-door-icon" aria-hidden="true">🧩</span>
@@ -289,7 +289,7 @@
         <div class="panel-head">
           <div>
             <h2 id="admin-members-title">Member templates</h2>
-            <p class="meta">Create and edit templates every organization can copy.</p>
+            <p class="meta">Create and edit templates every team can copy.</p>
           </div>
           <button type="button" class="primary" id="new-member-template-btn">New template</button>
         </div>
@@ -312,7 +312,7 @@
         <div class="panel-head">
           <div>
             <h2 id="admin-workflows-title">Workflow templates</h2>
-            <p class="meta">Prebuilt workflows every organization can start from.</p>
+            <p class="meta">Prebuilt workflows every team can start from.</p>
           </div>
           <button type="button" class="primary" id="new-workflow-template-btn">New workflow template</button>
         </div>
@@ -338,7 +338,7 @@
         <div class="panel-head">
           <div>
             <h2 id="admin-skills-title">Apps</h2>
-            <p class="meta">Create and edit apps every organization can connect.</p>
+            <p class="meta">Create and edit apps every team can connect.</p>
           </div>
           <button type="button" class="primary" id="new-skill-btn">New app</button>
         </div>
@@ -413,40 +413,40 @@
     <main id="team-settings-view" class="detail-layout hidden">
 
       <div class="team-settings-grid">
-        <section class="panel" id="org-users-panel" aria-labelledby="org-users-title">
-          <div class="panel-head"><h2 id="org-users-title">Users &amp; permissions</h2></div>
+        <section class="panel" id="team-users-panel" aria-labelledby="team-users-title">
+          <div class="panel-head"><h2 id="team-users-title">Users &amp; permissions</h2></div>
           <p class="meta">Add or remove users in this team and choose whether they have Admin or Workspace Member access.</p>
-          <form id="org-user-add-form" class="form" autocomplete="off">
+          <form id="team-user-add-form" class="form" autocomplete="off">
             <div class="grid-2">
-              <label>Name<input id="org-user-name" name="name" placeholder="Jane Doe" required /></label>
-              <label>Email<input id="org-user-email" name="email" type="email" placeholder="jane@company.com" required /></label>
+              <label>Name<input id="team-user-name" name="name" placeholder="Jane Doe" required /></label>
+              <label>Email<input id="team-user-email" name="email" type="email" placeholder="jane@company.com" required /></label>
             </div>
             <label>Role
-              <select id="org-user-role" name="role">
+              <select id="team-user-role" name="role">
                 <option value="member">Workspace Member (members &amp; workflows)</option>
-                <option value="org_admin">Admin (settings, providers, apps, users)</option>
+                <option value="team_admin">Admin (settings, providers, apps, users)</option>
               </select>
             </label>
             <div class="form-actions">
               <button type="submit" class="primary">Add user</button>
             </div>
           </form>
-          <div id="org-users-list" class="stack"></div>
+          <div id="team-users-list" class="stack"></div>
         </section>
 
-        <section class="panel" id="org-profile-panel" aria-labelledby="org-profile-title">
-          <div class="panel-head"><h2 id="org-profile-title">Profile</h2></div>
-          <form id="org-profile-form" class="settings-form" autocomplete="off">
+        <section class="panel" id="team-profile-panel" aria-labelledby="team-profile-title">
+          <div class="panel-head"><h2 id="team-profile-title">Profile</h2></div>
+          <form id="team-profile-form" class="settings-form" autocomplete="off">
             <label>Name<input id="team-settings-name" name="name" required /></label>
             <label>Description<textarea id="team-settings-description" name="description" rows="3"></textarea></label>
-            <div id="org-default-provider-wrap">
-              <label id="org-default-provider-label">Default provider
-                <select id="org-default-provider" name="default_provider" required></select>
+            <div id="team-default-provider-wrap">
+              <label id="team-default-provider-label">Default provider
+                <select id="team-default-provider" name="default_provider" required></select>
               </label>
-              <p class="meta hidden" id="org-default-provider-single">
-                Default provider: <strong id="org-default-provider-single-name">Cursor</strong>
+              <p class="meta hidden" id="team-default-provider-single">
+                Default provider: <strong id="team-default-provider-single-name">Cursor</strong>
               </p>
-              <input type="hidden" id="org-default-provider-hidden" name="default_provider" value="cursor" disabled />
+              <input type="hidden" id="team-default-provider-hidden" name="default_provider" value="cursor" disabled />
             </div>
             <div class="form-actions">
               <button type="submit" class="primary">Save team settings</button>
@@ -454,48 +454,48 @@
           </form>
         </section>
 
-        <section class="panel" id="org-providers-panel" aria-labelledby="org-providers-title">
-          <div class="panel-head"><h2 id="org-providers-title">AI Providers</h2></div>
-          <p class="meta org-apps-intro">
+        <section class="panel" id="team-providers-panel" aria-labelledby="team-providers-title">
+          <div class="panel-head"><h2 id="team-providers-title">AI Providers</h2></div>
+          <p class="meta team-apps-intro">
             Toggle a provider on for this team, then use the settings icon to configure credentials.
             Only enabled and configured providers can be used by members.
           </p>
-          <div id="org-providers-list" class="stack skill-toggle-list"></div>
+          <div id="team-providers-list" class="stack skill-toggle-list"></div>
         </section>
 
-        <section class="panel" id="org-apps-panel" aria-labelledby="org-apps-title">
+        <section class="panel" id="team-apps-panel" aria-labelledby="team-apps-title">
           <div class="panel-head">
-            <h2 id="org-apps-title">Apps</h2>
-            <a class="ghost" href="#" id="org-apps-marketplace-link">Browse marketplace</a>
+            <h2 id="team-apps-title">Apps</h2>
+            <a class="ghost" href="#" id="team-apps-marketplace-link">Browse marketplace</a>
           </div>
-          <p class="meta org-apps-intro">
+          <p class="meta team-apps-intro">
             Toggle an app on for this team, then use the settings icon to configure it.
             Only enabled apps can be connected on member profiles.
           </p>
-          <div id="org-enabled-apps" class="stack skill-toggle-list"></div>
+          <div id="team-enabled-apps" class="stack skill-toggle-list"></div>
         </section>
 
-        <section class="panel" id="org-onboarding-panel" aria-labelledby="org-onboarding-title">
-          <div class="panel-head"><h2 id="org-onboarding-title">Onboarding</h2></div>
+        <section class="panel" id="team-onboarding-panel" aria-labelledby="team-onboarding-title">
+          <div class="panel-head"><h2 id="team-onboarding-title">Onboarding</h2></div>
           <p class="meta">Connect → Train → Go live. The standard setup path for every team.</p>
-          <div id="org-onboarding-body"></div>
+          <div id="team-onboarding-body"></div>
         </section>
 
-        <section class="panel gh-files-panel" id="org-files-panel" aria-labelledby="org-files-title">
-          <h2 id="org-files-title" class="sr-only">File system</h2>
-          <div class="gh-code-layout" id="org-files-split">
+        <section class="panel gh-files-panel" id="team-files-panel" aria-labelledby="team-files-title">
+          <h2 id="team-files-title" class="sr-only">File system</h2>
+          <div class="gh-code-layout" id="team-files-split">
             <aside class="gh-code-sidebar" aria-label="File tree">
               <div class="gh-code-sidebar-head">
                 <div class="gh-files-label">
                   <svg class="gh-files-heading-icon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M2 1.75C2 .784 2.784 0 3.75 0h6.586c.464 0 .909.184 1.237.513l2.914 2.914c.329.328.513.773.513 1.237v9.586A1.75 1.75 0 0113.25 16h-9.5A1.75 1.75 0 012 14.25Zm1.75-.25a.25.25 0 00-.25.25v12.5c0 .138.112.25.25.25h9.5a.25.25 0 00.25-.25V6h-2.75A1.75 1.75 0 019 4.25V1.5Zm6.75.062V4.25c0 .138.112.25.25.25h2.688l-.011-.013-2.914-2.914-.013-.011Z"/></svg>
                   <h2 class="gh-files-heading">Files</h2>
-                  <span class="gh-files-count" id="org-file-count" title="Total files">0</span>
+                  <span class="gh-files-count" id="team-file-count" title="Total files">0</span>
                 </div>
               </div>
               <div class="gh-sidebar-toolbar">
-                <button type="button" class="gh-branch-btn" id="org-files-copy-path-btn" title="Copy config path">
+                <button type="button" class="gh-branch-btn" id="team-files-copy-path-btn" title="Copy config path">
                   <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.5 2.5 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"/></svg>
-                  <span id="org-files-relative-root">team/…</span>
+                  <span id="team-files-relative-root">team/…</span>
                   <svg class="gh-branch-caret" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="m4.427 7.427 3.396 3.396a.25.25 0 0 0 .354 0l3.396-3.396A.25.25 0 0 0 11.396 7H4.604a.25.25 0 0 0-.177.427Z"/></svg>
                 </button>
               </div>
@@ -504,7 +504,7 @@
                   <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"/></svg>
                   <input
                     type="search"
-                    id="org-file-search"
+                    id="team-file-search"
                     class="gh-go-to-file"
                     placeholder="Go to file"
                     aria-label="Go to file"
@@ -513,24 +513,24 @@
                   <kbd class="gh-go-to-file-kbd">T</kbd>
                 </label>
               </div>
-              <span id="org-files-path-display" hidden></span>
-              <nav class="gh-repo-breadcrumbs sr-only" id="org-files-breadcrumbs" aria-hidden="true"></nav>
-              <div id="org-files-list" class="gh-tree" role="tree"></div>
+              <span id="team-files-path-display" hidden></span>
+              <nav class="gh-repo-breadcrumbs sr-only" id="team-files-breadcrumbs" aria-hidden="true"></nav>
+              <div id="team-files-list" class="gh-tree" role="tree"></div>
             </aside>
 
             <div class="gh-code-main">
-              <nav class="gh-path-crumbs" id="org-file-path-crumbs" aria-label="File path"></nav>
-              <div class="gh-blob-box" id="org-file-preview-card">
+              <nav class="gh-path-crumbs" id="team-file-path-crumbs" aria-label="File path"></nav>
+              <div class="gh-blob-box" id="team-file-preview-card">
                 <div class="gh-blob-toolbar">
                   <div class="gh-blob-tabs" role="tablist" aria-label="View">
                     <button type="button" class="gh-blob-tab is-active" role="tab" aria-selected="true">Code</button>
                   </div>
-                  <span class="gh-blob-meta" id="org-file-preview-meta"></span>
+                  <span class="gh-blob-meta" id="team-file-preview-meta"></span>
                   <div class="gh-blob-toolbar-actions">
-                    <button type="button" class="gh-btn gh-btn-sm" id="org-file-copy-contents-btn" title="Copy raw file">Copy</button>
+                    <button type="button" class="gh-btn gh-btn-sm" id="team-file-copy-contents-btn" title="Copy raw file">Copy</button>
                   </div>
                 </div>
-                <div id="org-file-preview-content" class="gh-blob-code" tabindex="0">
+                <div id="team-file-preview-content" class="gh-blob-code" tabindex="0">
                   <div class="gh-files-empty">Select a file to view its contents.</div>
                 </div>
               </div>
@@ -538,12 +538,12 @@
           </div>
         </section>
 
-        <section class="panel hidden" id="org-skills-panel" aria-labelledby="org-skills-title">
-          <div class="panel-head"><h2 id="org-skills-title">Skills</h2></div>
-          <p class="meta org-apps-intro">
+        <section class="panel hidden" id="team-skills-panel" aria-labelledby="team-skills-title">
+          <div class="panel-head"><h2 id="team-skills-title">Skills</h2></div>
+          <p class="meta team-apps-intro">
             Toggle imported SkillMD skills on for this team. Enabled skills can be turned on per member.
           </p>
-          <div id="org-enabled-skills" class="stack skill-toggle-list"></div>
+          <div id="team-enabled-skills" class="stack skill-toggle-list"></div>
         </section>
       </div>
     </main>
@@ -1719,7 +1719,7 @@
             <div data-wh-panel="docs" class="hidden">
               <div class="wh-doc-card">
                 <h3>Authentication</h3>
-                <p class="meta">When a Bearer token is set for your organization, send it in the <code>Authorization</code> header on every webhook request:</p>
+                <p class="meta">When a Bearer token is set for your team, send it in the <code>Authorization</code> header on every webhook request:</p>
                 <pre class="wh-response-pre"><code>Authorization: Bearer &lt;TOKEN&gt;</code></pre>
                 <p class="meta" style="margin-top:8px;">If no token is set, webhook endpoints accept unauthenticated requests.</p>
               </div>
@@ -1728,7 +1728,7 @@
                 <h3>Member Chat Webhook</h3>
                 <div class="wh-endpoint-bar">
                   <span class="wh-method-badge">POST</span>
-                  <code class="wh-endpoint-url">/api/webhooks/team/:orgId/members/:memberId</code>
+                  <code class="wh-endpoint-url">/api/webhooks/team/:teamId/members/:memberId</code>
                 </div>
                 <ul class="wh-doc-list">
                   <li><code>Content-Type</code>: <code>application/json</code> <span class="meta">(required)</span></li>
@@ -1742,7 +1742,7 @@
                 <h3>Workflow Webhook</h3>
                 <div class="wh-endpoint-bar">
                   <span class="wh-method-badge">POST</span>
-                  <code class="wh-endpoint-url">/api/webhooks/team/:orgId/members/:memberId/workflows/:workflowId</code>
+                  <code class="wh-endpoint-url">/api/webhooks/team/:teamId/members/:memberId/workflows/:workflowId</code>
                 </div>
                 <p class="meta">POST any JSON key/value object (or <code>{ "input": { ... } }</code>) to pass inputs to the workflow.</p>
               </div>
@@ -1753,7 +1753,7 @@
                   <li><code>200</code> <span class="meta">— request succeeded; body contains the reply or workflow result</span></li>
                   <li><code>400</code> <span class="meta">— invalid JSON or missing required fields</span></li>
                   <li><code>401</code> <span class="meta">— missing or invalid Bearer token</span></li>
-                  <li><code>404</code> <span class="meta">— organization, member, or workflow not found</span></li>
+                  <li><code>404</code> <span class="meta">— team, member, or workflow not found</span></li>
                   <li><code>500</code> <span class="meta">— unexpected server error</span></li>
                 </ul>
               </div>

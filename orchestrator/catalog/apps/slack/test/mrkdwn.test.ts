@@ -9,7 +9,7 @@ describe("markdownToSlackMrkdwn", () => {
       "## 1. Review Priority Order",
       "1. **#32 (fixes-features-after-migration)**: High priority.",
       "* **#32 (High Risk)**: Touches DB migrations.",
-      "See [PR #32](https://github.com/org/repo/pull/32) and ~~old~~ `**keep_code**`.",
+      "See [PR #32](https://github.com/team/repo/pull/32) and ~~old~~ `**keep_code**`.",
     ].join("\n");
 
     const expected = [
@@ -17,7 +17,7 @@ describe("markdownToSlackMrkdwn", () => {
       "*1. Review Priority Order*",
       "1. *#32 (fixes-features-after-migration)*: High priority.",
       "• *#32 (High Risk)*: Touches DB migrations.",
-      "See <https://github.com/org/repo/pull/32|PR #32> and ~old~ `**keep_code**`.",
+      "See <https://github.com/team/repo/pull/32|PR #32> and ~old~ `**keep_code**`.",
     ].join("\n");
 
     assert.equal(markdownToSlackMrkdwn(md), expected);

@@ -1,0 +1,522 @@
+/* 02-top-nav-and-shell.css — Top navigation bar and shell layout (sidebar + canvas). (source lines 327-847; concatenated in filename order into /styles.css) */
+/* ==========================================================================
+   Shell Layout: Sidebar + Canvas
+   ========================================================================== */
+
+.hs-shell {
+  display: flex;
+  min-height: calc(100vh - 54px);
+}
+
+.hs-sidebar {
+  width: 220px;
+  flex-shrink: 0;
+  background: var(--hs-dark-navy);
+  color: #cbd6e2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.hs-sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem 0.5rem;
+  gap: 0.2rem;
+}
+
+/* Mobile menu toggle and nav wrapper: inert on desktop */
+.hs-mobile-nav-toggle {
+  display: none;
+}
+
+.hs-sidebar-navs {
+  display: contents;
+}
+
+.hs-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 6px;
+  color: #b0c1d4;
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 500;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.hs-nav-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.hs-nav-item.active {
+  background: rgba(255, 122, 89, 0.15);
+  color: var(--hs-orange);
+  font-weight: 600;
+}
+
+.hs-nav-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.1);
+  margin: 0.6rem 0.65rem 0.45rem;
+}
+
+.hs-nav-section-label {
+  padding: 0 0.85rem 0.25rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(176, 193, 212, 0.6);
+  user-select: none;
+}
+
+.hs-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.hs-nav-parent {
+  justify-content: flex-start;
+}
+
+.hs-nav-count {
+  margin-left: auto;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1;
+  padding: 0.18rem 0.42rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #d6e2ef;
+}
+
+.hs-nav-caret {
+  margin-left: 0.25rem;
+  font-size: 0.75rem;
+  opacity: 0.7;
+  transition: transform 0.15s ease;
+}
+
+.hs-nav-parent .hs-nav-count.hidden + .hs-nav-caret {
+  margin-left: auto;
+}
+
+.hs-nav-parent.is-expanded .hs-nav-caret {
+  transform: rotate(90deg);
+}
+
+.hs-nav-sublist {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  margin-left: 1.05rem;
+  padding-left: 0.65rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.hs-nav-sublist.hidden {
+  display: none;
+}
+
+.hs-nav-subitem {
+  padding: 0.42rem 0.7rem;
+  font-size: 0.82rem;
+  gap: 0.55rem;
+}
+
+.hs-nav-subempty {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.76rem;
+  color: rgba(176, 193, 212, 0.65);
+}
+
+.hs-main-canvas {
+  flex: 1;
+  min-width: 0;
+  background: var(--hs-canvas);
+  padding: 1.5rem clamp(1.25rem, 3vw, 2.5rem);
+}
+
+.hs-canvas-header {
+  margin-bottom: 1.25rem;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+  align-items: end;
+}
+
+.brand-block h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--hs-text-dark);
+  margin: 0 0 0.35rem;
+  letter-spacing: -0.02em;
+}
+
+.eyebrow {
+  margin: 0 0 0.25rem;
+  font-family: var(--font);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--hs-text-muted);
+}
+
+.lede {
+  color: var(--hs-text-muted);
+  font-size: 0.92rem;
+  margin: 0;
+}
+
+/* ==========================================================================
+   HubSpot Cards & Panels
+   ========================================================================== */
+
+.panel {
+  background: #ffffff;
+  border: 1px solid var(--hs-border-light);
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+}
+
+.panel.wide {
+  max-width: 100%;
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 0.85rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--hs-border-light);
+}
+
+.panel-head h2,
+.panel-head h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--hs-text-dark);
+}
+
+.panel-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* ==========================================================================
+   Buttons (HubSpot Orange & Clean Secondary)
+   ========================================================================== */
+
+button,
+.primary,
+.ghost,
+.danger {
+  font-family: var(--font);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.45rem 0.9rem;
+  border-radius: 4px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  text-decoration: none;
+}
+
+.primary {
+  background: var(--hs-orange);
+  color: #ffffff;
+  border: 1px solid var(--hs-orange);
+}
+
+.primary:hover {
+  background: var(--hs-orange-hover);
+  border-color: var(--hs-orange-hover);
+}
+
+.primary:active {
+  background: var(--hs-orange-dark);
+}
+
+.ghost {
+  background: #ffffff;
+  color: var(--hs-text-dark);
+  border: 1px solid var(--hs-border);
+}
+
+.ghost:hover {
+  background: #f5f8fa;
+  border-color: var(--hs-border-dark);
+}
+
+.ghost.small,
+.primary.small {
+  padding: 0.28rem 0.65rem;
+  font-size: 0.78rem;
+}
+
+.danger {
+  background: var(--hs-red);
+  color: #ffffff;
+  border: 1px solid var(--hs-red);
+}
+
+.danger:hover {
+  background: var(--hs-red-dark);
+}
+
+.ghost.danger {
+  color: var(--hs-red);
+  border-color: rgba(224, 36, 36, 0.35);
+  background: #ffffff;
+}
+
+.ghost.danger:hover {
+  background: rgba(224, 36, 36, 0.08);
+}
+
+/* ==========================================================================
+   Forms & Controls
+   ========================================================================== */
+
+label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--hs-text-dark);
+}
+
+input,
+select,
+textarea {
+  font-family: var(--font);
+  font-size: 0.88rem;
+  color: var(--hs-text-dark);
+  background: #ffffff;
+  border: 1px solid var(--hs-border);
+  border-radius: 4px;
+  padding: 0.5rem 0.75rem;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--hs-orange);
+  box-shadow: 0 0 0 2px rgba(255, 122, 89, 0.2);
+}
+
+.form {
+  display: grid;
+  gap: 0.85rem;
+  margin-bottom: 1.25rem;
+  padding: 1.15rem;
+  border-radius: 6px;
+  border: 1px solid var(--hs-border);
+  background: #ffffff;
+}
+
+.grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.85rem;
+}
+
+.form-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.check input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+}
+
+/* ==========================================================================
+   Badges, Pills, Statuses
+   ========================================================================== */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  background: #eaf0f6;
+  color: var(--hs-text-muted);
+  border: 1px solid var(--hs-border);
+}
+
+#detail-status-badge,
+.badge.active,
+.badge.online {
+  background: #e5f5f3;
+  color: #007a87;
+  border-color: #99dcd4;
+}
+
+/* ==========================================================================
+   Member List on Workspace Home
+   ========================================================================== */
+
+.stack {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.item {
+  background: #ffffff;
+  border: 1px solid var(--hs-border-light);
+  border-radius: 6px;
+  padding: 1rem 1.15rem;
+  display: grid;
+  gap: 0.5rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.item:hover {
+  border-color: var(--hs-border-dark);
+  box-shadow: var(--shadow-hover);
+}
+
+.item-button-flush {
+  background: transparent;
+  border: none;
+  padding: 0;
+  text-align: left;
+  display: grid;
+  gap: 0.35rem;
+  width: 100%;
+  cursor: pointer;
+  color: inherit;
+}
+
+.item-title {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.item-title strong {
+  font-size: 1.05rem;
+  color: var(--hs-text-dark);
+}
+
+.desc {
+  color: var(--hs-text-muted);
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+.meta {
+  color: var(--hs-text-muted);
+  font-size: 0.8rem;
+}
+
+.open-hint {
+  color: var(--hs-blue);
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.25rem;
+}
+
+/* Member card: avatar, details, and actions on one row */
+.member-card {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+}
+
+.member-card .row-actions {
+  margin-top: 0;
+}
+
+.member-card-main {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.member-avatar {
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--hs-dark-search);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.member-card-body {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.member-card-body .desc,
+.member-card-body .meta {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.member-card-main .open-hint {
+  flex-shrink: 0;
+  align-self: center;
+  white-space: nowrap;
+}
+

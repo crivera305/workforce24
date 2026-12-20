@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { memberExists, workflowConfigRef, workflowExists } from "./org.js";
+import { memberExists, workflowConfigRef, workflowExists } from "./team.js";
 import { teamPaths } from "./paths.js";
 import {
   countExecutionsByMemberWorkflowFromDb,
@@ -225,11 +225,12 @@ export function findRetryableFailedStep(
     index: number | null;
     at: number;
   } | null = null;
-  events.forEach((ev, at) => {
-    if (ev.type !== "step-failed") return;
+  for (let at = 0; at < events.length; at++) {
+    const ev = events[at];
+    if (ev.type !== "step-failed") continue;
     const payload = (ev.payload ?? {}) as Record<string, unknown>;
     const stepId = typeof payload.step_id === "string" ? payload.step_id.trim() : "";
-    if (!stepId) return;
+    if (!stepId) continue;
     const stepType =
       typeof payload.step_type === "string"
         ? payload.step_type
@@ -244,7 +245,7 @@ export function findRetryableFailedStep(
           ? Number(indexRaw)
           : null;
     lastFailed = { step_id: stepId, step_type: stepType, index, at };
-  });
+  }
   if (!lastFailed) return null;
   const failed = lastFailed;
   const laterOutcome = events.slice(failed.at + 1).some((ev) => {

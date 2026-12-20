@@ -27,14 +27,14 @@ import {
   updateMember,
   updateWorkflow,
   workflowExists,
-} from "./org.js";
+} from "./team.js";
 import {
   getDefaultProvider,
   listConfiguredEnabledProviders,
   listEnabledApps,
   listEnabledProviders,
-  readOrganization,
-  updateOrganization,
+  readTeam,
+  updateTeam,
 } from "./team-settings.js";
 import { teamPaths } from "./paths.js";
 import type { ModelProvider } from "./types.js";
@@ -208,11 +208,11 @@ function addUnique(list: string[], id: string): void {
 }
 
 function buildSystemPrompt(): string {
-  const org = readOrganization();
+  const team = readTeam();
   const stepTypes = WORKFLOW_STEP_TYPES.map((s) => `${s.type} (${s.label})`).join(", ");
 
   return [
-    `You are the in-app Workforce Builder for team "${org.name}" (${org.id}).`,
+    `You are the in-app Workforce Builder for team "${team.name}" (${team.id}).`,
     "Your job is to interview the user, design and create shareable configuration (declarative app integrations, team members, and workflows), request runtime credentials safely through the UI, and verify everything end-to-end — all 100% inside the app with zero external IDE needed.",
     "",
     "## STRICT SECURITY & ARCHITECTURE INVARIANTS",
@@ -454,7 +454,7 @@ async function executeBuilderTool(
 ): Promise<{ ok: boolean; output: unknown; pauseTurn?: boolean; assistantMessage?: string }> {
   try {
     if (name === "get_team_overview") {
-      const org = readOrganization();
+      const team = readTeam();
       const declarative = listDeclarativeApps().map((app) => ({
         id: app.id,
         name: app.name,
@@ -467,9 +467,9 @@ async function executeBuilderTool(
         ok: true,
         output: {
           team: {
-            id: org.id,
-            name: org.name,
-            default_provider: org.settings?.default_provider,
+            id: team.id,
+            name: team.name,
+            default_provider: team.settings?.default_provider,
             enabled_apps: listEnabledApps(),
           },
           members: listMembers().map((m) => ({
@@ -563,7 +563,7 @@ async function executeBuilderTool(
         ok: true,
         output: {
           saved: true,
-          config_path: `team/${readOrganization().id}/apps/${saved.id}/app.yaml`,
+          config_path: `team/${readTeam().id}/apps/${saved.id}/app.yaml`,
           app_id: saved.id,
           actions: Object.keys(saved.integration.actions),
           credentials_ready: credStatus.ready,
@@ -629,8 +629,8 @@ async function executeBuilderTool(
 
       // Ensure requested apps are enabled on the team before assigning.
       if (requestedApps.length > 0) {
-        const org = readOrganization();
-        const enabled = new Set(org.settings?.enabled_apps ?? []);
+        const team = readTeam();
+        const enabled = new Set(team.settings?.enabled_apps ?? []);
         let changed = false;
         for (const appId of requestedApps) {
           if (readApp(appId) && !enabled.has(appId)) {
@@ -639,7 +639,7 @@ async function executeBuilderTool(
           }
         }
         if (changed) {
-          updateOrganization({ settings: { enabled_apps: [...enabled] } });
+          updateTeam({ settings: { enabled_apps: [...enabled] } });
         }
       }
 
@@ -693,7 +693,7 @@ async function executeBuilderTool(
           member_id: id,
           name: member.name,
           apps: requestedApps,
-          config_path: `team/${readOrganization().id}/member/${id}/member.yaml`,
+          config_path: `team/${readTeam().id}/member/${id}/member.yaml`,
         },
       };
     }
@@ -721,7 +721,7 @@ async function executeBuilderTool(
           workflow_id: workflow.id,
           name: workflow.name,
           step_count: (workflow.steps || []).length,
-          config_path: `team/${readOrganization().id}/workflows/${workflow.id}/workflow.yaml`,
+          config_path: `team/${readTeam().id}/workflows/${workflow.id}/workflow.yaml`,
         },
       };
     }

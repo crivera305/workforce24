@@ -2,13 +2,13 @@ import { prompt } from "@grok/agent-sdk";
 import { defineTool } from "@grok/agent-sdk/tools";
 import * as z from "zod/v4";
 import { assertTeamPresent } from "../lib/paths.js";
-import { workflowConfigRef } from "../lib/org.js";
+import { workflowConfigRef } from "../lib/team.js";
 import { startExecution } from "../lib/runtime.js";
 
 export default defineTool({
   description: prompt`
-    Start a workflow execution in the current organization. Allocates
-    EX-##### under that org's runtime folder and indexes it in host kv.
+    Start a workflow execution in the current team. Allocates
+    EX-##### under that team's runtime folder and indexes it in host kv.
   `,
   inputSchema: z
     .object({
