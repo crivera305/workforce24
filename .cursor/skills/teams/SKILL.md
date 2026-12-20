@@ -18,5 +18,4 @@ Teams app:
 Read those before changing `teams-app/`. Do not rely on this file for
 architecture or schemas.
 
-Current terminology is `team` / `member` (`team/<id>/`,
-`runtime/team/<id>/`), not `org` / `employee`.
+Use `team` / `member` terminology (`team/<id>/`, `runtime/team/<id>/`).

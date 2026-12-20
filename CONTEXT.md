@@ -177,9 +177,8 @@ make docker-verify  # tsc + tests inside the container
   from request bodies.
 - **Terminology**: code, API paths, and UI copy say "team" and "member"
   (`ui/routes/team.ts`, `/api/team-settings/*`, `/api/webhooks/team/:teamId/...`,
-  `readTeam`, `activeTeamId`, `teamId`; team user role is `team_admin`). Legacy
-  read aliases remain for old data only: legacy YAML `org_id` and role
-  `org_admin` (normalized to `team_admin`). Never introduce new org/employee copy.
+  `readTeam`, `activeTeamId`, `teamId`; team user role is `team_admin`). Never
+  introduce org/employee naming.
 - **Agent SDK**: Node only (never Bun); tools created via `@grok/agent-sdk`
   return JSON-shaped values; follow `teams-app/AGENTS.md` for the CLI loop.
 

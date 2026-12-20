@@ -583,8 +583,7 @@ function teamUsersPath(): string {
 }
 
 function normalizeUserRole(value: unknown): TeamUserRole {
-  // Accept the legacy "org_admin" value when reading existing users.yaml files.
-  return value === "team_admin" || value === "org_admin" ? "team_admin" : "member";
+  return value === "team_admin" ? "team_admin" : "member";
 }
 
 export function listTeamUsers(): TeamUser[] {

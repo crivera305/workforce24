@@ -54,10 +54,8 @@ domain shapes there, not in a route or component.
 | Catalog app package folders | fixed names | `app.yaml`, `instructions.md`, `plugin.ts`, `host/`, `ui/`, `tools/` |
 
 Canonical terms are **team** and **member** (e.g. `TeamRecord`,
-`/api/team-settings/*`, `activeTeamId`, role `team_admin`). Legacy read aliases
-remain only for old data: legacy YAML `org_id` and role `org_admin`
-(normalized to `team_admin`). Do not introduce new org/employee
-names.
+`/api/team-settings/*`, `activeTeamId`, role `team_admin`). Do not introduce
+org/employee naming.
 
 ## Extending the catalog
 
