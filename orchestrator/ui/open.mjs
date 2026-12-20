@@ -6,9 +6,9 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const projectRoot = join(__dirname, "..");
-const HOST = process.env.WORKFORCE_UI_HOST ?? "127.0.0.1";
-const OPEN_HOST = process.env.WORKFORCE_UI_OPEN_HOST ?? "workforce.localhost";
-const PORT = Number(process.env.WORKFORCE_UI_PORT ?? 3924);
+const HOST = process.env.TEAMS_UI_HOST ?? "127.0.0.1";
+const OPEN_HOST = process.env.TEAMS_UI_OPEN_HOST ?? HOST;
+const PORT = Number(process.env.TEAMS_UI_PORT ?? 3924);
 const URL = `http://${HOST}:${PORT}`;
 const OPEN_URL = `http://${OPEN_HOST}:${PORT}`;
 
@@ -63,13 +63,13 @@ async function main() {
       await new Promise((r) => setTimeout(r, 250));
     }
     if (!(await isUp())) {
-      console.error(`Workforce UI failed to start at ${URL}`);
+      console.error(`Teams UI failed to start at ${URL}`);
       process.exit(1);
     }
   }
 
   openBrowser(OPEN_URL);
-  console.log(`Workforce UI ready: ${OPEN_URL}`);
+  console.log(`Teams UI ready: ${OPEN_URL}`);
 }
 
 main().catch((err) => {

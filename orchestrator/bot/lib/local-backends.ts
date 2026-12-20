@@ -31,7 +31,7 @@ export function resolveLocalBackend(
 }
 
 export function rewriteLoopbackForDocker(url: string): string {
-  if (process.env.WORKFORCE_DOCKER_REWRITE_LOCALHOST !== "1") return url;
+  if (process.env.TEAMS_DOCKER_REWRITE_LOCALHOST !== "1") return url;
   return url.replace(
     /^(https?:\/\/)(127\.0\.0\.1|localhost)(?=[:/]|$)/i,
     "$1host.docker.internal",

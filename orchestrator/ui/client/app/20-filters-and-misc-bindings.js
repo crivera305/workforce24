@@ -56,7 +56,7 @@ try {
   // Old hash links (/#/team/1/...) become path URLs, and the root goes to Team Admin.
   if (location.hash.startsWith("#/")) history.replaceState(null, "", location.hash.slice(1));
   if (currentPath() === "/") {
-    history.replaceState(null, "", IS_WORKFORCE_HOST ? "/workforce" : "/admin");
+    history.replaceState(null, "", "/admin");
   }
   await initIntegrationRegistry({
     api,
@@ -67,7 +67,6 @@ try {
     workspaceHashFor,
     skillDisplayName,
     focusTeamAppSettings,
-    isWorkforceHost: IS_WORKFORCE_HOST,
     getTeamId: () => activeTeamId,
     getActiveMemberId: () => activeMemberId,
     isWorkspaceAppAvailable: (id) => enabledConfiguredWorkspaceApps().some((a) => a.id === id),

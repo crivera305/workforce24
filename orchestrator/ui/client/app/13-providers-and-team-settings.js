@@ -773,7 +773,7 @@ function updateTeamSettingsNav() {
 }
 
 function onboardingDismissKey(teamId = activeTeamId) {
-  return teamId ? `workforce.onboarding.dismissed.${teamId}` : "";
+  return teamId ? `teams.onboarding.dismissed.${teamId}` : "";
 }
 
 function isOnboardingDismissed(teamId = activeTeamId) {

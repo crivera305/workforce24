@@ -64,15 +64,15 @@ describe("local backends", () => {
   });
 
   it("rewrites loopback local URLs to host.docker.internal only when enabled for Docker", () => {
-    const prev = process.env.WORKFORCE_DOCKER_REWRITE_LOCALHOST;
+    const prev = process.env.TEAMS_DOCKER_REWRITE_LOCALHOST;
     try {
-      delete process.env.WORKFORCE_DOCKER_REWRITE_LOCALHOST;
+      delete process.env.TEAMS_DOCKER_REWRITE_LOCALHOST;
       assert.equal(
         rewriteLoopbackForDocker("http://127.0.0.1:11434/v1"),
         "http://127.0.0.1:11434/v1",
       );
 
-      process.env.WORKFORCE_DOCKER_REWRITE_LOCALHOST = "1";
+      process.env.TEAMS_DOCKER_REWRITE_LOCALHOST = "1";
       assert.equal(
         rewriteLoopbackForDocker("http://127.0.0.1:11434/v1"),
         "http://host.docker.internal:11434/v1",
@@ -86,8 +86,8 @@ describe("local backends", () => {
         "https://api.openai.com/v1",
       );
     } finally {
-      if (prev === undefined) delete process.env.WORKFORCE_DOCKER_REWRITE_LOCALHOST;
-      else process.env.WORKFORCE_DOCKER_REWRITE_LOCALHOST = prev;
+      if (prev === undefined) delete process.env.TEAMS_DOCKER_REWRITE_LOCALHOST;
+      else process.env.TEAMS_DOCKER_REWRITE_LOCALHOST = prev;
     }
   });
 });

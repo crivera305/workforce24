@@ -1,4 +1,4 @@
-// In-app Workforce Builder Studio:
+// In-app Teams Builder Studio:
 // - Conversational interview (clickable Question Cards)
 // - Creates shareable config under team/<id>/ (apps, members, workflows)
 // - Collects credentials directly into gitignored runtime/team/<id>/ (never via LLM chat)
@@ -171,7 +171,7 @@ export function createBuilderStudio({ api, toast, navigate, teamHash, getTeamId 
     const provider = providerSelect?.value || undefined;
     const res = await api("/api/builder/sessions", {
       method: "POST",
-      body: JSON.stringify({ title: "New Workforce Build", provider }),
+      body: JSON.stringify({ title: "New Teams Build", provider }),
     });
     state.activeSessionId = res.session.id;
     state.session = res.session;
@@ -410,7 +410,7 @@ export function createBuilderStudio({ api, toast, navigate, teamHash, getTeamId 
           return `
             <div class="builder-msg builder-msg-${esc(m.role)}">
               <div class="builder-msg-meta">
-                <strong>${m.role === "user" ? "You" : "Workforce Builder"}</strong>
+                <strong>${m.role === "user" ? "You" : "Teams Builder"}</strong>
                 <span class="meta">${esc(formatTime(m.at))}</span>
               </div>
               <div class="builder-msg-body">${esc(m.content).replace(/\n/g, "<br>")}</div>

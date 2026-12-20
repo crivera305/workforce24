@@ -440,21 +440,7 @@ async function switchTeam(teamId) {
 }
 
 async function routeFromHash() {
-  const hash = currentPath() || (IS_WORKFORCE_HOST ? "/workforce" : "/admin");
-  if (IS_WORKFORCE_HOST) {
-    if (hash !== "/workforce" && !hash.startsWith("/workforce/")) {
-      history.replaceState(null, "", "/workforce");
-    }
-    activeTeamId = null;
-    loadedTeamId = null;
-    const section = currentPath() === "/workforce/teams" ? "teams" : "dashboard";
-    await showWorkforce(section);
-    return;
-  }
-  if (hash === "/workforce" || hash.startsWith("/workforce/")) {
-    navigate("/admin");
-    return;
-  }
+  const hash = currentPath() || "/admin";
   const adminRoute = adminRouteFromHash();
   if (adminRoute) {
     activeTeamId = null;

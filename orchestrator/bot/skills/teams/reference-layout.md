@@ -75,7 +75,7 @@ team/
 ```yaml
 id: "1"
 name: Demo Team
-description: Seed team for the AI Workforce orchestrator
+description: Seed team for the Teams orchestrator
 settings:
   default_provider: cursor
   enabled_providers:

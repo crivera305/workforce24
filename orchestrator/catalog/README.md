@@ -16,4 +16,4 @@ they resolve by id (team override under `team/<id>/` first, then here).
 [`docs/adding-skills-apps-workflows.md`](../docs/adding-skills-apps-workflows.md)
 
 **Schemas:**  
-[`bot/skills/ai-workforce/reference-layout.md`](../bot/skills/ai-workforce/reference-layout.md)
+[`bot/skills/teams/reference-layout.md`](../bot/skills/teams/reference-layout.md)

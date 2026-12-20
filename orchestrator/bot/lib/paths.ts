@@ -19,7 +19,7 @@ export const catalogMembersRoot = join(catalogRoot, "members");
  * Repo-root `marketplace/` today; later this can point at a remote service.
  */
 export const marketplaceRoot =
-  process.env.WORKFORCE_MARKETPLACE_ROOT?.trim() || join(projectRoot, "..", "marketplace");
+  process.env.TEAMS_MARKETPLACE_ROOT?.trim() || join(projectRoot, "..", "marketplace");
 export const marketplaceAppsRoot = join(marketplaceRoot, "apps");
 export const marketplaceMembersRoot = join(marketplaceRoot, "members");
 export const marketplaceWorkflowsRoot = join(marketplaceRoot, "workflows");
@@ -32,11 +32,11 @@ export const teamRoot = join(projectRoot, "team");
 
 /**
  * Runtime state root: secrets, KV, chats, logs, executions, builder sessions.
- * Override with `WORKFORCE_STATE_ROOT` (absolute path, `~/...`, or path relative
+ * Override with `TEAMS_STATE_ROOT` (absolute path, `~/...`, or path relative
  * to `orchestrator/`) to keep mutable state outside the git checkout.
  */
 function resolveStateRoot(): string {
-  const raw = process.env.WORKFORCE_STATE_ROOT?.trim();
+  const raw = process.env.TEAMS_STATE_ROOT?.trim();
   if (!raw) return join(projectRoot, "runtime");
   const expanded = raw.startsWith("~/") ? join(homedir(), raw.slice(2)) : raw;
   return isAbsolute(expanded) ? expanded : resolve(projectRoot, expanded);
@@ -47,20 +47,12 @@ export const stateRoot = resolveStateRoot();
 /** Per-team runtime state (mostly gitignored). */
 export const runtimeTeamRoot = join(stateRoot, "team");
 
-/** Cross-team registry (remote Teams connections). */
-export const workforceRoot = join(stateRoot, "workforce");
-export const workforceTeamsFile = join(workforceRoot, "teams.yaml");
-
 export const teamIdPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /**
  * Team used by agent tools and any request without an explicit team id.
- * Prefer `WORKFORCE_TEAM_ID`; `WORKFORCE_ORG_ID` is accepted as a legacy alias.
  */
-export const DEFAULT_TEAM_ID =
-  process.env.WORKFORCE_TEAM_ID?.trim() ||
-  process.env.WORKFORCE_ORG_ID?.trim() ||
-  "1";
+export const DEFAULT_TEAM_ID = process.env.TEAMS_TEAM_ID?.trim() || "1";
 
 const teamStore = new AsyncLocalStorage<string>();
 

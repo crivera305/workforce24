@@ -1,10 +1,10 @@
 ---
 description: >-
-  Use for AI workforce architecture, team/runtime filesystem layouts,
+  Use for Teams architecture, team/runtime filesystem layouts,
   member/skill/workflow separation, and orchestrator tool contracts.
 ---
 
-# AI Workforce
+# Teams
 
 ## Philosophy
 

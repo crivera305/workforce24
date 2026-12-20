@@ -49,45 +49,7 @@ const workflowNewView = document.getElementById("workflow-new-view");
 const memberNewView = document.getElementById("member-new-view");
 const teamSettingsView = document.getElementById("team-settings-view");
 const adminView = document.getElementById("admin-view");
-const workforceView = document.getElementById("workforce-view");
 
-const IS_WORKFORCE_HOST =
-  window.location.hostname === "workforce.localhost" ||
-  window.location.hostname.startsWith("workforce.");
-
-function siblingPortalOrigin(subdomain) {
-  const port = window.location.port ? `:${window.location.port}` : "";
-  return `${window.location.protocol}//${subdomain}.localhost${port}`;
-}
-
-function applyPortalBranding() {
-  const brandText = document.querySelector(".hs-brand-text");
-  const teamPill = document.getElementById("hs-topbar-team-btn");
-  const workforceLink = document.getElementById("nav-workforce-link");
-  const superAdminLink = document.querySelector('.hs-super-admin-link[href="/admin"]');
-  if (IS_WORKFORCE_HOST) {
-    document.body.classList.add("is-workforce-portal");
-    if (brandText) brandText.textContent = "Workforce";
-    teamPill?.classList.add("hidden");
-    workforceLink?.classList.add("hidden");
-    if (superAdminLink) {
-      superAdminLink.classList.add("hidden");
-    }
-    const sidebarTeamLink = document.getElementById("wf-sidebar-team-link");
-    if (sidebarTeamLink) {
-      sidebarTeamLink.href = `${siblingPortalOrigin("team")}/admin`;
-    }
-  } else {
-    if (brandText) brandText.textContent = "Team";
-    if (workforceLink) {
-      workforceLink.href = siblingPortalOrigin("workforce");
-      workforceLink.target = "_blank";
-      workforceLink.rel = "noopener noreferrer";
-      workforceLink.title = "Open Enterprise Workforce (workforce.localhost)";
-    }
-  }
-}
-applyPortalBranding();
 
 async function focusTeamAppSettings(appId) {
   openTeamAppSettingsIds.add(appId);
@@ -333,7 +295,7 @@ const WF_STEP_RUN_HISTORY_MAX = 10;
 function wfStepRunsStorageKey(workflowId = activeWorkflowId) {
   if (!workflowId) return null;
   const team = activeTeamId || "team";
-  return `workforce.wfStepRuns:${team}:${workflowId}`;
+  return `teams.wfStepRuns:${team}:${workflowId}`;
 }
 
 function syncStepTestResultFromHistory(stepId) {
@@ -518,12 +480,12 @@ function currentPath() {
 function navigate(path) {
   if (path === currentPath()) return;
   history.pushState(null, "", path);
-  window.dispatchEvent(new Event("workforce:navigate"));
+  window.dispatchEvent(new Event("teams:navigate"));
 }
 
 function onRouteChange(handler) {
   window.addEventListener("popstate", handler);
-  window.addEventListener("workforce:navigate", handler);
+  window.addEventListener("teams:navigate", handler);
 }
 
 document.addEventListener("click", (event) => {
@@ -546,8 +508,7 @@ async function api(path, options) {
     path === "/api/team" ||
     /^\/api\/team\/[^/]+$/.test(path) ||
     path.startsWith("/api/health") ||
-    path.startsWith("/api/catalog") ||
-    path.startsWith("/api/workforce");
+    path.startsWith("/api/catalog");
   const scoped = path.startsWith("/api/") && !global;
   if (scoped && !activeTeamId) {
     throw new Error("No team selected. Open a team from Super Admin.");

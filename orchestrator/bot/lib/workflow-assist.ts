@@ -31,7 +31,7 @@ function stepCatalogText(): string {
 
 function systemPrompt(workflow: WorkflowDef): string {
   return [
-    "You help the user build a workflow for an AI workforce. A workflow is an ordered list of steps.",
+    "You help the user build a workflow for a team. A workflow is an ordered list of steps.",
     "Each step has: id (lowercase letters, digits, hyphens), name, type, and config (an object of field values).",
     "String config values may use {{templates}}, such as {{previous.count}} or {{input.ticket_id}}.",
     "",

@@ -149,7 +149,6 @@ function renderPill(pill, health) {
 }
 
 async function refreshSlackStatus(pill, ctx) {
-  if (ctx.isWorkforceHost) return;
   if (!ctx.getTeamId()) {
     pill.classList.remove("is-ok", "is-warn", "is-down");
     pill.classList.add("is-unknown");
@@ -184,10 +183,6 @@ export default {
 
   statusWidget: {
     mount(toolbarEl, ctx) {
-      if (ctx.isWorkforceHost) {
-        toolbarEl.classList.add("hidden");
-        return null;
-      }
       toolbarEl.classList.remove("hidden");
       const pill = document.createElement("button");
       pill.type = "button";

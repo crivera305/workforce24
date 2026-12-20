@@ -104,7 +104,7 @@ async function githubFetch<T>(
     headers: {
       authorization: `Bearer ${token}`,
       accept: "application/vnd.github+json",
-      "user-agent": "ai-workforce-orchestrator",
+      "user-agent": "teams-orchestrator",
       ...(init.body !== undefined ? { "content-type": "application/json" } : {}),
     },
     ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
@@ -862,7 +862,7 @@ async function withWorkspaceRepoLock<T>(repoDir: string, fn: () => Promise<T>): 
     }
   }
   if (!existsSync(lockParent)) mkdirSync(lockParent, { recursive: true });
-  const lockPath = join(lockParent, "workforce-worktree.lock");
+  const lockPath = join(lockParent, "teams-worktree.lock");
   const started = Date.now();
   let fd: number | null = null;
   while (Date.now() - started < 120_000) {
@@ -1185,11 +1185,11 @@ export async function commitWorkspaceRepo(args: {
   await gitInRepo(dest, ["add", "-A"]);
   await gitInRepo(dest, ["commit", "-m", message], {
     env: {
-      GIT_AUTHOR_NAME: process.env.GIT_AUTHOR_NAME || "AI Workforce",
-      GIT_AUTHOR_EMAIL: process.env.GIT_AUTHOR_EMAIL || "workforce@localhost",
-      GIT_COMMITTER_NAME: process.env.GIT_COMMITTER_NAME || process.env.GIT_AUTHOR_NAME || "AI Workforce",
+      GIT_AUTHOR_NAME: process.env.GIT_AUTHOR_NAME || "Teams",
+      GIT_AUTHOR_EMAIL: process.env.GIT_AUTHOR_EMAIL || "teams@localhost",
+      GIT_COMMITTER_NAME: process.env.GIT_COMMITTER_NAME || process.env.GIT_AUTHOR_NAME || "Teams",
       GIT_COMMITTER_EMAIL:
-        process.env.GIT_COMMITTER_EMAIL || process.env.GIT_AUTHOR_EMAIL || "workforce@localhost",
+        process.env.GIT_COMMITTER_EMAIL || process.env.GIT_AUTHOR_EMAIL || "teams@localhost",
     },
   });
 
@@ -1309,7 +1309,7 @@ export async function getGitHubAccountOverview(
     headers: {
       authorization: `Bearer ${token}`,
       accept: "application/vnd.github+json",
-      "user-agent": "ai-workforce-orchestrator",
+      "user-agent": "teams-orchestrator",
     },
   });
   const text = await res.text();

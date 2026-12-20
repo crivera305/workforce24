@@ -183,7 +183,7 @@ export function createBuilderSession(input?: {
 
   const session: BuilderSession = {
     id: `bld-${randomUUID().slice(0, 8)}`,
-    title: input?.title?.trim() || "New Workforce Build",
+    title: input?.title?.trim() || "New Teams Build",
     provider,
     created_at: now,
     updated_at: now,
@@ -212,7 +212,7 @@ function buildSystemPrompt(): string {
   const stepTypes = WORKFLOW_STEP_TYPES.map((s) => `${s.type} (${s.label})`).join(", ");
 
   return [
-    `You are the in-app Workforce Builder for team "${team.name}" (${team.id}).`,
+    `You are the in-app Teams Builder for team "${team.name}" (${team.id}).`,
     "Your job is to interview the user, design and create shareable configuration (declarative app integrations, team members, and workflows), request runtime credentials safely through the UI, and verify everything end-to-end — all 100% inside the app with zero external IDE needed.",
     "",
     "## STRICT SECURITY & ARCHITECTURE INVARIANTS",
@@ -874,7 +874,7 @@ export async function sendBuilderMessage(args: {
   }
 
   // Update title from first user message if still default.
-  if (session.messages.length === 0 && session.title === "New Workforce Build") {
+  if (session.messages.length === 0 && session.title === "New Teams Build") {
     session.title = text.slice(0, 64);
   }
 

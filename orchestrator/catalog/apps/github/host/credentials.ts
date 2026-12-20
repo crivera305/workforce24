@@ -34,7 +34,7 @@ export async function validateGitHubToken(
   const headers = {
     authorization: `Bearer ${token}`,
     accept: "application/vnd.github+json",
-    "user-agent": "ai-workforce-orchestrator",
+    "user-agent": "teams-orchestrator",
   };
 
   const userRes = await fetch("https://api.github.com/user", { headers });

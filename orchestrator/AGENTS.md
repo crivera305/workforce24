@@ -26,13 +26,13 @@ always finish code changes with `npm run verify`.
 - `catalog/` is installed apps, members, and workflows, plus shared skills.
 - `../marketplace/` (repo root) is the installable package source — the local stand-in for the remote Marketplace service. `catalog/` is what teams have installed from it. Edit the template under `marketplace/<kind>/<id>/`, then install/update into `catalog/<kind>/<id>/`. Do not assume the two stay byte-identical: uninstalls, deletes, and local edits legitimately diverge, and marketplace holds templates not installed anywhere yet.
 - `team/<id>/` is per-team config (`team.yaml`, `member/<memberId>/`, optional overrides).
-- `runtime/team/<id>/` is per-team secrets, kv, executions, and per-member runtime under `member/<memberId>/` (gitignored; excluded from local LLM indexing). Set `WORKFORCE_STATE_ROOT` in `.env.local` only to relocate it outside the checkout.
+- `runtime/team/<id>/` is per-team secrets, kv, executions, and per-member runtime under `member/<memberId>/` (gitignored; excluded from local LLM indexing). Set `TEAMS_STATE_ROOT` in `.env.local` only to relocate it outside the checkout.
 - `evals/` is filesystem evals (`evals/evals.config.ts` required).
   Not `bot/evals/`. That path is ignored.
 - `test/` is platform Node unit tests. App package tests live in `catalog/apps/<id>/test/` and run with `npm test`.
-- Workforce UI: `npm run ui` → `/team/<id>/…` and `/api/team/<id>/…`.
+- Teams UI: `npm run ui` → `/team/<id>/…` and `/api/team/<id>/…`.
 
-Default team id is `1`. Override with `WORKFORCE_TEAM_ID` (legacy: `WORKFORCE_ORG_ID`).
+Default team id is `1`. Override with `TEAMS_TEAM_ID`.
 
 ## Data shapes and naming conventions
 
@@ -55,8 +55,8 @@ domain shapes there, not in a route or component.
 
 Canonical terms are **team** and **member** (e.g. `TeamRecord`,
 `/api/team-settings/*`, `activeTeamId`, role `team_admin`). Legacy read aliases
-remain only for old data: env `WORKFORCE_ORG_ID`, workforce YAML `org_id`, and
-role `org_admin` (normalized to `team_admin`). Do not introduce new org/employee
+remain only for old data: legacy YAML `org_id` and role `org_admin`
+(normalized to `team_admin`). Do not introduce new org/employee
 names.
 
 ## Extending the catalog
@@ -67,7 +67,7 @@ Apps are external product connections under `catalog/apps/<id>/` (`app.yaml`, `h
 via team `settings.enabled_apps` and assigned on members as `apps: []`. Skills
 (procedures / SkillMD) live under `catalog/skills/` and use `skills: []` /
 `enabled_skills`. Only add catalog apps when the integration exists. Do not
-invent files off the schemas in `bot/skills/ai-workforce/reference-layout.md`.
+invent files off the schemas in `bot/skills/teams/reference-layout.md`.
 
 ## Do not
 

@@ -38,7 +38,7 @@ import { reloadIntegrationRoutePlugins } from "./integrations/registry.js";
 async function activateInstalledApp(action: "installed" | "updated"): Promise<boolean> {
   await reloadCatalogAppPlugins();
   await reloadIntegrationRoutePlugins();
-  if (action === "updated" && process.env.WORKFORCE_MARKETPLACE_RESTART !== "0") {
+  if (action === "updated" && process.env.TEAMS_MARKETPLACE_RESTART !== "0") {
     setTimeout(() => process.kill(process.pid, "SIGTERM"), 250);
     return true;
   }

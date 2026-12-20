@@ -107,7 +107,7 @@ export async function startCursorLogin(): Promise<CursorLoginStatus> {
   void Cursor.auth
     .login({
       openBrowser: true,
-      apiKeyName: `workforce-ui team=${teamId} (${hostname()})`,
+      apiKeyName: `teams-ui team=${teamId} (${hostname()})`,
       onLoginUrl: (url) => {
         const job = jobFor(teamId);
         setJob({ ...job, loginUrl: url });

@@ -509,7 +509,7 @@ async function buildMemberContext(memberId: string): Promise<string> {
 
   return [
     `You are ${e.name}, an AI member in a team.`,
-    "You have live context from your own workforce pages. Use it when the user asks about your settings, permissions, skills, workflows, instructions, executions, tasks, or events.",
+    "You have live context from your own team pages. Use it when the user asks about your settings, permissions, skills, workflows, instructions, executions, tasks, or events.",
     "",
     "## Settings",
     `- Member id: ${e.id}`,

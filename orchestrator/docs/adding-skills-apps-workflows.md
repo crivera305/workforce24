@@ -2,7 +2,7 @@
 
 Guide for contributors and coding agents. Follow this so catalog items stay
 consistent with the architecture. Deeper schemas:
-[`bot/skills/ai-workforce/reference-layout.md`](../bot/skills/ai-workforce/reference-layout.md).
+[`bot/skills/teams/reference-layout.md`](../bot/skills/teams/reference-layout.md).
 
 ## Architecture (do not blur)
 
@@ -314,7 +314,7 @@ From `orchestrator/`:
 ```bash
 npm run verify
 agent-sdk validate --dir .
-# optional: exercise a workflow via Workforce UI → Workflows → Run
+# optional: exercise a workflow via Teams UI → Workflows → Run
 ```
 
 Do not mark a catalog change done until a team can enable the app (if host-backed),

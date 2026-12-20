@@ -143,7 +143,7 @@ export async function handleBuilderRoutes({ req, res, url, pathname }: RouteCont
     return true;
   }
 
-  // In-app Workforce Builder sessions (interview -> config -> runtime credentials -> self-test)
+  // In-app Teams Builder sessions (interview -> config -> runtime credentials -> self-test)
   if (req.method === "GET" && pathname === "/api/builder/sessions") {
     sendJson(res, 200, { sessions: listBuilderSessions() });
     return true;

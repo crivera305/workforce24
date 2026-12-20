@@ -5,10 +5,10 @@ the files a task needs. Deeper docs are listed at the bottom.
 
 ## Repo at a glance
 
-- `orchestrator/` — Node 22 + TypeScript **AI Workforce** control plane:
+- `orchestrator/` — Node 22 + TypeScript **Teams** control plane:
   Agent SDK project (`bot/`), HTTP UI + webhooks + scheduler (`ui/`), tests,
   and the installed catalog (`catalog/`). Runs as Docker service `orchestrator`
-  (`orchestrator/docker-compose.yml`, container `agent24-orchestrator`, source
+  (`orchestrator/docker-compose.yml`, container `teams-orchestrator`, source
   bind-mounted at `/app`); UI at `http://127.0.0.1:3924`. Node 22.13+, never Bun.
 - `marketplace/` — installable package templates (local stand-in for a future
   remote Marketplace webservice), served read-only at `GET /marketplace/v1`.
@@ -17,7 +17,7 @@ the files a task needs. Deeper docs are listed at the bottom.
 
 | Term | Meaning | Lives in |
 | --- | --- | --- |
-| **Team** | One AI workforce: config + runtime. Default id `1` (`WORKFORCE_TEAM_ID`; legacy env alias `WORKFORCE_ORG_ID` accepted). | config `team/<teamId>/`, runtime `runtime/team/<teamId>/` |
+| **Team** | One AI team: config + runtime. Default id `1` (`TEAMS_TEAM_ID`). | config `team/<teamId>/`, runtime `runtime/team/<teamId>/` |
 | **Member** | A worker with a role, model, apps, skills, and permissions | `team/<teamId>/member/<memberId>/`, runtime `runtime/team/<teamId>/member/<memberId>/` |
 | **App** | Connection to an external product (GitHub, Slack, HubSpot, FTP, …) | `catalog/apps/<appId>/`, enabled per team in `team.yaml` `settings.enabled_apps` |
 | **Skill** | Procedure / SkillMD pack | `catalog/skills/<skillId>/`, team toggle `settings.enabled_skills` |
@@ -26,7 +26,6 @@ the files a task needs. Deeper docs are listed at the bottom.
 | **Schedule** | Cron-like trigger for a workflow | `runtime/team/<teamId>/schedules.json` |
 | **Catalog** | Installed packages shared by teams | `orchestrator/catalog/{apps,members,skills,workflows}` |
 | **Marketplace** | Template source that installs into the catalog | repo-root `marketplace/{apps,members,workflows}` |
-| **Workforce** | Cross-team dashboard/registry for connected local or remote teams | `bot/lib/workforce-teams.ts`, `ui/routes/workforce.ts`, client `22-workforce.js` |
 | **Builder** | Conversational in-app studio that creates members, workflows, and declarative apps | `bot/lib/builder-agent.ts`, `ui/routes/builder.ts`, `ui/public/builder.js` |
 
 Resolution order for apps/skills/workflows: **team override first, then catalog**.
@@ -43,7 +42,7 @@ orchestrator/
     instructions.md       # always-on prompt for platform tools
     hooks/memory.ts       # shared memory journal hook
     tools/*.ts            # platform tools: list/create members, workflows, executions, tasks, record_event
-    skills/ai-workforce/  # canonical layout + overview rules for the served agent
+    skills/teams/         # canonical layout + overview rules for the served agent
     lib/                  # import-only platform code (never auto-discovered)
       paths.ts            # project roots, teamPaths(), currentTeamId(), withTeam() AsyncLocalStorage
       team.ts -> team/      # team/member/workflow/catalog/workspace CRUD (barrel re-export)
@@ -59,16 +58,16 @@ orchestrator/
       marketplace-store.ts marketplace-catalog.ts app-marketplace.ts
       team-settings.ts    # team.yaml/settings, users, providers, secret storage
       models.ts providers.ts local-backends.ts ai-analytics.ts
-      schedules.ts member-logs.ts builder-agent.ts workforce-teams.ts
+      schedules.ts member-logs.ts builder-agent.ts
   ui/
     server.ts             # HTTP server: /api, /team pages, /marketplace/v1, static assets
     http.ts               # route context, JSON/text/static/gzip helpers
     client-source.ts      # concatenates ui/client/app + ui/client/styles into /app.js + /styles.css
     scheduler.ts          # background schedule loop
     routes/               # /api handlers: team, members, workflows, executions, catalog,
-                          # marketplace, builder, webhooks, workforce, integrations/registry
+                          # marketplace, builder, webhooks, integrations/registry
     public/               # index.html shell, builder.js, core/integration-registry.js, docs pages
-    client/app/*.js       # 22 ordered client source parts (shared module scope) -> /app.js
+    client/app/*.js       # 21 ordered client source parts (shared module scope) -> /app.js
     client/styles/*.css   # 13 ordered CSS parts (cascade order) -> /styles.css
   catalog/                # installed apps/members/skills/workflows + defaults.yaml
   team/<teamId>/          # committed team config (team.yaml, member/, workflows/, users.yaml, overrides)
@@ -97,8 +96,8 @@ Runtime state (`runtime/team/<teamId>/`, gitignored, excluded from LLM indexing)
    - `/api/team/<teamId>/<route>` runs `withTeam(teamId, …)` then the team route
      handlers (`ui/routes/{marketplace,team,members,workflows,builder,executions}.ts`
      plus app route plugins registered in `ui/routes/integrations/registry.ts`).
-   - Global routes: `ui/routes/workforce.ts`, `ui/routes/webhooks.ts`,
-     `ui/routes/catalog.ts`; plus `/api/health`, `/api/integrations/manifest`.
+   - Global routes: `ui/routes/webhooks.ts`, `ui/routes/catalog.ts`;
+     plus `/api/health`, `/api/integrations/manifest`.
    - `/marketplace/v1/*` serves `marketplace/` templates
      (`ui/routes/marketplace.ts`).
    - Slack Socket Mode attaches here; `ui/scheduler.ts` starts alongside.
@@ -119,8 +118,7 @@ Runtime state (`runtime/team/<teamId>/`, gitignored, excluded from LLM indexing)
 | Schedules | `bot/lib/schedules.ts`, `ui/scheduler.ts`, client `21-execution-detail-and-scheduler.js` |
 | Team settings / secrets / providers | `bot/lib/team-settings.ts`, `app-credentials.ts`, `models.ts`, `providers.ts`, `ui/routes/team.ts`, client `13-providers-and-team-settings.js` |
 | Builder Studio | `bot/lib/builder-agent.ts`, `ui/routes/builder.ts`, `ui/public/builder.js` |
-| Workforce connected teams | `bot/lib/workforce-teams.ts`, `ui/routes/workforce.ts`, client `22-workforce.js` |
-| Platform agent tools / prompt | `bot/tools/*.ts`, `bot/instructions.md`, `bot/skills/ai-workforce/` |
+| Platform agent tools / prompt | `bot/tools/*.ts`, `bot/instructions.md`, `bot/skills/teams/` |
 | Client styling | `ui/client/styles/NN-*.css` (concatenated in filename order) |
 
 Client parts at a glance: `01-core` (state/routing/api/toast), `02-dashboard`,
@@ -132,13 +130,13 @@ Client parts at a glance: `01-core` (state/routing/api/toast), `02-dashboard`,
 `15-refresh-and-admin-bindings`, `16-member-actions-and-workspace-files`,
 `17-workspace-bindings-and-webhooks`, `18-chat-submit-and-workflow-actions`,
 `19-workspace-event-bindings`, `20-filters-and-misc-bindings`,
-`21-execution-detail-and-scheduler`, `22-workforce`.
+`21-execution-detail-and-scheduler`.
 
 ## Commands
 
 ```bash
-# from orchestrator/ (host shell or inside agent24-orchestrator)
-npm run ui          # start UI server on :3924 (WORKFORCE_UI_PORT)
+# from orchestrator/ (host shell or inside teams-orchestrator)
+npm run ui          # start UI server on :3924 (TEAMS_UI_PORT)
 npm run verify      # tsc --noEmit then npm test — the required pre-done check
 npm run check       # tsc --noEmit only (tsx does not typecheck)
 npm test            # node --test: test/*.test.ts + catalog/apps/*/test/*.test.ts
@@ -179,9 +177,8 @@ make docker-verify  # tsc + tests inside the container
 - **Terminology**: code, API paths, and UI copy say "team" and "member"
   (`ui/routes/team.ts`, `/api/team-settings/*`, `/api/webhooks/team/:teamId/...`,
   `readTeam`, `activeTeamId`, `teamId`; team user role is `team_admin`). Legacy
-  read aliases remain for old data only: env `WORKFORCE_ORG_ID`, workforce YAML
-  `org_id`, and role `org_admin` (normalized to `team_admin`). Never introduce
-  new org/employee copy.
+  read aliases remain for old data only: legacy YAML `org_id` and role
+  `org_admin` (normalized to `team_admin`). Never introduce new org/employee copy.
 - **Agent SDK**: Node only (never Bun); tools created via `@grok/agent-sdk`
   return JSON-shaped values; follow `orchestrator/AGENTS.md` for the CLI loop.
 
@@ -190,7 +187,7 @@ make docker-verify  # tsc + tests inside the container
 - `orchestrator/AGENTS.md` — coding-agent loop, layout rules, what not to do.
 - `orchestrator/README.md` — human onboarding, products, commands.
 - `orchestrator/docs/adding-skills-apps-workflows.md` — catalog/package authoring rules.
-- `orchestrator/bot/skills/ai-workforce/reference-layout.md` — YAML schemas.
-- `orchestrator/bot/skills/ai-workforce/reference-overview.md` — product constraints.
+- `orchestrator/bot/skills/teams/reference-layout.md` — YAML schemas.
+- `orchestrator/bot/skills/teams/reference-overview.md` — product constraints.
 - `orchestrator/ui/client/README.md` — client source-part rules.
 - `marketplace/README.md` — marketplace package layout and `/marketplace/v1` routes.

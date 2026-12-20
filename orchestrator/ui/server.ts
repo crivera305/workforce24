@@ -27,16 +27,14 @@ import { handleMemberRoutes } from "./routes/members.js";
 import { handleTeamRoutes } from "./routes/team.js";
 import { handleWebhookRoutes } from "./routes/webhooks.js";
 import { handleWorkflowRoutes } from "./routes/workflows.js";
-import { handleWorkforceRoutes } from "./routes/workforce.js";
 import { startSchedulerLoop } from "./scheduler.js";
 
-const PORT = Number(process.env.WORKFORCE_UI_PORT ?? 3924);
-const HOST = process.env.WORKFORCE_UI_HOST ?? "127.0.0.1";
+const PORT = Number(process.env.TEAMS_UI_PORT ?? 3924);
+const HOST = process.env.TEAMS_UI_HOST ?? "127.0.0.1";
 const publicDir = join(fileURLToPath(new URL(".", import.meta.url)), "public");
 const kv = createFileKv();
 
 const globalRoutes: RouteHandler[] = [
-  handleWorkforceRoutes,
   handleWebhookRoutes,
   handleCatalogAndTeamRoutes,
 ];
@@ -198,7 +196,7 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Workforce UI http://${HOST}:${PORT}`);
+  console.log(`Teams UI http://${HOST}:${PORT}`);
   void runIntegrationBootHooks();
   startSchedulerLoop(kv);
 });

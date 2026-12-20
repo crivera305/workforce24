@@ -72,8 +72,8 @@ describe("installed member packages", { concurrency: 1 }, () => {
           encoding: "utf8",
           env: {
             ...process.env,
-            WORKFORCE_MARKETPLACE_ROOT: join(projectRoot, ".missing-marketplace"),
-            WORKFORCE_TEAM_ID: TEAM_ID,
+            TEAMS_MARKETPLACE_ROOT: join(projectRoot, ".missing-marketplace"),
+            TEAMS_TEAM_ID: TEAM_ID,
           },
         },
       );

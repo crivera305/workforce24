@@ -1,8 +1,8 @@
-# AI Workforce — Product Overview
+# Teams — Product Overview
 
 ## Vision
 
-- AI-powered workforce platform: create, manage, and deploy AI members.
+- AI-powered team platform: create, manage, and deploy AI members.
 - Members have responsibilities, expertise, permissions, and access.
 - Members work independently and collaborate via delegation.
 - Full visibility into activity, execution history, collaboration, and cost.

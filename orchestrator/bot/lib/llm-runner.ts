@@ -353,7 +353,7 @@ async function runCursorJsonToolLoop(args: {
   const traces: ToolCallTrace[] = [];
 
   for (let round = 0; round < args.maxRounds; round += 1) {
-    const cwd = mkdtempSync(join(tmpdir(), "workforce-builder-"));
+    const cwd = mkdtempSync(join(tmpdir(), "teams-builder-"));
     const agent = await Agent.create({
       apiKey,
       model: cursorModelSelection(args.model),

@@ -1,6 +1,6 @@
 COMPOSE := docker compose
 SERVICE := orchestrator
-PORT := $(or $(WORKFORCE_UI_PORT),3924)
+PORT := $(or $(TEAMS_UI_PORT),3924)
 
 .PHONY: docker-build docker-up docker-down docker-bash docker-logs docker-test docker-verify
 
@@ -9,7 +9,7 @@ docker-build:
 
 docker-up:
 	$(COMPOSE) up -d --renew-anon-volumes
-	@echo "Workforce UI running at http://127.0.0.1:$(PORT)"
+	@echo "Teams UI running at http://127.0.0.1:$(PORT)"
 
 docker-down:
 	$(COMPOSE) down

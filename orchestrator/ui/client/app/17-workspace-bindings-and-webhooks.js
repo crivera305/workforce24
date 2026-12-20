@@ -428,7 +428,7 @@ function setWfExecCollapsed(collapsed) {
   toggle.textContent = collapsed ? "‹" : "›";
   toggle.title = collapsed ? "Expand Execution" : "Collapse Execution";
   try {
-    localStorage.setItem("workforce.wfExecCollapsed", collapsed ? "1" : "0");
+    localStorage.setItem("teams.wfExecCollapsed", collapsed ? "1" : "0");
   } catch {
     // ignore storage failures
   }
@@ -467,7 +467,7 @@ document.getElementById("wf-exec-clear")?.addEventListener("click", (event) => {
 });
 
 try {
-  if (localStorage.getItem("workforce.wfExecCollapsed") === "1") {
+  if (localStorage.getItem("teams.wfExecCollapsed") === "1") {
     setWfExecCollapsed(true);
   }
 } catch {

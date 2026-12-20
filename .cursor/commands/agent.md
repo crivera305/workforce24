@@ -1,6 +1,6 @@
-# Open AI Workforce UI
+# Open Teams UI
 
-Start the local workforce management UI and open it in the browser. Do this immediately with tools — do not ask clarifying questions first.
+Start the local Teams UI and open it in the browser. Do this immediately with tools — do not ask clarifying questions first.
 
 1. From the repo root, run:
 
@@ -8,10 +8,10 @@ Start the local workforce management UI and open it in the browser. Do this imme
 npm --prefix orchestrator run ui:open
 ```
 
-2. When the command prints the URL (default `http://workforce.localhost:3924`), open that URL in the system browser if it did not open automatically (`open http://workforce.localhost:3924` on macOS).
+2. When the command prints the URL (default `http://127.0.0.1:3924`), open that URL in the system browser if it did not open automatically (`open http://127.0.0.1:3924` on macOS).
 
 3. Reply with only:
-   - that the Workforce UI is open
+   - that the Teams UI is open
    - the URL
    - one line on what you can manage there (employees, workflows, executions, tasks)
 

@@ -1,17 +1,17 @@
 services:
   orchestrator:
-    container_name: agent24-orchestrator
+    container_name: teams-orchestrator
     build:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "${WORKFORCE_UI_PORT:-3924}:3924"
+      - "${TEAMS_UI_PORT:-3924}:3924"
     environment:
-      WORKFORCE_UI_HOST: "0.0.0.0"
-      WORKFORCE_UI_PORT: "3924"
-      WORKFORCE_DOCKER_REWRITE_LOCALHOST: "${WORKFORCE_DOCKER_REWRITE_LOCALHOST:-1}"
-      WORKFORCE_MARKETPLACE_ROOT: "/marketplace"
-      WORKFORCE_TEAM_ID: "${WORKFORCE_TEAM_ID:-}"
+      TEAMS_UI_HOST: "0.0.0.0"
+      TEAMS_UI_PORT: "3924"
+      TEAMS_DOCKER_REWRITE_LOCALHOST: "${TEAMS_DOCKER_REWRITE_LOCALHOST:-1}"
+      TEAMS_MARKETPLACE_ROOT: "/marketplace"
+      TEAMS_TEAM_ID: "${TEAMS_TEAM_ID:-}"
       CURSOR_API_KEY: "${CURSOR_API_KEY:-}"
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"

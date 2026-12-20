@@ -5,7 +5,7 @@ node_modules
 memory
 
 # Runtime state: secrets, KV, chats, executions (never commit).
-# Prefer WORKFORCE_STATE_ROOT outside the checkout; these patterns guard the default.
+# Prefer TEAMS_STATE_ROOT outside the checkout; these patterns guard the default.
 runtime/
 runtime/team/*/secrets.json
 runtime/team/*/kv.json
@@ -21,4 +21,3 @@ runtime/team/*/smb-crm/
 runtime/team/*/calendar/
 runtime/team/*/web-chat-sessions/
 runtime/team/*/member-logs/
-runtime/workforce/

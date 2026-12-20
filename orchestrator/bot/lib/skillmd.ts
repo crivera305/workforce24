@@ -29,7 +29,7 @@ const REQUEST_TIMEOUT_MS = 10_000;
 const MAX_RAW_BYTES = 256 * 1024;
 /** Per-skill budget for injected guidance. Keeps one skill from crowding the prompt. */
 export const GUIDANCE_MAX_CHARS = 6_000;
-const USER_AGENT = "agent24-orchestrator";
+const USER_AGENT = "teams-orchestrator";
 
 const SLUG_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

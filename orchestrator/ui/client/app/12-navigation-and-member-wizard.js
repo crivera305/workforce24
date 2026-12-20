@@ -1,7 +1,6 @@
 // 12-navigation-and-member-wizard.js — View visibility, admin/home entry points, provider selects, and member creation wizard. (source lines 6925-7934; concatenated in filename order into /app.js)
 function hideAllViews() {
   adminView.classList.add("hidden");
-  workforceView?.classList.add("hidden");
   homeView.classList.add("hidden");
   builderViewEl?.classList.add("hidden");
   membersViewEl?.classList.add("hidden");
@@ -20,14 +19,11 @@ function hideAllViews() {
 }
 
 function setChromeMode(mode) {
-  // Unified team nav ("team"), Super Admin ("admin"), and Enterprise Workforce ("workforce").
+  // Unified team nav ("team") and Super Admin ("admin").
   document.getElementById("hs-workspace-nav")?.classList.toggle("hidden", mode !== "team");
   document.getElementById("hs-super-admin-nav")?.classList.toggle("hidden", mode !== "admin");
-  document.getElementById("hs-workforce-nav")?.classList.toggle("hidden", mode !== "workforce");
   const eyebrow = document.getElementById("brand-eyebrow");
-  if (eyebrow) {
-    eyebrow.textContent = mode === "workforce" ? "Enterprise Workforce" : "Team";
-  }
+  if (eyebrow) eyebrow.textContent = "Team";
 }
 
 function showAdmin() {
