@@ -2,20 +2,20 @@
 name: teams
 description: >-
   Builds and maintains the Teams platform. Pointer to the canonical
-  skill docs under orchestrator/bot/skills/teams/.
+  skill docs under teams-app/bot/skills/teams/.
 disable-model-invocation: true
 ---
 
 # Teams
 
 This file is only a pointer. The canonical skill docs live with the served
-orchestrator agent:
+Teams app:
 
-- [`orchestrator/bot/skills/teams/SKILL.md`](../../../orchestrator/bot/skills/teams/SKILL.md)
-- [`orchestrator/bot/skills/teams/reference-layout.md`](../../../orchestrator/bot/skills/teams/reference-layout.md)
-- [`orchestrator/bot/skills/teams/reference-overview.md`](../../../orchestrator/bot/skills/teams/reference-overview.md)
+- [`teams-app/bot/skills/teams/SKILL.md`](../../../teams-app/bot/skills/teams/SKILL.md)
+- [`teams-app/bot/skills/teams/reference-layout.md`](../../../teams-app/bot/skills/teams/reference-layout.md)
+- [`teams-app/bot/skills/teams/reference-overview.md`](../../../teams-app/bot/skills/teams/reference-overview.md)
 
-Read those before changing `orchestrator/`. Do not rely on this file for
+Read those before changing `teams-app/`. Do not rely on this file for
 architecture or schemas.
 
 Current terminology is `team` / `member` (`team/<id>/`,

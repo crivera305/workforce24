@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const projectRoot = join(__dirname, "..");
 const HOST = process.env.TEAMS_UI_HOST ?? "127.0.0.1";
-const OPEN_HOST = process.env.TEAMS_UI_OPEN_HOST ?? HOST;
+const OPEN_HOST = process.env.TEAMS_UI_OPEN_HOST ?? "teams.localhost";
 const PORT = Number(process.env.TEAMS_UI_PORT ?? 3924);
 const URL = `http://${HOST}:${PORT}`;
 const OPEN_URL = `http://${OPEN_HOST}:${PORT}`;

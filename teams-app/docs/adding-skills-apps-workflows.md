@@ -309,7 +309,7 @@ skills: []
 
 ## Validation loop
 
-From `orchestrator/`:
+From `teams-app/`:
 
 ```bash
 npm run verify

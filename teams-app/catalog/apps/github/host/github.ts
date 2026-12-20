@@ -104,7 +104,7 @@ async function githubFetch<T>(
     headers: {
       authorization: `Bearer ${token}`,
       accept: "application/vnd.github+json",
-      "user-agent": "teams-orchestrator",
+      "user-agent": "teams-app",
       ...(init.body !== undefined ? { "content-type": "application/json" } : {}),
     },
     ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
@@ -1309,7 +1309,7 @@ export async function getGitHubAccountOverview(
     headers: {
       authorization: `Bearer ${token}`,
       accept: "application/vnd.github+json",
-      "user-agent": "teams-orchestrator",
+      "user-agent": "teams-app",
     },
   });
   const text = await res.text();

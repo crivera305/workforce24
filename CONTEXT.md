@@ -5,11 +5,11 @@ the files a task needs. Deeper docs are listed at the bottom.
 
 ## Repo at a glance
 
-- `orchestrator/` — Node 22 + TypeScript **Teams** control plane:
+- `teams-app/` — Node 22 + TypeScript **Teams** control plane:
   Agent SDK project (`bot/`), HTTP UI + webhooks + scheduler (`ui/`), tests,
-  and the installed catalog (`catalog/`). Runs as Docker service `orchestrator`
-  (`orchestrator/docker-compose.yml`, container `teams-orchestrator`, source
-  bind-mounted at `/app`); UI at `http://127.0.0.1:3924`. Node 22.13+, never Bun.
+  and the installed catalog (`catalog/`). Runs as Docker service `teams-app`
+  (`teams-app/docker-compose.yml`, container `teams-app`, source
+  bind-mounted at `/app`); UI at `http://teams.localhost:3924`. Node 22.13+, never Bun.
 - `marketplace/` — installable package templates (local stand-in for a future
   remote Marketplace webservice), served read-only at `GET /marketplace/v1`.
 
@@ -24,7 +24,7 @@ the files a task needs. Deeper docs are listed at the bottom.
 | **Workflow** | Ordered steps members run (templates under catalog / app packages; team runs use the team copy) | `team/<teamId>/workflows/<workflowId>/workflow.yaml`; templates in `catalog/workflows/`, `catalog/apps/<appId>/workflows/` |
 | **Execution** | One run of a workflow (steps, events, tasks) | `runtime/team/<teamId>/executions/<executionId>/` |
 | **Schedule** | Cron-like trigger for a workflow | `runtime/team/<teamId>/schedules.json` |
-| **Catalog** | Installed packages shared by teams | `orchestrator/catalog/{apps,members,skills,workflows}` |
+| **Catalog** | Installed packages shared by teams | `teams-app/catalog/{apps,members,skills,workflows}` |
 | **Marketplace** | Template source that installs into the catalog | repo-root `marketplace/{apps,members,workflows}` |
 | **Builder** | Conversational in-app studio that creates members, workflows, and declarative apps | `bot/lib/builder-agent.ts`, `ui/routes/builder.ts`, `ui/public/builder.js` |
 
@@ -36,7 +36,7 @@ legitimately make them diverge.
 ## Code map
 
 ```text
-orchestrator/
+teams-app/
   bot/
     agent.ts              # Agent SDK agent (defineAgent)
     instructions.md       # always-on prompt for platform tools
@@ -135,15 +135,15 @@ Client parts at a glance: `01-core` (state/routing/api/toast), `02-dashboard`,
 ## Commands
 
 ```bash
-# from orchestrator/ (host shell or inside teams-orchestrator)
-npm run ui          # start UI server on :3924 (TEAMS_UI_PORT)
+# from teams-app/ (host shell or inside teams-app)
+npm run ui          # start UI server on :3924 (TEAMS_UI_PORT; open http://teams.localhost:3924)
 npm run verify      # tsc --noEmit then npm test — the required pre-done check
 npm run check       # tsc --noEmit only (tsx does not typecheck)
 npm test            # node --test: test/*.test.ts + catalog/apps/*/test/*.test.ts
 npx agent-sdk validate --dir .
 npx agent-sdk eval --dir .   # model turns need a Cursor credential
 
-# Docker (from orchestrator/)
+# Docker (from teams-app/)
 make docker-up && make docker-bash && make docker-test
 make docker-verify  # tsc + tests inside the container
 ```
@@ -162,12 +162,12 @@ make docker-verify  # tsc + tests inside the container
   `readClientAppSource()` from `ui/client-source.ts`.
 - **Barrel modules**: `bot/lib/team.ts` and `bot/lib/runtime-db.ts` only
   re-export submodules. Add behavior in `bot/lib/team/*` or `bot/lib/runtime-db/*`.
-- **One type contract**: shared domain shapes live in `orchestrator/bot/lib/types.ts`
+- **One type contract**: shared domain shapes live in `teams-app/bot/lib/types.ts`
   (team views, stored execution rows, team settings, schedules, workflow step
   definitions). Submodules re-export from it instead of redeclaring types.
 - **Naming**: TypeScript identifiers are `camelCase`; JSON/YAML/SQLite/tool
   fields are `snake_case`; catalog/team ids are kebab-case; runtime step ids are
-  positional (`step-1`). Full table in `orchestrator/AGENTS.md`.
+  positional (`step-1`). Full table in `teams-app/AGENTS.md`.
 - **Apps are real integrations only.** One product per app; app code, tools,
   workflows, and tests stay inside `catalog/apps/<id>/`. Apps must not import
   another app. Use `docs/adding-skills-apps-workflows.md` for schemas.
@@ -180,14 +180,14 @@ make docker-verify  # tsc + tests inside the container
   read aliases remain for old data only: legacy YAML `org_id` and role
   `org_admin` (normalized to `team_admin`). Never introduce new org/employee copy.
 - **Agent SDK**: Node only (never Bun); tools created via `@grok/agent-sdk`
-  return JSON-shaped values; follow `orchestrator/AGENTS.md` for the CLI loop.
+  return JSON-shaped values; follow `teams-app/AGENTS.md` for the CLI loop.
 
 ## Deeper docs
 
-- `orchestrator/AGENTS.md` — coding-agent loop, layout rules, what not to do.
-- `orchestrator/README.md` — human onboarding, products, commands.
-- `orchestrator/docs/adding-skills-apps-workflows.md` — catalog/package authoring rules.
-- `orchestrator/bot/skills/teams/reference-layout.md` — YAML schemas.
-- `orchestrator/bot/skills/teams/reference-overview.md` — product constraints.
-- `orchestrator/ui/client/README.md` — client source-part rules.
+- `teams-app/AGENTS.md` — coding-agent loop, layout rules, what not to do.
+- `teams-app/README.md` — human onboarding, products, commands.
+- `teams-app/docs/adding-skills-apps-workflows.md` — catalog/package authoring rules.
+- `teams-app/bot/skills/teams/reference-layout.md` — YAML schemas.
+- `teams-app/bot/skills/teams/reference-overview.md` — product constraints.
+- `teams-app/ui/client/README.md` — client source-part rules.
 - `marketplace/README.md` — marketplace package layout and `/marketplace/v1` routes.

@@ -1,13 +1,13 @@
 # Generated, mutable, or binary paths that a local LLM should not index.
-orchestrator/runtime/
-orchestrator/.agent-serve/
-orchestrator/node_modules/
+teams-app/runtime/
+teams-app/.agent-serve/
+teams-app/node_modules/
 node_modules/
-orchestrator/package-lock.json
+teams-app/package-lock.json
 
 # Local secrets and config
-orchestrator/.env
-orchestrator/.env.local
+teams-app/.env
+teams-app/.env.local
 **/secrets.json
 
 # Binary archives

@@ -160,6 +160,12 @@ await loadIntegrationRoutePlugins();
 const server = createServer(async (req, res) => {
   markResponseGzipSupport(req, res);
   const host = req.headers.host ?? `${HOST}:${PORT}`;
+  if (host === "team.localhost" || host.startsWith("team.localhost:")) {
+    const targetHost = host.replace(/^team\.localhost/, "teams.localhost");
+    res.writeHead(308, { location: `http://${targetHost}${req.url ?? "/"}` });
+    res.end();
+    return;
+  }
   const url = new URL(req.url ?? "/", `http://${host}`);
   if (await handleApi(req, res, url)) return;
   if (url.pathname === "/marketplace/v1" || url.pathname.startsWith("/marketplace/v1/")) {
@@ -196,7 +202,7 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Teams UI http://${HOST}:${PORT}`);
+  console.log(`Teams UI http://${HOST}:${PORT} (local: http://teams.localhost:${PORT})`);
   void runIntegrationBootHooks();
   startSchedulerLoop(kv);
 });

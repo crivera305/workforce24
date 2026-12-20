@@ -2,7 +2,7 @@
 
 Installable templates for Teams. This directory is the local stand-in for a
 future remote marketplace webservice, and it is the source of truth for shipped
-packages. Installed copies under `orchestrator/catalog/` are working state for
+packages. Installed copies under `teams-app/catalog/` are working state for
 teams and can diverge from these templates after updates, local edits, or
 uninstall.
 

@@ -1,8 +1,8 @@
 {
-  "name": "orchestrator",
+  "name": "teams-app",
   "private": true,
   "type": "module",
-  "description": "agent project: orchestrator",
+  "description": "Teams control plane (Agent SDK project)",
   "scripts": {
     "check": "tsc --noEmit",
     "test": "node --env-file-if-exists=.env.local --import tsx --test $(find test catalog/apps -name '*.test.ts' | sort)",

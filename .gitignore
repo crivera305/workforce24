@@ -3,9 +3,9 @@ node_modules/
 *.log
 
 # Runtime state and local config stay out of git
-orchestrator/runtime/
-orchestrator/.agent-serve/
-orchestrator/memory/
-orchestrator/.env
-orchestrator/.env.local
+teams-app/runtime/
+teams-app/.agent-serve/
+teams-app/memory/
+teams-app/.env
+teams-app/.env.local
 **/secrets.json

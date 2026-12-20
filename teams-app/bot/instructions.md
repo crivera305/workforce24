@@ -1,4 +1,4 @@
-# Teams Orchestrator
+# Teams
 
 You manage one team of AI members. Team definitions live under `team/`.
 Runtime executions live under `runtime/team/`.

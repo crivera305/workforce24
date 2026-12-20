@@ -1,4 +1,4 @@
-# Orchestrator (Teams)
+# Teams App
 
 Control plane for **Teams**: multi-member agents with skills,
 workflows, and a HTTP UI. Built on [`@grok/agent-sdk`](https://www.npmjs.com/package/@grok/agent-sdk).
@@ -28,11 +28,11 @@ docs/                    # contributor guides
 
 ## Run with Docker (recommended)
 
-Works from either the repo root or `orchestrator/`:
+Works from either the repo root or `teams-app/`:
 
 ```bash
 make docker-build   # build the Node 22 container image
-make docker-up      # start Teams UI on http://127.0.0.1:3924 (override with TEAMS_UI_PORT)
+make docker-up      # start Teams UI on http://teams.localhost:3924 (override with TEAMS_UI_PORT)
 make docker-bash    # open an interactive bash shell inside the container
 make docker-down    # stop and remove the container
 ```
@@ -46,7 +46,7 @@ Node 22.13+ (never Bun).
 ```bash
 # 1) Teams UI + webhooks (main surface for non-technical setup)
 npm run ui
-# open http://127.0.0.1:8787  (or the port printed)
+# open http://teams.localhost:3924  (or the URL printed)
 
 # 2) Optional: Agent SDK playground / agent tools
 npm run dev

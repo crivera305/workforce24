@@ -4,7 +4,7 @@ import tls from "node:tls";
 
 /**
  * Minimal FTP / FTPS client (RFC 959 + RFC 4217) built on node:net and
- * node:tls so the orchestrator needs no extra dependency.
+ * node:tls so the app needs no extra dependency.
  *
  * - Passive mode only. The IP in a PASV reply is ignored; data connections
  *   reuse the control socket's peer address (prevents FTP bounce / SSRF via

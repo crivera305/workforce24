@@ -1,6 +1,6 @@
 services:
-  orchestrator:
-    container_name: teams-orchestrator
+  teams-app:
+    container_name: teams-app
     build:
       context: .
       dockerfile: Dockerfile

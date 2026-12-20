@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-/** Agent SDK project root (`orchestrator/`). */
+/** Agent SDK project root (`teams-app/`). */
 export const projectRoot = join(here, "..", "..");
 
 /** Shared catalog in the main repo: apps, skills, workflows, and member templates. */
@@ -33,7 +33,7 @@ export const teamRoot = join(projectRoot, "team");
 /**
  * Runtime state root: secrets, KV, chats, logs, executions, builder sessions.
  * Override with `TEAMS_STATE_ROOT` (absolute path, `~/...`, or path relative
- * to `orchestrator/`) to keep mutable state outside the git checkout.
+ * to `teams-app/`) to keep mutable state outside the git checkout.
  */
 function resolveStateRoot(): string {
   const raw = process.env.TEAMS_STATE_ROOT?.trim();

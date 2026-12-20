@@ -1,7 +1,7 @@
 ---
 description: >-
   Use for Teams architecture, team/runtime filesystem layouts,
-  member/skill/workflow separation, and orchestrator tool contracts.
+  member/skill/workflow separation, and platform tool contracts.
 ---
 
 # Teams
@@ -43,7 +43,7 @@ Never store secrets in Git. Never invent team files off the schemas in
 - **Artifact** — produced file under the execution workspace
 - **Checkpoint** — resumable state snapshot (`state.yaml`)
 
-## Orchestrator tool contracts
+## Platform tool contracts
 
 | Tool | Effect | Responsibility |
 | --- | --- | --- |

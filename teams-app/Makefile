@@ -1,5 +1,5 @@
 COMPOSE := docker compose
-SERVICE := orchestrator
+SERVICE := teams-app
 PORT := $(or $(TEAMS_UI_PORT),3924)
 
 .PHONY: docker-build docker-up docker-down docker-bash docker-logs docker-test docker-verify
