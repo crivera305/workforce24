@@ -11,7 +11,6 @@ services:
       WORKFORCE_UI_PORT: "3924"
       WORKFORCE_DOCKER_REWRITE_LOCALHOST: "${WORKFORCE_DOCKER_REWRITE_LOCALHOST:-1}"
       WORKFORCE_MARKETPLACE_ROOT: "/marketplace"
-      WORKFORCE_STATE_ROOT: "/state"
       WORKFORCE_TEAM_ID: "${WORKFORCE_TEAM_ID:-}"
       CURSOR_API_KEY: "${CURSOR_API_KEY:-}"
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
@@ -27,5 +26,4 @@ services:
       - .:/app
       - /app/node_modules
       - ../marketplace:/marketplace
-      - "${WORKFORCE_STATE_ROOT_HOST:-${HOME}/.local/state/agent24/runtime}:/state"
     restart: unless-stopped

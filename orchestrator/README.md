@@ -19,7 +19,7 @@ workflows, and a HTTP UI. Built on [`@grok/agent-sdk`](https://www.npmjs.com/pac
 ../marketplace/          # installable apps, members, and workflows (local marketplace webservice)
 catalog/                 # installed apps, members, and workflows, plus shared skills
 team/<id>/               # committed team config (team.yaml, member/<id>/, overrides)
-$WORKFORCE_STATE_ROOT/team/<id>/  # secrets, executions, member/<id>/ runtime (default: runtime/, gitignored)
+runtime/team/<id>/       # secrets, executions, member/<id>/ runtime (gitignored)
 bot/                     # Agent SDK agent (tools + lib)
 ui/                      # Workforce UI + webhooks (Slack)
 evals/                   # Agent SDK evals
@@ -38,7 +38,7 @@ make docker-bash    # open an interactive bash shell inside the container
 make docker-down    # stop and remove the container
 ```
 
-`team/`, `catalog/`, and the host runtime state (`~/.local/state/agent24/runtime` by default, override with `WORKFORCE_STATE_ROOT_HOST`) are bind-mounted from your host, while container `node_modules` stays isolated inside Docker. Local LLM URLs on `127.0.0.1` / `localhost` automatically route to `host.docker.internal` inside the container.
+`team/`, `catalog/`, and gitignored `runtime/` are bind-mounted from your host, while container `node_modules` stays isolated inside Docker. Local LLM URLs on `127.0.0.1` / `localhost` automatically route to `host.docker.internal` inside the container.
 
 ## Run locally (two processes)
 
@@ -61,12 +61,13 @@ npm run dev
 | Default team | `1` (VisitorHive) |
 | Override default | `WORKFORCE_TEAM_ID` (legacy alias: `WORKFORCE_ORG_ID`) |
 
-Set `WORKFORCE_STATE_ROOT` in `.env.local` (loaded by `npm run ui` / `npm test`)
-to keep runtime state outside the checkout. The default remains `runtime/`.
+Runtime state lives in gitignored `runtime/` (excluded from local LLM indexing via
+`.ignore` / `.aiderignore`). Set `WORKFORCE_STATE_ROOT` in `.env.local` (loaded by
+`npm run ui` / `npm test`) only if you want to relocate it outside the checkout.
 
-Secrets live in `$WORKFORCE_STATE_ROOT/team/<id>/secrets.json` (never commit).
-Per-member app credentials, workspace files, chats, and logs live under
-`$WORKFORCE_STATE_ROOT/team/<id>/member/<memberId>/`.
+Secrets live in `runtime/team/<id>/secrets.json` (never commit). Per-member
+app credentials, workspace files, chats, and logs live under
+`runtime/team/<id>/member/<memberId>/`.
 
 Slack Socket Mode attaches to **`ui/server.ts`**, not `bot/channels/`.
 

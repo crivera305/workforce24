@@ -24,7 +24,7 @@ Run the CLI under Node, never Bun.
 - `bot/lib/` is shared platform code. Never discovered. First-class app clients, chat shortcuts, workflow runners, and credential validators live in `catalog/apps/<id>/`.
 - `catalog/` is installed apps, members, and workflows, plus shared skills.
 - `team/<id>/` is per-team config (`team.yaml`, `member/<memberId>/`, optional overrides).
-- `$WORKFORCE_STATE_ROOT/team/<id>/` is per-team secrets, kv, executions, and per-member runtime under `member/<memberId>/` (default `runtime/`, gitignored; set `WORKFORCE_STATE_ROOT` in `.env.local` to keep it outside the checkout).
+- `runtime/team/<id>/` is per-team secrets, kv, executions, and per-member runtime under `member/<memberId>/` (gitignored; excluded from local LLM indexing). Set `WORKFORCE_STATE_ROOT` in `.env.local` only to relocate it outside the checkout.
 - `evals/` is filesystem evals (`evals/evals.config.ts` required).
   Not `bot/evals/`. That path is ignored.
 - `test/` is platform Node unit tests. App package tests live in `catalog/apps/<id>/test/` and run with `npm test`.
