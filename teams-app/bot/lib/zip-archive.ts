@@ -165,8 +165,3 @@ export function readZip(input: Buffer): ZipEntries {
   return entries;
 }
 
-export function zipEntriesToUtf8(entries: ZipEntries): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [name, data] of Object.entries(entries)) out[name] = data.toString("utf8");
-  return out;
-}

@@ -9,7 +9,6 @@ import { listLogsForExecution } from "../../bot/lib/member-logs.js";
 import { getMemberDetail, listMembers, listWorkflows, workflowExists } from "../../bot/lib/team.js";
 import { teamPaths } from "../../bot/lib/paths.js";
 import {
-  assignTask,
   countExecutionsByMemberWorkflow,
   findRetryableFailedStep,
   finishExecution,
@@ -443,63 +442,6 @@ export async function handleExecutionRoutes({ req, res, url, pathname, kv }: Rou
       retried_step_type: failedStep.step_type,
       run,
     });
-    return true;
-  }
-
-  if (req.method === "GET" && pathname === "/api/tasks") {
-    const executionId = url.searchParams.get("execution_id") ?? undefined;
-    const memberId = url.searchParams.get("member_id") ?? undefined;
-    const status = url.searchParams.get("status") ?? undefined;
-    let tasks = listTasksOnDisk(executionId);
-    if (memberId) {
-      tasks = tasks.filter((t) => t.member_id === memberId || t.delegate_to === memberId);
-    }
-    if (status) tasks = tasks.filter((t) => t.status === status);
-    sendJson(res, 200, { tasks });
-    return true;
-  }
-
-  if (req.method === "POST" && pathname === "/api/tasks") {
-    const body = (await readBody(req)) as {
-      execution_id?: string;
-      member_id?: string;
-      title?: string;
-      delegate_to?: string | null;
-      requested_by?: string | null;
-    };
-    if (!body.execution_id || !body.member_id || !body.title) {
-      sendJson(res, 400, { error: "execution_id, member_id, and title are required" });
-      return true;
-    }
-    const task = await assignTask(kv, {
-      execution_id: body.execution_id,
-      member_id: body.member_id,
-      title: body.title,
-      delegate_to: body.delegate_to,
-      requested_by: body.requested_by,
-    });
-    sendJson(res, 201, { task });
-    return true;
-  }
-
-  if (req.method === "POST" && pathname === "/api/events") {
-    const body = (await readBody(req)) as {
-      execution_id?: string;
-      event_id?: string;
-      type?: string;
-      payload?: Record<string, string | number | boolean | null>;
-    };
-    if (!body.execution_id || !body.event_id || !body.type) {
-      sendJson(res, 400, { error: "execution_id, event_id, and type are required" });
-      return true;
-    }
-    const result = await recordEvent(kv, {
-      execution_id: body.execution_id,
-      event_id: body.event_id,
-      type: body.type,
-      payload: body.payload,
-    });
-    sendJson(res, 201, result);
     return true;
   }
 

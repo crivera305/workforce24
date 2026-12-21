@@ -55,15 +55,12 @@ export function readAssignedSkill(memberId: string, skillId: string): AssignedSk
 
 export function readAssignedApp(memberId: string, appId: string): AssignedApp | null {
   const path = assignedAppPath(memberId, appId);
-  // Legacy: apps previously stored under assigned-skills/
-  const legacyPath = assignedSkillPath(memberId, appId);
-  const usePath = existsSync(path) ? path : existsSync(legacyPath) ? legacyPath : null;
-  if (!usePath) return null;
-  const raw = readYamlFile<Partial<AssignedApp & AssignedSkill>>(usePath);
+  if (!existsSync(path)) return null;
+  const raw = readYamlFile<Partial<AssignedApp>>(path);
   const app = readApp(appId);
   if (!app) return null;
   return {
-    app_id: raw.app_id ?? raw.skill_id ?? appId,
+    app_id: raw.app_id ?? appId,
     permissions: normalizeSkillPermissions(app, raw.permissions),
   };
 }
@@ -72,9 +69,6 @@ function writeAssignedApp(memberId: string, assignment: AssignedApp): void {
   const dir = join(teamPaths().membersRoot, memberId, "assigned-apps");
   mkdirSync(dir, { recursive: true });
   writeYamlFile(join(dir, `${assignment.app_id}.yaml`), assignment);
-  // Remove legacy skill assignment file if present.
-  const legacy = assignedSkillPath(memberId, assignment.app_id);
-  if (existsSync(legacy)) unlinkSync(legacy);
 }
 
 export function writeAssignedSkill(memberId: string, assignment: AssignedSkill): void {
@@ -167,8 +161,6 @@ export function assignMemberApp(
   if (!apps.includes(appId)) {
     apps.push(appId);
     member.apps = apps;
-    // Drop from legacy skills list if present.
-    member.skills = (member.skills ?? []).filter((id) => id !== appId);
     writeYamlFile(join(teamPaths().membersRoot, memberId, "member.yaml"), member);
   }
 

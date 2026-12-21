@@ -1,13 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { assertNoSecretsInConfig, getAppCredentialStatus, redactSecrets } from "./app-credentials.js";
-import {
-  listDeclarativeApps,
-  readDeclarativeApp,
-  saveTeamDeclarativeApp,
-  testDeclarativeAppConnection,
-} from "./declarative-app.js";
+import { assertNoSecretsInConfig, redactSecrets } from "./app-credentials.js";
 import { runToolLoop, type RunnerMessage, type ToolCallTrace, type ToolSchema } from "./llm-runner.js";
 import { defaultModelForProvider, normalizeProvider } from "./models.js";
 import { PROVIDER_IDS } from "./providers.js";
@@ -60,15 +54,8 @@ export type BuilderPendingQuestions = {
   questions: BuilderQuestion[];
 };
 
-export type BuilderPendingCredentials = {
-  app_id: string;
-  scope: "team" | "member";
-  member_id: string | null;
-  reason: string;
-};
-
 export type BuilderTestResult = {
-  kind: "app" | "workflow";
+  kind: "workflow";
   id: string;
   ok: boolean;
   summary: string;
@@ -90,9 +77,7 @@ export type BuilderSession = {
   updated_at: string;
   messages: BuilderMessage[];
   pending_questions: BuilderPendingQuestions | null;
-  pending_credentials: BuilderPendingCredentials | null;
   artifacts: {
-    apps: string[];
     members: string[];
     workflows: string[];
   };
@@ -145,10 +130,13 @@ export function listBuilderSessions(): BuilderSessionSummary[] {
         created_at: raw.created_at,
         updated_at: raw.updated_at,
         message_count: Array.isArray(raw.messages) ? raw.messages.length : 0,
-        artifacts: raw.artifacts || { apps: [], members: [], workflows: [] },
+        artifacts: raw.artifacts || { members: [], workflows: [] },
       });
-    } catch {
-      // skip corrupt session
+    } catch (err) {
+      // skip corrupt session, but leave a trace for diagnosis
+      console.warn(
+        `[builder] skipping corrupt session ${file}: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
   return out.sort((a, b) => (b.updated_at || "").localeCompare(a.updated_at || ""));
@@ -189,8 +177,7 @@ export function createBuilderSession(input?: {
     updated_at: now,
     messages: [],
     pending_questions: null,
-    pending_credentials: null,
-    artifacts: { apps: [], members: [], workflows: [] },
+    artifacts: { members: [], workflows: [] },
     test_results: [],
   };
   return writeSession(session);
@@ -213,23 +200,21 @@ function buildSystemPrompt(): string {
 
   return [
     `You are the in-app Teams Builder for team "${team.name}" (${team.id}).`,
-    "Your job is to interview the user, design and create shareable configuration (declarative app integrations, team members, and workflows), request runtime credentials safely through the UI, and verify everything end-to-end — all 100% inside the app with zero external IDE needed.",
+    "Your job is to interview the user, design and create shareable configuration (team members and workflows), and verify everything end-to-end — all 100% inside the app with zero external IDE needed.",
     "",
     "## STRICT SECURITY & ARCHITECTURE INVARIANTS",
     "1. **Config vs. Runtime separation is mandatory**:",
-    "   - Shareable config (`team/<id>/apps/<id>/app.yaml`, `member.yaml`, `instructions.md`, `workflow.yaml`) MUST NEVER contain API keys, tokens, passwords, or signing secrets.",
-    "   - Declarative apps declare `credentials: [{ key, label, secret, scope, required }]` and reference them ONLY via `{{credential.<key>}}`.",
-    "   - Actual credentials live ONLY in gitignored `runtime/team/<id>/secrets.json` (team scope) or `runtime/team/<id>/member/<m>/apps/<app>.json` (member scope).",
+    "   - Shareable config (`member.yaml`, `instructions.md`, `workflow.yaml`, `team.yaml`) MUST NEVER contain API keys, tokens, passwords, or signing secrets.",
+    "   - Actual credentials live ONLY in the private state directory (`<state root>/team/<id>/secrets.json`, team scope) or per-member runtime credential files.",
     "2. **NEVER ask the user to paste API keys, tokens, or passwords in chat.**",
-    "   - Instead, create the declarative app with `save_team_app` first, then call `request_credentials` so the UI renders a secure password form that writes directly to runtime storage.",
-    "3. **Inspect before inventing**: Call `get_team_overview` first to see existing members, workflows, enabled apps, declarative apps, and credential status.",
-    "4. **Ask concise structured questions first**: When the user starts with a broad request (e.g. 'build a support agent' or 'integrate Linear'), call `ask_questions` with 2–4 crisp questions (prefer clickable `single`/`multi` options with sensible choices) covering role/goals, integrations, triggers/outputs, and autonomy before creating artifacts.",
+    "   - Direct them to Team Settings → Apps / Member → Apps so credentials are stored in runtime storage.",
+    "3. **Inspect before inventing**: Call `get_team_overview` first to see existing members, workflows, enabled apps, and available apps.",
+    "4. **Ask concise structured questions first**: When the user starts with a broad request (e.g. 'build a support agent'), call `ask_questions` with 2–4 crisp questions (prefer clickable `single`/`multi` options with sensible choices) covering role/goals, apps, triggers/outputs, and autonomy before creating artifacts.",
     "5. **Create complete, valid artifacts**:",
-    "   - For new external REST APIs, use `save_team_app` with real endpoints, auth schema, `test_action`, and `actions`.",
     "   - Use `create_or_update_member` with clear, actionable `instructions` tailored to the user's answers and assign the relevant enabled apps.",
     "   - Use `create_or_update_workflow` using ONLY registered step types: " + stepTypes + ".",
-    "   - For declarative app steps in workflows, use step type `app.action` with config `{ app_id, action, params_json }`.",
-    "6. **Verify and self-heal**: After credentials are saved (or for workflows not needing external secrets), call `test_app_connection` and `test_workflow_step` or `run_workflow`. If a test fails, read the error, fix the config, and retest.",
+    '   - Workflow names MUST follow "<App>: <Action>" using a real app display name (for example "HubSpot: Create Ticket" or "GitHub: Vulnerability Check").',
+    "6. **Verify and self-heal**: Call `test_workflow_step` or `run_workflow`. If a test fails, read the error, fix the config, and retest.",
     "",
     "Keep replies concise, structured, and action-oriented.",
   ].join("\n");
@@ -239,7 +224,7 @@ const BUILDER_TOOLS: ToolSchema[] = [
   {
     name: "get_team_overview",
     description:
-      "Read the team's current shareable configuration (members, workflows, enabled apps, catalog apps, declarative app specs, step types) and boolean credential readiness (never secret values).",
+      "Read the team's current shareable configuration (members, workflows, enabled apps, catalog apps, step types). Never returns secret values.",
     parameters: { type: "object", properties: {} },
   },
   {
@@ -279,71 +264,6 @@ const BUILDER_TOOLS: ToolSchema[] = [
     },
   },
   {
-    name: "save_team_app",
-    description:
-      "Create or update a shareable declarative REST integration under team/<id>/apps/<id>/app.yaml + instructions.md and enable it for the team. Must contain ZERO literal secrets; declare credential schemas and reference {{credential.<key>}}.",
-    parameters: {
-      type: "object",
-      properties: {
-        id: { type: "string", description: "Lowercase kebab-case app id (e.g. linear, stripe, zendesk)." },
-        name: { type: "string" },
-        description: { type: "string" },
-        software: { type: "array", items: { type: "string" } },
-        instructions: { type: "string", description: "Markdown instructions for members using this app." },
-        integration: {
-          type: "object",
-          properties: {
-            kind: { type: "string", enum: ["rest"] },
-            base_url: { type: "string" },
-            credentials: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: {
-                  key: { type: "string" },
-                  label: { type: "string" },
-                  secret: { type: "boolean" },
-                  scope: { type: "string", enum: ["team", "member"] },
-                  required: { type: "boolean" },
-                  placeholder: { type: "string" },
-                  help: { type: "string" },
-                },
-                required: ["key", "label", "secret"],
-              },
-            },
-            auth: {
-              type: "object",
-              description:
-                'One of {type:"none"} | {type:"bearer",secret_key} | {type:"header",header,template:"{{credential.key}}"} | {type:"basic",username_key,password_key} | {type:"query",param,secret_key}',
-            },
-            test_action: { type: "string" },
-            actions: {
-              type: "object",
-              description: "Map of actionKey -> { label, description, method, path, query?, headers?, body?, inputs?, extract? }",
-            },
-          },
-          required: ["base_url", "credentials", "auth", "actions"],
-        },
-      },
-      required: ["id", "name", "description", "integration"],
-    },
-  },
-  {
-    name: "request_credentials",
-    description:
-      "Prompt the user with a secure Runtime Credential Vault form in the UI so credentials are saved directly into runtime/team/<id>/ without ever passing through chat or the LLM. Pauses the turn.",
-    parameters: {
-      type: "object",
-      properties: {
-        app_id: { type: "string" },
-        scope: { type: "string", enum: ["team", "member"] },
-        member_id: { type: "string", description: "Required only when scope is member." },
-        reason: { type: "string", description: "Short note explaining why these credentials are needed." },
-      },
-      required: ["app_id", "reason"],
-    },
-  },
-  {
     name: "create_or_update_member",
     description:
       "Create or update a team member under team/<id>/member/<id>/ with shareable AGENTS.md, member.yaml, instructions.md, and enabled app/skill assignments.",
@@ -366,12 +286,12 @@ const BUILDER_TOOLS: ToolSchema[] = [
   {
     name: "create_or_update_workflow",
     description:
-      "Create a new workflow or update an existing workflow under team/<id>/workflows/<id>/workflow.yaml. Validates all step types and rejects any literal secrets.",
+      "Create a new workflow or update an existing workflow under team/<id>/workflows/<id>/workflow.yaml. Validates all step types, rejects any literal secrets, and requires names in the format \"<App>: <Action>\" (for example \"HubSpot: Create Ticket\").",
     parameters: {
       type: "object",
       properties: {
         id: { type: "string", description: "Existing workflow id to update; omit to create a new workflow." },
-        name: { type: "string" },
+        name: { type: "string", description: "Workflow display name as \"<App>: <Action>\" using an app display name, e.g. \"HubSpot: Create Ticket\"." },
         description: { type: "string" },
         members: { type: "array", items: { type: "string" } },
         inputs: {
@@ -401,21 +321,6 @@ const BUILDER_TOOLS: ToolSchema[] = [
         },
       },
       required: ["name", "steps"],
-    },
-  },
-  {
-    name: "test_app_connection",
-    description:
-      "Test a declarative app's connection using its runtime credentials. Returns HTTP status and redacted response summary (never secret values).",
-    parameters: {
-      type: "object",
-      properties: {
-        app_id: { type: "string" },
-        action: { type: "string" },
-        params: { type: "object" },
-        member_id: { type: "string" },
-      },
-      required: ["app_id"],
     },
   },
   {
@@ -455,14 +360,6 @@ async function executeBuilderTool(
   try {
     if (name === "get_team_overview") {
       const team = readTeam();
-      const declarative = listDeclarativeApps().map((app) => ({
-        id: app.id,
-        name: app.name,
-        source: app.source,
-        base_url: app.integration.base_url,
-        actions: Object.keys(app.integration.actions),
-        credentials: getAppCredentialStatus(app.id, app.integration.credentials),
-      }));
       return {
         ok: true,
         output: {
@@ -491,7 +388,6 @@ async function executeBuilderTool(
             source: a.source,
             tools: a.tools,
           })),
-          declarative_apps: declarative,
           skills: listSkills().map((s) => ({ id: s.id, name: s.name })),
           member_templates: listMemberTemplates().map((t) => ({ id: t.id, name: t.name })),
           workflow_step_types: WORKFLOW_STEP_TYPES.map((s) => ({
@@ -542,71 +438,8 @@ async function executeBuilderTool(
       return {
         ok: true,
         pauseTurn: true,
-        assistantMessage: `I have ${questions.length} quick question${questions.length === 1 ? "" : "s"} before I generate your member, workflows, and integrations:`,
+        assistantMessage: `I have ${questions.length} quick question${questions.length === 1 ? "" : "s"} before I generate your member and workflows:`,
         output: { presented: true, count: questions.length },
-      };
-    }
-
-    if (name === "save_team_app") {
-      const saved = saveTeamDeclarativeApp({
-        id: String(input.id || ""),
-        name: String(input.name || ""),
-        description: String(input.description || ""),
-        software: Array.isArray(input.software) ? input.software.map(String) : undefined,
-        instructions: typeof input.instructions === "string" ? input.instructions : undefined,
-        integration: input.integration,
-        enableForTeam: true,
-      });
-      addUnique(session.artifacts.apps, saved.id);
-      const credStatus = getAppCredentialStatus(saved.id, saved.integration.credentials);
-      return {
-        ok: true,
-        output: {
-          saved: true,
-          config_path: `team/${readTeam().id}/apps/${saved.id}/app.yaml`,
-          app_id: saved.id,
-          actions: Object.keys(saved.integration.actions),
-          credentials_ready: credStatus.ready,
-          credentials: credStatus.fields,
-        },
-      };
-    }
-
-    if (name === "request_credentials") {
-      const appId = String(input.app_id || "").trim();
-      const app = readDeclarativeApp(appId);
-      if (!app) {
-        return {
-          ok: false,
-          output: {
-            error: `App "${appId}" does not have a declarative spec yet. Save it with save_team_app first.`,
-          },
-        };
-      }
-      const scope = input.scope === "member" ? "member" : "team";
-      const memberId =
-        scope === "member" && typeof input.member_id === "string" && input.member_id.trim()
-          ? input.member_id.trim()
-          : null;
-      const reason =
-        String(input.reason || "").trim() ||
-        `Enter runtime credentials for ${app.name}. They are stored only in runtime/ and never saved to config or sent to the AI.`;
-      session.pending_credentials = {
-        app_id: app.id,
-        scope,
-        member_id: memberId,
-        reason,
-      };
-      return {
-        ok: true,
-        pauseTurn: true,
-        assistantMessage: `Please enter the runtime credentials for **${app.name}** below. They save directly into gitignored \`runtime/\` storage and are never written to shareable config.`,
-        output: {
-          requested: true,
-          app_id: app.id,
-          scope,
-          member_id: memberId,
-        },
       };
     }
 
@@ -680,8 +513,11 @@ async function executeBuilderTool(
       for (const skillId of requestedSkills) {
         try {
           assignMemberSkill(id, skillId);
-        } catch {
-          // ignore unknown optional skill
+        } catch (err) {
+          // ignore unknown optional skill, but leave a trace for diagnosis
+          console.warn(
+            `[builder] skipping optional skill ${skillId} for member ${id}: ${err instanceof Error ? err.message : String(err)}`,
+          );
         }
       }
 
@@ -722,39 +558,6 @@ async function executeBuilderTool(
           name: workflow.name,
           step_count: (workflow.steps || []).length,
           config_path: `team/${readTeam().id}/workflows/${workflow.id}/workflow.yaml`,
-        },
-      };
-    }
-
-    if (name === "test_app_connection") {
-      const appId = String(input.app_id || "").trim();
-      const action = typeof input.action === "string" && input.action.trim() ? input.action.trim() : undefined;
-      const params =
-        input.params && typeof input.params === "object" && !Array.isArray(input.params)
-          ? (input.params as Record<string, unknown>)
-          : undefined;
-      const memberId = typeof input.member_id === "string" && input.member_id.trim() ? input.member_id.trim() : null;
-
-      const res = await testDeclarativeAppConnection({ appId, action, params, memberId });
-      session.test_results.unshift({
-        kind: "app",
-        id: appId,
-        ok: res.ok,
-        summary: res.ok ? `${appId}.${res.action} HTTP ${res.status}` : res.error || res.text,
-        at: new Date().toISOString(),
-      });
-      session.test_results = session.test_results.slice(0, 20);
-      return {
-        ok: res.ok,
-        output: {
-          ok: res.ok,
-          app_id: res.app_id,
-          action: res.action,
-          status: res.status,
-          extracted: res.extracted,
-          summary: res.text.slice(0, 800),
-          error: res.error,
-          credentials_ready: res.credential_status.ready,
         },
       };
     }
@@ -916,68 +719,4 @@ export async function sendBuilderMessage(args: {
     reply: safeReply,
     tool_calls: loop.tool_calls,
   };
-}
-
-/**
- * Called by the UI immediately after saving runtime credentials directly via
- * `PUT /api/runtime/apps/:appId/credentials`. Never receives raw secret values.
- * Tests the connection immediately and records safe status in the session.
- */
-export async function notifyBuilderCredentialsSaved(args: {
-  sessionId: string;
-  appId: string;
-  memberId?: string | null;
-  autoContinue?: boolean;
-}): Promise<{
-  session: BuilderSession;
-  test: Awaited<ReturnType<typeof testDeclarativeAppConnection>>;
-}> {
-  const session = getBuilderSession(args.sessionId);
-  const test = await testDeclarativeAppConnection({
-    appId: args.appId,
-    memberId: args.memberId ?? session.pending_credentials?.member_id ?? null,
-  });
-
-  if (session.pending_credentials?.app_id === args.appId) {
-    session.pending_credentials = null;
-  }
-
-  const configuredKeys = test.credential_status.fields
-    .filter((f) => f.configured)
-    .map((f) => `${f.key} (${f.source || "runtime"})`)
-    .join(", ");
-
-  session.test_results.unshift({
-    kind: "app",
-    id: args.appId,
-    ok: test.ok,
-    summary: test.ok ? `${args.appId}.${test.action} HTTP ${test.status}` : test.error || test.text,
-    at: new Date().toISOString(),
-  });
-  session.test_results = session.test_results.slice(0, 20);
-
-  const safeNote = test.ok
-    ? `Saved runtime credentials for \`${args.appId}\` (${configuredKeys}). Live connection test \`${test.action}\` succeeded (HTTP ${test.status}).`
-    : `Saved runtime credentials for \`${args.appId}\` (${configuredKeys}), but connection test \`${test.action}\` failed: ${test.error || test.text}`;
-
-  session.messages.push({
-    role: "assistant",
-    content: safeNote,
-    at: new Date().toISOString(),
-  });
-  session.updated_at = new Date().toISOString();
-  writeSession(session);
-
-  if (args.autoContinue && test.ok) {
-    try {
-      await sendBuilderMessage({
-        sessionId: session.id,
-        message: `Runtime credentials for "${args.appId}" are saved and the connection test passed (HTTP ${test.status}). Continue creating or verifying any remaining members/workflows.`,
-      });
-    } catch {
-      // If no LLM provider is configured, the deterministic connection verification already succeeded.
-    }
-  }
-
-  return { session: getBuilderSession(session.id), test };
 }
