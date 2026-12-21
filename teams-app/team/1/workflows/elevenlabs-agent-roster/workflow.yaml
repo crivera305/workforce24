@@ -1,5 +1,5 @@
 id: elevenlabs-agent-roster
-name: ElevenLabs Agent Roster
+name: 'ElevenLabs: Agent Roster'
 description: Lists ElevenLabs Conversational AI voice agents and drafts a short roster summary.
 members: []
 inputs:

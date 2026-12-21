@@ -1,5 +1,5 @@
 id: github-dependabot-brief
-name: Dependabot Brief
+name: 'GitHub: Dependabot Brief'
 description: Lists open Dependabot alerts and drafts a short security brief.
 members: []
 inputs:

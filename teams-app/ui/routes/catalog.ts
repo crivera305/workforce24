@@ -17,11 +17,9 @@ import {
   listCatalogSummary,
   listCatalogWorkflows,
   readCatalogAppInstructions,
-  readCatalogDefaults,
   readCatalogMemberInstructions,
   readCatalogSkillInstructions,
   updateCatalogApp,
-  updateCatalogDefaults,
   updateCatalogMemberTemplate,
   updateCatalogSkill,
   updateCatalogWorkflow,
@@ -48,22 +46,6 @@ export async function handleCatalogAndTeamRoutes({ req, res, url, pathname }: Ro
 
   if (req.method === "GET" && pathname === "/api/catalog") {
     sendJson(res, 200, listCatalogSummary());
-    return true;
-  }
-
-  if (req.method === "GET" && pathname === "/api/catalog/defaults") {
-    sendJson(res, 200, { defaults: readCatalogDefaults() });
-    return true;
-  }
-
-  if (req.method === "PATCH" && pathname === "/api/catalog/defaults") {
-    const body = (await readBody(req)) as {
-      default_member_template?: string | null;
-      default_apps?: string[];
-      default_skills?: string[];
-    };
-    const defaults = updateCatalogDefaults(body);
-    sendJson(res, 200, { defaults });
     return true;
   }
 
@@ -202,14 +184,19 @@ export async function handleCatalogAndTeamRoutes({ req, res, url, pathname }: Ro
       return true;
     }
     const steps = body.steps !== undefined ? normalizeWorkflowStepsInput(body.steps, true) : [];
-    const workflow = createCatalogWorkflow({
-      id: body.id,
-      name: body.name,
-      description: body.description,
-      inputs: body.inputs,
-      steps,
-    });
-    sendJson(res, 201, { workflow });
+    try {
+      const workflow = createCatalogWorkflow({
+        id: body.id,
+        name: body.name,
+        description: body.description,
+        inputs: body.inputs,
+        steps,
+      });
+      sendJson(res, 201, { workflow });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      sendJson(res, 400, { error: message });
+    }
     return true;
   }
 
@@ -236,13 +223,18 @@ export async function handleCatalogAndTeamRoutes({ req, res, url, pathname }: Ro
       };
       const steps =
         body.steps !== undefined ? normalizeWorkflowStepsInput(body.steps, true) : undefined;
-      const workflow = updateCatalogWorkflow(workflowId, {
-        name: body.name,
-        description: body.description,
-        inputs: body.inputs,
-        steps,
-      });
-      sendJson(res, 200, { workflow });
+      try {
+        const workflow = updateCatalogWorkflow(workflowId, {
+          name: body.name,
+          description: body.description,
+          inputs: body.inputs,
+          steps,
+        });
+        sendJson(res, 200, { workflow });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        sendJson(res, /Unknown workflow/.test(message) ? 404 : 400, { error: message });
+      }
       return true;
     }
     if (req.method === "DELETE") {

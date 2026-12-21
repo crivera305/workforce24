@@ -1,5 +1,5 @@
 id: ftp-delete-file
-name: FTP Delete File
+name: 'FTP: Delete File'
 description: Deletes one named remote file on the team FTP server.
 members: []
 inputs:

@@ -1,5 +1,5 @@
 id: github-open-pr-digest
-name: Open PR Digest
+name: 'GitHub: Open PR Digest'
 description: >-
   Lists open pull requests in the GitHub repository and drafts a short review-priority digest.
 members: []

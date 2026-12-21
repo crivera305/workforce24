@@ -1,5 +1,5 @@
 id: pr-review-risk-brief
-name: Github PR Review and Risk Brief → Slack
+name: 'GitHub: PR Review and Risk Brief → Slack'
 description: >-
   Pulls open GitHub PRs, flags stale or high-risk changes (auth, tenant, DB, permissions), suggests
   review priority using the local LLM, and posts the brief to Slack.

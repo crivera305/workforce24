@@ -1,5 +1,5 @@
 id: ftp-publish-file
-name: FTP Publish File
+name: 'FTP: Publish File'
 description: >-
   Uploads a workspace file to the team FTP server.
 members: []

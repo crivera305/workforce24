@@ -1,5 +1,5 @@
 id: customer-support-call-to-hubspot
-name: Customer Support Call → HubSpot Ticket
+name: 'ElevenLabs: Customer Support Call → HubSpot Ticket'
 description: >-
   Pulls completed ElevenLabs Customer Support calls (or a specific conversation_id),
   checks HubSpot for tickets that already reference those calls, extracts caller intake

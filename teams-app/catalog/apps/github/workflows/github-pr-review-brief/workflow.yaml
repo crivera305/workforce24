@@ -1,5 +1,5 @@
 id: github-pr-review-brief
-name: PR Review Brief
+name: 'GitHub: PR Review Brief'
 description: >-
   Fetches one GitHub pull request and drafts a short review brief.
 members: []

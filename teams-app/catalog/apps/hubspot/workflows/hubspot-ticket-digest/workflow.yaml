@@ -1,5 +1,5 @@
 id: hubspot-ticket-digest
-name: HubSpot Ticket Digest
+name: 'HubSpot: Ticket Digest'
 description: >-
   Lists HubSpot tickets, optionally filtered by stage, and drafts a short support digest.
 members: []

@@ -1,5 +1,5 @@
 id: twilio-sms-update
-name: Twilio SMS Update
+name: 'Twilio: SMS Update'
 description: >-
   Drafts a short SMS from a topic and sends it from the team Twilio number.
 members: []

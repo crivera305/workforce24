@@ -1,5 +1,5 @@
 id: ftp-folder-inventory
-name: FTP Folder Inventory
+name: 'FTP: Folder Inventory'
 description: Lists a folder on the team FTP server and drafts a short inventory of the files found.
 members: []
 inputs:

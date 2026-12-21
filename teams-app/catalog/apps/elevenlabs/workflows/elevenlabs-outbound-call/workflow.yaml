@@ -1,5 +1,5 @@
 id: elevenlabs-outbound-call
-name: ElevenLabs Outbound Call
+name: 'ElevenLabs: Outbound Call'
 description: >-
   Starts an outbound ElevenLabs voice-agent call to a destination phone number.
 members: []

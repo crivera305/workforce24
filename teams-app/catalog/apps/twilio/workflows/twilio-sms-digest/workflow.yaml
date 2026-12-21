@@ -1,5 +1,5 @@
 id: twilio-sms-digest
-name: Twilio SMS Digest
+name: 'Twilio: SMS Digest'
 description: >-
   Lists recent Twilio SMS messages and drafts a short inbound/outbound digest.
 members: []

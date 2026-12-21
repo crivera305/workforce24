@@ -1,4 +1,4 @@
-// 08-workflow-run-and-legacy.js — Workflow option loading, step fields, templates, run/test helpers, plus legacy task/exec renderers. (source lines 3965-4878; concatenated in filename order into /app.js)
+// 08-workflow-run.js — Workflow option loading, step fields, templates, run/test helpers, and execution list rendering. (concatenated in filename order into /app.js)
 async function ensureWorkflowStepTypes(force = false) {
   if (!force && workflowStepTypes.length) return workflowStepTypes;
   const payload = await api("/api/workflow-step-types");
@@ -857,54 +857,6 @@ function renderExecutions() {
       </article>`,
     )
     .join("");
-}
-
-function renderTasks() {
-  if (!tasksEl) return;
-  if (!state.tasks.length) {
-    tasksEl.innerHTML = `<p class="empty">No tasks assigned yet.</p>`;
-    return;
-  }
-  tasksEl.innerHTML = state.tasks
-    .map(
-      (t) => `
-      <article class="item">
-        <div class="item-title">
-          <strong>${escapeHtml(t.title)}</strong>
-          <span class="badge ${escapeHtml(t.status)}">${escapeHtml(t.status)}</span>
-        </div>
-        <div class="meta">${escapeHtml(t.id)} · execution ${escapeHtml(t.execution_id)}</div>
-        <div class="meta">member ${escapeHtml(t.member_id)}${
-          t.delegate_to ? ` · delegate ${escapeHtml(t.delegate_to)}` : ""
-        }${t.requested_by ? ` · from ${escapeHtml(t.requested_by)}` : ""}</div>
-      </article>`,
-    )
-    .join("");
-}
-
-function syncTaskSelects() {
-  if (!taskForm) return;
-  fillSelect(
-    document.getElementById("task-execution"),
-    state.executions,
-    (e) => e.id,
-    (e) => `${e.id} (${workflowLabel(e.workflow_id)})`,
-    false,
-  );
-  fillSelect(
-    document.getElementById("task-member"),
-    state.members,
-    (e) => e.id,
-    (e) => `${e.name} (${e.id})`,
-    false,
-  );
-  fillSelect(
-    document.getElementById("task-delegate"),
-    state.members,
-    (e) => e.id,
-    (e) => `${e.name} (${e.id})`,
-    true,
-  );
 }
 
 async function loadTeamMembers() {

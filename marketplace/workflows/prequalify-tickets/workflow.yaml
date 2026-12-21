@@ -1,5 +1,5 @@
 id: prequalify-tickets
-name: Prequalify Backlog Tickets
+name: 'HubSpot: Prequalify Backlog Tickets'
 description: >-
   Pull HubSpot Backlog tickets, classify whether they have enough detail to validate, attempt
   reproduction on VisitorHive, and promote reproducible tickets to Open with concrete findings.

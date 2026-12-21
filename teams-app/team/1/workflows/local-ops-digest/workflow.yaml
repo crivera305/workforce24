@@ -1,5 +1,5 @@
 id: local-ops-digest
-name: Daily Slack Notification for Backlog
+name: 'Slack: Daily Backlog Notification'
 description: ''
 members: []
 inputs:

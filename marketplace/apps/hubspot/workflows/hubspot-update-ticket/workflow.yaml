@@ -1,5 +1,5 @@
 id: hubspot-update-ticket
-name: Update HubSpot Ticket
+name: 'HubSpot: Update Ticket'
 description: >-
   Moves a HubSpot ticket to another pipeline stage and optionally updates its priority.
 members: []

@@ -1,5 +1,5 @@
 id: clone-repo-to-workspace
-name: Clone Repo to Workspace
+name: 'GitHub: Clone Repo to Workspace'
 description: >-
   Clone a GitHub repository into the assigned member's workspace (or fast-forward
   pull if the checkout already exists). Use this before commit, push, or worktree

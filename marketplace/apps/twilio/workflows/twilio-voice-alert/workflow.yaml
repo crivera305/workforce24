@@ -1,5 +1,5 @@
 id: twilio-voice-alert
-name: Twilio Voice Alert
+name: 'Twilio: Voice Alert'
 description: >-
   Drafts a short spoken alert and places an outbound Twilio voice call.
 members: []

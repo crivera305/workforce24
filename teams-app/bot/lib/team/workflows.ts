@@ -5,6 +5,7 @@ import { assertNoSecretsInConfig } from "../app-credentials.js";
 import { resolveCatalogWorkflowSource } from "../catalog-workflow-paths.js";
 import { isKnownWorkflowStepType } from "../catalog-plugin-scan.js";
 import { teamPaths } from "../paths.js";
+import { assertWorkflowName } from "../workflow-naming.js";
 import type { WorkflowDef, WorkflowInput, WorkflowStep, WorkflowStepType } from "../types.js";
 import { readYamlFile, writeYamlFile } from "../yaml.js";
 import { listDirIds, memberIdPattern } from "./shared.js";
@@ -149,6 +150,7 @@ function writeWorkflowRecord(input: {
   }
   const name = String(input.name || "").trim();
   if (!name) throw new Error("Workflow name is required.");
+  assertWorkflowName(name);
 
   const existing = workflowExists(id) ? readWorkflow(id) : null;
   // `inputs` is optional: keep whatever was saved unless the caller sends a list.
@@ -275,8 +277,11 @@ export function deleteWorkflow(id: string): { deleted: true; id: string } {
         ...perms,
         workflows: (perms.workflows ?? []).filter((wfId) => wfId !== safeId),
       });
-    } catch {
-      // ignore corrupt permission files
+    } catch (err) {
+      // ignore corrupt permission files, but leave a trace for diagnosis
+      console.warn(
+        `[workflows] could not update permissions for member ${memberId} while deleting workflow ${safeId}: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 

@@ -1,5 +1,5 @@
 id: slack-channel-thread
-name: Slack Channel Thread
+name: 'Slack: Channel Thread'
 description: Posts a short Slack channel update, then adds a follow-up reply in that message thread.
 members: []
 inputs:

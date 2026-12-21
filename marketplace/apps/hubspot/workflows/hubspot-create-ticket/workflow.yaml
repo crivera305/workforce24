@@ -1,5 +1,5 @@
 id: hubspot-create-ticket
-name: Create HubSpot Ticket
+name: 'HubSpot: Create Ticket'
 description: >-
   Creates a HubSpot ticket from a subject and description, then summarizes the new record.
 members: []

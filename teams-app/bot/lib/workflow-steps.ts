@@ -1,10 +1,16 @@
+import { buildActivityDigest } from "./activity-digest.js";
+import {
+  buildExecutionLookup,
+  buildMemberRoster,
+  buildScheduleHealth,
+  buildTeamUsageReport,
+} from "./team-actions.js";
 import {
   formatAnalyticsLogLine,
   sumAiAnalytics,
   type AiStepAnalytics,
   type WorkflowAnalyticsSummary,
 } from "./ai-analytics.js";
-import { runDeclarativeAppAction } from "./declarative-app.js";
 import { createChat, sendChatMessage } from "./member-chat.js";
 import { memberExists, readWorkflow, workflowExists } from "./team.js";
 import {
@@ -13,7 +19,6 @@ import {
   loadCatalogAppPlugins,
 } from "./app-registry.js";
 import {
-  renderTemplate as renderTemplateKit,
   workflowConfigString,
   workflowIsTruthyWhen,
 } from "./workflow-step-kit.js";
@@ -74,6 +79,162 @@ const WORKFLOW_STEP_TYPES_BASE: WorkflowStepTypeDef[] = [
     ],
   },
   {
+    type: "team.activity_digest",
+    label: "Teams: activity digest",
+    description:
+      "Gather recent executions, recurring failures, skipped steps, repeated tickets, open tasks, and schedule health for proactive review.",
+    fields: [
+      {
+        key: "scope",
+        label: "Scope",
+        defaultValue: "member",
+        options: [
+          { value: "member", label: "Workflow member (own actions)" },
+          { value: "team", label: "Whole team" },
+        ],
+      },
+      {
+        key: "window_hours",
+        label: "Lookback window (hours)",
+        placeholder: "168",
+        defaultValue: "168",
+      },
+    ],
+    outputs: [
+      { key: "text", label: "Digest" },
+      { key: "execution_count", label: "Executions" },
+      { key: "failed_step_count", label: "Failed steps" },
+      { key: "skipped_step_count", label: "Skipped steps" },
+      { key: "repeated_ticket_count", label: "Repeated tickets" },
+    ],
+  },
+  {
+    type: "team.member_roster",
+    label: "Teams: member roster",
+    description:
+      "List team members with model/provider config, apps, skills, assigned workflows, and latest activity.",
+    fields: [
+      {
+        key: "member_id",
+        label: "Member (optional)",
+        placeholder: "All members",
+        options: "team-members",
+      },
+    ],
+    outputs: [
+      { key: "text", label: "Roster" },
+      { key: "count", label: "Member count" },
+      { key: "empty", label: "No members" },
+      { key: "members", label: "Members JSON" },
+    ],
+  },
+  {
+    type: "team.usage_report",
+    label: "Teams: usage report",
+    description:
+      "Summarize AI turns, tokens, and cost per member and model over a lookback window.",
+    fields: [
+      {
+        key: "scope",
+        label: "Scope",
+        defaultValue: "member",
+        options: [
+          { value: "member", label: "Workflow member" },
+          { value: "team", label: "Whole team" },
+        ],
+      },
+      {
+        key: "window_hours",
+        label: "Lookback window (hours)",
+        placeholder: "168",
+        defaultValue: "168",
+      },
+    ],
+    outputs: [
+      { key: "text", label: "Report" },
+      { key: "turn_count", label: "AI turns" },
+      { key: "total_tokens", label: "Total tokens" },
+      { key: "total_cost_usd", label: "Total cost (USD)" },
+      { key: "by_model", label: "By model JSON" },
+      { key: "by_member", label: "By member JSON" },
+      { key: "empty", label: "No usage" },
+    ],
+  },
+  {
+    type: "team.execution_lookup",
+    label: "Teams: execution lookup",
+    description:
+      "Fetch an execution by id or the latest matching workflow/member/status, including failed steps, tokens, cost, and events.",
+    fields: [
+      {
+        key: "execution_id",
+        label: "Execution id (optional)",
+        placeholder: "EX-00218",
+      },
+      {
+        key: "workflow_id",
+        label: "Workflow id or name (optional)",
+        placeholder: "proactive-activity-review",
+      },
+      {
+        key: "member_id",
+        label: "Member (optional)",
+        placeholder: "Any member",
+        options: "team-members",
+      },
+      {
+        key: "status",
+        label: "Status (optional)",
+        placeholder: "completed, failed, running",
+      },
+    ],
+    outputs: [
+      { key: "text", label: "Lookup summary" },
+      { key: "found", label: "Found" },
+      { key: "execution_id", label: "Execution id" },
+      { key: "status", label: "Status" },
+      { key: "failed_steps", label: "Failed steps JSON" },
+      { key: "events", label: "Events JSON" },
+    ],
+  },
+  {
+    type: "team.schedule_health",
+    label: "Teams: schedule health",
+    description:
+      "List workflow schedules with cadence, enabled/paused state, last run result, next run, and failing counts.",
+    fields: [
+      {
+        key: "scope",
+        label: "Scope",
+        defaultValue: "member",
+        options: [
+          { value: "member", label: "Workflow member" },
+          { value: "team", label: "Whole team" },
+        ],
+      },
+      {
+        key: "status",
+        label: "Filter",
+        defaultValue: "all",
+        options: [
+          { value: "all", label: "All schedules" },
+          { value: "failing", label: "Failing only" },
+          { value: "paused", label: "Paused only" },
+          { value: "enabled", label: "Enabled only" },
+        ],
+      },
+    ],
+    outputs: [
+      { key: "text", label: "Schedule health" },
+      { key: "total_count", label: "Schedules in scope" },
+      { key: "schedule_count", label: "Schedules shown" },
+      { key: "failing_count", label: "Failing schedules" },
+      { key: "paused_count", label: "Paused schedules" },
+      { key: "schedules", label: "Schedules JSON" },
+      { key: "empty", label: "No schedules" },
+    ],
+  },
+  {
     type: "ai.run",
     label: "AI: run step",
     description:
@@ -111,37 +272,6 @@ const WORKFLOW_STEP_TYPES_BASE: WorkflowStepTypeDef[] = [
     ],
     outputs: [{ key: "text", label: "AI response" }],
   },
-  {
-    type: "app.action",
-    label: "App: run declarative action",
-    description:
-      "Execute an action defined on a declarative integration app (catalog or team app.yaml). Credentials are resolved strictly from runtime storage.",
-    fields: [
-      {
-        key: "app_id",
-        label: "App ID",
-        placeholder: "linear",
-        required: true,
-      },
-      {
-        key: "action",
-        label: "Action name",
-        placeholder: "create_issue",
-        required: true,
-      },
-      {
-        key: "params_json",
-        label: "Action params (JSON, optional)",
-        placeholder: '{"title": "{{input.title}}"}',
-      },
-      {
-        key: "member",
-        label: "Member credential scope (optional)",
-        placeholder: "Workflow default member",
-        options: "team-members",
-      },
-    ],
-  },
 ];
 
 await loadCatalogAppPlugins();
@@ -160,6 +290,10 @@ export const WORKFLOW_STEP_TYPES = [
 ].map(withWhenField);
 
 /** A value a workflow needs before it can run. */
+export function stepTypeDefinition(type: string) {
+  return WORKFLOW_STEP_TYPES.find((t) => t.type === type) ?? null;
+}
+
 export type WorkflowRequirementIssue = {
   kind: "missing_config" | "missing_input";
   step_id: string;
@@ -170,122 +304,6 @@ export type WorkflowRequirementIssue = {
   field_label: string;
   message: string;
 };
-
-export function stepTypeDefinition(type: string) {
-  return WORKFLOW_STEP_TYPES.find((t) => t.type === type) ?? null;
-}
-
-/** Fields the step type marks as required, with the catalog metadata for each. */
-export function requiredStepFields(type: string): WorkflowStepField[] {
-  return (stepTypeDefinition(type)?.fields ?? []).filter((f) => f.required);
-}
-
-/** `{{input.a.b}}` → `a`. Root keys a workflow run must supply. */
-export function requiredInputKeys(steps: WorkflowStep[]): string[] {
-  const keys = new Set<string>();
-  const pattern = /\{\{\s*input\.([A-Za-z0-9_]+)/g;
-  for (const step of steps) {
-    for (const value of Object.values(step.config ?? {})) {
-      const text = asString(value);
-      let match: RegExpExecArray | null;
-      pattern.lastIndex = 0;
-      while ((match = pattern.exec(text)) !== null) keys.add(match[1]);
-    }
-  }
-  return [...keys].sort();
-}
-
-/** Human label for a declared input, falling back to the raw key. */
-function inputLabel(workflow: WorkflowDef, key: string): string {
-  const declared = (workflow.inputs ?? []).find((i) => i.key === key);
-  return declared?.label?.trim() || key;
-}
-
-/**
- * Root input keys the run must supply: keys referenced through `{{input.x}}`
- * by any step, plus the workflow's own `required` declared inputs.
- * Declared inputs with `required: false` stay optional even when templated.
- */
-export function requiredWorkflowInputs(workflow: WorkflowDef): string[] {
-  const optional = new Set(
-    (workflow.inputs ?? [])
-      .filter((declared) => declared.required === false)
-      .map((declared) => declared.key),
-  );
-  const keys = new Set(
-    requiredInputKeys(workflow.steps ?? []).filter((key) => !optional.has(key)),
-  );
-  for (const declared of workflow.inputs ?? []) {
-    if (declared.required !== false) keys.add(declared.key);
-  }
-  return [...keys].sort();
-}
-
-function isEmptyConfigValue(value: unknown): boolean {
-  return asString(value).trim() === "";
-}
-
-/**
- * Everything a workflow still needs before it can run: unfilled required step
- * config, plus `{{input.x}}` values the run itself must supply.
- */
-export function validateWorkflowRequirements(
-  workflow: WorkflowDef,
-  opts: { input?: Record<string, unknown> } = {},
-): WorkflowRequirementIssue[] {
-  const steps = normalizeWorkflowSteps(workflow);
-  const issues: WorkflowRequirementIssue[] = [];
-
-  steps.forEach((step, index) => {
-    for (const field of requiredStepFields(step.type)) {
-      if (!isEmptyConfigValue(step.config?.[field.key])) continue;
-      issues.push({
-        kind: "missing_config",
-        step_id: step.id,
-        step_index: index,
-        step_name: step.name,
-        field: field.key,
-        field_label: field.label,
-        message: `Step ${index + 1} "${step.name}" needs ${field.label}.`,
-      });
-    }
-  });
-
-  if (opts.input) {
-    for (const key of requiredWorkflowInputs(workflow)) {
-      if (!isEmptyConfigValue(opts.input[key])) continue;
-      const ownerIndex = steps.findIndex((step) =>
-        Object.values(step.config ?? {}).some((v) =>
-          new RegExp(`\\{\\{\\s*input\\.${key}\\b`).test(asString(v)),
-        ),
-      );
-      const owner = ownerIndex >= 0 ? steps[ownerIndex] : null;
-      const label = inputLabel(workflow, key);
-      issues.push({
-        kind: "missing_input",
-        step_id: owner?.id ?? steps[0]?.id ?? "",
-        step_index: Math.max(ownerIndex, 0),
-        step_name: owner?.name ?? "Run input",
-        field: key,
-        field_label: label,
-        message: owner
-          ? `This workflow cannot run without ${label} "${key}" (used by step ${ownerIndex + 1}).`
-          : `This workflow cannot run without its required input "${key}".`,
-      });
-    }
-  }
-
-  return issues;
-}
-
-/** Issues that block a run outright: unfilled required config and missing inputs. */
-export function blockingRequirements(
-  workflow: WorkflowDef,
-  input: Record<string, unknown> = {},
-): WorkflowRequirementIssue[] {
-  return validateWorkflowRequirements(workflow, { input });
-}
-
 
 export type StepLogEntry = {
   at: string;
@@ -426,31 +444,6 @@ export function buildStepEventPayload(
   };
 }
 
-function asString(value: unknown, fallback = ""): string {
-  if (value == null) return fallback;
-  if (typeof value === "string") return value;
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
-  return JSON.stringify(value);
-}
-
-function getPath(root: unknown, path: string): unknown {
-  const parts = path.split(".").filter(Boolean);
-  let cur: unknown = root;
-  for (const part of parts) {
-    if (cur == null || typeof cur !== "object") return undefined;
-    cur = (cur as Record<string, unknown>)[part];
-  }
-  return cur;
-}
-
-/**
- * Resolve `{{input.x}}`, `{{previous.y}}`, `{{steps.1.output.z}}` in strings.
- * Step numbers are 1-based (`{{steps.1…}}`, `{{steps.2…}}`). Step ids are not supported.
- */
-export function renderTemplate(template: string, ctx: StepRunContext): string {
-  return renderTemplateKit(template, ctx);
-}
-
 /** Store step output under its 1-based number (`steps.1`, `steps.2`, …). */
 export function rememberStepOutput(
   ctx: StepRunContext,
@@ -538,6 +531,74 @@ export async function executeWorkflowStep(
         output = { exited: true, text: message };
         break;
       }
+      case "team.activity_digest": {
+        const scopeRaw = configString(step, "scope", ctx).trim().toLowerCase();
+        const scope = scopeRaw === "team" ? "team" : "member";
+        const windowRaw = Number(configString(step, "window_hours", ctx) || "");
+        const digest = buildActivityDigest({
+          scope,
+          memberId: scope === "member" ? ctx.defaultMemberId || null : null,
+          windowHours: Number.isFinite(windowRaw) && windowRaw > 0 ? windowRaw : undefined,
+          excludeExecutionId: ctx.executionId ?? null,
+        });
+        log(
+          `Built activity digest: ${digest.execution_count} execution(s), ${digest.failed_step_count} failed step(s), ${digest.skipped_step_count} skipped step(s), ${digest.repeated_ticket_count} repeated ticket(s)`,
+        );
+        output = digest;
+        break;
+      }
+      case "team.member_roster": {
+        const memberId = configString(step, "member_id", ctx).trim();
+        const roster = buildMemberRoster({ memberId: memberId || null });
+        log(`Built member roster: ${roster.count} member(s)`);
+        output = roster;
+        break;
+      }
+      case "team.usage_report": {
+        const scopeRaw = configString(step, "scope", ctx).trim().toLowerCase();
+        const scope = scopeRaw === "team" ? "team" : "member";
+        const windowRaw = Number(configString(step, "window_hours", ctx) || "");
+        const report = buildTeamUsageReport({
+          scope,
+          memberId: scope === "member" ? ctx.defaultMemberId || null : null,
+          windowHours: Number.isFinite(windowRaw) && windowRaw > 0 ? windowRaw : undefined,
+        });
+        log(
+          `Built usage report: ${report.turn_count} AI turn(s), ${report.total_tokens} token(s), cost=${report.total_cost_usd != null ? `$${report.total_cost_usd.toFixed(4)}` : "unavailable"}`,
+        );
+        output = report;
+        break;
+      }
+      case "team.execution_lookup": {
+        const lookup = buildExecutionLookup({
+          executionId: configString(step, "execution_id", ctx),
+          workflowId: configString(step, "workflow_id", ctx),
+          memberId: configString(step, "member_id", ctx),
+          status: configString(step, "status", ctx),
+          excludeExecutionId: ctx.executionId ?? null,
+        });
+        log(
+          lookup.found
+            ? `Found execution ${lookup.execution_id} (${lookup.status}, ${lookup.failed_steps.length} failed step(s))`
+            : "No matching execution found.",
+        );
+        output = lookup;
+        break;
+      }
+      case "team.schedule_health": {
+        const scopeRaw = configString(step, "scope", ctx).trim().toLowerCase();
+        const scope = scopeRaw === "team" ? "team" : "member";
+        const health = buildScheduleHealth({
+          scope,
+          memberId: scope === "member" ? ctx.defaultMemberId || null : null,
+          status: configString(step, "status", ctx),
+        });
+        log(
+          `Built schedule health: ${health.schedule_count} shown of ${health.total_count}, ${health.failing_count} failing, ${health.paused_count} paused`,
+        );
+        output = health;
+        break;
+      }
       case "ai.run": {
         const memberId = configString(step, "member_id", ctx) || ctx.defaultMemberId || "";
         const prompt = configString(step, "prompt", ctx);
@@ -608,48 +669,6 @@ export async function executeWorkflowStep(
         };
         break;
       }
-      case "app.action": {
-        const appId = configString(step, "app_id", ctx).trim();
-        const action = configString(step, "action", ctx).trim();
-        const memberId = configString(step, "member", ctx) || ctx.defaultMemberId || undefined;
-        const paramsJson = configString(step, "params_json", ctx).trim();
-        let params: Record<string, unknown> = {};
-        if (paramsJson) {
-          let parsed: unknown;
-          try {
-            parsed = JSON.parse(paramsJson);
-          } catch (err) {
-            throw new Error(
-              `app.action params_json is not valid JSON: ${err instanceof Error ? err.message : String(err)}`,
-            );
-          }
-          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-            throw new Error("app.action params_json must be a JSON object.");
-          }
-          params = parsed as Record<string, unknown>;
-        } else if (step.config?.params && typeof step.config.params === "object" && !Array.isArray(step.config.params)) {
-          params = step.config.params as Record<string, unknown>;
-        }
-        log(`Running declarative action ${appId}.${action}…`);
-        const res = await runDeclarativeAppAction({
-          appId,
-          action,
-          params,
-          memberId,
-        });
-        if (!res.ok) {
-          throw new Error(res.error || res.text || `${appId}.${action} failed`);
-        }
-        output = {
-          ...res.extracted,
-          status: res.status,
-          data: res.data,
-          extracted: res.extracted,
-          text: res.text,
-        };
-        break;
-      }
-
       default: {
         const pluginOutput = await executePluginWorkflowStep(step, ctx, {
           configString,

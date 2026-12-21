@@ -1,5 +1,5 @@
 id: bug-ticket-triage
-name: Bug Ticket Triage & Code Pointer
+name: 'HubSpot: Bug Ticket Triage & Code Pointer'
 description: >-
   Fetches a HubSpot bug ticket, searches the team's GitHub repo for relevant code,
   summarizes likely root cause and reproduction steps, and posts the triage brief to Slack.

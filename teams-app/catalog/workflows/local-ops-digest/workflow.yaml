@@ -1,5 +1,5 @@
 id: local-ops-digest
-name: Zero-Cost Local Ops Digest
+name: 'HubSpot: Local Ops Digest'
 description: >-
   Scheduled ops brief powered by the local LLM. Pulls open HubSpot tickets, open GitHub PRs, and
   recent commits, synthesizes priorities locally at $0 token cost, and posts a digest to Slack.

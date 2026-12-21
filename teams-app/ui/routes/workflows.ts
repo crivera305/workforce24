@@ -76,14 +76,19 @@ export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteCont
       return true;
     }
     const tpl = body.template ? getCatalogWorkflow(body.template) : null;
-    const workflow = createWorkflow({
-      name: body.name,
-      description: body.description ?? tpl?.description,
-      members: body.members,
-      inputs: body.inputs ?? tpl?.inputs ?? [],
-      steps: body.steps ?? tpl?.steps ?? [],
-    });
-    sendJson(res, 201, { workflow });
+    try {
+      const workflow = createWorkflow({
+        name: body.name,
+        description: body.description ?? tpl?.description,
+        members: body.members,
+        inputs: body.inputs ?? tpl?.inputs ?? [],
+        steps: body.steps ?? tpl?.steps ?? [],
+      });
+      sendJson(res, 201, { workflow });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      sendJson(res, 400, { error: message });
+    }
     return true;
   }
 
@@ -228,8 +233,13 @@ export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteCont
         inputs?: unknown;
         steps?: unknown;
       };
-      const workflow = updateWorkflow(workflowId, body);
-      sendJson(res, 200, { workflow });
+      try {
+        const workflow = updateWorkflow(workflowId, body);
+        sendJson(res, 200, { workflow });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        sendJson(res, /Unknown workflow/.test(message) ? 404 : 400, { error: message });
+      }
       return true;
     }
     if (req.method === "DELETE") {

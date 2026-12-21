@@ -1,5 +1,5 @@
 id: twilio-number-inventory
-name: Twilio Number Inventory
+name: 'Twilio: Number Inventory'
 description: >-
   Lists owned Twilio phone numbers and drafts a short capability inventory.
 members: []

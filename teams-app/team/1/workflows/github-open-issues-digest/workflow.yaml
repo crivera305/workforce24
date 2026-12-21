@@ -1,5 +1,5 @@
 id: github-open-issues-digest
-name: Open Issues Digest
+name: 'GitHub: Open Issues Digest'
 description: Lists open GitHub issues and drafts a short triage digest for the engineering team.
 members: []
 inputs:

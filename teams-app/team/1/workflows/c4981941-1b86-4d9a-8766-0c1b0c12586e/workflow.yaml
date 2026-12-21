@@ -1,5 +1,5 @@
 id: c4981941-1b86-4d9a-8766-0c1b0c12586e
-name: Ticket Autopilot (NewCo) (Software Engineer ( local ))
+name: 'HubSpot: Ticket Autopilot (NewCo) (Software Engineer ( local ))'
 description: >-
   Unattended software engineering ticket pipeline. Pulls the oldest HubSpot ticket in Open, creates
   a per-ticket git worktree (main workspace checkout stays on master), then implements and commits

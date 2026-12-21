@@ -1,5 +1,5 @@
 id: slack-channel-update
-name: Slack Channel Update
+name: 'Slack: Channel Update'
 description: >-
   Drafts a short Slack channel update from a topic and posts it to the chosen channel.
 members: []

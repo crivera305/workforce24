@@ -1,5 +1,5 @@
 id: twilio-voice-alert
-name: Twilio Voice Alert
+name: 'Twilio: Voice Alert'
 description: Drafts a short spoken alert and places an outbound Twilio voice call.
 members: []
 inputs:
@@ -20,8 +20,14 @@ steps:
         once, under 40 words, and return only the spoken text.
 
         {{input.topic}}
+      member_id: ''
+      provider: ''
+      model: ''
+      working_directory: ''
   - name: Place voice call
     type: twilio.make_call
     config:
       to: '{{input.phone}}'
       message: '{{steps.1.output.text}}'
+      url: ''
+      from: ''

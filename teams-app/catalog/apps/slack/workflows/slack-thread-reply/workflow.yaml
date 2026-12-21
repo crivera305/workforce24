@@ -1,5 +1,5 @@
 id: slack-thread-reply
-name: Slack Thread Reply
+name: 'Slack: Thread Reply'
 description: >-
   Drafts a Slack thread reply from the provided context and posts it under the parent message.
 members: []

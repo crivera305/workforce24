@@ -1,5 +1,5 @@
 id: slack-direct-message
-name: Slack Direct Message
+name: 'Slack: Direct Message'
 description: >-
   Drafts a short Slack DM from a topic and sends it to a person by name, email, or user id.
 members: []

@@ -50,7 +50,7 @@ function fixtureFiles(): Record<string, string> {
     [`${FIXTURE_ID}/ui/routes.ts`]: "export default { id: \"zipflow-fixture\" };\n",
     [`${FIXTURE_ID}/workflows/${FIXTURE_WORKFLOW_ID}/workflow.yaml`]: [
       `id: ${FIXTURE_WORKFLOW_ID}`,
-      "name: Zipdrop Ping",
+      "name: 'Zipdrop Fixture: Ping'",
       "description: App-packaged workflow fixture.",
       "members: []",
       "steps:",
@@ -81,7 +81,7 @@ describe("app-packaged workflows", { concurrency: 1 }, () => {
     try {
       withTeam(TEAM_ID, () => installAppZip(createZip(fixtureFiles())));
       const listed = listCatalogWorkflows().find((workflow) => workflow.id === FIXTURE_WORKFLOW_ID);
-      assert.equal(listed?.name, "Zipdrop Ping");
+      assert.equal(listed?.name, "Zipdrop Fixture: Ping");
       assert.equal(listed?.app, FIXTURE_ID);
       assert.equal(getCatalogWorkflow(FIXTURE_WORKFLOW_ID)?.app, FIXTURE_ID);
     } finally {
@@ -101,7 +101,7 @@ describe("app-packaged workflows", { concurrency: 1 }, () => {
       withTeam(TEAM_ID, () => installAppZip(createZip(fixtureFiles())));
       withTeam("1", () => {
         const workflow = readWorkflow(FIXTURE_WORKFLOW_ID);
-        assert.equal(workflow.name, "Zipdrop Ping");
+        assert.equal(workflow.name, "Zipdrop Fixture: Ping");
         assert.equal(
           workflowConfigRef(FIXTURE_WORKFLOW_ID),
           `catalog/apps/${FIXTURE_ID}/workflows/${FIXTURE_WORKFLOW_ID}/workflow.yaml`,
@@ -132,9 +132,9 @@ describe("app-packaged workflows", { concurrency: 1 }, () => {
     try {
       withTeam(TEAM_ID, () => installAppZip(createZip(fixtureFiles())));
       const updated = updateCatalogWorkflow(FIXTURE_WORKFLOW_ID, {
-        name: "Zipdrop Ping Updated",
+        name: "Zipdrop Fixture: Ping Updated",
       });
-      assert.equal(updated.name, "Zipdrop Ping Updated");
+      assert.equal(updated.name, "Zipdrop Fixture: Ping Updated");
       assert.equal(updated.app, FIXTURE_ID);
       assert.equal(
         existsSync(
@@ -163,7 +163,7 @@ describe("app-packaged workflows", { concurrency: 1 }, () => {
         () =>
           createCatalogWorkflow({
             id: FIXTURE_WORKFLOW_ID,
-            name: "Collision",
+            name: "Zipdrop Fixture: Collision",
           }),
         /already exists/,
       );

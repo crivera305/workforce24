@@ -1,5 +1,5 @@
 id: ftp-download-file
-name: FTP Download File
+name: 'FTP: Download File'
 description: Downloads a remote FTP file into the assigned member workspace under ftp/.
 members: []
 inputs:

@@ -9,7 +9,9 @@ import {
   catalogWorkflowsRoot,
 } from "./paths.js";
 import { isModelProvider, normalizeProvider } from "./providers.js";
+import { assertWorkflowName } from "./workflow-naming.js";
 import type { AppUiConfig, MemberDef, WorkflowDef, WorkflowInput, WorkflowStep } from "./types.js";
+import { normalizeMemberCategory } from "./member-categories.js";
 import {
   normalizeWorkflowInputs,
   normalizeWorkflowStepsInput,
@@ -89,7 +91,10 @@ export function readCatalogSkillSource(id: string): CatalogSkillSource | null {
   if (!existsSync(path)) return null;
   try {
     return JSON.parse(readFileSync(path, "utf8")) as CatalogSkillSource;
-  } catch {
+  } catch (err) {
+    console.warn(
+      `[catalog] could not read skill source.json for ${id}: ${err instanceof Error ? err.message : String(err)}`,
+    );
     return null;
   }
 }
@@ -102,6 +107,7 @@ export type CatalogMemberTemplate = {
   id: string;
   name: string;
   description: string;
+  category: string;
   provider?: string;
   model?: string;
   apps: string[];
@@ -418,16 +424,10 @@ export function deleteCatalogSkill(id: string): { deleted: true; id: string } {
 
 function splitTemplateAssignments(member: Partial<MemberDef>): { apps: string[]; skills: string[] } {
   const appIds = new Set(listDirIds(catalogAppsRoot, "app.yaml"));
-  const skillIds = new Set(listDirIds(catalogSkillsRoot, "skill.yaml"));
   const apps = Array.isArray(member.apps) ? member.apps.map(String) : [];
   const skills = Array.isArray(member.skills) ? member.skills.map(String) : [];
-  // Legacy: app ids stored under skills move into apps.
   const appsOut = new Set(apps.filter((id) => appIds.has(id)));
-  const skillsOut: string[] = [];
-  for (const id of skills) {
-    if (appIds.has(id)) appsOut.add(id);
-    else if (skillIds.has(id) || !appIds.has(id)) skillsOut.push(id);
-  }
+  const skillsOut = skills.filter((id) => !appIds.has(id));
   return { apps: [...appsOut], skills: [...new Set(skillsOut)] };
 }
 
@@ -436,10 +436,14 @@ export function listCatalogMemberTemplates(): CatalogMemberTemplate[] {
   return listDirIds(catalogMembersRoot, "member.yaml").map((id) => {
     const member = readYamlFile<Partial<MemberDef>>(join(catalogMembersRoot, id, "member.yaml"));
     const { apps, skills } = splitTemplateAssignments(member);
+    const templateId = member.id ?? id;
+    const templateName = member.name ?? id;
+    const templateDescription = member.description ?? "";
     return {
-      id: member.id ?? id,
-      name: member.name ?? id,
-      description: member.description ?? "",
+      id: templateId,
+      name: templateName,
+      description: templateDescription,
+      category: normalizeMemberCategory(member.category, "Operations"),
       provider: member.provider,
       model: member.model,
       apps,
@@ -459,6 +463,7 @@ export function createCatalogMemberTemplate(input: {
   id: string;
   name: string;
   description?: string;
+  category?: string;
   provider?: string;
   model?: string;
   apps?: string[];
@@ -480,10 +485,12 @@ export function createCatalogMemberTemplate(input: {
   const dir = join(catalogMembersRoot, id);
   mkdirSync(join(dir, "assigned-apps"), { recursive: true });
   mkdirSync(join(dir, "assigned-skills"), { recursive: true });
+  const description = input.description?.trim() ?? "";
   const member = {
     id,
     name,
-    description: input.description?.trim() ?? "",
+    description,
+    category: normalizeMemberCategory(input.category, "Operations"),
     provider: normalizeProvider(input.provider),
     model: input.model?.trim() || "auto",
     delegation: { autonomous: Boolean(input.autonomous) },
@@ -523,6 +530,7 @@ export function updateCatalogMemberTemplate(
   patch: {
     name?: string;
     description?: string;
+    category?: string;
     provider?: string;
     model?: string;
     apps?: string[];
@@ -549,11 +557,17 @@ export function updateCatalogMemberTemplate(
   const provider = isModelProvider(patch.provider)
     ? patch.provider
     : normalizeProvider(current.provider);
+  const nextName = typeof patch.name === "string" ? patch.name.trim() || current.name : current.name;
+  const nextDescription =
+    typeof patch.description === "string" ? patch.description.trim() : current.description;
   const next = {
     id,
-    name: typeof patch.name === "string" ? patch.name.trim() || current.name : current.name,
-    description:
-      typeof patch.description === "string" ? patch.description.trim() : current.description,
+    name: nextName,
+    description: nextDescription,
+    category:
+      typeof patch.category === "string"
+        ? normalizeMemberCategory(patch.category, current.category)
+        : current.category,
     provider,
     model: typeof patch.model === "string" ? patch.model.trim() || current.model || "auto" : current.model || "auto",
     delegation: {
@@ -676,6 +690,7 @@ export function createCatalogWorkflow(input: {
   }
   const name = input.name.trim();
   if (!name) throw new Error("workflow template name is required");
+  assertWorkflowName(name);
   const dir = join(catalogWorkflowsRoot, id);
   mkdirSync(dir, { recursive: true });
   const inputs = normalizeWorkflowInputs(input.inputs);
@@ -730,6 +745,7 @@ export function updateCatalogWorkflow(
     ...(inputs.length ? { inputs } : {}),
     steps,
   };
+  assertWorkflowName(next.name);
   writeYamlFile(join(dir, "workflow.yaml"), {
     ...next,
     steps: serializeWorkflowStepsForYaml(steps),

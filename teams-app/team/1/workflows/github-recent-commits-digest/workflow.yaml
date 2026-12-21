@@ -1,5 +1,5 @@
 id: github-recent-commits-digest
-name: Recent Commits Digest
+name: 'GitHub: Recent Commits Digest'
 description: Lists recent GitHub commits and drafts a short digest of engineering movement.
 members: []
 inputs:

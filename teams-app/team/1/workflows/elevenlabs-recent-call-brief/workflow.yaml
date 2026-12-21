@@ -1,5 +1,5 @@
 id: elevenlabs-recent-call-brief
-name: ElevenLabs Recent Call Brief
+name: 'ElevenLabs: Recent Call Brief'
 description: Loads the newest completed ElevenLabs voice call and drafts a short transcript brief.
 members: []
 inputs:

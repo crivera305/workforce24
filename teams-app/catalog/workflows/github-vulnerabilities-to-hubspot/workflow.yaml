@@ -1,5 +1,5 @@
 id: github-vulnerabilities-to-hubspot
-name: GitHub Vulnerabilities to HubSpot Ticket
+name: 'GitHub: Vulnerability Check'
 description: >-
   Checks HubSpot for an existing Dependabot vulnerabilities ticket first; if none exists, pulls open
   GitHub alerts, summarizes them, and creates the ticket.

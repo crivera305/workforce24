@@ -1,5 +1,5 @@
 id: hubspot-ticket-note
-name: HubSpot Ticket Follow-up Note
+name: 'HubSpot: Ticket Follow-up Note'
 description: Fetches a HubSpot ticket, drafts a follow-up note, and posts that note on the ticket timeline.
 members: []
 inputs:

@@ -100,10 +100,8 @@ describe("catalog integrity", () => {
     for (const teamId of readdirSync(teamRoot, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name)) {
-      const memberRoots = [join(teamRoot, teamId, "member"), join(teamRoot, teamId, "members")].filter(
-        (p) => existsSync(p),
-      );
-      for (const membersRoot of memberRoots) {
+      const membersRoot = join(teamRoot, teamId, "member");
+      if (existsSync(membersRoot)) {
         for (const memberId of listYamlDirs(membersRoot, "member.yaml")) {
           const raw = readFileSync(join(membersRoot, memberId, "member.yaml"), "utf8");
           for (const appId of yamlListBlock(raw, "apps")) {
@@ -122,7 +120,7 @@ describe("catalog integrity", () => {
     const shared = new Set(listYamlDirs(catalogWorkflowsRoot, "workflow.yaml"));
     const seen = new Map<string, string>();
     const bad: string[] = [];
-    const coreTypes = new Set(["set_value", "workflow.exit", "ai.run", "app.action"]);
+    const coreTypes = new Set(["set_value", "workflow.exit", "team.activity_digest", "ai.run"]);
     for (const appId of listYamlDirs(catalogAppsRoot, "app.yaml")) {
       const workflowsRoot = join(catalogAppsRoot, appId, "workflows");
       for (const workflowId of listYamlDirs(workflowsRoot, "workflow.yaml")) {
@@ -323,10 +321,8 @@ describe("catalog integrity", () => {
     for (const teamId of readdirSync(teamRoot, { withFileTypes: true })
       .filter((d) => d.isDirectory())
       .map((d) => d.name)) {
-      const memberRoots = [join(teamRoot, teamId, "member"), join(teamRoot, teamId, "members")].filter(
-        (p) => existsSync(p),
-      );
-      for (const membersRoot of memberRoots) {
+      const membersRoot = join(teamRoot, teamId, "member");
+      if (existsSync(membersRoot)) {
         for (const memberId of listYamlDirs(membersRoot, "member.yaml")) {
           const assignedDir = join(membersRoot, memberId, "assigned-apps");
           if (!existsSync(assignedDir)) continue;

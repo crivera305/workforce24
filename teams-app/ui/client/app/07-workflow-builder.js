@@ -455,6 +455,24 @@ function stepTypeMeta(type) {
   };
 }
 
+/** Step types sorted alphabetically by their displayed label for Action dropdowns. */
+function sortedWorkflowStepTypes() {
+  return [...workflowStepTypes].sort((a, b) =>
+    String(a.label || a.type || "").localeCompare(String(b.label || b.type || ""), undefined, {
+      sensitivity: "base",
+    }),
+  );
+}
+
+function workflowStepTypeOptionsHtml(selectedType = "") {
+  return sortedWorkflowStepTypes()
+    .map(
+      (t) =>
+        `<option value="${escapeHtml(t.type)}"${t.type === selectedType ? " selected" : ""}>${escapeHtml(t.label)}</option>`,
+    )
+    .join("");
+}
+
 function newStepId(steps) {
   let n = (steps?.length || 0) + 1;
   const used = new Set((steps || []).map((s) => s.id));
@@ -612,7 +630,7 @@ function renderAdvancedTriggerModalBody(wf) {
     : "";
 
   return `
-    <label>Name<input id="workflow-edit-name-adv" data-wf-adv-chrome="name" value="${escapeHtml(wf.name || "")}" /></label>
+    <label>Name<input id="workflow-edit-name-adv" data-wf-adv-chrome="name" placeholder="HubSpot: Create Ticket" value="${escapeHtml(wf.name || "")}" /></label>
     <label>Description<input id="workflow-edit-description-adv" data-wf-adv-chrome="description" value="${escapeHtml(wf.description || "")}" /></label>
     <label>Default member
       <select id="workflow-edit-members-adv" data-wf-adv-chrome="members" aria-label="Default member for AI steps">${membersOptions}</select>
@@ -650,14 +668,7 @@ function renderAdvancedStepDetailsBody(step, index, steps) {
     </label>
     <label>Action
       <select data-step-type="${escapeHtml(step.id)}">
-        ${workflowStepTypes
-          .map(
-            (t) =>
-              `<option value="${escapeHtml(t.type)}" ${
-                t.type === step.type ? "selected" : ""
-              }>${escapeHtml(t.label)}</option>`,
-          )
-          .join("")}
+        ${workflowStepTypeOptionsHtml(step.type)}
       </select>
     </label>
     <div class="wf-field-grid">${fields}</div>
@@ -918,9 +929,7 @@ function renderWorkflowAdvanced(steps) {
     chain.push(renderAdvancedStepCard(step, index, steps));
   });
 
-  const typeOptions = workflowStepTypes
-    .map((t) => `<option value="${escapeHtml(t.type)}">${escapeHtml(t.label)}</option>`)
-    .join("");
+  const typeOptions = workflowStepTypeOptionsHtml();
 
   box.innerHTML = `
     <div class="wf-advanced">
@@ -983,9 +992,7 @@ function bindAdvancedModalInteractions() {
 function renderWorkflowStudio(steps) {
   const box = document.getElementById("workflow-builder");
   if (!box) return;
-  const typeOptions = workflowStepTypes
-    .map((t) => `<option value="${escapeHtml(t.type)}">${escapeHtml(t.label)}</option>`)
-    .join("");
+  const typeOptions = workflowStepTypeOptionsHtml();
 
   const nodes = steps.length
     ? steps
@@ -1062,12 +1069,7 @@ function renderWorkflowStudio(steps) {
                 </label>
                 <label>Action
                   <select data-step-type="${escapeHtml(step.id)}">
-                    ${workflowStepTypes
-                      .map(
-                        (t) =>
-                          `<option value="${escapeHtml(t.type)}" ${t.type === step.type ? "selected" : ""}>${escapeHtml(t.label)}</option>`,
-                      )
-                      .join("")}
+                    ${workflowStepTypeOptionsHtml(step.type)}
                   </select>
                 </label>
                 <div class="wf-field-grid">${fields}</div>

@@ -1,5 +1,5 @@
 id: 251132a7-887f-443a-b885-47f80ad6cce3
-name: Ticket Autopilot (14-Step Pipeline)
+name: 'HubSpot: Ticket Autopilot (14-Step Pipeline)'
 description: >-
   Unattended 14-step software engineering ticket pipeline executed by software-engineer. Pulls the
   oldest HubSpot ticket in Open, creates a per-ticket git worktree (main workspace checkout stays on

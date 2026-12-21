@@ -1,5 +1,5 @@
 id: ticket-autopilot
-name: Ticket Autopilot
+name: 'HubSpot: Ticket Autopilot'
 description: >-
   Unattended software engineering ticket pipeline. Pulls the oldest HubSpot ticket in Open,
   implements changes, commits, pushes, opens a PR, leaves a HubSpot note, and moves the ticket to
