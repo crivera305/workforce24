@@ -7,11 +7,11 @@ import {
   type LocalBackend,
 } from "./local-backends.js";
 import { currentTeamId } from "./paths.js";
+import { readJsonSafe } from "./safe-json.js";
 import { getProviderBaseUrl, readTeam, resolveSecret } from "./team-settings.js";
 import {
   getProviderDefinition,
   normalizeProvider,
-  PROVIDER_REGISTRY,
   type ModelProvider,
 } from "./providers.js";
 
@@ -25,10 +25,6 @@ export type ModelOption = {
   provider: ModelProvider;
   local_backend?: LocalBackend;
 };
-
-export const PROVIDERS: Array<{ id: ModelProvider; label: string }> = PROVIDER_REGISTRY.map(
-  ({ id, label }) => ({ id, label }),
-);
 
 /** Fallback when Cursor auth/catalog is unavailable. */
 export const CURSOR_FALLBACK_MODELS: ModelOption[] = [
@@ -63,6 +59,11 @@ export const ANTHROPIC_MODELS: ModelOption[] = [
   { id: "claude-opus-4-1", label: "Claude Opus 4.1", provider: "anthropic" },
   { id: "claude-sonnet-4-0", label: "Claude Sonnet 4", provider: "anthropic" },
   { id: "claude-3-5-haiku-latest", label: "Claude 3.5 Haiku", provider: "anthropic" },
+];
+
+export const DEEPSEEK_MODELS: ModelOption[] = [
+  { id: "deepseek-flash", label: "DeepSeek Flash", provider: "deepseek" },
+  { id: "deepseek-v4-pro", label: "DeepSeek V4 Pro", provider: "deepseek" },
 ];
 
 const SPLASH_MODEL_LABELS: Record<string, string> = {
@@ -125,7 +126,10 @@ async function listCursorModels(): Promise<{ models: ModelOption[]; source: "cur
       models.unshift({ id: "auto", label: "Auto", provider: "cursor" });
     }
     return { models, source: "cursor" };
-  } catch {
+  } catch (err) {
+    console.warn(
+      `[models] cursor model list failed; using fallback models: ${err instanceof Error ? err.message : String(err)}`,
+    );
     return { models: CURSOR_FALLBACK_MODELS, source: "fallback" };
   }
 }
@@ -144,10 +148,10 @@ async function fetchModelsAtBaseUrl(
   });
   if (!res.ok) return [];
 
-  const data = (await res.json().catch(() => ({}))) as {
+  const data = await readJsonSafe<{
     data?: Array<{ id?: string; name?: string }>;
     models?: Array<{ id?: string; name?: string }>;
-  };
+  }>(res, "local backend /models");
   const raw = Array.isArray(data.data) ? data.data : Array.isArray(data.models) ? data.models : [];
   return raw
     .map((m) => String(m.id || m.name || "").trim())
@@ -236,6 +240,9 @@ export async function listSupportedModels(
   }
   if (provider === "anthropic") {
     return { models: ANTHROPIC_MODELS, source: "static", provider };
+  }
+  if (provider === "deepseek") {
+    return { models: DEEPSEEK_MODELS, source: "static", provider };
   }
 
   const cacheKey = `${currentTeamId()}:${provider}`;

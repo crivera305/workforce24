@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { dirname, normalize, resolve } from "node:path";
 import { promisify } from "node:util";
 import { normalizeTokenUsage, type TokenUsageCounts } from "./ai-analytics.js";
+import { readJsonSafe } from "./safe-json.js";
 import { getProviderBaseUrl, requireSecret, resolveSecret } from "./team-settings.js";
 
 const execAsync = promisify(exec);
@@ -80,16 +81,22 @@ function toOpenAiMessages(
   return messages;
 }
 
-export async function runOpenAiChat(args: {
+export type ExternalChatArgs = {
   model: string;
   system: string;
   history: ChatMessage[];
   userMessage: string;
   extraTools?: ExternalChatTool[];
   onToolCall?: (toolCall: ExternalChatToolCall) => void;
-}): Promise<ExternalChatResult> {
-  const apiKey = requireSecret("OPENAI_API_KEY");
-  const baseUrl = getProviderBaseUrl("openai");
+};
+
+async function runOpenAiCompatibleChat(
+  args: ExternalChatArgs & {
+    providerLabel: string;
+    baseUrl: string;
+    apiKey: string;
+  },
+): Promise<ExternalChatResult> {
   const extraToolMap = new Map((args.extraTools || []).map((t) => [t.name, t]));
   const openAiTools = (args.extraTools || []).map((t) => ({
     type: "function" as const,
@@ -105,6 +112,8 @@ export async function runOpenAiChat(args: {
     | {
         role: "assistant";
         content: string | null;
+        /** DeepSeek reasoner requires this echoed back on tool-calling turns. */
+        reasoning_content?: string;
         tool_calls?: Array<{
           id: string;
           type: "function";
@@ -121,6 +130,7 @@ export async function runOpenAiChat(args: {
   let reasoningTokens = 0;
   let totalTokens = 0;
   const maxRounds = openAiTools.length > 0 ? 12 : 1;
+  const baseUrl = args.baseUrl.replace(/\/$/, "");
 
   for (let round = 0; round < maxRounds; round += 1) {
     const allowTools = openAiTools.length > 0 && round < maxRounds - 1;
@@ -137,16 +147,17 @@ export async function runOpenAiChat(args: {
     const res = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
-        authorization: `Bearer ${apiKey}`,
+        authorization: `Bearer ${args.apiKey}`,
         "content-type": "application/json",
       },
       body: JSON.stringify(body),
     });
-    const data = (await res.json().catch(() => ({}))) as {
+    const data = await readJsonSafe<{
       error?: { message?: string };
       choices?: Array<{
         message?: {
           content?: string | null;
+          reasoning_content?: string | null;
           tool_calls?: Array<{
             id: string;
             type: "function";
@@ -158,17 +169,26 @@ export async function runOpenAiChat(args: {
         prompt_tokens?: number;
         completion_tokens?: number;
         total_tokens?: number;
+        /** DeepSeek reports cache hits separately instead of prompt_tokens_details. */
+        prompt_cache_hit_tokens?: number;
+        prompt_cache_miss_tokens?: number;
         prompt_tokens_details?: { cached_tokens?: number };
         completion_tokens_details?: { reasoning_tokens?: number };
       };
-    };
+    }>(res, `${args.providerLabel} chat completions`);
     if (!res.ok) {
-      throw new Error(data.error?.message || `OpenAI request failed (${res.status})`);
+      throw new Error(
+        data.error?.message || `${args.providerLabel} request failed (${res.status})`,
+      );
     }
-    const cached = data.usage?.prompt_tokens_details?.cached_tokens ?? 0;
+    const cached =
+      data.usage?.prompt_cache_hit_tokens ?? data.usage?.prompt_tokens_details?.cached_tokens ?? 0;
     const promptTokens = data.usage?.prompt_tokens ?? 0;
+    const cacheMissTokens = data.usage?.prompt_cache_miss_tokens;
+    const uncachedInput =
+      typeof cacheMissTokens === "number" ? cacheMissTokens : Math.max(0, promptTokens - cached);
     const compTokens = data.usage?.completion_tokens ?? 0;
-    inputTokens += Math.max(0, promptTokens - cached);
+    inputTokens += Math.max(0, uncachedInput);
     outputTokens += compTokens;
     cacheReadTokens += cached;
     reasoningTokens += data.usage?.completion_tokens_details?.reasoning_tokens ?? 0;
@@ -180,6 +200,7 @@ export async function runOpenAiChat(args: {
       messages.push({
         role: "assistant",
         content: msg?.content ?? null,
+        ...(msg?.reasoning_content ? { reasoning_content: msg.reasoning_content } : {}),
         tool_calls: toolCalls,
       });
       for (const tc of toolCalls) {
@@ -230,7 +251,7 @@ export async function runOpenAiChat(args: {
     }
 
     const content = msg?.content?.trim();
-    if (!content) throw new Error("OpenAI returned an empty reply.");
+    if (!content) throw new Error(`${args.providerLabel} returned an empty reply.`);
     const usage = normalizeTokenUsage({
       input_tokens: inputTokens,
       output_tokens: outputTokens,
@@ -246,7 +267,81 @@ export async function runOpenAiChat(args: {
     };
   }
 
-  throw new Error("OpenAI exceeded maximum tool-calling rounds.");
+  throw new Error(`${args.providerLabel} exceeded maximum tool-calling rounds.`);
+}
+
+export async function runOpenAiChat(args: ExternalChatArgs): Promise<ExternalChatResult> {
+  return runOpenAiCompatibleChat({
+    ...args,
+    providerLabel: "OpenAI",
+    baseUrl: getProviderBaseUrl("openai"),
+    apiKey: requireSecret("OPENAI_API_KEY"),
+  });
+}
+
+export async function runDeepSeekChat(args: ExternalChatArgs): Promise<ExternalChatResult> {
+  return runOpenAiCompatibleChat({
+    ...args,
+    providerLabel: "DeepSeek",
+    baseUrl: getProviderBaseUrl("deepseek"),
+    apiKey: requireSecret("DEEPSEEK_API_KEY"),
+  });
+}
+
+export type ExternalProviderCredentialCheck = {
+  ok: boolean;
+  base_url: string;
+  models?: string[];
+  error?: string;
+};
+
+/**
+ * Validate DeepSeek credentials against the provider's /models endpoint
+ * without saving anything. Falls back to the team's saved key when `apiKey`
+ * is omitted or blank.
+ */
+export async function verifyDeepSeekCredentials(args: {
+  apiKey?: string;
+  baseUrl?: string;
+}): Promise<ExternalProviderCredentialCheck> {
+  const baseUrl = (args.baseUrl?.trim() || getProviderBaseUrl("deepseek")).replace(/\/$/, "");
+  const apiKey = (args.apiKey?.trim() || resolveSecret("DEEPSEEK_API_KEY") || "").trim();
+  if (!baseUrl) {
+    return { ok: false, base_url: baseUrl, error: "DeepSeek base URL is required." };
+  }
+  if (!apiKey) {
+    return { ok: false, base_url: baseUrl, error: "DeepSeek API key is required." };
+  }
+  try {
+    const res = await fetch(`${baseUrl}/models`, {
+      headers: { authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(6000),
+    });
+    const data = await readJsonSafe<{
+      data?: Array<{ id?: string }>;
+      error?: { message?: string } | string;
+      message?: string;
+    }>(res, "DeepSeek credentials check");
+    if (!res.ok) {
+      const msg =
+        typeof data.error === "string" ? data.error : data.error?.message || data.message;
+      return {
+        ok: false,
+        base_url: baseUrl,
+        error: msg || `DeepSeek responded with HTTP ${res.status} at ${baseUrl}/models`,
+      };
+    }
+    const models = (Array.isArray(data.data) ? data.data : [])
+      .map((model) => String(model?.id || "").trim())
+      .filter(Boolean);
+    return { ok: true, base_url: baseUrl, models };
+  } catch (err) {
+    return {
+      ok: false,
+      base_url: baseUrl,
+      error: `Could not reach DeepSeek at ${baseUrl}/models (${err instanceof Error ? err.message : String(err)})`,
+    };
+  }
 }
 
 const WORKSPACE_TOOLS = [
@@ -467,8 +562,9 @@ export async function runLocalChat(args: {
     const body: Record<string, unknown> = {
       model: args.model,
       messages,
-      temperature: 0.3,
     };
+    // DeepSeek reasoner ignores/rejects sampling parameters.
+    if (!/reasoner/i.test(args.model)) body.temperature = 0.3;
     if (allowTools) {
       body.tools = combinedTools;
       body.tool_choice = "auto";
@@ -487,7 +583,7 @@ export async function runLocalChat(args: {
         `Could not reach local model server at ${baseUrl}/chat/completions (${detail}). If this is a Splash model, start Splash with: splash serve --model ${args.model}`,
       );
     }
-    const data = (await res.json().catch(() => ({}))) as {
+    const data = await readJsonSafe<{
       error?: { message?: string } | string;
       choices?: Array<{
         message?: {
@@ -506,7 +602,7 @@ export async function runLocalChat(args: {
         prompt_tokens_details?: { cached_tokens?: number };
         completion_tokens_details?: { reasoning_tokens?: number };
       };
-    };
+    }>(res, "local model server");
 
     if (!res.ok) {
       const errMsg = typeof data.error === "string" ? data.error : data.error?.message;
@@ -679,7 +775,7 @@ export async function runAnthropicChat(args: {
       },
       body: JSON.stringify(body),
     });
-    const data = (await res.json().catch(() => ({}))) as {
+    const data = await readJsonSafe<{
       error?: { message?: string };
       content?: AnthropicBlock[];
       usage?: {
@@ -688,7 +784,7 @@ export async function runAnthropicChat(args: {
         cache_read_input_tokens?: number;
         cache_creation_input_tokens?: number;
       };
-    };
+    }>(res, "Anthropic messages");
     if (!res.ok) {
       throw new Error(data.error?.message || `Anthropic request failed (${res.status})`);
     }

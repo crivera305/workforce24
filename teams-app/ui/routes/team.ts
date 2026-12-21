@@ -5,6 +5,9 @@ import {
   startCursorLogin,
 } from "../../bot/lib/cursor-login.js";
 import { clearModelsCache, normalizeProvider } from "../../bot/lib/models.js";
+import { isModelProvider, normalizeHarnessSelection } from "../../bot/lib/providers.js";
+import { listAvailableHarnessIds } from "../../bot/lib/harness/registry.js";
+import type { ProviderRuntimeOverrides, ProviderRuntimeSettings } from "../../bot/lib/types.js";
 import { currentTeamId, projectRoot } from "../../bot/lib/paths.js";
 import {
   addTeamUser,
@@ -22,8 +25,26 @@ import {
   updateTeam,
 } from "../../bot/lib/team-settings.js";
 import { ensureEnabledAppWorkflows } from "../../bot/lib/app-workflow-starters.js";
+import { readJsonSafe } from "../../bot/lib/safe-json.js";
 import { readBody, sendJson, type RouteContext } from "../http.js";
 import { notifyIntegrationTeamSecretsUpdated } from "./integrations/registry.js";
+
+function sanitizeProviderRuntimePatch(raw: unknown): ProviderRuntimeOverrides | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const out: ProviderRuntimeOverrides = {};
+  for (const [providerId, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!isModelProvider(providerId) || !value || typeof value !== "object") continue;
+    const patch = value as Record<string, unknown>;
+    const entry: Partial<ProviderRuntimeSettings> = {};
+    if (typeof patch.api_enabled === "boolean") entry.api_enabled = patch.api_enabled;
+    if (typeof patch.harness_enabled === "boolean") entry.harness_enabled = patch.harness_enabled;
+    if (typeof patch.harness === "string") {
+      entry.harness = normalizeHarnessSelection(patch.harness, providerId);
+    }
+    out[providerId] = entry;
+  }
+  return out;
+}
 
 export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteContext): Promise<boolean> {
   if (req.method === "GET" && pathname === "/api/health") {
@@ -39,6 +60,7 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
       secrets: getSecretStatus(),
       providers: providerCatalog(),
       all_providers: allProvidersCatalog(),
+      available_harnesses: listAvailableHarnessIds(),
       users: listTeamUsers(),
     });
     return true;
@@ -105,15 +127,21 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
       settings?: {
         default_provider?: string;
         enabled_providers?: string[];
+        provider_priority?: string[];
         enabled_apps?: string[];
         enabled_skills?: string[];
         openai?: { base_url?: string };
         anthropic?: { base_url?: string };
+        deepseek?: { base_url?: string };
         local?: {
           base_url?: string;
           default_model?: string;
           splash?: { base_url?: string; default_model?: string };
         };
+        providers?: Record<
+          string,
+          { api_enabled?: boolean; harness_enabled?: boolean; harness?: string }
+        >;
       };
     };
     const team = updateTeam({
@@ -125,6 +153,9 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
               ? normalizeProvider(body.settings.default_provider)
               : undefined,
             enabled_providers: body.settings.enabled_providers?.map((v) => normalizeProvider(v)),
+            provider_priority: Array.isArray(body.settings.provider_priority)
+              ? body.settings.provider_priority.filter(isModelProvider)
+              : undefined,
             ...(Array.isArray(body.settings.enabled_apps)
               ? { enabled_apps: body.settings.enabled_apps }
               : {}),
@@ -133,7 +164,9 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
               : {}),
             openai: body.settings.openai,
             anthropic: body.settings.anthropic,
+            deepseek: body.settings.deepseek,
             local: body.settings.local,
+            providers: sanitizeProviderRuntimePatch(body.settings.providers),
           }
         : undefined,
     });
@@ -143,6 +176,7 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
       secrets: getSecretStatus(),
       providers: providerCatalog(),
       all_providers: allProvidersCatalog(),
+      available_harnesses: listAvailableHarnessIds(),
     });
     return true;
   }
@@ -188,8 +222,12 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
       backend?: string;
     };
     const backend = body.backend === "splash" ? "splash" : ("lmstudio" as const);
-    const { getLocalBaseUrlForBackend } = await import("../../bot/lib/local-backends.js");
-    const baseUrl = (body.base_url?.trim() || getLocalBaseUrlForBackend(backend)).replace(/\/$/, "");
+    const { getLocalBaseUrlForBackend, rewriteLoopbackForDocker } = await import(
+      "../../bot/lib/local-backends.js"
+    );
+    const baseUrl = rewriteLoopbackForDocker(
+      (body.base_url?.trim() || getLocalBaseUrlForBackend(backend)).replace(/\/$/, ""),
+    );
     const rawKey = typeof body.api_key === "string" ? body.api_key.trim() : "";
     const apiKey = rawKey === "-" ? null : rawKey || resolveSecret("LOCAL_API_KEY");
     if (!baseUrl) {
@@ -211,10 +249,10 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
         });
         return true;
       }
-      const data = (await probe.json().catch(() => ({}))) as {
+      const data = await readJsonSafe<{
         data?: Array<{ id?: string; name?: string }>;
         models?: Array<{ id?: string; name?: string }>;
-      };
+      }>(probe, "local model probe");
       const raw = Array.isArray(data.data)
         ? data.data
         : Array.isArray(data.models)
@@ -235,6 +273,21 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
         error: `Could not connect to ${baseUrl}/models (${err instanceof Error ? err.message : String(err)})`,
       });
     }
+    return true;
+  }
+
+  if (req.method === "POST" && pathname === "/api/team-settings/providers/deepseek/test") {
+    const body = (await readBody(req)) as {
+      base_url?: string;
+      api_key?: string;
+    };
+    const { verifyDeepSeekCredentials } = await import("../../bot/lib/external-chat.js");
+    const rawKey = typeof body.api_key === "string" ? body.api_key.trim() : "";
+    const result = await verifyDeepSeekCredentials({
+      apiKey: rawKey === "-" ? "" : rawKey,
+      baseUrl: body.base_url,
+    });
+    sendJson(res, 200, result);
     return true;
   }
 

@@ -1,6 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join, normalize, resolve } from "node:path";
 import { rewriteLoopbackForDocker } from "./local-backends.js";
+import { readSecretJson, writeSecretJson } from "./secrets-store.js";
 import {
   catalogAppsRoot,
   catalogMembersRoot,
@@ -21,7 +22,9 @@ import {
   DEFAULT_ENABLED_PROVIDER_IDS,
   DEFAULT_PROVIDER_ID,
   getProviderDefinition,
+  isModelProvider,
   listProviderRegistry,
+  normalizeHarnessSelection,
   normalizeProvider,
   PROVIDER_REGISTRY,
   type ModelProvider,
@@ -37,6 +40,8 @@ import type {
   TeamUser,
   TeamUserRole,
   TeamSettings,
+  ProviderRuntimeOverrides,
+  ProviderRuntimeSettings,
 } from "./types.js";
 
 // Re-export the team settings types from the canonical contract in ./types.js.
@@ -49,7 +54,37 @@ export type {
   TeamUser,
   TeamUserRole,
   TeamSettings,
+  ProviderRuntimeSettings,
 };
+
+export function defaultProviderRuntimeSettings(): Record<ModelProvider, ProviderRuntimeSettings> {
+  const out = {} as Record<ModelProvider, ProviderRuntimeSettings>;
+  for (const entry of PROVIDER_REGISTRY) {
+    out[entry.id] = { api_enabled: true, harness_enabled: true, harness: "default" };
+  }
+  return out;
+}
+
+export function normalizeProviderRuntimeSettings(
+  provider: ModelProvider,
+  input?: Partial<ProviderRuntimeSettings> | null,
+): ProviderRuntimeSettings {
+  return {
+    api_enabled: input?.api_enabled !== false,
+    harness_enabled: input?.harness_enabled !== false,
+    harness: normalizeHarnessSelection(input?.harness, provider),
+  };
+}
+
+export function normalizeProvidersRuntimeSettings(
+  input?: ProviderRuntimeOverrides | null,
+): Record<ModelProvider, ProviderRuntimeSettings> {
+  const out = {} as Record<ModelProvider, ProviderRuntimeSettings>;
+  for (const entry of PROVIDER_REGISTRY) {
+    out[entry.id] = normalizeProviderRuntimeSettings(entry.id, input?.[entry.id]);
+  }
+  return out;
+}
 
 function registryDefaultBaseUrl(id: ModelProvider): string {
   const def = getProviderDefinition(id);
@@ -59,6 +94,7 @@ function registryDefaultBaseUrl(id: ModelProvider): string {
 const DEFAULT_SETTINGS: TeamSettings = {
   default_provider: DEFAULT_PROVIDER_ID,
   enabled_providers: [...DEFAULT_ENABLED_PROVIDER_IDS],
+  provider_priority: [...DEFAULT_ENABLED_PROVIDER_IDS],
   enabled_apps: [],
   enabled_skills: [],
   disabled_workflows: [],
@@ -68,7 +104,9 @@ const DEFAULT_SETTINGS: TeamSettings = {
   installed_workflows: [],
   openai: { base_url: registryDefaultBaseUrl("openai") },
   anthropic: { base_url: registryDefaultBaseUrl("anthropic") },
+  deepseek: { base_url: registryDefaultBaseUrl("deepseek") },
   local: { base_url: registryDefaultBaseUrl("local"), default_model: "" },
+  providers: defaultProviderRuntimeSettings(),
 };
 
 function asIdList(value: unknown): string[] {
@@ -100,13 +138,6 @@ function listCatalogMarkerIds(root: string, marker: string): string[] {
     .filter((entry) => entry.isDirectory() && existsSync(join(root, entry.name, marker)))
     .map((entry) => entry.name)
     .sort();
-}
-
-function writeJsonSecure(path: string, value: unknown): void {
-  mkdirSync(dirname(path), { recursive: true });
-  const tmp = `${path}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(value, null, 2), { encoding: "utf8", mode: 0o600 });
-  renameSync(tmp, path);
 }
 
 export function readTeam(): TeamRecord {
@@ -211,6 +242,15 @@ export function normalizeSettings(input?: Partial<TeamSettings> | null): TeamSet
     defaultProvider = uniqueEnabled[0];
   }
 
+  // Keep only enabled providers, in the requested order, then append any enabled
+  // providers that were not listed so every enabled provider has a position.
+  const requestedPriority = Array.isArray(input?.provider_priority)
+    ? input!.provider_priority.filter(isModelProvider)
+    : [];
+  const providerPriority = [...new Set([...requestedPriority, ...uniqueEnabled])].filter((id) =>
+    uniqueEnabled.includes(id),
+  );
+
   const rawApps = asIdList(input?.enabled_apps ?? DEFAULT_SETTINGS.enabled_apps);
   const rawSkills = asIdList(input?.enabled_skills ?? DEFAULT_SETTINGS.enabled_skills);
   const disabled_workflows = asIdList(input?.disabled_workflows ?? DEFAULT_SETTINGS.disabled_workflows);
@@ -224,19 +264,15 @@ export function normalizeSettings(input?: Partial<TeamSettings> | null): TeamSet
   const installed_workflows = Array.isArray(input?.installed_workflows)
     ? asIdList(input.installed_workflows)
     : listCatalogMarkerIds(catalogWorkflowsRoot, "workflow.yaml");
-  // Legacy: skill ids that were incorrectly stored under enabled_apps move to enabled_skills.
-  const enabled_apps: string[] = [];
-  const enabled_skills = new Set<string>(rawSkills);
-  for (const id of rawApps) {
-    if (appIdExists(id)) enabled_apps.push(id);
-    else if (skillIdExists(id)) enabled_skills.add(id);
-  }
+  const enabled_apps = rawApps.filter((id) => appIdExists(id));
+  const enabled_skills = [...new Set(rawSkills.filter((id) => skillIdExists(id)))];
 
   return {
     default_provider: defaultProvider,
     enabled_providers: uniqueEnabled,
+    provider_priority: providerPriority,
     enabled_apps,
-    enabled_skills: [...enabled_skills],
+    enabled_skills,
     disabled_workflows,
     disabled_members,
     installed_apps,
@@ -254,6 +290,12 @@ export function normalizeSettings(input?: Partial<TeamSettings> | null): TeamSet
         DEFAULT_SETTINGS.anthropic?.base_url ||
         "https://api.anthropic.com",
     },
+    deepseek: {
+      base_url:
+        input?.deepseek?.base_url?.trim() ||
+        DEFAULT_SETTINGS.deepseek?.base_url ||
+        "https://api.deepseek.com/v1",
+    },
     local: {
       base_url:
         input?.local?.base_url?.trim() ||
@@ -265,6 +307,7 @@ export function normalizeSettings(input?: Partial<TeamSettings> | null): TeamSet
         default_model: input?.local?.splash?.default_model?.trim() || "",
       },
     },
+    providers: normalizeProvidersRuntimeSettings(input?.providers),
   };
 }
 
@@ -297,7 +340,10 @@ function readTeamRecordSafe(teamId: string): TeamRecord | null {
   if (!existsSync(path)) return null;
   try {
     return readYamlFile<TeamRecord>(path) || null;
-  } catch {
+  } catch (err) {
+    console.warn(
+      `[team-settings] could not read team ${teamId} config ${path}: ${err instanceof Error ? err.message : String(err)}`,
+    );
     return null;
   }
 }
@@ -438,9 +484,24 @@ export function updateTeam(patch: {
     const settingsPatch = Object.fromEntries(
       Object.entries(patch.settings).filter(([, value]) => value !== undefined),
     ) as Partial<TeamSettings>;
+    // Provider runtime toggles are nested per provider, so merge them field-by-field
+    // instead of replacing the whole map.
+    const mergedProviders: ProviderRuntimeOverrides = {
+      ...(current.settings?.providers || {}),
+    };
+    if (settingsPatch.providers && typeof settingsPatch.providers === "object") {
+      for (const [providerId, providerPatch] of Object.entries(settingsPatch.providers)) {
+        if (!isModelProvider(providerId) || !providerPatch || typeof providerPatch !== "object") continue;
+        mergedProviders[providerId] = {
+          ...(mergedProviders[providerId] || {}),
+          ...providerPatch,
+        };
+      }
+    }
     current.settings = normalizeSettings({
       ...current.settings,
       ...settingsPatch,
+      providers: mergedProviders,
       openai: {
         ...current.settings?.openai,
         ...settingsPatch.openai,
@@ -448,6 +509,10 @@ export function updateTeam(patch: {
       anthropic: {
         ...current.settings?.anthropic,
         ...settingsPatch.anthropic,
+      },
+      deepseek: {
+        ...current.settings?.deepseek,
+        ...settingsPatch.deepseek,
       },
       local: {
         ...current.settings?.local,
@@ -463,13 +528,7 @@ export function updateTeam(patch: {
 }
 
 export function readTeamSecrets(): TeamSecrets {
-  const secretsPath = teamPaths().secretsPath;
-  if (!existsSync(secretsPath)) return {};
-  try {
-    return JSON.parse(readFileSync(secretsPath, "utf8")) as TeamSecrets;
-  } catch {
-    return {};
-  }
+  return readSecretJson<TeamSecrets>(teamPaths().secretsPath);
 }
 
 export function updateTeamSecrets(patch: TeamSecrets): {
@@ -488,7 +547,7 @@ export function updateTeamSecrets(patch: TeamSecrets): {
     }
     current[key] = value;
   }
-  writeJsonSecure(teamPaths().secretsPath, current);
+  writeSecretJson(teamPaths().secretsPath, current);
   return { configured: getSecretStatusFrom(current) };
 }
 
@@ -531,6 +590,12 @@ export function requireSecret(name: keyof TeamSecrets): string {
   return value;
 }
 
+/** Per-provider runtime modes for the active team (defaults: API + harness on). */
+export function getProviderRuntimeSettings(provider: ModelProvider): ProviderRuntimeSettings {
+  const settings = normalizeSettings(readTeam().settings);
+  return normalizeProviderRuntimeSettings(provider, settings.providers?.[provider]);
+}
+
 export function getProviderBaseUrl(provider: ModelProvider): string {
   const settings = (readTeam().settings || DEFAULT_SETTINGS) as Record<string, unknown>;
   const def = getProviderDefinition(provider);
@@ -544,6 +609,11 @@ export function getProviderBaseUrl(provider: ModelProvider): string {
 
 export function listEnabledProviders(): ModelProvider[] {
   return normalizeSettings(readTeam().settings).enabled_providers;
+}
+
+/** Enabled providers ordered by the team's configured fallback priority. */
+export function listProviderPriority(): ModelProvider[] {
+  return normalizeSettings(readTeam().settings).provider_priority;
 }
 
 export function getDefaultProvider(): ModelProvider {
@@ -663,15 +733,33 @@ export function removeTeamUser(userId: string): TeamUser[] {
   return next;
 }
 
-/** Secret-bearing files that may appear in the tree but cannot be previewed. */
+/**
+ * Secret-bearing files that may appear in the tree but cannot be previewed.
+ * Covers team secrets and every per-member app credential file:
+ * - member-level JSON such as github.json, ftp.json, elevenlabs.json
+ * - member-scoped app credentials under `apps/<appId>.json`
+ */
 function isBlockedTeamPreviewPath(relPath: string): boolean {
-  const base = basename(relPath);
-  return base === "secrets.json" || base === "ftp.json";
+  const normalized = relPath.replace(/\\/g, "/").replace(/^\.\/+/, "");
+  const base = basename(normalized);
+  if (
+    base === "secrets.json" ||
+    base === "ftp.json" ||
+    base === "github.json" ||
+    base === "elevenlabs.json"
+  ) {
+    return true;
+  }
+  // Any credential JSON directly under a member's runtime dir.
+  if (/^runtime\/member\/[^/]+\/[^/]+\.json$/i.test(normalized)) return true;
+  // Member-scoped app credentials: runtime/member/<memberId>/apps/<appId>.json
+  if (/^runtime\/member\/[^/]+\/apps\/[^/]+$/i.test(normalized)) return true;
+  return false;
 }
 
 /**
  * Resolve a File system path to an absolute file. Config lives under
- * `team/<id>/`; runtime under `runtime/team/<id>/`, exposed as `runtime/…`.
+ * `team/<id>/`; runtime under `<state root>/team/<id>/`, exposed as `runtime/…`.
  */
 function resolveTeamFilePath(relPath: string): { safeRel: string; full: string; root: string } {
   const paths = teamPaths();
@@ -709,8 +797,9 @@ function resolveTeamFilePath(relPath: string): { safeRel: string; full: string; 
 
 /**
  * Lists team File system entries: committed config under `team/<id>/` plus
- * runtime state under `runtime/team/<id>/` (shown with a `runtime/` prefix).
- * Secret files remain listed but cannot be opened via `readTeamConfigFile`.
+ * runtime state under `<state root>/team/<id>/` (shown with a `runtime/` prefix).
+ * Credential files are omitted from the listing and cannot be opened via
+ * `readTeamConfigFile`.
  */
 export function listTeamConfigFiles(
   limit = 2000,
@@ -738,6 +827,8 @@ export function listTeamConfigFiles(
         } else if (entry.isFile()) {
           const relInside = full.slice(absRoot.length + 1).replace(/\\/g, "/");
           const relPath = prefix ? `${prefix}/${relInside}` : relInside;
+          // Never list credential files (neither name nor metadata) in the Files UI/API.
+          if (isBlockedTeamPreviewPath(relPath)) continue;
           if (needle && !relPath.toLowerCase().includes(needle)) continue;
           const st = statSync(full);
           files.push({

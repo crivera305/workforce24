@@ -1,11 +1,6 @@
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { Agent } from "@cursor/sdk";
-import { resolveApiKeySync } from "@grok/agent-sdk";
-import { cursorModelSelection, defaultModelForProvider, type ModelProvider } from "./models.js";
-import { runAnthropicChat, runLocalChat, runOpenAiChat } from "./external-chat.js";
-import { getDefaultProvider, resolveSecret } from "./team-settings.js";
+import type { ModelProvider } from "./models.js";
+import { runProviderOneShot } from "./provider-routing.js";
+import { getDefaultProvider } from "./team-settings.js";
 import { getCatalogWorkflow, updateCatalogWorkflow } from "./catalog.js";
 import { normalizeWorkflowStepsInput, readWorkflow, updateWorkflow } from "./team.js";
 import { WORKFLOW_STEP_TYPES } from "./workflow-steps.js";
@@ -75,45 +70,6 @@ function parseAssistReply(raw: string): { reply: string; steps: unknown } {
   }
 }
 
-async function completeWithProvider(
-  provider: ModelProvider,
-  system: string,
-  history: WorkflowAssistTurn[],
-  userMessage: string,
-): Promise<string> {
-  const model = defaultModelForProvider(provider);
-  if (provider === "openai") return (await runOpenAiChat({ model, system, history, userMessage })).reply;
-  if (provider === "anthropic") return (await runAnthropicChat({ model, system, history, userMessage })).reply;
-  if (provider === "local") return (await runLocalChat({ model, system, history, userMessage })).reply;
-
-  // Cursor: a one-shot tool-free agent run, like the member chat.
-  const apiKey = resolveSecret("CURSOR_API_KEY") || resolveApiKeySync({})?.apiKey;
-  if (!apiKey) {
-    throw new Error("Add CURSOR_API_KEY in Team Settings to use the workflow assistant.");
-  }
-  const cwd = mkdtempSync(join(tmpdir(), "workflow-assist-"));
-  const agent = await Agent.create({
-    apiKey,
-    model: cursorModelSelection(model),
-    tools: [] as [],
-    local: { cwd },
-  });
-  try {
-    const transcript = history
-      .map((t) => `${t.role === "user" ? "User" : "Assistant"}: ${t.content}`)
-      .join("\n\n");
-    const prompt = `${system}\n\n## Conversation so far\n${transcript || "(none)"}\n\n## User message\n${userMessage}`;
-    const run = await agent.send(prompt, { local: { force: true } });
-    const result = await run.wait();
-    if (result.status !== "finished") {
-      throw new Error(`Workflow assistant failed (${result.status}). ${result.error?.message ?? ""}`.trim());
-    }
-    return String(result.result || "");
-  } finally {
-    agent.close();
-  }
-}
-
 /**
  * Chat with the assistant about one workflow. When it returns a step list, the
  * steps are validated against the step catalog and saved to the workflow.
@@ -135,14 +91,16 @@ export async function assistWorkflow(
           return { ...tpl, members: [] };
         })()
       : readWorkflow(workflowId);
-  const provider = scope === "catalog" ? "cursor" : getDefaultProvider();
-  const raw = await completeWithProvider(
-    provider,
-    systemPrompt(workflow),
-    history.slice(-10),
-    text,
-  );
-  const { reply, steps } = parseAssistReply(raw);
+  const primaryProvider: ModelProvider = scope === "catalog" ? "cursor" : getDefaultProvider();
+  const prompt = systemPrompt(workflow);
+  const result = await runProviderOneShot({
+    system: prompt,
+    history: history.slice(-10),
+    userMessage: text,
+    label: "Workflow assistant",
+    preferredProvider: primaryProvider,
+  });
+  const { reply, steps } = parseAssistReply(result.reply);
 
   if (steps === null || steps === undefined) {
     return { reply, applied: false, workflow };

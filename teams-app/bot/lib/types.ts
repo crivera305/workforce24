@@ -1,13 +1,56 @@
-import type { ModelProvider } from "./providers.js";
-export type { ModelProvider } from "./providers.js";
+import type { HarnessSelection, ModelProvider } from "./providers.js";
+export type { HarnessId, HarnessSelection, ModelProvider } from "./providers.js";
+
+/**
+ * Per-provider runtime modes.
+ * - `api_enabled`: direct model completions (workflow assist, builder JSON, lightweight loops).
+ * - `harness_enabled`: agent harness runs (member chat with tools, workspace, sessions).
+ * - `harness`: `default` picks the provider's default harness; `pi` forces the universal Pi harness.
+ */
+export type ProviderRuntimeSettings = {
+  api_enabled: boolean;
+  harness_enabled: boolean;
+  harness: HarnessSelection;
+};
+
+/** Partial patch shape accepted by team settings updates. */
+export type ProviderRuntimeOverrides = Partial<
+  Record<ModelProvider, Partial<ProviderRuntimeSettings>>
+>;
 
 /** When provider is `local`, pick which OpenAI-compatible server to call. */
 export type LocalBackend = "lmstudio" | "splash";
+
+/**
+ * Per-member text-to-speech settings for chat replies. Speech is rendered in
+ * the browser with the Web Speech API (free system/online voices), so no API
+ * key or server-side audio service is required.
+ */
+export type MemberVoiceConfig = {
+  /** Speak assistant replies aloud in chat. */
+  enabled: boolean;
+  /** Automatically read new assistant replies; when false, use the per-message speaker button. */
+  auto_speak: boolean;
+  /** Preferred browser voiceURI (optional; falls back to voice_name, then best available). */
+  voice_uri: string;
+  /** Preferred browser voice name stored alongside voice_uri for portability. */
+  voice_name: string;
+  /** BCP-47 language tag used when no exact voice match exists (e.g. en-US). */
+  lang: string;
+  /** Speech rate, 0.5–2. */
+  rate: number;
+  /** Speech pitch, 0–2. */
+  pitch: number;
+  /** Speech volume, 0–1. */
+  volume: number;
+};
 
 export type MemberDef = {
   id: string;
   name: string;
   description: string;
+  /** Work category (Operations, Engineering, Sales, ...) used to tailor proactive prompts. */
+  category?: string;
   /** Chat backend: Cursor SDK, OpenAI API, or Anthropic API. */
   provider?: ModelProvider;
   /**
@@ -23,6 +66,26 @@ export type MemberDef = {
   apps: string[];
   /** Assigned procedural / SkillMD skills (`catalog/skills`). */
   skills: string[];
+  /** Optional per-member voice reply configuration. */
+  voice?: MemberVoiceConfig;
+};
+
+/** Most recent work attributed to a member: a workflow execution or an interactive chat. */
+export type MemberLastActivity = {
+  kind: "execution" | "chat";
+  at: string;
+  execution_id: string | null;
+  workflow_id: string | null;
+  workflow_name: string | null;
+  status: string | null;
+  chat_id: string | null;
+  chat_title: string | null;
+};
+
+/** List-row shape for a member: definition plus team-level summary counters. */
+export type MemberSummary = MemberDef & {
+  workflows_count: number;
+  last_activity: MemberLastActivity | null;
 };
 
 /** Zapier-style linear step. Config fields depend on `type`. App packages register their own types. */
@@ -58,7 +121,7 @@ export type WorkflowDef = {
   members: string[];
   /** Run inputs this workflow expects. Preserved even when empty/absent. */
   inputs?: WorkflowInput[];
-  /** Ordered Zapier-style steps. Empty for legacy catalog workflows. */
+  /** Ordered Zapier-style steps. Empty when a workflow defines no steps. */
   steps?: WorkflowStep[];
 };
 
@@ -102,81 +165,6 @@ export type ExecutionIndex = { ids: string[] };
 export type Counter = { next: number };
 export type ExecutionSummary = ExecutionRecord & { updated_at: string };
 
-/**
- * Credential schema declared inside shareable app config (`app.yaml`).
- * Config ONLY describes the key name, label, scope, and whether it is secret.
- * Actual credential values live strictly under `runtime/team/<id>/`.
- */
-export type DeclarativeCredentialField = {
-  key: string;
-  label: string;
-  /** When true, value is masked and never returned by status endpoints or shown to LLMs. */
-  secret: boolean;
-  /** "team" stores in runtime/team/<id>/secrets.json; "member" allows per-member override in runtime/team/<id>/member/<m>/apps/<app>.json. */
-  scope?: "team" | "member";
-  required?: boolean;
-  placeholder?: string;
-  help?: string;
-};
-
-export type DeclarativeAuthSpec =
-  | { type: "none" }
-  | {
-      type: "bearer";
-      /** Credential key from `credentials[]` containing the bearer token. */
-      secret_key: string;
-    }
-  | {
-      type: "header";
-      header: string;
-      /** Template referencing `{{credential.<key>}}`, never a literal secret. */
-      template: string;
-    }
-  | {
-      type: "basic";
-      username_key: string;
-      password_key: string;
-    }
-  | {
-      type: "query";
-      param: string;
-      secret_key: string;
-    };
-
-export type DeclarativeActionInput = {
-  key: string;
-  label?: string;
-  required?: boolean;
-  placeholder?: string;
-  default?: string;
-};
-
-export type DeclarativeActionSpec = {
-  label?: string;
-  description?: string;
-  method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-  /** Relative path appended to `base_url` (or full URL). Supports `{{input.*}}` and `{{credential.*}}`. */
-  path: string;
-  query?: Record<string, string>;
-  headers?: Record<string, string>;
-  /** Request body string or JSON-serializable object; string leaves support `{{input.*}}` and `{{credential.*}}`. */
-  body?: unknown;
-  inputs?: DeclarativeActionInput[];
-  /** Optional map of output field name -> dot-path into parsed JSON response (e.g. "data.user.id"). */
-  extract?: Record<string, string>;
-};
-
-export type DeclarativeIntegrationSpec = {
-  kind: "rest";
-  /** Base URL (may reference non-secret `{{credential.<key>}}` such as a tenant subdomain). */
-  base_url: string;
-  credentials: DeclarativeCredentialField[];
-  auth: DeclarativeAuthSpec;
-  /** Optional action key invoked when verifying credentials. */
-  test_action?: string;
-  actions: Record<string, DeclarativeActionSpec>;
-};
-
 export type AppUiConfig = {
   /** Short badge label for workflow nodes (e.g. "HS", "GH", "11", "TW", "#"). */
   mark?: string;
@@ -191,17 +179,6 @@ export type AppUiConfig = {
     primary?: string[];
     secondary?: string[];
   };
-};
-
-export type DeclarativeAppConfig = {
-  id: string;
-  name: string;
-  description: string;
-  software: string[];
-  tools: string[];
-  procedures: string[];
-  ui?: AppUiConfig;
-  integration: DeclarativeIntegrationSpec;
 };
 
 // ---------------------------------------------------------------------------
@@ -347,6 +324,8 @@ export type TeamRecord = {
 export type TeamSettings = {
   default_provider: ModelProvider;
   enabled_providers: ModelProvider[];
+  /** Ordered fallback preference for enabled providers (first = highest priority). */
+  provider_priority: ModelProvider[];
   /** Catalog app ids this team has enabled for members. */
   enabled_apps: string[];
   /** Catalog / SkillMD skill ids this team has enabled for members. */
@@ -367,6 +346,9 @@ export type TeamSettings = {
   anthropic?: {
     base_url?: string;
   };
+  deepseek?: {
+    base_url?: string;
+  };
   local?: {
     /** LM Studio classic, Ollama, vLLM, etc. */
     base_url?: string;
@@ -377,6 +359,8 @@ export type TeamSettings = {
       default_model?: string;
     };
   };
+  /** Per-provider API / harness runtime configuration (normalized with both on by default). */
+  providers?: ProviderRuntimeOverrides;
 };
 
 /** Summary row returned by `listTeams()` and `GET /api/team`. */
@@ -386,6 +370,7 @@ export type TeamSecrets = {
   CURSOR_API_KEY?: string;
   OPENAI_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;
+  DEEPSEEK_API_KEY?: string;
   /** Optional bearer token for a local OpenAI-compatible model server (Ollama, LM Studio, vLLM, etc.). */
   LOCAL_API_KEY?: string;
   /** Secret for authenticating inbound webhook requests. */

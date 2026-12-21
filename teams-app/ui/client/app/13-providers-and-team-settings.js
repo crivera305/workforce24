@@ -15,7 +15,7 @@ function setCursorLoginUi(status) {
 
   if (status?.configured) {
     if (badge) {
-      badge.textContent = "configured";
+      badge.textContent = "Key saved";
       badge.classList.add("running");
       badge.classList.remove("pending");
     }
@@ -88,11 +88,135 @@ async function pollCursorLogin() {
 
 /** Hydrated from `/api/team-settings` (`all_providers`, sourced from `bot/lib/providers.ts`). */
 let allTeamProviders = [];
+let teamAvailableHarnesses = ["cursor", "pi"];
+/** Runtime disclosures stay open across the re-render a runtime toggle triggers. */
+const openTeamProviderRuntimeIds = new Set();
 
 function syncProviderRegistry(payload) {
   if (Array.isArray(payload?.all_providers) && payload.all_providers.length) {
     allTeamProviders = payload.all_providers;
   }
+  if (Array.isArray(payload?.available_harnesses)) {
+    teamAvailableHarnesses = payload.available_harnesses;
+  }
+}
+
+function harnessDisplayLabel(harnessId) {
+  const labels = {
+    cursor: "Cursor Agent",
+    "claude-code": "Claude Code",
+    codex: "Codex",
+    pi: "Pi",
+  };
+  return labels[harnessId] || String(harnessId || "Pi");
+}
+
+function teamProviderRuntimeHtml(provider, settings = teamSettingsSnapshot) {
+  const runtime = settings?.providers?.[provider.id] || {};
+  const apiEnabled = runtime.api_enabled !== false;
+  const harnessEnabled = runtime.harness_enabled !== false;
+  const selected = runtime.harness || "default";
+  const defaultHarness = provider.default_harness || "pi";
+  const options =
+    Array.isArray(provider.harness_options) && provider.harness_options.length
+      ? provider.harness_options
+      : ["default", "pi"];
+  const optionHtml = options
+    .map((opt) => {
+      const label =
+        opt === "default"
+          ? `Default (${harnessDisplayLabel(defaultHarness)})`
+          : harnessDisplayLabel(opt);
+      return `<option value="${escapeHtml(opt)}"${selected === opt ? " selected" : ""}>${escapeHtml(label)}</option>`;
+    })
+    .join("");
+  const effectiveHarness = selected === "default" ? defaultHarness : selected;
+  const available = new Set(teamAvailableHarnesses);
+  let note;
+  if (!available.has(effectiveHarness)) {
+    note = `${harnessDisplayLabel(effectiveHarness)} adapter is not installed yet — runs on Pi until available.`;
+  } else if (provider.id === "cursor") {
+    note = "Cursor chat runs through the native Cursor Agent harness.";
+  } else if (harnessEnabled) {
+    note = `Harness runs on ${harnessDisplayLabel(effectiveHarness)} with workspace tools, sessions, and member apps.`;
+  } else {
+    note = "Harness is off — member chat uses direct API calls.";
+  }
+  const runtimeState = `${apiEnabled ? "API on" : "API off"} · ${
+    harnessEnabled ? `${harnessDisplayLabel(effectiveHarness)} on` : "Harness off"
+  }`;
+  return `
+    <details class="provider-advanced" data-team-provider-runtime="${escapeHtml(provider.id)}" ${openTeamProviderRuntimeIds.has(provider.id) ? "open" : ""}>
+      <summary>
+        <span class="provider-advanced-label">Advanced runtime</span>
+        <span class="provider-advanced-state">${escapeHtml(runtimeState)}</span>
+      </summary>
+      <div class="provider-advanced-body">
+        <div class="provider-runtime-row">
+          <div class="provider-runtime-copy">
+            <strong>API</strong>
+            <p class="meta">Direct model completions for lightweight tasks like workflow assist.</p>
+          </div>
+          <label class="skill-toggle" title="${apiEnabled ? "Turn API off" : "Turn API on"}">
+            <input type="checkbox" data-toggle-team-provider-api="${escapeHtml(provider.id)}" ${apiEnabled ? "checked" : ""} aria-label="${escapeHtml(provider.label)} API" />
+            <span class="skill-toggle-track" aria-hidden="true"></span>
+          </label>
+        </div>
+        <div class="provider-runtime-row">
+          <div class="provider-runtime-copy">
+            <strong>Harness</strong>
+            <p class="meta">Agent runtime with tools, workspace confinement, and sessions.</p>
+          </div>
+          <label class="skill-toggle" title="${harnessEnabled ? "Turn Harness off" : "Turn Harness on"}">
+            <input type="checkbox" data-toggle-team-provider-harness="${escapeHtml(provider.id)}" ${harnessEnabled ? "checked" : ""} aria-label="${escapeHtml(provider.label)} Harness" />
+            <span class="skill-toggle-track" aria-hidden="true"></span>
+          </label>
+        </div>
+        <label class="provider-field">Harness
+          <select data-provider-harness="${escapeHtml(provider.id)}" ${harnessEnabled ? "" : "disabled"}>
+            ${optionHtml}
+          </select>
+        </label>
+        <p class="meta provider-advanced-note">${escapeHtml(note)}</p>
+      </div>
+    </details>`;
+}
+
+async function saveTeamProviderRuntime(providerId, patch) {
+  const current = teamSettingsSnapshot?.providers?.[providerId] || {};
+  const merged = { ...current, ...patch };
+  const payload = await api("/api/team-settings", {
+    method: "PATCH",
+    body: JSON.stringify({ settings: { providers: { [providerId]: merged } } }),
+  });
+  syncProviderRegistry(payload);
+  openTeamProviderSettingsIds.add(providerId);
+  closedTeamProviderSettingsIds.delete(providerId);
+  teamSecretsSnapshot = payload.secrets || teamSecretsSnapshot;
+  renderTeamProviders(payload.team?.settings || teamSettingsSnapshot, teamSecretsSnapshot);
+  toast(`${findProviderEntry(providerId)?.label || providerId} runtime settings updated`);
+}
+
+function teamProviderConfigWithRuntimeHtml(provider, secrets = teamSecretsSnapshot, settings = teamSettingsSnapshot) {
+  return `${teamProviderConfigHtml(provider, secrets, settings)}${teamProviderRuntimeHtml(provider, settings)}`;
+}
+
+function providerEndpointDetailsHtml(providerId, base, defaultBase) {
+  const normalized = String(base || "").trim().replace(/\/$/, "");
+  const normalizedDefault = String(defaultBase || "").trim().replace(/\/$/, "");
+  const isCustom = Boolean(normalized) && normalized !== normalizedDefault;
+  return `
+    <details class="provider-advanced provider-endpoint-details" ${isCustom ? "open" : ""}>
+      <summary>
+        <span class="provider-advanced-label">Custom endpoint</span>
+        <span class="provider-advanced-state">${isCustom ? escapeHtml(normalized) : "Default"}</span>
+      </summary>
+      <div class="provider-advanced-body">
+        <label class="provider-field">Base URL
+          <input data-team-${escapeHtml(providerId)}-base type="text" value="${escapeHtml(base)}" placeholder="${escapeHtml(defaultBase)}" />
+        </label>
+      </div>
+    </details>`;
 }
 
 function providerConfigured(providerId, secrets = teamSecretsSnapshot, settings = teamSettingsSnapshot) {
@@ -105,10 +229,6 @@ function providerConfigured(providerId, secrets = teamSecretsSnapshot, settings 
   return Boolean(secrets?.[provider.secret]);
 }
 
-function configuredTeamProviders(secrets = teamSecretsSnapshot, settings = teamSettingsSnapshot) {
-  return allTeamProviders.filter((provider) => providerConfigured(provider.id, secrets, settings));
-}
-
 function usableTeamProviders(secrets = teamSecretsSnapshot, settings = teamSettingsSnapshot) {
   return allTeamProviders.filter(
     (provider) => teamEnabledProviders.has(provider.id) && providerConfigured(provider.id, secrets, settings),
@@ -119,71 +239,104 @@ function teamProviderConfigHtml(provider, secrets = teamSecretsSnapshot, setting
   if (provider.id === "cursor") {
     const configured = Boolean(secrets.CURSOR_API_KEY);
     return `
-      <div class="team-app-config" data-team-provider-config="cursor">
-        <div class="item-title">
-          <strong>Cursor credentials</strong>
-          <span class="badge ${configured ? "running" : "pending"}" data-cursor-secret-status>
-            ${configured ? "configured" : "missing"}
-          </span>
+      <div class="team-app-config provider-config-inner" data-team-provider-config="cursor">
+        <div class="provider-config-section">
+          <div class="provider-config-head">
+            <div>
+              <h4>Connect Cursor</h4>
+              <p class="meta">Sign in to create an API key, or paste one you already have.</p>
+            </div>
+            <span class="badge ${configured ? "running" : "pending"}" data-cursor-secret-status>
+              ${configured ? "Key saved" : "No key"}
+            </span>
+          </div>
+          <p class="meta provider-status-line" data-cursor-login-status>
+            ${configured ? "Cursor API key is configured." : "Sign in with Cursor to mint and store an API key."}
+          </p>
+          <div class="provider-actions">
+            <button type="button" class="primary" data-cursor-login>Log in with Cursor</button>
+            <button type="button" class="ghost" data-cursor-import>Use signed-in account</button>
+          </div>
+          <p class="meta hidden" data-cursor-login-url-wrap>
+            Browser should open. If not,
+            <a data-cursor-login-url href="#" target="_blank" rel="noreferrer">open the Cursor login page</a>.
+          </p>
         </div>
-        <p class="meta" data-cursor-login-status>
-          ${configured ? "Cursor API key is configured." : "Sign in with Cursor to mint and store an API key."}
-        </p>
-        <div class="skill-actions">
-          <button type="button" class="primary" data-cursor-login>Log in with Cursor</button>
-          <button type="button" class="ghost" data-cursor-import>Use signed-in account</button>
-        </div>
-        <p class="meta hidden" data-cursor-login-url-wrap>
-          Browser should open. If not,
-          <a data-cursor-login-url href="#" target="_blank" rel="noreferrer">open the Cursor login page</a>.
-        </p>
-        <label>Or paste CURSOR_API_KEY
-          <input data-team-cursor-key type="password" placeholder="${configured ? "•••••••• (configured)" : "sk-…"}" autocomplete="off" />
-        </label>
-        <div class="form-actions">
-          <button type="button" class="primary" data-save-team-provider-config="cursor">Save Cursor</button>
+        <div class="provider-config-section provider-manual-key">
+          <label class="provider-field">Or paste CURSOR_API_KEY
+            <input data-team-cursor-key type="password" placeholder="${configured ? "•••••••• (configured)" : "sk-…"}" autocomplete="off" />
+          </label>
+          <div class="form-actions">
+            <button type="button" class="ghost small" data-save-team-provider-config="cursor">Save key</button>
+          </div>
         </div>
       </div>`;
   }
   if (provider.id === "openai") {
     const configured = Boolean(secrets.OPENAI_API_KEY);
-    const base = settings.openai?.base_url || "https://api.openai.com/v1";
+    const defaultBase = "https://api.openai.com/v1";
+    const base = settings.openai?.base_url || defaultBase;
     return `
-      <div class="team-app-config" data-team-provider-config="openai">
-        <div class="item-title">
-          <strong>OpenAI credentials</strong>
-          <span class="badge ${configured ? "running" : "pending"}">${configured ? "configured" : "missing"}</span>
+      <div class="team-app-config provider-config-inner" data-team-provider-config="openai">
+        <div class="provider-config-head">
+          <div>
+            <h4>OpenAI connection</h4>
+            <p class="meta">Leave the key blank to keep the current one. Enter <span class="mono">-</span> to clear it.</p>
+          </div>
+          <span class="badge ${configured ? "running" : "pending"}">${configured ? "Key saved" : "No key"}</span>
         </div>
-        <label>OPENAI_API_KEY
+        <label class="provider-field">OPENAI_API_KEY
           <input data-team-openai-key type="password" placeholder="${configured ? "•••••••• (configured)" : "sk-…"}" autocomplete="off" />
         </label>
-        <label>OpenAI base URL
-          <input data-team-openai-base type="text" value="${escapeHtml(base)}" placeholder="https://api.openai.com/v1" />
-        </label>
-        <p class="meta">Leave the key blank to keep the current value. Enter <span class="mono">-</span> to clear it.</p>
-        <div class="form-actions">
+        ${providerEndpointDetailsHtml("openai", base, defaultBase)}
+        <div class="form-actions provider-config-actions">
           <button type="button" class="primary" data-save-team-provider-config="openai">Save OpenAI</button>
         </div>
       </div>`;
   }
   if (provider.id === "anthropic") {
     const configured = Boolean(secrets.ANTHROPIC_API_KEY);
-    const base = settings.anthropic?.base_url || "https://api.anthropic.com";
+    const defaultBase = "https://api.anthropic.com";
+    const base = settings.anthropic?.base_url || defaultBase;
     return `
-      <div class="team-app-config" data-team-provider-config="anthropic">
-        <div class="item-title">
-          <strong>Anthropic credentials</strong>
-          <span class="badge ${configured ? "running" : "pending"}">${configured ? "configured" : "missing"}</span>
+      <div class="team-app-config provider-config-inner" data-team-provider-config="anthropic">
+        <div class="provider-config-head">
+          <div>
+            <h4>Anthropic connection</h4>
+            <p class="meta">Leave the key blank to keep the current one. Enter <span class="mono">-</span> to clear it.</p>
+          </div>
+          <span class="badge ${configured ? "running" : "pending"}">${configured ? "Key saved" : "No key"}</span>
         </div>
-        <label>ANTHROPIC_API_KEY
+        <label class="provider-field">ANTHROPIC_API_KEY
           <input data-team-anthropic-key type="password" placeholder="${configured ? "•••••••• (configured)" : "sk-ant-…"}" autocomplete="off" />
         </label>
-        <label>Anthropic base URL
-          <input data-team-anthropic-base type="text" value="${escapeHtml(base)}" placeholder="https://api.anthropic.com" />
-        </label>
-        <p class="meta">Leave the key blank to keep the current value. Enter <span class="mono">-</span> to clear it.</p>
-        <div class="form-actions">
+        ${providerEndpointDetailsHtml("anthropic", base, defaultBase)}
+        <div class="form-actions provider-config-actions">
           <button type="button" class="primary" data-save-team-provider-config="anthropic">Save Anthropic</button>
+        </div>
+      </div>`;
+  }
+  if (provider.id === "deepseek") {
+    const configured = Boolean(secrets.DEEPSEEK_API_KEY);
+    const defaultBase = "https://api.deepseek.com/v1";
+    const base = settings.deepseek?.base_url || defaultBase;
+    return `
+      <div class="team-app-config provider-config-inner" data-team-provider-config="deepseek">
+        <div class="provider-config-head">
+          <div>
+            <h4>DeepSeek connection</h4>
+            <p class="meta">Leave the key blank to keep the current one. Enter <span class="mono">-</span> to clear it.</p>
+          </div>
+          <span class="badge ${configured ? "running" : "pending"}">${configured ? "Key saved" : "No key"}</span>
+        </div>
+        <label class="provider-field">DEEPSEEK_API_KEY
+          <input data-team-deepseek-key type="password" placeholder="${configured ? "•••••••• (configured)" : "sk-…"}" autocomplete="off" />
+        </label>
+        ${providerEndpointDetailsHtml("deepseek", base, defaultBase)}
+        <p class="meta hidden provider-status-line" data-team-deepseek-test-status></p>
+        <div class="form-actions provider-config-actions">
+          <button type="button" class="ghost" data-test-team-deepseek>Validate key</button>
+          <button type="button" class="primary" data-save-team-provider-config="deepseek">Save DeepSeek</button>
         </div>
       </div>`;
   }
@@ -223,47 +376,65 @@ function teamProviderConfigHtml(provider, secrets = teamSecretsSnapshot, setting
       `<option value="splash-custom"${matchedSplash === "splash-custom" ? " selected" : ""}>Custom</option>`,
     ].join("");
     return `
-      <div class="team-app-config" data-team-provider-config="local">
-        <div class="item-title">
-          <strong>Local model servers</strong>
-          <span class="badge running">ready</span>
+      <div class="team-app-config provider-config-inner" data-team-provider-config="local">
+        <div class="provider-config-head">
+          <div>
+            <h4>Local model servers</h4>
+            <p class="meta">Two OpenAI-compatible servers. Members pick a model by name; routing follows the model id.</p>
+          </div>
+          <span class="badge running">Ready</span>
         </div>
-        <p class="meta"><strong>Primary</strong> — GGUF / MLX models in classic LM Studio, Ollama, or vLLM.</p>
-        <label>Local platform
-          <select data-team-local-platform>
-            ${presetOptions}
-          </select>
-        </label>
-        <label>Base URL (OpenAI-compatible)
-          <input data-team-local-base type="text" value="${escapeHtml(base)}" placeholder="http://127.0.0.1:1234/v1" />
-        </label>
-        <label>Default model (optional)
-          <input data-team-local-default-model type="text" value="${escapeHtml(defaultModel)}" placeholder="e.g. qwen3.5-2b" />
-        </label>
-        <p class="meta hidden" data-team-local-test-status></p>
-        <div class="form-actions">
-          <button type="button" data-test-team-local data-local-backend="lmstudio">Test primary</button>
+        <div class="provider-local-grid">
+          <section class="provider-server-block">
+            <div class="provider-server-head">
+              <h4>Primary</h4>
+              <p class="meta">GGUF / MLX models in LM Studio, Ollama, or vLLM.</p>
+            </div>
+            <label class="provider-field">Platform
+              <select data-team-local-platform>
+                ${presetOptions}
+              </select>
+            </label>
+            <label class="provider-field">Base URL
+              <input data-team-local-base type="text" value="${escapeHtml(base)}" placeholder="http://127.0.0.1:1234/v1" />
+            </label>
+            <label class="provider-field">Default model <span class="meta">optional</span>
+              <input data-team-local-default-model type="text" value="${escapeHtml(defaultModel)}" placeholder="e.g. qwen3.5-2b" />
+            </label>
+            <p class="meta hidden provider-status-line" data-team-local-test-status></p>
+            <div class="form-actions">
+              <button type="button" class="ghost small" data-test-team-local data-local-backend="lmstudio">Test primary</button>
+            </div>
+          </section>
+          <section class="provider-server-block">
+            <div class="provider-server-head">
+              <h4>Splash <span class="badge pending">Optional</span></h4>
+              <p class="meta">Inco <span class="mono">Qwen3.6-35B-A3B-Splash</span> via LM Studio Bionic or <span class="mono">splash serve</span>.</p>
+            </div>
+            <label class="provider-field">Platform
+              <select data-team-local-splash-platform>
+                ${splashPresetOptions}
+              </select>
+            </label>
+            <label class="provider-field">Base URL
+              <input data-team-local-splash-base type="text" value="${escapeHtml(splashBase)}" placeholder="http://127.0.0.1:8000/v1" />
+            </label>
+            <label class="provider-field">Default model <span class="meta">optional</span>
+              <input data-team-local-splash-default-model type="text" value="${escapeHtml(splashDefaultModel)}" placeholder="incoai/Qwen3.6-35B-A3B-Splash" />
+            </label>
+            <p class="meta hidden provider-status-line" data-team-local-splash-test-status></p>
+            <div class="form-actions">
+              <button type="button" class="ghost small" data-test-team-local data-local-backend="splash">Test Splash</button>
+            </div>
+          </section>
         </div>
-        <hr />
-        <p class="meta"><strong>Splash</strong> — Inco <span class="mono">Qwen3.6-35B-A3B-Splash</span> (LM Studio Bionic or <span class="mono">splash serve</span>).</p>
-        <label>Splash platform
-          <select data-team-local-splash-platform>
-            ${splashPresetOptions}
-          </select>
-        </label>
-        <label>Splash base URL
-          <input data-team-local-splash-base type="text" value="${escapeHtml(splashBase)}" placeholder="http://127.0.0.1:8000/v1" />
-        </label>
-        <label>Splash default model (optional)
-          <input data-team-local-splash-default-model type="text" value="${escapeHtml(splashDefaultModel)}" placeholder="incoai/Qwen3.6-35B-A3B-Splash" />
-        </label>
-        <p class="meta hidden" data-team-local-splash-test-status></p>
-        <label>LOCAL_API_KEY (optional, both servers)
-          <input data-team-local-key type="password" placeholder="${keyConfigured ? "•••••••• (configured)" : "Optional bearer token"}" autocomplete="off" />
-        </label>
-        <p class="meta">Members pick a Splash model in the Model dropdown; routing follows the model id. Leave key blank to keep current value; enter <span class="mono">-</span> to clear.</p>
-        <div class="form-actions">
-          <button type="button" data-test-team-local data-local-backend="splash">Test Splash</button>
+        <div class="provider-config-section">
+          <label class="provider-field">LOCAL_API_KEY <span class="meta">optional, both servers</span>
+            <input data-team-local-key type="password" placeholder="${keyConfigured ? "•••••••• (configured)" : "Optional bearer token"}" autocomplete="off" />
+          </label>
+          <p class="meta provider-field-hint">Leave the key blank to keep the current value; enter <span class="mono">-</span> to clear it.</p>
+        </div>
+        <div class="form-actions provider-config-actions">
           <button type="button" class="primary" data-save-team-provider-config="local">Save Local</button>
         </div>
       </div>`;
@@ -283,34 +454,45 @@ function renderTeamProviders(settings = {}, secrets = teamSecretsSnapshot) {
     if (teamEnabledProviders.has(provider.id)) on.push(provider);
     else off.push(provider);
   }
+  const fallbackDefault = on.find((provider) =>
+    providerConfigured(provider.id, teamSecretsSnapshot),
+  )?.id;
+  const defaultId = settings.default_provider || fallbackDefault || "";
   box.innerHTML = [...on, ...off]
     .map((provider) => {
       const enabled = teamEnabledProviders.has(provider.id);
       const configured = providerConfigured(provider.id, teamSecretsSnapshot);
-      const settingsOpen = enabled && openTeamProviderSettingsIds.has(provider.id);
+      // Providers that still need credentials open their config panel by default
+      // so the API key input is immediately visible.
+      const settingsOpen =
+        enabled &&
+        (openTeamProviderSettingsIds.has(provider.id) ||
+          (!configured && !closedTeamProviderSettingsIds.has(provider.id)));
+      const isDefault = enabled && configured && provider.id === defaultId;
+      const statusClass = !enabled ? "is-off" : configured ? "is-ready" : "is-setup";
+      const statusLabel = !enabled ? "Off" : configured ? "Ready" : "Needs setup";
+      const settingsLabel = settingsOpen ? "Done" : "Configure";
       const settingsBtn = enabled
         ? `<button
             type="button"
-            class="app-settings-btn ${settingsOpen ? "is-active" : ""}"
+            class="provider-config-btn ${settingsOpen ? "is-active" : ""}"
             data-open-team-provider-settings="${escapeHtml(provider.id)}"
-            aria-label="Configure ${escapeHtml(provider.label)}"
+            aria-label="${settingsOpen ? "Close" : "Configure"} ${escapeHtml(provider.label)} settings"
             aria-expanded="${settingsOpen ? "true" : "false"}"
-            title="Configure ${escapeHtml(provider.label)}"
-          >${appSettingsIconSvg()}</button>`
+          ><span class="provider-config-label">${settingsLabel}</span><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.47 4.47a.75.75 0 0 1 1.06 0L6 6.94l2.47-2.47a.75.75 0 1 1 1.06 1.06l-3 3a.75.75 0 0 1-1.06 0l-3-3a.75.75 0 0 1 0-1.06Z"/></svg></button>`
         : "";
       return `
-      <article class="skill-toggle-row ${enabled ? "is-on" : ""} ${settingsOpen ? "is-config-open" : ""}" data-team-provider-id="${escapeHtml(provider.id)}">
-        <div class="skill-toggle-main">
-          <div class="skill-toggle-copy">
-            <div class="item-title">
-              <strong>${escapeHtml(provider.label)}</strong>
-              ${enabled ? `<span class="badge">on</span>` : ""}
-              ${enabled && configured ? `<span class="badge running">configured</span>` : ""}
-              ${enabled && !configured ? `<span class="badge pending">needs setup</span>` : ""}
+      <article class="provider-card ${enabled ? "is-on" : ""} ${settingsOpen ? "is-config-open" : ""}" data-team-provider-id="${escapeHtml(provider.id)}">
+        <div class="provider-card-head">
+          <div class="provider-copy">
+            <div class="provider-title-row">
+              <strong class="provider-name">${escapeHtml(provider.label)}</strong>
+              <span class="provider-status ${statusClass}"><span class="provider-status-dot" aria-hidden="true"></span>${statusLabel}</span>
+              ${isDefault ? `<span class="provider-default-pill">Default</span>` : ""}
             </div>
-            <p class="desc">${escapeHtml(provider.blurb)}</p>
+            <p class="provider-blurb">${escapeHtml(provider.blurb)}</p>
           </div>
-          <div class="skill-toggle-controls">
+          <div class="provider-card-actions">
             ${settingsBtn}
             <label class="skill-toggle" title="${enabled ? "Turn off" : "Turn on"}">
               <input
@@ -325,9 +507,9 @@ function renderTeamProviders(settings = {}, secrets = teamSecretsSnapshot) {
         </div>
         ${
           enabled
-            ? `<div class="app-settings-panel ${settingsOpen ? "is-open" : ""}" data-team-provider-settings="${escapeHtml(provider.id)}" ${
+            ? `<div class="app-settings-panel provider-config ${settingsOpen ? "is-open" : ""}" data-team-provider-settings="${escapeHtml(provider.id)}" ${
                 settingsOpen ? "" : "hidden"
-              }>${teamProviderConfigHtml(provider, teamSecretsSnapshot, teamSettingsSnapshot)}</div>`
+              }>${teamProviderConfigWithRuntimeHtml(provider, teamSecretsSnapshot, teamSettingsSnapshot)}</div>`
             : ""
         }
       </article>`;
@@ -340,6 +522,108 @@ function renderTeamProviders(settings = {}, secrets = teamSecretsSnapshot) {
       configured: Boolean(secrets.CURSOR_API_KEY),
     });
   }
+  renderTeamProviderPriority(settings, secrets);
+}
+
+function teamProviderPriorityOrder(settings = teamSettingsSnapshot) {
+  const enabled = Array.isArray(settings?.enabled_providers)
+    ? settings.enabled_providers
+    : [...teamEnabledProviders];
+  const raw = Array.isArray(settings?.provider_priority) ? settings.provider_priority : [];
+  const order = [];
+  for (const id of [...raw, ...enabled]) {
+    if (enabled.includes(id) && !order.includes(id)) order.push(id);
+  }
+  return order;
+}
+
+function renderTeamProviderPriority(settings = teamSettingsSnapshot, secrets = teamSecretsSnapshot) {
+  const box = document.getElementById("team-provider-priority-list");
+  if (!box) return;
+  const order = teamProviderPriorityOrder(settings);
+  if (!order.length) {
+    box.innerHTML = `<p class="empty">Enable at least one AI provider to set a fallback priority.</p>`;
+    return;
+  }
+  box.innerHTML = order
+    .map((id, index) => {
+      const provider = findProviderEntry(id) || { id, label: id };
+      const label = provider.label || id;
+      return `<article class="team-provider-priority-row" data-priority-provider="${escapeHtml(id)}">
+        <div class="team-provider-priority-main">
+          <span class="priority-rank">${index + 1}</span>
+          <div class="item-title">
+            <strong>${escapeHtml(label)}</strong>
+          </div>
+        </div>
+        <div class="row-actions">
+          <button type="button" class="ghost" data-move-team-provider="${escapeHtml(id)}" data-move-direction="up" ${
+            index === 0 ? "disabled" : ""
+          } aria-label="Move ${escapeHtml(label)} up">↑</button>
+          <button type="button" class="ghost" data-move-team-provider="${escapeHtml(id)}" data-move-direction="down" ${
+            index === order.length - 1 ? "disabled" : ""
+          } aria-label="Move ${escapeHtml(label)} down">↓</button>
+        </div>
+      </article>`;
+    })
+    .join("");
+}
+
+async function moveTeamProviderPriority(providerId, direction) {
+  const order = teamProviderPriorityOrder(teamSettingsSnapshot);
+  const index = order.indexOf(providerId);
+  if (index < 0) return;
+  const target = direction === "up" ? index - 1 : index + 1;
+  if (target < 0 || target >= order.length) return;
+  const next = [...order];
+  [next[index], next[target]] = [next[target], next[index]];
+  const payload = await api("/api/team-settings", {
+    method: "PATCH",
+    body: JSON.stringify({ settings: { provider_priority: next } }),
+  });
+  teamSecretsSnapshot = payload.secrets || teamSecretsSnapshot;
+  teamSettingsSnapshot = payload.team?.settings || teamSettingsSnapshot;
+  teamEnabledProviders = new Set(payload.team?.settings?.enabled_providers || [...teamEnabledProviders]);
+  renderTeamProviderPriority(payload.team?.settings || teamSettingsSnapshot, teamSecretsSnapshot);
+  toast("Updated provider fallback priority");
+}
+
+const TEAM_SETTINGS_TABS = ["profile", "ai", "apps"];
+const TEAM_AI_SUBTABS = ["providers", "priority"];
+
+function updateTeamSettingsTabUi(adminPage = "settings") {
+  const isSettings = adminPage === "settings";
+  document.getElementById("team-settings-tabs")?.classList.toggle("hidden", !isSettings);
+  document
+    .getElementById("team-ai-subtabs")
+    ?.classList.toggle("hidden", !isSettings || activeTeamSettingsTab !== "ai");
+  document.querySelectorAll("[data-team-settings-tab]").forEach((btn) => {
+    const active = btn.dataset.teamSettingsTab === activeTeamSettingsTab;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  document.querySelectorAll("[data-team-ai-subtab]").forEach((btn) => {
+    const active = btn.dataset.teamAiSubtab === activeTeamAiSubtab;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+  });
+  if (!isSettings) return;
+  const showProfile = activeTeamSettingsTab === "profile";
+  const showProviders = activeTeamSettingsTab === "ai" && activeTeamAiSubtab === "providers";
+  const showPriority = activeTeamSettingsTab === "ai" && activeTeamAiSubtab === "priority";
+  const showApps = activeTeamSettingsTab === "apps";
+  document.getElementById("team-profile-panel")?.classList.toggle("hidden", !showProfile);
+  document.getElementById("team-providers-panel")?.classList.toggle("hidden", !showProviders);
+  document.getElementById("team-priority-panel")?.classList.toggle("hidden", !showPriority);
+  document.getElementById("team-apps-panel")?.classList.toggle("hidden", !showApps);
+}
+
+function setTeamSettingsTab(tab, options = {}) {
+  if (TEAM_SETTINGS_TABS.includes(tab)) activeTeamSettingsTab = tab;
+  if (options.aiSubtab && TEAM_AI_SUBTABS.includes(options.aiSubtab)) {
+    activeTeamAiSubtab = options.aiSubtab;
+  }
+  updateTeamSettingsTabUi("settings");
 }
 
 async function setTeamProviderEnabled(providerId, enabled) {
@@ -348,6 +632,8 @@ async function setTeamProviderEnabled(providerId, enabled) {
   else {
     next.delete(providerId);
     openTeamProviderSettingsIds.delete(providerId);
+    closedTeamProviderSettingsIds.delete(providerId);
+    openTeamProviderRuntimeIds.delete(providerId);
   }
   const usable = allTeamProviders.filter((p) => next.has(p.id) && providerConfigured(p.id));
   let defaultProvider = teamSettingsSnapshot.default_provider || "cursor";
@@ -363,7 +649,10 @@ async function setTeamProviderEnabled(providerId, enabled) {
       },
     }),
   });
-  if (enabled) openTeamProviderSettingsIds.add(providerId);
+  if (enabled) {
+    openTeamProviderSettingsIds.add(providerId);
+    closedTeamProviderSettingsIds.delete(providerId);
+  }
   teamSecretsSnapshot = payload.secrets || teamSecretsSnapshot;
   teamSettingsSnapshot = payload.team?.settings || teamSettingsSnapshot;
   teamEnabledProviders = new Set(payload.team?.settings?.enabled_providers || [...next]);
@@ -379,6 +668,7 @@ function syncTeamDefaultProvider(preferred) {
   const single = document.getElementById("team-default-provider-single");
   const singleName = document.getElementById("team-default-provider-single-name");
   const hidden = document.getElementById("team-default-provider-hidden");
+  const saveBtn = document.getElementById("team-default-provider-save");
   if (!select || !label || !single || !singleName || !hidden) return;
 
   const enabled = usableTeamProviders();
@@ -397,6 +687,7 @@ function syncTeamDefaultProvider(preferred) {
     hidden.value = only.id;
     single.classList.remove("hidden");
     singleName.textContent = only.label;
+    saveBtn?.classList.add("hidden");
     return;
   }
 
@@ -409,6 +700,7 @@ function syncTeamDefaultProvider(preferred) {
   hidden.name = "";
   hidden.value = selected;
   single.classList.add("hidden");
+  saveBtn?.classList.remove("hidden");
 }
 
 
@@ -431,7 +723,7 @@ function renderTeamEnabledApps(enabledIds, secrets = teamSecretsSnapshot, enable
   const skillsBox = document.getElementById("team-enabled-skills");
   if (skillsBox) {
     if (!skillmdSkills.length) {
-      skillsBox.innerHTML = `<p class="empty">No SkillMD skills imported yet. Import them from Super Admin → Skills.</p>`;
+      skillsBox.innerHTML = `<p class="empty settings-empty">No SkillMD skills imported yet. Import them from Super Admin → Skills.</p>`;
     } else {
       const onSkills = skillmdSkills.filter((s) => enabledSkills.has(s.id));
       const offSkills = skillmdSkills.filter((s) => !enabledSkills.has(s.id));
@@ -440,17 +732,17 @@ function renderTeamEnabledApps(enabledIds, secrets = teamSecretsSnapshot, enable
           const on = enabledSkills.has(skill.id);
           const label = skillDisplayName(skill);
           return `
-          <article class="skill-toggle-row ${on ? "is-on" : ""}" data-team-skill-id="${escapeHtml(skill.id)}">
-            <div class="skill-toggle-main">
-              <div class="skill-toggle-copy">
-                <div class="item-title">
-                  <strong>${escapeHtml(label)}</strong>
+          <article class="provider-card settings-app-card ${on ? "is-on" : ""}" data-team-skill-id="${escapeHtml(skill.id)}">
+            <div class="provider-card-head">
+              <div class="provider-copy">
+                <div class="provider-title-row">
+                  <strong class="provider-name">${escapeHtml(label)}</strong>
+                  <span class="provider-status ${on ? "is-ready" : "is-off"}"><span class="provider-status-dot" aria-hidden="true"></span>${on ? "Ready" : "Off"}</span>
                   <span class="meta mono">${escapeHtml(skill.source.slug)}</span>
-                  ${on ? `<span class="badge running">on</span>` : ""}
                 </div>
-                <p class="meta">${escapeHtml(skill.description || "")}</p>
+                <p class="provider-blurb">${escapeHtml(skill.description || "")}</p>
               </div>
-              <div class="skill-toggle-controls">
+              <div class="provider-card-actions">
                 <label class="skill-toggle" title="${on ? "Disable for team" : "Enable for team"}">
                   <input type="checkbox" data-toggle-team-skill="${escapeHtml(skill.id)}" ${on ? "checked" : ""} aria-label="${escapeHtml(label)}" />
                   <span class="skill-toggle-track" aria-hidden="true"></span>
@@ -463,7 +755,7 @@ function renderTeamEnabledApps(enabledIds, secrets = teamSecretsSnapshot, enable
     }
   }
   if (!skills.length) {
-    box.innerHTML = `<p class="empty">No apps in the catalog yet. Add them from the shared library.</p>`;
+    box.innerHTML = `<p class="empty settings-empty">No apps in the catalog yet. Add them from the shared library.</p>`;
     return;
   }
   const onApps = [];
@@ -476,48 +768,41 @@ function renderTeamEnabledApps(enabledIds, secrets = teamSecretsSnapshot, enable
     .map((skill) => {
       const on = enabled.has(skill.id);
       const label = skillDisplayName(skill);
-      const settingsOpen = on && openTeamAppSettingsIds.has(skill.id);
       const configured = teamAppConfigured(skill.id, teamSecretsSnapshot);
+      const needsCredentials = teamAppNeedsCredentials(skill.id);
+      const needsSetup = on && needsCredentials && !configured;
+      // Apps that need credentials but have none open their configuration
+      // panel immediately so the fields are visible without hunting for the gear.
+      const settingsOpen = on && (openTeamAppSettingsIds.has(skill.id) || needsSetup);
       const healthClass = teamAppHealthClass(skill.id, on, configured);
-      const attentionBadge = teamAppAttentionBadge(skill.id, on, configured);
-      const settingsBtn = on
+      const attention = on ? teamAppAttentionBadge(skill.id, on, configured) : null;
+      const statusClass = !on || attention ? (on ? "is-setup" : "is-off") : needsSetup ? "is-setup" : "is-ready";
+      const statusLabel = !on ? "Off" : attention ? "Needs attention" : needsSetup ? "Needs setup" : "Ready";
+      const closedLabel = needsSetup ? "Set up" : "Configure";
+      const configBtn = on
         ? `<button
             type="button"
-            class="app-settings-btn ${settingsOpen ? "is-active" : ""} ${
-              healthClass === "is-health-attention" ? "is-attention" : ""
-            }"
+            class="provider-config-btn settings-app-config-btn ${settingsOpen ? "is-active" : ""}"
             data-open-team-app-settings="${escapeHtml(skill.id)}"
-            aria-label="Configure ${escapeHtml(label)}"
+            data-label-closed="${closedLabel}"
+            aria-label="${settingsOpen ? "Close" : closedLabel} ${escapeHtml(label)} settings"
             aria-expanded="${settingsOpen ? "true" : "false"}"
-            title="Configure ${escapeHtml(label)}"
-          >${appSettingsIconSvg()}</button>`
+          ><span class="provider-config-label">${settingsOpen ? "Done" : closedLabel}</span><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false"><path fill="currentColor" d="M2.47 4.47a.75.75 0 0 1 1.06 0L6 6.94l2.47-2.47a.75.75 0 1 1 1.06 1.06l-3 3a.75.75 0 0 1-1.06 0l-3-3a.75.75 0 0 1 0-1.06Z"/></svg></button>`
         : "";
       return `
-      <article class="skill-toggle-row ${on ? "is-on" : ""} ${healthClass} ${
+      <article class="provider-card settings-app-card ${on ? "is-on" : ""} ${healthClass} ${
         settingsOpen ? "is-config-open" : ""
       }" data-team-app-id="${escapeHtml(skill.id)}">
-        <div class="skill-toggle-main">
-          <div class="skill-toggle-copy">
-            <div class="item-title">
-              <strong>${escapeHtml(label)}</strong>
-              ${on ? `<span class="badge">on</span>` : ""}
-              ${
-                attentionBadge
-                  ? attentionBadge
-                  : on && configured
-                    ? `<span class="badge running">configured</span>`
-                    : ""
-              }
-              ${
-                on && !configured && teamAppNeedsCredentials(skill.id) && !attentionBadge
-                  ? `<span class="badge pending">needs setup</span>`
-                  : ""
-              }
+        <div class="provider-card-head">
+          <div class="provider-copy">
+            <div class="provider-title-row">
+              <strong class="provider-name">${escapeHtml(label)}</strong>
+              <span class="provider-status ${statusClass}"><span class="provider-status-dot" aria-hidden="true"></span>${statusLabel}</span>
             </div>
-            <p class="desc">${escapeHtml(skill.description || "")}</p>
+            <p class="provider-blurb">${escapeHtml(skill.description || "")}</p>
           </div>
-          <div class="skill-toggle-controls">
-            ${settingsBtn}
+          <div class="provider-card-actions">
+            ${configBtn}
             <label class="skill-toggle" title="${on ? "Turn off" : "Turn on"}">
               <input
                 type="checkbox"
@@ -531,7 +816,7 @@ function renderTeamEnabledApps(enabledIds, secrets = teamSecretsSnapshot, enable
         </div>
         ${
           on
-            ? `<div class="app-settings-panel ${settingsOpen ? "is-open" : ""}" data-team-app-settings="${escapeHtml(skill.id)}" ${
+            ? `<div class="app-settings-panel settings-app-config ${settingsOpen ? "is-open" : ""}" data-team-app-settings="${escapeHtml(skill.id)}" ${
                 settingsOpen ? "" : "hidden"
               }>${renderTeamAppConfigHtml(skill, teamSecretsSnapshot)}</div>`
             : ""
@@ -690,15 +975,19 @@ async function setTeamSkillEnabled(skillId, enabled) {
 
 function renderTeamUsers(users = []) {
   const list = document.getElementById("team-users-list");
+  const countEl = document.getElementById("team-users-count");
+  if (countEl) {
+    countEl.textContent = users.length ? `${users.length} ${users.length === 1 ? "user" : "users"}` : "";
+  }
   if (!list) return;
   if (!users.length) {
-    list.innerHTML = `<p class="empty">No users added yet.</p>`;
+    list.innerHTML = `<p class="empty settings-empty">No users added yet. Add the first person above.</p>`;
     return;
   }
   list.innerHTML = users
     .map(
       (u) => `<div class="item team-user-row" data-team-user="${escapeHtml(u.id)}">
-        <div class="item-title">
+        <div class="team-user-copy">
           <strong>${escapeHtml(u.name || u.email)}</strong>
           <span class="meta">${escapeHtml(u.email)}</span>
         </div>
@@ -707,7 +996,7 @@ function renderTeamUsers(users = []) {
             <option value="member" ${u.role === "member" ? "selected" : ""}>Workspace Member</option>
             <option value="team_admin" ${u.role === "team_admin" ? "selected" : ""}>Admin</option>
           </select>
-          <button type="button" class="ghost" data-remove-team-user="${escapeHtml(u.id)}">Remove</button>
+          <button type="button" class="ghost small danger" data-remove-team-user="${escapeHtml(u.id)}">Remove</button>
         </div>
       </div>`,
     )
@@ -749,7 +1038,7 @@ const TEAM_ADMIN_PAGES = {
   users: { panels: ["team-users-panel"], title: "Users & permissions", navId: "hs-nav-users" },
   onboarding: { panels: ["team-onboarding-panel"], title: "Onboarding", navId: "hs-nav-onboarding" },
   settings: {
-    panels: ["team-profile-panel", "team-providers-panel", "team-apps-panel"],
+    panels: ["team-profile-panel", "team-providers-panel", "team-priority-panel", "team-apps-panel"],
     title: "Settings",
     navId: "hs-nav-settings",
   },
@@ -770,6 +1059,13 @@ function updateTeamSettingsNav() {
       else link.removeAttribute("tabindex");
     }
   });
+  const dashOnboarding = document.getElementById("dash-open-onboarding");
+  if (dashOnboarding) {
+    dashOnboarding.classList.toggle("hidden", hideOnboarding);
+    dashOnboarding.setAttribute("aria-hidden", hideOnboarding ? "true" : "false");
+    if (hideOnboarding) dashOnboarding.setAttribute("tabindex", "-1");
+    else dashOnboarding.removeAttribute("tabindex");
+  }
 }
 
 function onboardingDismissKey(teamId = activeTeamId) {
@@ -797,6 +1093,22 @@ function setOnboardingDismissed(dismissed, teamId = activeTeamId) {
   }
 }
 
+const onboardingTotals = { setupDone: 0, setupTotal: 3, tryDone: 0, tryTotal: 4 };
+
+function updateOnboardingTotalProgress() {
+  const label = document.getElementById("onboarding-total-label");
+  const fill = document.getElementById("onboarding-total-fill");
+  const bar = document.getElementById("onboarding-total-bar");
+  if (!label || !fill || !bar) return;
+  const done = onboardingTotals.setupDone + onboardingTotals.tryDone;
+  const total = onboardingTotals.setupTotal + onboardingTotals.tryTotal;
+  label.textContent = `${done} of ${total} steps done`;
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  fill.style.width = `${pct}%`;
+  bar.setAttribute("aria-valuemax", String(total));
+  bar.setAttribute("aria-valuenow", String(done));
+}
+
 async function loadOnboardingProgress(payload) {
   const settings = payload.team?.settings || {};
   const secrets = payload.secrets || teamSecretsSnapshot || {};
@@ -815,39 +1127,41 @@ async function loadOnboardingProgress(payload) {
   // Cursor may use host login without a team secret.
   const connectDone = providers.length > 0 && (providerConfiguredOk || providers.includes("cursor"));
   const membersExist = members.length > 0;
-  const trainDone = members.some((m) => (m.skills || []).length > 0 || Boolean((m.description || "").trim()));
+  const trainDone = members.some(
+    (m) => (m.skills || []).length > 0 || Boolean((m.description || "").trim()),
+  );
   const workflowAssigned = workflows.some((w) => (w.assigned_members || w.members || []).length > 0);
   const goLiveDone = executions.length > 0 || workflowAssigned;
 
   const steps = [
     {
       title: "Connect",
-      summary: "Enable an AI provider and any apps this team needs.",
+      summary: "Choose the AI and apps your team can use.",
       done: connectDone,
       links: [{ href: teamHash("/settings"), label: "Open settings" }],
       checks: [
-        { done: providers.length > 0, label: "Enable at least one AI provider" },
-        { done: connectDone, label: "Provider ready (credentials or Cursor host login)" },
-        { done: apps.length > 0, label: "Enable apps your members will use (optional)" },
+        { done: providers.length > 0, label: "Turn on an AI provider" },
+        { done: connectDone, label: "Make sure it’s connected" },
+        { done: apps.length > 0, label: "Turn on the apps your team uses (optional)" },
       ],
     },
     {
       title: "Train",
-      summary: "Create a member and give it a role, instructions, and apps.",
+      summary: "Add your first teammate and tell them what to do.",
       done: membersExist && trainDone,
       links: [{ href: teamHash("/members"), label: "Open members" }],
       checks: [
-        { done: membersExist, label: "Create at least one member" },
-        { done: trainDone, label: "Add a description or connect apps on a member" },
+        { done: membersExist, label: "Create a teammate" },
+        { done: trainDone, label: "Add a short description or connect an app" },
       ],
     },
     {
       title: "Go live",
-      summary: "Attach workflows and run the first execution.",
+      summary: "Put a workflow to work and run it once.",
       done: goLiveDone,
       links: [{ href: teamHash("/workflows"), label: "Open workflows" }],
       checks: [
-        { done: workflowAssigned, label: "Assign a workflow to a member" },
+        { done: workflowAssigned, label: "Assign a workflow to a teammate" },
         { done: executions.length > 0, label: "Run a workflow once" },
       ],
     },
@@ -858,6 +1172,51 @@ async function loadOnboardingProgress(payload) {
     allDone: steps.every((s) => s.done),
     doneCount: steps.filter((s) => s.done).length,
   };
+}
+
+function finishOnboardingAndContinue() {
+  const hideAgain = Boolean(document.getElementById("onboarding-dont-show")?.checked);
+  if (hideAgain) setOnboardingDismissed(true);
+  updateTeamSettingsNav();
+  navigate(teamHash(""));
+  if (hideAgain) toast("Onboarding hidden — open it again from the sidebar anytime");
+}
+
+async function renderTeamOnboardingPanel(payload) {
+  const root = document.getElementById("team-onboarding-body");
+  if (!root) return;
+  root.innerHTML = `<p class="meta">Loading onboarding…</p>`;
+
+  const { steps, doneCount } = await loadOnboardingProgress(payload);
+
+  const stepHtml = steps
+    .map((step, index) => {
+      const checks = step.checks
+        .map(
+          (c) =>
+            `<li class="${c.done ? "is-done" : ""}"><span class="onboarding-check-mark" aria-hidden="true">${c.done ? "✓" : ""}</span><span>${escapeHtml(c.label)}</span></li>`,
+        )
+        .join("");
+      const links = step.links
+        .map((l) => `<a class="onboarding-step-link" href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`)
+        .join(" ");
+      return `
+        <article class="onboarding-step ${step.done ? "is-complete" : ""}">
+          <header class="onboarding-step-head">
+            <span class="onboarding-step-num" aria-hidden="true">${step.done ? "✓" : index + 1}</span>
+            <h3>${escapeHtml(step.title)}</h3>
+          </header>
+          <p class="meta onboarding-step-summary">${escapeHtml(step.summary)}</p>
+          <ul class="onboarding-checks">${checks}</ul>
+          <div class="onboarding-step-actions">${links}</div>
+        </article>`;
+    })
+    .join("");
+
+  root.innerHTML = `<div class="onboarding-steps">${stepHtml}</div>`;
+  onboardingTotals.setupDone = doneCount;
+  onboardingTotals.setupTotal = steps.length;
+  updateOnboardingTotalProgress();
 }
 
 const teamFilesState = {
@@ -1170,69 +1529,37 @@ function toggleTeamDir(dirPath) {
   renderTeamConfigFilesList();
 }
 
-function finishOnboardingAndContinue() {
-  const hideAgain = Boolean(document.getElementById("onboarding-dont-show")?.checked);
-  if (hideAgain) setOnboardingDismissed(true);
-  updateTeamSettingsNav();
-  navigate(teamHash(""));
-}
-
-async function renderTeamOnboardingPanel(payload) {
-  const root = document.getElementById("team-onboarding-body");
-  if (!root) return;
-  root.innerHTML = `<p class="meta">Loading onboarding…</p>`;
-
-  const { steps, allDone, doneCount } = await loadOnboardingProgress(payload);
-
-  const stepHtml = steps
-    .map((step, index) => {
-      const checks = step.checks
-        .map(
-          (c) =>
-            `<li class="${c.done ? "is-done" : ""}"><span class="badge ${c.done ? "running" : "pending"}">${c.done ? "done" : "todo"}</span> ${escapeHtml(c.label)}</li>`,
-        )
-        .join("");
-      const links = step.links
-        .map((l) => `<a class="ghost small" href="${escapeHtml(l.href)}">${escapeHtml(l.label)}</a>`)
-        .join(" ");
-      return `
-        <article class="onboarding-step ${step.done ? "is-complete" : ""}">
-          <header class="onboarding-step-head">
-            <span class="badge ${step.done ? "running" : "pending"}">${step.done ? "done" : `step ${index + 1}`}</span>
-            <h3>${escapeHtml(step.title)}</h3>
-          </header>
-          <p class="meta">${escapeHtml(step.summary)}</p>
-          <ul class="stack onboarding-checks">${checks}</ul>
-          <div class="row gap">${links}</div>
-        </article>`;
-    })
-    .join("");
-
-  root.innerHTML = `
-    <p class="meta">${doneCount} of ${steps.length} steps complete</p>
-    <div class="onboarding-steps">${stepHtml}</div>
-    <div class="onboarding-actions">
-      <label class="onboarding-dont-show">
-        <input type="checkbox" id="onboarding-dont-show"${allDone ? " checked" : ""} />
-        Don’t show onboarding again
-      </label>
-      <button type="button" class="primary" data-onboarding-continue>Continue to Home</button>
-    </div>`;
-}
-
 async function showTeamSettings(page = "settings", options = {}) {
   const payload = await api("/api/team-settings");
-  let requested = TEAM_ADMIN_ALIASES[page] || page || "settings";
-  // After "don't show again", onboarding is removed from nav — send deep links to Home.
-  if (requested === "onboarding" && isOnboardingDismissed()) {
-    history.replaceState(null, "", teamHash(""));
-    showHome();
-    return;
-  }
+  const rawPage = String(page || "settings");
+  let requested = TEAM_ADMIN_ALIASES[rawPage] || rawPage || "settings";
   const adminPage = TEAM_ADMIN_PAGES[requested] ? requested : "settings";
+  if (adminPage === "settings") {
+    if (rawPage === "providers" || rawPage === "ai") {
+      activeTeamSettingsTab = "ai";
+      activeTeamAiSubtab = "providers";
+    } else if (rawPage === "profile") {
+      activeTeamSettingsTab = "profile";
+    } else if (rawPage === "apps") {
+      activeTeamSettingsTab = "apps";
+    }
+    const scrollTo = String(options?.scrollTo || "");
+    if (scrollTo.includes("team-providers-panel")) {
+      activeTeamSettingsTab = "ai";
+      activeTeamAiSubtab = "providers";
+    } else if (scrollTo.includes("team-priority-panel")) {
+      activeTeamSettingsTab = "ai";
+      activeTeamAiSubtab = "priority";
+    } else if (scrollTo.includes("team-apps-panel")) {
+      activeTeamSettingsTab = "apps";
+    } else if (scrollTo.includes("team-profile-panel")) {
+      activeTeamSettingsTab = "profile";
+    }
+  }
   renderTeamSettings(payload);
   if (adminPage === "onboarding") {
     await renderTeamOnboardingPanel(payload).catch((err) => toast(err.message, true));
+    if (typeof renderHappyPathHome === "function") renderHappyPathHome();
   }
   if (adminPage === "files") {
     await loadTeamConfigFiles().catch((err) => toast(err.message, true));
@@ -1248,6 +1575,7 @@ async function showTeamSettings(page = "settings", options = {}) {
       document.getElementById(id)?.classList.toggle("hidden", !visible.has(id));
     }
   }
+  updateTeamSettingsTabUi(adminPage);
   setChromeMode("team");
   updateTeamSettingsNav();
   setWorkspaceNavActive(TEAM_ADMIN_PAGES[adminPage].navId);
@@ -1263,13 +1591,15 @@ async function showTeamSettings(page = "settings", options = {}) {
 let memberDetailLoadToken = 0;
 
 async function showMember(id, section = "chat") {
+  if (typeof closeMemberSidebarDrawer === "function") closeMemberSidebarDrawer();
   const sameMemberOpen =
     activeMemberId === id && !memberView.classList.contains("hidden");
   if (activeMemberId && activeMemberId !== id) {
+    memberDetailCache = null;
     memberChatScope = "chat";
     memberChatViewMode = "home";
     memberSidebarSearch = "";
-    memberSuggestionSetIdx = 0;
+    resetMemberPromptPicker();
     memberChatsCache = [];
     memberChatMessagesCache = [];
     memberChatExpandedTool = null;
@@ -1311,5 +1641,6 @@ async function showMember(id, section = "chat") {
   setChromeMode("team");
   setWorkspaceNavActive("hs-nav-members");
   document.title = `${detail.member.name} · Team`;
+  if (typeof happyPathRunPendingPrompt === "function") happyPathRunPendingPrompt(id);
 }
 

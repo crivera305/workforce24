@@ -5,6 +5,7 @@ import { Agent } from "@cursor/sdk";
 import { resolveApiKeySync } from "@grok/agent-sdk";
 import { pickLoadedModelId } from "./local-backends.js";
 import { cursorModelSelection, defaultModelForProvider } from "./models.js";
+import { readJsonSafe } from "./safe-json.js";
 import { getProviderBaseUrl, requireSecret, resolveSecret } from "./team-settings.js";
 import type { ModelProvider } from "./types.js";
 
@@ -65,6 +66,8 @@ async function runOpenAiCompatibleToolLoop(args: {
     | {
         role: "assistant";
         content: string | null;
+        /** DeepSeek reasoner requires this echoed back on tool-calling turns. */
+        reasoning_content?: string;
         tool_calls?: Array<{
           id: string;
           type: "function";
@@ -97,8 +100,8 @@ async function runOpenAiCompatibleToolLoop(args: {
     const body: Record<string, unknown> = {
       model: args.model,
       messages,
-      temperature: 0.2,
     };
+    if (!/reasoner/i.test(args.model)) body.temperature = 0.2;
     if (!isLastRound && openAiTools.length > 0) {
       body.tools = openAiTools;
       body.tool_choice = "auto";
@@ -110,11 +113,12 @@ async function runOpenAiCompatibleToolLoop(args: {
       body: JSON.stringify(body),
     });
 
-    const data = (await res.json().catch(() => ({}))) as {
+    const data = await readJsonSafe<{
       error?: { message?: string } | string;
       choices?: Array<{
         message?: {
           content?: string | null;
+          reasoning_content?: string | null;
           tool_calls?: Array<{
             id: string;
             type: "function";
@@ -122,7 +126,7 @@ async function runOpenAiCompatibleToolLoop(args: {
           }>;
         };
       }>;
-    };
+    }>(res, `${args.providerLabel} chat completions`);
 
     if (!res.ok) {
       const errMsg = typeof data.error === "string" ? data.error : data.error?.message;
@@ -136,6 +140,7 @@ async function runOpenAiCompatibleToolLoop(args: {
       messages.push({
         role: "assistant",
         content: msg?.content ?? null,
+        ...(msg?.reasoning_content ? { reasoning_content: msg.reasoning_content } : {}),
         tool_calls: toolCalls,
       });
 
@@ -231,10 +236,10 @@ async function runAnthropicToolLoop(args: {
       body: JSON.stringify(body),
     });
 
-    const data = (await res.json().catch(() => ({}))) as {
+    const data = await readJsonSafe<{
       error?: { message?: string };
       content?: ContentBlock[];
-    };
+    }>(res, "Anthropic messages");
     if (!res.ok) {
       throw new Error(data.error?.message || `Anthropic request failed (${res.status})`);
     }
@@ -330,7 +335,7 @@ async function runCursorJsonToolLoop(args: {
 }): Promise<ToolLoopResult> {
   const apiKey = resolveSecret("CURSOR_API_KEY") || resolveApiKeySync({})?.apiKey;
   if (!apiKey) {
-    throw new Error("Add CURSOR_API_KEY (or switch to OpenAI/Anthropic/Local in Team Settings) to use the AI Builder.");
+    throw new Error("Add CURSOR_API_KEY (or switch to OpenAI/Anthropic/DeepSeek/Local in Team Settings) to use the AI Builder.");
   }
 
   const toolSpecText = args.tools
@@ -443,9 +448,9 @@ async function resolveLoadedLocalModel(
       signal: controller.signal,
     }).finally(() => clearTimeout(timer));
     if (!res.ok) return preferredModel;
-    const payload = (await res.json().catch(() => ({}))) as {
+    const payload = await readJsonSafe<{
       data?: Array<{ id?: string }>;
-    };
+    }>(res, "local model list");
     const ids = (payload.data || [])
       .map((m) => String(m?.id || "").trim())
       .filter((id) => id && !/embed/i.test(id));
@@ -479,6 +484,20 @@ export async function runToolLoop(args: {
       maxRounds,
       executeTool: args.executeTool,
       providerLabel: "OpenAI",
+    });
+  }
+
+  if (args.provider === "deepseek") {
+    return runOpenAiCompatibleToolLoop({
+      baseUrl: getProviderBaseUrl("deepseek"),
+      apiKey: requireSecret("DEEPSEEK_API_KEY"),
+      model,
+      system: args.system,
+      messages: args.messages,
+      tools: args.tools,
+      maxRounds,
+      executeTool: args.executeTool,
+      providerLabel: "DeepSeek",
     });
   }
 

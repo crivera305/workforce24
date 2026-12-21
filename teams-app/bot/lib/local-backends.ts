@@ -1,3 +1,4 @@
+import { readJsonSafe } from "./safe-json.js";
 import { readTeam } from "./team-settings.js";
 import type { LocalBackend, MemberDef } from "./types.js";
 
@@ -57,10 +58,6 @@ export function getLocalBaseUrlForBackend(backend: LocalBackend): string {
   );
 }
 
-export function getLocalBaseUrlForMember(member: Pick<MemberDef, "model" | "local_backend">): string {
-  return getLocalBaseUrlForBackend(resolveLocalBackend(member));
-}
-
 /** Shared Qwen3.6-35B-A3B packaging aliases across Splash / LM Studio / HF mirrors. */
 const QWEN36_35B_A3B_ALIASES = [
   "mlx-community/Qwen3.6-35B-A3B-4bit",
@@ -101,25 +98,45 @@ function stripLocalModelVariantSuffix(modelId: string): string {
   return modelId.replace(/[-_](?:\d+bit|q\d+(?:_[a-z0-9]+)*)$/i, "");
 }
 
-export function pickLoadedModelId(requested: string, loaded: string[]): string | null {
+export function pickLoadedModelId(
+  requested: string,
+  loaded: string[],
+  loadedNow?: string[] | null,
+): string | null {
+  const available = [...loaded];
+  if (loadedNow?.length) {
+    for (const id of loadedNow) {
+      if (id && !available.some((existing) => existing.toLowerCase() === id.toLowerCase())) {
+        available.push(id);
+      }
+    }
+  }
   const want = requested.trim().toLowerCase();
   if (!want) return null;
-  const exact = loaded.find((id) => id.toLowerCase() === want);
-  if (exact) return exact;
+  const matches: string[] = [];
+  const addMatch = (id: string | undefined) => {
+    if (id && !matches.includes(id)) matches.push(id);
+  };
+  addMatch(available.find((id) => id.toLowerCase() === want));
   for (const alias of splashFallbackModelIds(requested)) {
-    const hit = loaded.find((id) => id.toLowerCase() === alias.toLowerCase());
-    if (hit) return hit;
+    addMatch(available.find((id) => id.toLowerCase() === alias.toLowerCase()));
   }
   // …-4bit (Splash catalog) ↔ base id that LM Studio often exposes.
   const withoutQuant = stripLocalModelVariantSuffix(want);
   if (withoutQuant && withoutQuant !== want) {
-    const hit = loaded.find((id) => id.toLowerCase() === withoutQuant);
-    if (hit) return hit;
+    addMatch(available.find((id) => id.toLowerCase() === withoutQuant));
   }
   const with4bit = `${want}-4bit`;
-  const hit4 = loaded.find((id) => id.toLowerCase() === with4bit);
-  if (hit4) return hit4;
-  return null;
+  addMatch(available.find((id) => id.toLowerCase() === with4bit));
+  if (!matches.length) return null;
+  if (loadedNow?.length) {
+    const running = new Set(loadedNow.map((id) => id.toLowerCase()));
+    // Prefer an alias the server already has in memory. Asking LM Studio to
+    // load an unloaded catalog alias can fail when other models are resident.
+    const active = matches.find((id) => running.has(id.toLowerCase()));
+    if (active) return active;
+  }
+  return matches[0] ?? null;
 }
 
 async function listModelIdsAt(baseUrl: string): Promise<string[] | null> {
@@ -128,12 +145,34 @@ async function listModelIdsAt(baseUrl: string): Promise<string[] | null> {
       signal: AbortSignal.timeout(2500),
     });
     if (!res.ok) return null;
-    const data = (await res.json().catch(() => ({}))) as {
+    const data = await readJsonSafe<{
       data?: Array<{ id?: string; name?: string }>;
       models?: Array<{ id?: string; name?: string }>;
-    };
+    }>(res, "local model list");
     const raw = Array.isArray(data.data) ? data.data : Array.isArray(data.models) ? data.models : [];
     return raw.map((m) => String(m.id || m.name || "").trim()).filter(Boolean);
+  } catch {
+    return null;
+  }
+}
+
+/** LM Studio exposes residency state (loaded vs downloaded-only) on its v0 API. */
+async function listLoadedModelIdsAt(baseUrl: string): Promise<string[] | null> {
+  const trimmed = baseUrl.replace(/\/$/, "");
+  const root = trimmed.endsWith("/v1") ? trimmed.slice(0, -3) : trimmed;
+  try {
+    const res = await fetch(`${root}/api/v0/models`, {
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!res.ok) return null;
+    const data = await readJsonSafe<{
+      data?: Array<{ id?: string; state?: string }>;
+    }>(res, "local loaded model list");
+    if (!Array.isArray(data.data)) return null;
+    return data.data
+      .filter((m) => String(m.state || "").toLowerCase() === "loaded")
+      .map((m) => String(m.id || "").trim())
+      .filter(Boolean);
   } catch {
     return null;
   }
@@ -174,12 +213,18 @@ export async function resolveLocalChatTarget(
   }
 
   const probes = await Promise.all(
-    unique.map(async (item) => ({ ...item, ids: await listModelIdsAt(item.url) })),
+    unique.map(async (item) => {
+      const [ids, loadedIds] = await Promise.all([
+        listModelIdsAt(item.url),
+        listLoadedModelIdsAt(item.url),
+      ]);
+      return { ...item, ids, loadedIds };
+    }),
   );
 
   for (const probe of probes) {
     if (!probe.ids) continue;
-    const loaded = pickLoadedModelId(requested, probe.ids);
+    const loaded = pickLoadedModelId(requested, probe.ids, probe.loadedIds);
     if (loaded) {
       return { baseUrl: probe.url, model: loaded, backend: probe.backend };
     }
@@ -192,7 +237,7 @@ export async function resolveLocalChatTarget(
     );
   }
   const loadedPreview = probes
-    .flatMap((p) => p.ids || [])
+    .flatMap((p) => (p.loadedIds?.length ? p.loadedIds : p.ids || []))
     .filter(Boolean)
     .slice(0, 8);
   const loadedHint = loadedPreview.length
@@ -203,17 +248,3 @@ export async function resolveLocalChatTarget(
   );
 }
 
-export function defaultLocalModelForBackend(backend: LocalBackend): string {
-  const settings = readTeam().settings;
-  if (backend === "splash") {
-    return (
-      settings?.local?.splash?.default_model?.trim() ||
-      KNOWN_SPLASH_MODEL_IDS[0]
-    );
-  }
-  return settings?.local?.default_model?.trim() || "";
-}
-
-export function localBackendLabel(backend: LocalBackend): string {
-  return backend === "splash" ? "Splash" : "LM Studio";
-}

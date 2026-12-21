@@ -5,6 +5,11 @@
  * schema, team setting, API payload, and UI dropdown picks it up automatically.
  */
 
+/** Agent harness runtimes. `default` selects the provider's `defaultHarness`. */
+const HARNESS_IDS = ["cursor", "claude-code", "codex", "pi"] as const;
+export type HarnessId = (typeof HARNESS_IDS)[number];
+export type HarnessSelection = "default" | HarnessId;
+
 export const PROVIDER_REGISTRY = [
   {
     id: "cursor",
@@ -15,6 +20,8 @@ export const PROVIDER_REGISTRY = [
     hint: "Cursor chat uses CURSOR_API_KEY / agent-sdk login.",
     defaultEnabled: true,
     requiresSecret: true,
+    defaultHarness: "cursor",
+    harnessOptions: ["default"],
   },
   {
     id: "openai",
@@ -27,6 +34,8 @@ export const PROVIDER_REGISTRY = [
     hint: "OpenAI chat uses OPENAI_API_KEY (optional OPENAI_BASE_URL).",
     defaultEnabled: true,
     requiresSecret: true,
+    defaultHarness: "codex",
+    harnessOptions: ["default", "pi"],
   },
   {
     id: "anthropic",
@@ -39,6 +48,22 @@ export const PROVIDER_REGISTRY = [
     hint: "Anthropic chat uses ANTHROPIC_API_KEY (optional ANTHROPIC_BASE_URL).",
     defaultEnabled: true,
     requiresSecret: true,
+    defaultHarness: "claude-code",
+    harnessOptions: ["default", "pi"],
+  },
+  {
+    id: "deepseek",
+    label: "DeepSeek",
+    secret: "DEEPSEEK_API_KEY",
+    baseUrlEnv: "DEEPSEEK_BASE_URL",
+    defaultBaseUrl: "https://api.deepseek.com/v1",
+    defaultModel: "deepseek-flash",
+    blurb: "DeepSeek chat and reasoning models.",
+    hint: "DeepSeek chat uses DEEPSEEK_API_KEY (optional DEEPSEEK_BASE_URL).",
+    defaultEnabled: true,
+    requiresSecret: true,
+    defaultHarness: "pi",
+    harnessOptions: ["default", "pi"],
   },
   {
     id: "local",
@@ -51,6 +76,8 @@ export const PROVIDER_REGISTRY = [
     hint: "Pick a model from the list. Splash models (Inco Qwen) route to the Splash server; other models use LM Studio / Ollama.",
     defaultEnabled: false,
     requiresSecret: false,
+    defaultHarness: "pi",
+    harnessOptions: ["default", "pi"],
   },
 ] as const;
 
@@ -66,6 +93,8 @@ export type ProviderCatalogItem = {
   default_model: string;
   default_base_url: string | null;
   requires_secret: boolean;
+  default_harness: HarnessId;
+  harness_options: HarnessSelection[];
 };
 
 export const PROVIDER_IDS = PROVIDER_REGISTRY.map((p) => p.id) as [
@@ -98,10 +127,6 @@ export function getProviderDefinition(id: unknown): ProviderRegistryEntry | unde
   return typeof id === "string" ? PROVIDER_BY_ID.get(id) : undefined;
 }
 
-export function getProviderLabel(id: unknown): string {
-  return getProviderDefinition(id)?.label ?? String(id || "");
-}
-
 export function listProviderRegistry(): ProviderCatalogItem[] {
   return PROVIDER_REGISTRY.map((entry) => ({
     id: entry.id,
@@ -112,5 +137,19 @@ export function listProviderRegistry(): ProviderCatalogItem[] {
     default_model: entry.defaultModel,
     default_base_url: "defaultBaseUrl" in entry ? entry.defaultBaseUrl : null,
     requires_secret: entry.requiresSecret,
+    default_harness: entry.defaultHarness,
+    harness_options: [...entry.harnessOptions],
   }));
+}
+
+export function normalizeHarnessSelection(
+  value: unknown,
+  provider: ModelProvider,
+): HarnessSelection {
+  if (value === "default") return "default";
+  const def = getProviderDefinition(provider);
+  if (typeof value === "string" && def && (def.harnessOptions as readonly string[]).includes(value)) {
+    return value as HarnessSelection;
+  }
+  return "default";
 }

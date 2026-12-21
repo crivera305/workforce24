@@ -51,6 +51,8 @@ const MODEL_RATES: Array<{ match: RegExp; rate: ModelRatePerMillion }> = [
   { match: /^o3-mini/i, rate: { input: 1.1, output: 4.4, cacheRead: 0.55 } },
   { match: /^o3\b/i, rate: { input: 2, output: 8, cacheRead: 0.5 } },
   { match: /^o4-mini/i, rate: { input: 1.1, output: 4.4, cacheRead: 0.275 } },
+  // DeepSeek (approximate pay-as-you-go rates)
+  { match: /^deepseek/i, rate: { input: 0.28, output: 0.42, cacheRead: 0.028 } },
   // Gemini / Grok
   { match: /gemini[-_.]?2\.5[-_.]?pro/i, rate: { input: 1.25, output: 10, cacheRead: 0.3125 } },
   { match: /gemini[-_.]?2\.5[-_.]?flash/i, rate: { input: 0.15, output: 0.6, cacheRead: 0.0375 } },

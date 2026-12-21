@@ -63,6 +63,33 @@ describe("local backends", () => {
     );
   });
 
+  it("prefers an alias the server already has loaded over an unloaded catalog id", () => {
+    assert.equal(
+      pickLoadedModelId(
+        "mlx-community/Qwen3.6-35B-A3B-4bit",
+        [
+          "qwen3.5-2b",
+          "mlx-community/qwen3.6-35b-a3b",
+          "qwen/qwen3.6-35b-a3b",
+          "unsloth/qwen3.6-35b-a3b",
+        ],
+        ["qwen/qwen3.6-35b-a3b", "unsloth/qwen3.6-35b-a3b"],
+      ),
+      "qwen/qwen3.6-35b-a3b",
+    );
+  });
+
+  it("keeps the catalog match when no alias is reported as loaded", () => {
+    assert.equal(
+      pickLoadedModelId(
+        "mlx-community/Qwen3.6-35B-A3B-4bit",
+        ["mlx-community/qwen3.6-35b-a3b", "qwen/qwen3.6-35b-a3b"],
+        [],
+      ),
+      "mlx-community/qwen3.6-35b-a3b",
+    );
+  });
+
   it("rewrites loopback local URLs to host.docker.internal only when enabled for Docker", () => {
     const prev = process.env.TEAMS_DOCKER_REWRITE_LOCALHOST;
     try {
