@@ -1,6 +1,7 @@
 id: security-engineer
 name: 'Security Engineer'
 description: 'Identifies security risks, evaluates vulnerabilities, implements protective measures, and helps maintain secure systems and practices.'
+category: Engineering
 delegation:
   autonomous: false
 skills: []

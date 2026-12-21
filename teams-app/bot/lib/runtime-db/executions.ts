@@ -135,8 +135,10 @@ export type ExecutionQueryOptions = {
   offset?: number;
   /** Additional execution ids to include when filtering by member (e.g. schedule links). */
   extraExecutionIds?: string[];
-  /** Legacy fallback workflow ids solely assigned to this member (matches unattributed runs). */
+  /** Fallback workflow ids solely assigned to this member (matches unattributed runs). */
   soleWorkflowIds?: string[];
+  /** Only include executions created at or after this ISO timestamp. */
+  since?: string;
 };
 
 export function queryExecutionsFromDb(opts: ExecutionQueryOptions = {}): {
@@ -177,6 +179,11 @@ export function queryExecutionsFromDb(opts: ExecutionQueryOptions = {}): {
   if (opts.status) {
     clauses.push("LOWER(status) = LOWER(?)");
     params.push(opts.status);
+  }
+
+  if (opts.since) {
+    clauses.push("created_at >= ?");
+    params.push(opts.since);
   }
 
   const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
@@ -248,6 +255,50 @@ export function queryRecentEventsForExecutions(
       at: r.at,
       payload: JSON.parse(r.payload_json || "{}") as EventRecord["payload"],
     }));
+}
+
+/**
+ * Every event for the given executions (oldest first). Used by activity digests
+ * that need failures, skips, and step outputs for a bounded set of runs.
+ */
+export function queryEventsForExecutionsFromDb(
+  executionIds: string[],
+  opts: { types?: string[]; limit?: number; teamId?: string } = {},
+): Array<EventRecord & { execution_id: string }> {
+  if (!executionIds.length) return [];
+  const teamId = opts.teamId ?? currentTeamId();
+  const db = getRuntimeDb(teamId);
+  const idPlaceholders = executionIds.map(() => "?").join(", ");
+  const params: Array<string | number> = [...executionIds];
+  let typeClause = "";
+  if (opts.types?.length) {
+    typeClause = ` AND type IN (${opts.types.map(() => "?").join(", ")})`;
+    params.push(...opts.types);
+  }
+  const limit = Math.max(1, Math.floor(opts.limit ?? 20_000));
+  const rows = db
+    .prepare(
+      `SELECT execution_id, event_id, type, at, payload_json
+       FROM execution_events
+       WHERE execution_id IN (${idPlaceholders})${typeClause}
+       ORDER BY at ASC, event_id ASC
+       LIMIT ?`,
+    )
+    .all(...params, limit) as Array<{
+    execution_id: string;
+    event_id: string;
+    type: string;
+    at: string;
+    payload_json: string;
+  }>;
+
+  return rows.map((r) => ({
+    id: r.event_id,
+    type: r.type,
+    execution_id: r.execution_id,
+    at: r.at,
+    payload: JSON.parse(r.payload_json || "{}") as EventRecord["payload"],
+  }));
 }
 
 export function countExecutionsByWorkflowFromDb(

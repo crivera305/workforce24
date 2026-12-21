@@ -1,6 +1,7 @@
 id: ux-ui-designer
 name: 'UX/UI Designer'
 description: 'Designs intuitive user experiences and interfaces by translating user needs and product requirements into effective design solutions.'
+category: Marketing
 delegation:
   autonomous: false
 skills: []

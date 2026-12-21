@@ -1,6 +1,7 @@
 id: customer-support-specialist
 name: 'Customer Support Specialist'
 description: 'Assists customers with questions, troubleshooting, and issue resolution while providing accurate, helpful, and timely support.'
+category: Support
 delegation:
   autonomous: false
 skills: []

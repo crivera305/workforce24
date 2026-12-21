@@ -1,6 +1,7 @@
 id: sales-development-representative
 name: 'Sales Development Representative'
 description: 'Researches potential customers, identifies qualified opportunities, initiates outreach, and schedules conversations for the sales team.'
+category: Sales
 delegation:
   autonomous: false
 skills: []

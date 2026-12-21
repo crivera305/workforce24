@@ -1,6 +1,7 @@
 id: software-engineer-copy
 name: Software Engineer ( local )
 description: Builds, debugs, and reviews software changes.
+category: Engineering
 provider: local
 model: mlx-community/Qwen3.6-35B-A3B-4bit
 delegation:

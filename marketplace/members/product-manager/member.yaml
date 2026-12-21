@@ -1,6 +1,7 @@
 id: product-manager
 name: 'Product Manager'
 description: 'Defines product direction, prioritizes initiatives, manages requirements, and aligns product development with customer and business needs.'
+category: Operations
 delegation:
   autonomous: false
 skills: []

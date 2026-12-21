@@ -1,6 +1,7 @@
 id: technical-support-engineer
 name: 'Technical Support Engineer'
 description: 'Investigates technical customer issues, diagnoses problems, identifies root causes, and coordinates solutions with relevant technical teams.'
+category: Support
 delegation:
   autonomous: false
 skills: []

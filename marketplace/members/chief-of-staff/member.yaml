@@ -1,6 +1,7 @@
 id: chief-of-staff
 name: 'Chief of Staff'
 description: 'Coordinates executive priorities, tracks strategic initiatives, organizes communication, and ensures important decisions and commitments are followed through.'
+category: Operations
 delegation:
   autonomous: false
 skills: []

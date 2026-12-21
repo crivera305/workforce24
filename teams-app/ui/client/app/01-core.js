@@ -2,6 +2,7 @@
 import { createBuilderStudio } from "./builder.js";
 import {
   initIntegrationRegistry,
+  getIntegration,
   listWorkspaceApps,
   stepIconOverride,
   teamAppNeedsCredentials,
@@ -26,11 +27,9 @@ import {
 
 const membersEl = document.getElementById("members");
 const executionsEl = document.getElementById("executions");
-const tasksEl = document.getElementById("tasks");
 const healthEl = document.getElementById("health");
 const toastEl = document.getElementById("toast");
 const memberEnableWizard = document.getElementById("member-enable-wizard");
-const taskForm = document.getElementById("task-form");
 const homeView = document.getElementById("home-view");
 const builderViewEl = document.getElementById("builder-view");
 const membersViewEl = document.getElementById("members-view");
@@ -49,6 +48,47 @@ const workflowNewView = document.getElementById("workflow-new-view");
 const memberNewView = document.getElementById("member-new-view");
 const teamSettingsView = document.getElementById("team-settings-view");
 const adminView = document.getElementById("admin-view");
+
+/** Member work categories; mirrored from bot/lib/member-categories.ts. */
+const MEMBER_CATEGORIES = [
+  "Operations",
+  "Engineering",
+  "Sales",
+  "Support",
+  "Marketing",
+  "Finance",
+  "Team",
+  "Data",
+];
+
+function normalizeMemberCategory(value, fallback = "Operations") {
+  const trimmed = String(value || "").trim();
+  if (!trimmed) return fallback;
+  const canonical = MEMBER_CATEGORIES.find(
+    (category) => category.toLowerCase() === trimmed.toLowerCase(),
+  );
+  return canonical || trimmed;
+}
+
+function memberCategoryForMember(member) {
+  return normalizeMemberCategory(member?.category, "Operations");
+}
+
+function fillMemberCategorySelect(select, selected) {
+  if (!select) return;
+  const current = normalizeMemberCategory(selected, "Operations");
+  const categories = MEMBER_CATEGORIES.includes(current)
+    ? [...MEMBER_CATEGORIES]
+    : [...MEMBER_CATEGORIES, current];
+  select.innerHTML = "";
+  for (const category of categories) {
+    const opt = document.createElement("option");
+    opt.value = category;
+    opt.textContent = category;
+    select.appendChild(opt);
+  }
+  select.value = current;
+}
 
 
 async function focusTeamAppSettings(appId) {
@@ -82,8 +122,6 @@ let state = {
   members: [],
   workflows: [],
   executions: [],
-  tasks: [],
-  templates: [],
   models: [{ id: "auto", label: "Auto", provider: "cursor" }],
   providers: [],
 };
@@ -102,8 +140,9 @@ let memberChatScope = "chat";
 /** "home" = centered Architect-style hero view; "thread" = active conversation. */
 let memberChatViewMode = "home";
 let memberSidebarSearch = "";
-let memberSuggestionSetIdx = 0;
 let memberCurrentAppsCache = [];
+/** Latest member detail payload (apps, skills, workflows) used by the slash action menu. */
+let memberDetailCache = null;
 let memberActiveInstructionFile = "agents_md";
 let memberInstructionDocs = {
   agents_md: "",
@@ -273,10 +312,7 @@ function toggleStepInspector(stepId) {
 }
 
 function getStepInspectorTab(stepId) {
-  const tab = stepInspectorTabs[stepId] || "logs";
-  // Legacy "output" tab → Preview.
-  if (tab === "output") return "preview";
-  return tab;
+  return stepInspectorTabs[stepId] || "logs";
 }
 let activeWorkflowId = null;
 let activeWorkflowScope = "team";
@@ -461,7 +497,10 @@ let teamSettingsSnapshot = {};
 let teamAppToggleBusy = false;
 let teamEnabledProviders = new Set();
 let openTeamProviderSettingsIds = new Set();
+let closedTeamProviderSettingsIds = new Set();
 let teamProviderToggleBusy = false;
+let activeTeamSettingsTab = "profile";
+let activeTeamAiSubtab = "providers";
 
 /** `/team/<id>[/rest]` -> { teamId, rest }, or null when the hash names no team. */
 function teamRouteFromHash() {
@@ -529,24 +568,6 @@ async function api(path, options) {
     throw error;
   }
   return data;
-}
-
-function fillSelect(select, items, getValue, getLabel, includeEmpty) {
-  const current = select.value;
-  select.innerHTML = "";
-  if (includeEmpty) {
-    const opt = document.createElement("option");
-    opt.value = "";
-    opt.textContent = "— none —";
-    select.appendChild(opt);
-  }
-  for (const item of items) {
-    const opt = document.createElement("option");
-    opt.value = getValue(item);
-    opt.textContent = getLabel(item);
-    select.appendChild(opt);
-  }
-  if ([...select.options].some((o) => o.value === current)) select.value = current;
 }
 
 function findProviderEntry(providerId) {
@@ -678,6 +699,7 @@ function memberCardHtml(e) {
             <span class="desc">${escapeHtml(e.description)}</span>
             <span class="meta">apps: ${appNames}</span>
             <span class="meta">workflows: ${e.workflows_count ?? 0}</span>
+            <span class="meta">last: ${escapeHtml(memberActivityText(e))}</span>
           </span>
           <span class="open-hint">Open →</span>
         </button>

@@ -1,6 +1,7 @@
 id: software-engineer-copy-2
 name: 'Software Engineer: NewCo ( cursor )'
 description: Builds, debugs, and reviews software changes.
+category: Engineering
 provider: cursor
 model: auto
 delegation:

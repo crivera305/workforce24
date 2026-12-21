@@ -1,6 +1,7 @@
 id: devops-engineer
 name: 'DevOps Engineer'
 description: 'Builds and maintains infrastructure, deployment pipelines, automation, and operational systems to ensure reliable software delivery.'
+category: Engineering
 delegation:
   autonomous: false
 skills: []

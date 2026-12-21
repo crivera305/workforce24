@@ -1,6 +1,7 @@
 id: coo
 name: 'COO'
 description: 'Oversees daily operations, coordinates business functions, improves operational efficiency, and ensures teams execute organizational priorities.'
+category: Operations
 delegation:
   autonomous: false
 skills: []

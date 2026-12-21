@@ -11,15 +11,63 @@ function schedulesFilePath(): string {
   return join(teamPaths().runtimeRoot, "schedules.json");
 }
 
-export function readTeamSchedules(): WorkflowSchedule[] {
+function asString(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function normalizeScheduleRecord(raw: unknown): WorkflowSchedule | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const item = raw as Partial<WorkflowSchedule>;
+  const id = asString(item.id);
+  const workflowId = asString(item.workflow_id);
+  if (!id || !workflowId) return null;
+  const memberId = asString(item.member_id);
+  const mode: ScheduleMode = item.mode === "recurring" ? "recurring" : "once";
+  const input =
+    item.input && typeof item.input === "object" && !Array.isArray(item.input)
+      ? (item.input as Record<string, unknown>)
+      : {};
+  const lastStatus =
+    item.last_status === "completed" || item.last_status === "failed" ? item.last_status : null;
+  return {
+    id,
+    member_id: memberId,
+    workflow_id: workflowId,
+    name: asString(item.name) || workflowId,
+    mode,
+    run_at: item.run_at ?? null,
+    interval_minutes:
+      typeof item.interval_minutes === "number" && Number.isFinite(item.interval_minutes)
+        ? item.interval_minutes
+        : null,
+    input,
+    enabled: item.enabled !== false,
+    next_run_at: item.next_run_at ?? null,
+    last_run_at: item.last_run_at ?? null,
+    last_execution_id: item.last_execution_id ?? null,
+    last_status: lastStatus,
+    created_at: asString(item.created_at) || new Date().toISOString(),
+  };
+}
+
+function readRawTeamSchedules(): unknown[] {
   const path = schedulesFilePath();
   if (!existsSync(path)) return [];
   try {
     const parsed = JSON.parse(readFileSync(path, "utf8"));
-    return Array.isArray(parsed) ? (parsed as WorkflowSchedule[]) : [];
-  } catch {
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (err) {
+    console.warn(
+      `[schedules] ignoring unreadable schedules file ${path}: ${err instanceof Error ? err.message : String(err)}`,
+    );
     return [];
   }
+}
+
+export function readTeamSchedules(): WorkflowSchedule[] {
+  return readRawTeamSchedules()
+    .map((item) => normalizeScheduleRecord(item))
+    .filter((item): item is WorkflowSchedule => item !== null);
 }
 
 function writeTeamSchedules(items: WorkflowSchedule[]): void {

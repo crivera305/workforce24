@@ -1,6 +1,7 @@
 id: cto
 name: 'CTO'
 description: 'Guides technology strategy, oversees technical direction, evaluates architecture decisions, and ensures technology supports business objectives.'
+category: Engineering
 delegation:
   autonomous: false
 skills: []

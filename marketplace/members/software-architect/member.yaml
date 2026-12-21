@@ -1,6 +1,7 @@
 id: software-architect
 name: 'Software Architect'
 description: 'Designs software architecture, establishes technical standards, evaluates architectural decisions, and ensures systems remain scalable, maintainable, and secure.'
+category: Engineering
 delegation:
   autonomous: false
 skills: []

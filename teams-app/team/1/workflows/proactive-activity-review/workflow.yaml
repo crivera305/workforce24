@@ -1,0 +1,64 @@
+id: proactive-activity-review
+name: 'Slack: Proactive Activity Review'
+description: >-
+  Reviews the assigned member's recent executions, recurring failures, skipped steps, repeated
+  tickets, open tasks, and schedule health, then drafts a prioritized list of things to be aware of
+  or address. Schedule it (for example daily) to get a recurring proactive engineering brief.
+members:
+  - software-engineer-copy
+inputs:
+  - key: slack_channel
+    label: Slack channel (optional — leave blank to keep the report in the run only)
+    required: false
+    placeholder: '#development'
+  - key: window_hours
+    label: Lookback window in hours
+    required: false
+    placeholder: '168'
+  - key: scope
+    label: 'Scope: member (own actions) or team'
+    required: false
+    placeholder: member
+steps:
+  - name: Gather recent activity digest
+    type: team.activity_digest
+    config:
+      scope: '{{input.scope}}'
+      window_hours: '{{input.window_hours}}'
+  - name: Draft proactive review
+    type: ai.run
+    config:
+      member_id: ''
+      provider: ''
+      model: ''
+      prompt: |-
+        You are running a scheduled proactive self-review of your own recent work. Use the activity digest below as evidence and turn it into a short, prioritized list of things an operator or engineer should be aware of or address.
+
+        ## Activity digest
+
+        {{steps.1.output.text}}
+
+        ## What to look for
+
+        1. Recurring failures — the same step or error failing across multiple executions. Cite the execution IDs and the error; suggest a concrete fix or retry (for example a lighter model/prompt, lower concurrency, or escalating to an operator).
+        2. Repeated skipped steps or no-op work — steps skipped every run, or tickets re-fetched without progress. Suggest short-circuiting, deduplicating, or changing the trigger.
+        3. Tickets or work items seen across runs without moving — cite the ticket ID and subject, and propose the next action (triage, update status, hand off, open a PR, etc.).
+        4. Open tasks or failing/paused schedules that need an owner or action.
+        5. Durable notes worth remembering from the evidence (constraints, conventions, recurring environment limits).
+
+        ## Rules
+
+        - Use ONLY facts from the digest; never invent execution IDs, ticket IDs, counts, or errors.
+        - Group the same root cause into one item and list all affected execution IDs.
+        - Prioritize: High (blocking recurring failures or stuck work), Medium (recurring waste or aging items), Low (minor cleanup).
+        - For each item use this format:
+          - **[Priority] Short title** — what happened (evidence: execution IDs / ticket IDs / error). Why it matters. Next action: one concrete step.
+        - If something is healthy, mention it in at most one line. If there are no issues, say so plainly.
+        - Start with the heading "Proactive review — <window end date>" and keep the whole report under 300 words, ready to post in Slack (plain markdown, no code fences, no preamble).
+      working_directory: ''
+  - name: Post proactive review to Slack
+    type: slack.send_channel
+    config:
+      channel: '{{input.slack_channel}}'
+      text: '{{steps.2.output.text}}'
+      when: '{{input.slack_channel}}'

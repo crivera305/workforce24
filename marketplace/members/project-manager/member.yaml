@@ -1,6 +1,7 @@
 id: project-manager
 name: 'Project Manager'
 description: 'Plans and coordinates projects, manages timelines and dependencies, tracks progress, and communicates risks and delivery status.'
+category: Operations
 delegation:
   autonomous: false
 skills: []

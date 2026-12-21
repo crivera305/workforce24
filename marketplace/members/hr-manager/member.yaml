@@ -1,6 +1,7 @@
 id: hr-manager
 name: 'HR Manager'
 description: 'Oversees people operations, member development, recruitment processes, workplace policies, and organizational staffing needs.'
+category: Team
 delegation:
   autonomous: false
 skills: []

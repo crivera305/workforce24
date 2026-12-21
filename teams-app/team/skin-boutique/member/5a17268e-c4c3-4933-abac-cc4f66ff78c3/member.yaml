@@ -3,9 +3,14 @@ name: Content Strategist
 description: >-
   Plans, creates, and manages content that communicates the team's value, supports marketing
   objectives, and engages target audiences.
+category: Marketing
 provider: cursor
 model: auto
 delegation:
   autonomous: false
-apps: []
+apps:
+  - github
+  - hubspot
+  - notion
+  - ftp
 skills: []

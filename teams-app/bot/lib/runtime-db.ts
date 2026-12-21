@@ -13,6 +13,7 @@ export {
   indexExecutionEvent,
   indexTaskRecord,
   listActiveExecutionIdsFromDb,
+  queryEventsForExecutionsFromDb,
   queryExecutionByIdFromDb,
   queryExecutionsFromDb,
   queryRecentEventsForExecutions,

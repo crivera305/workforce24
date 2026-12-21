@@ -1,6 +1,7 @@
 id: business-analyst
 name: 'Business Analyst'
 description: 'Analyzes business processes, gathers requirements, documents workflows, and translates business needs into actionable specifications.'
+category: Data
 delegation:
   autonomous: false
 skills: []

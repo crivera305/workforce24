@@ -1,6 +1,7 @@
 id: qa-engineer
 name: 'QA Engineer'
 description: 'Validates software quality through testing, identifies defects, verifies expected behavior, and helps prevent regressions.'
+category: Engineering
 delegation:
   autonomous: false
 skills: []

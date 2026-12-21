@@ -1,0 +1,1080 @@
+[
+  {
+    "id": "ops-daily-attention",
+    "title": "What needs my attention today?",
+    "prompt": "Review everything that happened recently and tell me what needs my attention today, ranked by urgency.",
+    "category": "Operations",
+    "tags": [
+      "daily",
+      "priorities",
+      "triage"
+    ],
+    "recommended": true
+  },
+  {
+    "id": "ops-status-brief",
+    "title": "Status brief on recent work",
+    "prompt": "Give me a status brief on recent work: what moved, what stalled, and what I should do next.",
+    "category": "Operations",
+    "tags": [
+      "status",
+      "brief",
+      "weekly"
+    ],
+    "recommended": true
+  },
+  {
+    "id": "ops-failure-triage",
+    "title": "Find failures and suggest fixes",
+    "prompt": "Find recent failures across workflows and chats, explain the likely causes, and suggest concrete fixes.",
+    "category": "Operations",
+    "tags": [
+      "failures",
+      "debug",
+      "fixes"
+    ],
+    "recommended": true
+  },
+  {
+    "id": "ops-weekly-next-steps",
+    "title": "Turn this week's activity into next steps",
+    "prompt": "Turn this week's activity into next steps: wins, gaps, and the top priorities for next week.",
+    "category": "Operations",
+    "tags": [
+      "weekly",
+      "planning",
+      "priorities"
+    ],
+    "recommended": true
+  },
+  {
+    "id": "ops-stale-work",
+    "title": "Find stalled or stale work",
+    "prompt": "Find work that has stalled or gone stale, then recommend whether to revive, reassign, or close each item.",
+    "category": "Operations",
+    "tags": [
+      "stale",
+      "cleanup",
+      "triage"
+    ]
+  },
+  {
+    "id": "ops-follow-ups",
+    "title": "List follow-ups that should happen next",
+    "prompt": "Review recent conversations and list the follow-ups that should happen next, with owners and suggested timing.",
+    "category": "Operations",
+    "tags": [
+      "follow-up",
+      "chats",
+      "next steps"
+    ]
+  },
+  {
+    "id": "ops-blockers",
+    "title": "Identify blockers and fastest paths",
+    "prompt": "Identify the current blockers and dependencies in active work, then propose the fastest path around each one.",
+    "category": "Operations",
+    "tags": [
+      "blockers",
+      "dependencies",
+      "risk"
+    ]
+  },
+  {
+    "id": "ops-schedule-health",
+    "title": "Check schedules and workflow health",
+    "prompt": "Check scheduled and recurring workflows for failing, paused, or overdue runs and recommend fixes.",
+    "category": "Operations",
+    "tags": [
+      "schedules",
+      "workflows",
+      "health"
+    ]
+  },
+  {
+    "id": "ops-pending-decisions",
+    "title": "Summarize decisions waiting on me",
+    "prompt": "Summarize the decisions waiting on me and list the tradeoffs for each option.",
+    "category": "Operations",
+    "tags": [
+      "decisions",
+      "approvals",
+      "summary"
+    ]
+  },
+  {
+    "id": "ops-top-risks",
+    "title": "Top risks and early warning signs",
+    "prompt": "List the top risks in current work and the early warning signs I should watch this week.",
+    "category": "Operations",
+    "tags": [
+      "risk",
+      "monitoring",
+      "weekly"
+    ]
+  },
+  {
+    "id": "ops-handoff-brief",
+    "title": "Draft a handoff brief",
+    "prompt": "Draft a short handoff brief a teammate could read to pick up my active work.",
+    "category": "Operations",
+    "tags": [
+      "handoff",
+      "documentation",
+      "team"
+    ]
+  },
+  {
+    "id": "ops-weekly-goals",
+    "title": "Compare results against priorities",
+    "prompt": "Compare this week's results against our priorities and flag anything that is off-track.",
+    "category": "Operations",
+    "tags": [
+      "goals",
+      "review",
+      "weekly"
+    ]
+  },
+  {
+    "id": "ops-slack-updates",
+    "title": "Summarize recent Slack updates",
+    "prompt": "Summarize recent Slack updates.",
+    "category": "Operations",
+    "tags": [
+      "slack",
+      "updates",
+      "summary"
+    ],
+    "apps": [
+      "slack"
+    ],
+    "recommended": true
+  },
+  {
+    "id": "ops-slack-unanswered",
+    "title": "Find unanswered Slack questions",
+    "prompt": "Review recent Slack messages and find questions or requests that still need a response.",
+    "category": "Operations",
+    "tags": [
+      "slack",
+      "follow-up",
+      "inbox"
+    ],
+    "apps": [
+      "slack"
+    ]
+  },
+  {
+    "id": "ops-notion-recent",
+    "title": "What changed in Notion this week?",
+    "prompt": "Review recent Notion updates and summarize what changed and what needs a follow-up.",
+    "category": "Operations",
+    "tags": [
+      "notion",
+      "changes",
+      "summary"
+    ],
+    "apps": [
+      "notion"
+    ]
+  },
+  {
+    "id": "eng-pr-risk-brief",
+    "title": "PR review and risk brief",
+    "prompt": "Review open pull requests and give me a risk-ranked brief with what to review first and why.",
+    "category": "Engineering",
+    "tags": [
+      "github",
+      "pull requests",
+      "review"
+    ],
+    "apps": [
+      "github"
+    ],
+    "recommended": true
+  },
+  {
+    "id": "eng-review-order",
+    "title": "Recommend PR review order",
+    "prompt": "Inspect open pull requests and recommend the order they should be reviewed, noting risk, stale branches, and missing tests.",
+    "category": "Engineering",
+    "tags": [
+      "github",
+      "pull requests",
+      "priority"
+    ],
+    "apps": [
+      "github"
+    ]
+  },
+  {
+    "id": "eng-ci-failures",
+    "title": "Triage failing CI and build checks",
+    "prompt": "Find recent CI or build failures, group them by root cause, and suggest the smallest fix for each.",
+    "category": "Engineering",
+    "tags": [
+      "ci",
+      "builds",
+      "failures"
+    ]
+  },
+  {
+    "id": "eng-issue-triage",
+    "title": "Triage new repository issues",
+    "prompt": "Review recent repository issues and label them by severity, owner, and likely next action.",
+    "category": "Engineering",
+    "tags": [
+      "github",
+      "issues",
+      "triage"
+    ],
+    "apps": [
+      "github"
+    ]
+  },
+  {
+    "id": "eng-release-readiness",
+    "title": "Release readiness checklist",
+    "prompt": "Assess release readiness: open blockers, risky changes, test coverage gaps, and what must be verified before shipping.",
+    "category": "Engineering",
+    "tags": [
+      "release",
+      "readiness",
+      "checklist"
+    ],
+    "recommended": true
+  },
+  {
+    "id": "eng-dependency-risk",
+    "title": "Dependency and security risk review",
+    "prompt": "Review dependency alerts and recent security changes, then prioritize the risks that need action first.",
+    "category": "Engineering",
+    "tags": [
+      "dependencies",
+      "security",
+      "risk"
+    ],
+    "apps": [
+      "github"
+    ]
+  },
+  {
+    "id": "eng-codebase-map",
+    "title": "Map the codebase for a task",
+    "prompt": "Read the repository and map the files, entry points, and tests involved in the current task before proposing a change.",
+    "category": "Engineering",
+    "tags": [
+      "codebase",
+      "architecture",
+      "setup"
+    ],
+    "apps": [
+      "github"
+    ]
+  },
+  {
+    "id": "eng-bug-repro",
+    "title": "Turn a bug report into a repro plan",
+    "prompt": "Turn the bug report or failing ticket into a concrete reproduction plan, suspected root cause, and fix outline.",
+    "category": "Engineering",
+    "tags": [
+      "bug",
+      "reproduction",
+      "triage"
+    ]
+  },
+  {
+    "id": "eng-stale-branches",
+    "title": "Find stale branches and draft PRs",
+    "prompt": "Find stale branches or draft pull requests and recommend which should be revived, rebased, or closed.",
+    "category": "Engineering",
+    "tags": [
+      "github",
+      "branches",
+      "cleanup"
+    ],
+    "apps": [
+      "github"
+    ]
+  },
+  {
+    "id": "eng-pr-summary",
+    "title": "Summarize recent commits and changes",
+    "prompt": "Summarize recent commits and merged changes, highlighting behavior changes and anything that needs follow-up.",
+    "category": "Engineering",
+    "tags": [
+      "commits",
+      "summary",
+      "release"
+    ],
+    "apps": [
+      "github"
+    ]
+  },
+  {
+    "id": "eng-deploy-check",
+    "title": "Check deployment and environment readiness",
+    "prompt": "Review deployment configuration and workspace files for gaps, risky defaults, and missing environment setup.",
+    "category": "Engineering",
+    "tags": [
+      "deploy",
+      "environment",
+      "config"
+    ]
+  },
+  {
+    "id": "eng-test-plan",
+    "title": "Draft a test plan for a change",
+    "prompt": "Draft a focused test plan for the next change, covering happy paths, edge cases, and regression risks.",
+    "category": "Engineering",
+    "tags": [
+      "testing",
+      "planning",
+      "quality"
+    ]
+  },
+  {
+    "id": "sales-pipeline-review",
+    "title": "Pipeline review for today",
+    "prompt": "Review the HubSpot pipeline and tell me which deals need attention today, why, and what to do next.",
+    "category": "Sales",
+    "tags": [
+      "hubspot",
+      "pipeline",
+      "deals"
+    ],
+    "apps": [
+      "hubspot"
+    ],
+    "recommended": true
+  },
+  {
+    "id": "sales-at-risk-deals",
+    "title": "Flag at-risk deals",
+    "prompt": "Find HubSpot deals that look at risk because they are stale, missing next steps, or stuck in one stage, and suggest recovery actions.",
+    "category": "Sales",
+    "tags": [
+      "hubspot",
+      "deals",
+      "risk"
+    ],
+    "apps": [
+      "hubspot"
+    ]
+  },
+  {
+    "id": "sales-stale-contacts",
+    "title": "Find stale contacts and missing fields",
+    "prompt": "Review HubSpot contacts for stale records, missing ownership, or incomplete fields that could hurt follow-up.",
+    "category": "Sales",
+    "tags": [
+      "hubspot",
+      "contacts",
+      "hygiene"
+    ],
+    "apps": [
+      "hubspot"
+    ]
+  },
+  {
+    "id": "sales-follow-up-drafts",
+    "title": "Draft follow-ups for warm leads",
+    "prompt": "Review warm HubSpot leads and draft short follow-up messages tailored to each lead's last interaction.",
+    "category": "Sales",
+    "tags": [
+      "hubspot",
+      "follow-up",
+      "drafts"
+    ],
+    "apps": [
+      "hubspot"
+    ]
+  },
+  {
+    "id": "sales-lead-qualification",
+    "title": "Qualify new leads",
+    "prompt": "Review new inbound leads in HubSpot and score them by fit, urgency, and next best action.",
+    "category": "Sales",
+    "tags": [
+      "hubspot",
+      "leads",
+      "qualification"
+    ],
+    "apps": [
+      "hubspot"
+    ]
+  },
+  {
+    "id": "sales-call-prep",
+    "title": "Prepare for an upcoming sales call",
+    "prompt": "Prepare me for the next sales call: account context, open items, recent activity, and three discovery questions to ask.",
+    "category": "Sales",
+    "tags": [
+      "call",
+      "prep",
+      "discovery"
+    ],
+    "apps": [
+      "hubspot"
+    ]
+  },
+  {
+    "id": "sales-forecast",
+    "title": "Summarize the pipeline forecast",
+    "prompt": "Summarize the current pipeline forecast, grouping deals by stage and confidence with the biggest swings to watch.",
+    "category": "Sales",
+    "tags": [
+      "forecast",
+      "pipeline",
+      "report"
+    ],
+    "apps": [
+      "hubspot"
+    ]
+  },
+  {
+    "id": "sales-call-review",
+    "title": "Review recent sales calls",
+    "prompt": "Review recent ElevenLabs call transcripts and summarize objections, buying signals, and follow-up items.",
+    "category": "Sales",
+    "tags": [
+      "calls",
+      "transcripts",
+      "review"
+    ],
+    "apps": [
+      "elevenlabs"
+    ]
+  },
+  {
+    "id": "sales-win-loss",
+    "title": "Draft a win/loss summary",
+    "prompt": "Draft a win/loss summary from recent closed deals, including common reasons and patterns we should act on.",
+    "category": "Sales",
+    "tags": [
+      "win loss",
+      "deals",
+      "analysis"
+    ],
+    "apps": [
+      "hubspot"
+    ]
+  },
+  {
+    "id": "sales-proposal-follow-up",
+    "title": "Follow up on sent proposals",
+    "prompt": "Find sent proposals or quotes with no response and draft a short, helpful follow-up for each.",
+    "category": "Sales",
+    "tags": [
+      "proposals",
+      "follow-up",
+      "drafts"
+    ]
+  },
+  {
+    "id": "support-ticket-triage",
+    "title": "Triage open support tickets",
+    "prompt": "Review open HubSpot support tickets and prioritize them by urgency, customer impact, and who should handle each one.",
+    "category": "Support",
+    "tags": [
+      "hubspot",
+      "tickets",
+      "triage"
+    ],
+    "apps": [
+      "hubspot"
+    ],
+    "recommended": true
+  },
+  {
+    "id": "support-backlog-cleanup",
+    "title": "Clean up the support backlog",
+    "prompt": "Review the HubSpot support backlog and identify tickets that are duplicates, missing details, or ready to close.",
+    "category": "Support",
+    "tags": [
+      "hubspot",
+      "backlog",
+      "cleanup"
+    ],
+    "apps": [
+      "hubspot"
+    ]
+  },
+  {
+    "id": "support-recurring-issues",
+    "title": "Find recurring support issues",
+    "prompt": "Find recurring themes across recent support tickets and recommend fixes, documentation, or automations that reduce volume.",
+    "category": "Support",
+    "tags": [
+      "tickets",
+      "themes",
+      "automation"
+    ],
+    "apps": [
+      "hubspot"
+    ]
+  },
+  {
+    "id": "support-response-drafts",
+    "title": "Draft responses to waiting customers",
+    "prompt": "Find support tickets waiting on a reply and draft clear, empathetic responses for each one.",
+    "category": "Support",
+    "tags": [
+      "tickets",
+      "drafts",
+      "customers"
+    ],
+    "apps": [
+      "hubspot"
+    ]
+  },
+  {
+    "id": "support-escalations",
+    "title": "Watch for escalations and churn risk",
+    "prompt": "Review recent tickets and messages for escalation language or churn risk, then summarize who needs immediate attention.",
+    "category": "Support",
+    "tags": [
+      "escalation",
+      "churn",
+      "risk"
+    ]
+  },
+  {
+    "id": "support-kb-gaps",
+    "title": "Find knowledge base gaps",
+    "prompt": "Review recent support questions and identify gaps in our Notion knowledge base, then draft the missing articles.",
+    "category": "Support",
+    "tags": [
+      "notion",
+      "knowledge base",
+      "content"
+    ],
+    "apps": [
+      "hubspot",
+      "notion"
+    ]
+  },
+  {
+    "id": "support-sla-watch",
+    "title": "Find tickets nearing SLA risk",
+    "prompt": "Check open support tickets for aging or SLA risk, list the most urgent, and suggest owners to unblock them.",
+    "category": "Support",
+    "tags": [
+      "sla",
+      "tickets",
+      "urgent"
+    ],
+    "apps": [
+      "hubspot"
+    ]
+  },
+  {
+    "id": "support-digest",
+    "title": "Daily support digest",
+    "prompt": "Create a short daily support digest: new tickets, resolved tickets, urgent issues, and trends to watch.",
+    "category": "Support",
+    "tags": [
+      "digest",
+      "daily",
+      "tickets"
+    ],
+    "apps": [
+      "hubspot"
+    ]
+  },
+  {
+    "id": "support-missed-calls",
+    "title": "Follow up on missed calls",
+    "prompt": "Review recent Twilio calls and ElevenLabs call logs, identify missed or unresolved calls, and draft follow-up messages.",
+    "category": "Support",
+    "tags": [
+      "calls",
+      "twilio",
+      "follow-up"
+    ],
+    "apps": [
+      "twilio",
+      "elevenlabs"
+    ]
+  },
+  {
+    "id": "support-intake-summary",
+    "title": "Summarize recent support intake",
+    "prompt": "Summarize recent support intake from tickets, calls, and messages, highlighting new issues and handoffs.",
+    "category": "Support",
+    "tags": [
+      "intake",
+      "summary",
+      "tickets"
+    ],
+    "apps": [
+      "hubspot",
+      "slack"
+    ]
+  },
+  {
+    "id": "marketing-content-calendar",
+    "title": "Plan next week's content",
+    "prompt": "Draft a content plan for next week based on our current priorities, recent launches, and audience questions.",
+    "category": "Marketing",
+    "tags": [
+      "content",
+      "calendar",
+      "planning"
+    ]
+  },
+  {
+    "id": "marketing-campaign-review",
+    "title": "Review campaign performance",
+    "prompt": "Review recent campaign activity and summarize what is working, what is underperforming, and the next tests to run.",
+    "category": "Marketing",
+    "tags": [
+      "campaigns",
+      "performance",
+      "analysis"
+    ]
+  },
+  {
+    "id": "marketing-repurpose",
+    "title": "Repurpose a long update into social posts",
+    "prompt": "Turn our latest release or update into five short social posts with distinct angles and clear calls to action.",
+    "category": "Marketing",
+    "tags": [
+      "social",
+      "repurpose",
+      "copy"
+    ]
+  },
+  {
+    "id": "marketing-launch-checklist",
+    "title": "Build a launch checklist",
+    "prompt": "Create a launch checklist for the next feature or offer, including channels, assets, owners, and timing.",
+    "category": "Marketing",
+    "tags": [
+      "launch",
+      "checklist",
+      "planning"
+    ]
+  },
+  {
+    "id": "marketing-competitor-scan",
+    "title": "Run a competitor scan",
+    "prompt": "Scan the Notion knowledge base for competitor notes, then summarize recent positioning changes and opportunities for us.",
+    "category": "Marketing",
+    "tags": [
+      "competitors",
+      "notion",
+      "research"
+    ],
+    "apps": [
+      "notion"
+    ]
+  },
+  {
+    "id": "marketing-message-testing",
+    "title": "Generate A/B message ideas",
+    "prompt": "Generate three head-to-head message variants for our next campaign and explain what each one is testing.",
+    "category": "Marketing",
+    "tags": [
+      "copy",
+      "experiments",
+      "ab test"
+    ]
+  },
+  {
+    "id": "marketing-blog-outline",
+    "title": "Outline a high-intent blog post",
+    "prompt": "Draft a blog post outline targeting a common customer question, with title options, proof points, and a CTA.",
+    "category": "Marketing",
+    "tags": [
+      "seo",
+      "content",
+      "outline"
+    ]
+  },
+  {
+    "id": "marketing-testimonials",
+    "title": "Turn customer wins into testimonials",
+    "prompt": "Find recent customer wins in tickets or notes and draft short testimonial drafts for approval.",
+    "category": "Marketing",
+    "tags": [
+      "testimonials",
+      "social proof",
+      "drafts"
+    ]
+  },
+  {
+    "id": "marketing-brand-check",
+    "title": "Check messaging consistency",
+    "prompt": "Review recent public copy and content for tone, positioning, and terminology consistency, then suggest edits.",
+    "category": "Marketing",
+    "tags": [
+      "brand",
+      "tone",
+      "review"
+    ]
+  },
+  {
+    "id": "finance-spend-review",
+    "title": "Review monthly spend",
+    "prompt": "Review recent spending and subscriptions, summarize the biggest cost drivers, and flag anything unusual.",
+    "category": "Finance",
+    "tags": [
+      "spend",
+      "subscriptions",
+      "review"
+    ]
+  },
+  {
+    "id": "finance-invoice-watch",
+    "title": "Watch unpaid invoices",
+    "prompt": "List overdue or unpaid invoices, rank them by amount and age, and draft reminder notes for the top accounts.",
+    "category": "Finance",
+    "tags": [
+      "invoices",
+      "collections",
+      "cash"
+    ]
+  },
+  {
+    "id": "finance-budget-variance",
+    "title": "Explain budget variance",
+    "prompt": "Compare actual spending to budget and explain the largest variances with likely causes and recommended actions.",
+    "category": "Finance",
+    "tags": [
+      "budget",
+      "variance",
+      "report"
+    ]
+  },
+  {
+    "id": "finance-cost-optimization",
+    "title": "Find cost-saving opportunities",
+    "prompt": "Review recurring costs and tool usage to find safe cost-saving opportunities, ranked by savings and effort.",
+    "category": "Finance",
+    "tags": [
+      "cost",
+      "saas",
+      "optimization"
+    ]
+  },
+  {
+    "id": "finance-revenue-leaks",
+    "title": "Spot revenue leaks",
+    "prompt": "Review deals, invoices, and failed payments to find likely revenue leaks and how to recover them.",
+    "category": "Finance",
+    "tags": [
+      "revenue",
+      "payments",
+      "leaks"
+    ]
+  },
+  {
+    "id": "finance-forecast",
+    "title": "Build a simple cash forecast",
+    "prompt": "Build a simple 30/60/90-day cash forecast from current invoices, pipeline, and recurring expenses.",
+    "category": "Finance",
+    "tags": [
+      "forecast",
+      "cash",
+      "planning"
+    ]
+  },
+  {
+    "id": "finance-subscription-audit",
+    "title": "Audit active subscriptions",
+    "prompt": "Audit active subscriptions and connected tools for duplicates, unused seats, or upcoming renewals to review.",
+    "category": "Finance",
+    "tags": [
+      "subscriptions",
+      "audit",
+      "renewals"
+    ]
+  },
+  {
+    "id": "team-capacity",
+    "title": "Check team capacity",
+    "prompt": "Review current work across the team and summarize who is overloaded, who has room, and where to rebalance.",
+    "category": "Team",
+    "tags": [
+      "capacity",
+      "workload",
+      "planning"
+    ]
+  },
+  {
+    "id": "team-onboarding-plan",
+    "title": "Create an onboarding plan",
+    "prompt": "Create a 30-day onboarding plan for a new teammate covering context, tools, first wins, and check-ins.",
+    "category": "Team",
+    "tags": [
+      "onboarding",
+      "plan",
+      "enablement"
+    ]
+  },
+  {
+    "id": "team-meeting-agenda",
+    "title": "Draft a focused meeting agenda",
+    "prompt": "Draft a focused agenda for the next team meeting using recent progress, blockers, and decisions that need discussion.",
+    "category": "Team",
+    "tags": [
+      "meeting",
+      "agenda",
+      "planning"
+    ]
+  },
+  {
+    "id": "team-meeting-followups",
+    "title": "Turn recent notes into action items",
+    "prompt": "Review recent team notes and chats, extract decisions and action items, and assign suggested owners.",
+    "category": "Team",
+    "tags": [
+      "meetings",
+      "actions",
+      "notes"
+    ],
+    "apps": [
+      "notion"
+    ]
+  },
+  {
+    "id": "team-delegation-audit",
+    "title": "Audit delegation coverage",
+    "prompt": "Review team roles and responsibilities to find coverage gaps, single points of failure, and tasks that should be delegated.",
+    "category": "Team",
+    "tags": [
+      "delegation",
+      "coverage",
+      "ops"
+    ]
+  },
+  {
+    "id": "team-skills-coverage",
+    "title": "Check skills and tool coverage",
+    "prompt": "Review the apps and skills available to this team and flag important capabilities that are missing or underused.",
+    "category": "Team",
+    "tags": [
+      "skills",
+      "apps",
+      "coverage"
+    ]
+  },
+  {
+    "id": "team-one-on-one-prep",
+    "title": "Prepare talking points for a 1:1",
+    "prompt": "Prepare talking points for my next 1:1: recent wins, blockers, growth topics, and questions to ask.",
+    "category": "Team",
+    "tags": [
+      "one on one",
+      "management",
+      "prep"
+    ]
+  },
+  {
+    "id": "team-process-doc",
+    "title": "Document a recurring process",
+    "prompt": "Turn one of our recurring workflows into a clear step-by-step process guide with owners and checkpoints.",
+    "category": "Team",
+    "tags": [
+      "process",
+      "documentation",
+      "ops"
+    ],
+    "apps": [
+      "notion"
+    ]
+  },
+  {
+    "id": "data-kpi-digest",
+    "title": "Weekly KPI digest",
+    "prompt": "Build a concise weekly KPI digest from recent activity and highlight the metrics that moved most.",
+    "category": "Data",
+    "tags": [
+      "kpi",
+      "weekly",
+      "report"
+    ]
+  },
+  {
+    "id": "data-metric-anomalies",
+    "title": "Find metric anomalies",
+    "prompt": "Look for unusual changes in recent metrics or execution trends and explain the most likely causes.",
+    "category": "Data",
+    "tags": [
+      "anomaly",
+      "metrics",
+      "analysis"
+    ]
+  },
+  {
+    "id": "data-quality",
+    "title": "Check data quality in CRM records",
+    "prompt": "Review HubSpot records for duplicates, missing fields, and inconsistent statuses, then propose cleanup rules.",
+    "category": "Data",
+    "tags": [
+      "hubspot",
+      "quality",
+      "cleanup"
+    ],
+    "apps": [
+      "hubspot"
+    ]
+  },
+  {
+    "id": "data-exec-dashboard",
+    "title": "Summarize the executive dashboard",
+    "prompt": "Summarize the executive dashboard into three sections: what happened, why it matters, and what to do next.",
+    "category": "Data",
+    "tags": [
+      "executive",
+      "dashboard",
+      "summary"
+    ]
+  },
+  {
+    "id": "data-experiment-readout",
+    "title": "Write an experiment readout",
+    "prompt": "Write a concise experiment readout covering hypothesis, results, confidence, and the recommended next step.",
+    "category": "Data",
+    "tags": [
+      "experiment",
+      "readout",
+      "analysis"
+    ]
+  },
+  {
+    "id": "data-cohort-insights",
+    "title": "Summarize customer cohorts",
+    "prompt": "Summarize recent customer cohorts by source, value, and retention signals, and call out the best next action per cohort.",
+    "category": "Data",
+    "tags": [
+      "cohort",
+      "customers",
+      "insights"
+    ]
+  },
+  {
+    "id": "data-report-summary",
+    "title": "Turn a report into decisions",
+    "prompt": "Read the latest report or workspace file and turn it into key takeaways, open questions, and recommended decisions.",
+    "category": "Data",
+    "tags": [
+      "report",
+      "decisions",
+      "summary"
+    ]
+  },
+  {
+    "id": "data-workspace-audit",
+    "title": "Audit workspace documents for gaps",
+    "prompt": "Audit the workspace files and Notion pages for outdated or missing documents and suggest what to update first.",
+    "category": "Data",
+    "tags": [
+      "workspace",
+      "notion",
+      "audit"
+    ],
+    "apps": [
+      "notion"
+    ]
+  },
+  {
+    "id": "app-twilio-callbacks",
+    "title": "Find Twilio callbacks to return",
+    "prompt": "Review recent Twilio calls and messages and list callbacks or unanswered conversations that need follow-up.",
+    "category": "Support",
+    "tags": [
+      "twilio",
+      "calls",
+      "follow-up"
+    ],
+    "apps": [
+      "twilio"
+    ]
+  },
+  {
+    "id": "app-twilio-sms-triage",
+    "title": "Triage recent Twilio SMS threads",
+    "prompt": "Review recent Twilio SMS conversations, group them by topic, and flag anything urgent or unresolved.",
+    "category": "Support",
+    "tags": [
+      "twilio",
+      "sms",
+      "triage"
+    ],
+    "apps": [
+      "twilio"
+    ]
+  },
+  {
+    "id": "app-elevenlabs-voice-quality",
+    "title": "Review ElevenLabs voice agent calls",
+    "prompt": "Review recent ElevenLabs call transcripts for dropped intents, poor handoffs, and common caller questions.",
+    "category": "Support",
+    "tags": [
+      "elevenlabs",
+      "voice",
+      "transcripts"
+    ],
+    "apps": [
+      "elevenlabs"
+    ]
+  },
+  {
+    "id": "app-elevenlabs-voice-agents",
+    "title": "Audit ElevenLabs voice agents",
+    "prompt": "Audit the ElevenLabs voice agents and summarize which ones are active, what they handle, and any obvious gaps.",
+    "category": "Operations",
+    "tags": [
+      "elevenlabs",
+      "agents",
+      "audit"
+    ],
+    "apps": [
+      "elevenlabs"
+    ]
+  },
+  {
+    "id": "app-ftp-file-review",
+    "title": "Review remote FTP files",
+    "prompt": "List recent files on the connected FTP server and summarize what changed or needs attention.",
+    "category": "Operations",
+    "tags": [
+      "ftp",
+      "files",
+      "review"
+    ],
+    "apps": [
+      "ftp"
+    ]
+  },
+  {
+    "id": "app-notion-knowledge-audit",
+    "title": "Find outdated Notion pages",
+    "prompt": "Search the Notion knowledge base for outdated pages or conflicting instructions and recommend updates.",
+    "category": "Operations",
+    "tags": [
+      "notion",
+      "knowledge",
+      "audit"
+    ],
+    "apps": [
+      "notion"
+    ]
+  },
+  {
+    "id": "app-slack-channel-health",
+    "title": "Summarize the busiest Slack channels",
+    "prompt": "Summarize the busiest Slack channels from recent messages and call out decisions, risks, and unanswered questions.",
+    "category": "Operations",
+    "tags": [
+      "slack",
+      "channels",
+      "summary"
+    ],
+    "apps": [
+      "slack"
+    ]
+  }
+]

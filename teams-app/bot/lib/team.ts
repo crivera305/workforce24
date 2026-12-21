@@ -28,9 +28,12 @@ export {
   listMembers,
   linkedWorkflowIds,
   memberExists,
+  normalizeMemberVoiceConfig,
   readMember,
   updateMember,
 } from "./team/members.js";
+
+export { listMemberSummaries, memberLastActivity } from "./team/member-summary.js";
 
 export {
   createWorkflow,

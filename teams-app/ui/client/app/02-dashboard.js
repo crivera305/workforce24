@@ -278,6 +278,61 @@ function renderExecutionContributionGraph(executions) {
   });
 }
 
+function formatRelativeWhen(iso) {
+  const ms = Date.parse(String(iso || ""));
+  if (!Number.isFinite(ms)) return "";
+  const diff = Math.max(0, Date.now() - ms);
+  if (diff < 60_000) return "just now";
+  const mins = Math.floor(diff / 60_000);
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function memberAppLabels(member) {
+  const apps = Array.isArray(member?.apps) ? member.apps : [];
+  return apps.map((id) => {
+    const app =
+      (catalogState.apps || []).find((item) => item.id === id) ||
+      (catalogState.skills || []).find((item) => item.id === id);
+    return app ? skillDisplayName(app) : id;
+  });
+}
+
+function memberActivitySummary(member) {
+  const activity = member?.last_activity;
+  if (!activity) return null;
+  const when = formatRelativeWhen(activity.at);
+  if (activity.kind === "execution") {
+    const workflow =
+      activity.workflow_name || workflowLabel(activity.workflow_id) || activity.execution_id || "Execution";
+    return {
+      at: activity.at || "",
+      when,
+      status: activity.status || "",
+      label: `${activity.execution_id || "Execution"} · ${workflow}`,
+    };
+  }
+  return {
+    at: activity.at || "",
+    when,
+    status: "",
+    label: `Chat · ${activity.chat_title || "Untitled chat"}`,
+  };
+}
+
+function memberActivityText(member) {
+  const summary = memberActivitySummary(member);
+  if (!summary) return "no activity yet";
+  const parts = [summary.label];
+  if (summary.status) parts.push(summary.status);
+  if (summary.when) parts.push(summary.when);
+  return parts.join(" · ");
+}
+
 function renderDashboard() {
   const members = state.members || [];
   const workflows = state.workflows || [];
@@ -309,15 +364,35 @@ function renderDashboard() {
     teamEl.innerHTML = members.length
       ? members
           .slice(0, 6)
-          .map(
-            (e) => `
+          .map((e) => {
+            const activity = memberActivitySummary(e);
+            const workflowCount = Number.isFinite(Number(e.workflows_count))
+              ? Number(e.workflows_count)
+              : (state.workflows || []).filter((w) => (w.members || []).includes(e.id)).length;
+            const apps = memberAppLabels(e);
+            const appsLabel = apps.length ? apps.join(", ") : "None";
+            return `
         <button type="button" class="dash-person" data-dash-open-member="${escapeHtml(e.id)}">
           <span class="member-avatar" aria-hidden="true">${escapeHtml((e.name || "E").slice(0, 1).toUpperCase())}</span>
           <span class="dash-person-text">
             <strong>${escapeHtml(e.name)}</strong>
+            ${
+              activity
+                ? `<span class="dash-person-meta dash-person-last">
+                    <span class="dash-person-truncate" title="${escapeHtml(activity.at)}">Last: ${escapeHtml(activity.label)}</span>
+                    ${activity.status ? `<span class="badge ${escapeHtml(activity.status)}">${escapeHtml(activity.status)}</span>` : ""}
+                    ${activity.when ? `<span class="dash-person-when" title="${escapeHtml(activity.at)}">${escapeHtml(activity.when)}</span>` : ""}
+                  </span>`
+                : `<span class="dash-person-meta">No activity yet</span>`
+            }
+            <span class="dash-person-meta dash-person-stats">
+              <span>${workflowCount} workflow${workflowCount === 1 ? "" : "s"}</span>
+              <span aria-hidden="true">·</span>
+              <span class="dash-person-truncate" title="${escapeHtml(appsLabel)}">${apps.length} app${apps.length === 1 ? "" : "s"}: ${escapeHtml(appsLabel)}</span>
+            </span>
           </span>
-        </button>`,
-          )
+        </button>`;
+          })
           .join("")
       : `<p class="empty">No members yet.</p>`;
   }

@@ -1,6 +1,7 @@
 id: software-engineer
 name: 'Software Engineer: VisitorHive ( cursor )'
 description: Builds, debugs, and reviews software changes.
+category: Engineering
 provider: cursor
 model: auto
 delegation:
@@ -10,3 +11,12 @@ apps:
   - hubspot
   - slack
 skills: []
+voice:
+  enabled: true
+  auto_speak: true
+  voice_uri: edge:en-US-ChristopherNeural
+  voice_name: Christopher
+  lang: en-US
+  rate: 1.1
+  pitch: 0.75
+  volume: 1
