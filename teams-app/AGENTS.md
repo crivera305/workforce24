@@ -26,7 +26,7 @@ always finish code changes with `npm run verify`.
 - `catalog/` is installed apps, members, and workflows, plus shared skills.
 - `../marketplace/` (repo root) is the installable package source — the local stand-in for the remote Marketplace service. `catalog/` is what teams have installed from it. Edit the template under `marketplace/<kind>/<id>/`, then install/update into `catalog/<kind>/<id>/`. Do not assume the two stay byte-identical: uninstalls, deletes, and local edits legitimately diverge, and marketplace holds templates not installed anywhere yet.
 - `team/<id>/` is per-team config (`team.yaml`, `member/<memberId>/`, optional overrides).
-- `runtime/team/<id>/` is per-team secrets, kv, executions, and per-member runtime under `member/<memberId>/` (gitignored; excluded from local LLM indexing). Set `TEAMS_STATE_ROOT` in `.env.local` only to relocate it outside the checkout.
+- Runtime state is per-team secrets, kv, executions, and per-member runtime under `member/<memberId>/`. It lives outside the checkout at `~/.local/state/teams-app` by default (`TEAMS_STATE_ROOT` overrides it; Docker: `/state`, local: `TEAMS_STATE_ROOT` in `.env.local`). Never preview or expose credential files (`secrets.json`, `github.json`, `ftp.json`, `elevenlabs.json`, `apps/*.json`). Credentials are always encrypted with `TEAMS_SECRETS_KEY` / `TEAMS_SECRETS_KEY_FILE` via `bot/lib/secrets-store.ts`; there is no plaintext fallback, so fresh checkouts run `npm run secrets:init` first (env vars are documented in `.env.example`). Non-envelope secret files are rejected and wrong keys fail closed on read.
 - `evals/` is filesystem evals (`evals/evals.config.ts` required).
   Not `bot/evals/`. That path is ignored.
 - `test/` is platform Node unit tests. App package tests live in `catalog/apps/<id>/test/` and run with `npm test`.
@@ -46,6 +46,7 @@ domain shapes there, not in a route or component.
 | TypeScript code (variables, functions, locals) | `camelCase` | `activeTeamId`, `listMembers`, `runWorkflow` |
 | Wire / persisted payloads (JSON API, YAML, SQLite columns, tool inputs) | `snake_case` | `member_id`, `workflow_id`, `created_at`, `team_id`, `config_ref` |
 | Workflow step `type` values | dotted `namespace.name` | `ai.run`, `workflow.exit` |
+| Workflow display names (`workflow.yaml` `name`) | `<App display name>: <Action>` | `HubSpot: Create Ticket`, `GitHub: Vulnerability Check` |
 | Catalog ids (apps, skills, members, workflows) | kebab-case, directory name = id | `visitorhive`, `send-slack-message` |
 | Team ids | kebab-case (default `1`) | `1`, `acme-support` |
 | Server-generated ids | UUID / prefixed | workflow UUID, `EX-00001`, schedule `sch_...` |
@@ -56,6 +57,10 @@ domain shapes there, not in a route or component.
 Canonical terms are **team** and **member** (e.g. `TeamRecord`,
 `/api/team-settings/*`, `activeTeamId`, role `team_admin`). Do not introduce
 org/employee naming.
+
+Workflow display names are validated by `assertWorkflowName`
+(`bot/lib/workflow-naming.ts`) on create and update. Use `"<App>: <Action>"`
+with an existing app display name, and quote names containing a colon in YAML.
 
 ## Extending the catalog
 

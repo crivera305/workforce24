@@ -1,0 +1,105 @@
+# Agent24 — Teams
+
+Control plane for **Teams**: AI members with skills, workflows, apps, and an
+HTTP UI, built on [`@grok/agent-sdk`](https://www.npmjs.com/package/@grok/agent-sdk).
+
+- **`teams-app/`** — Node 22 + TypeScript Teams application: Agent SDK project
+  (`bot/`), HTTP UI + webhooks + scheduler (`ui/`), tests (`test/`), evals
+  (`evals/`), and the installed catalog (`catalog/`).
+- **`marketplace/`** — installable Apps, Members, and Workflow templates served
+  locally at `/marketplace/v1`. It is the source of truth for shipped packages;
+  `teams-app/catalog/` is the installed copy.
+
+## Quick start
+
+Requires Docker Desktop and Node 22.13+ for local runs (never Bun).
+
+First, initialize the secrets encryption key (required — the server refuses to
+start without it, and credentials are never stored in plaintext). See
+[`teams-app/.env.example`](teams-app/.env.example) for all supported env vars:
+
+```bash
+make secrets-init      # generates TEAMS_SECRETS_KEY in teams-app/.env.local (mode 0600)
+```
+
+From the repo root:
+
+```bash
+make docker-build      # build the teams-app:latest image
+make docker-up         # start Teams UI at http://teams.localhost:3924
+make docker-verify     # tsc --noEmit + npm test inside the container
+make docker-down       # stop the container
+```
+
+Or run locally from `teams-app/`:
+
+```bash
+cd teams-app
+npm run secrets:init   # one-time: generates TEAMS_SECRETS_KEY in .env.local
+npm run ui             # http://teams.localhost:3924
+npm run verify         # typecheck + tests
+```
+
+The UI is the primary surface: manage team settings, members, workflows,
+executions, schedules, apps, and the marketplace at `/team/<id>/…`.
+
+## Layout
+
+```text
+teams-app/
+  bot/            # Agent SDK agent (tools, skills, lib domain code)
+  ui/             # HTTP server, routes, browser client
+  catalog/        # installed apps, members, skills, workflows
+  team/<id>/      # committed team config (default team id: 1)
+  test/           # platform tests
+  docs/           # contributor guides
+marketplace/      # installable package templates
+CONTEXT.md        # architecture map for coding agents and local LLMs
+```
+
+## Conventions
+
+- **Terminology**: the domain uses **team** and **member** only. Never introduce
+  org/employee naming.
+- **Naming**: TypeScript identifiers are `camelCase`; JSON/YAML/SQLite/tool
+  fields are `snake_case`; catalog ids are kebab-case.
+- **Workflow display names**: `<App display name>: <Action>`, using a real app
+  display name — for example `HubSpot: Create Ticket`.
+- **Secrets**: never commit secrets. They live in
+  `<state root>/team/<id>/secrets.json` or per-member runtime state and are
+  always encrypted with `TEAMS_SECRETS_KEY` (see [`teams-app/.env.example`](teams-app/.env.example)).
+- **IDs**: workflow ids for team-created workflows are server-generated UUIDs
+  and never read from request bodies.
+- **Frontend**: no build step. Client source parts in `teams-app/ui/client/`
+  are concatenated at request time; edit the parts, not a monolith.
+
+## Documentation
+
+| Document | Purpose |
+| --- | --- |
+| [`teams-app/README.md`](teams-app/README.md) | Human onboarding, products, commands |
+| [`CONTEXT.md`](CONTEXT.md) | Architecture map for coding agents and local LLMs |
+| [`teams-app/AGENTS.md`](teams-app/AGENTS.md) | Coding-agent loop, layout rules, what not to do |
+| [`teams-app/docs/adding-skills-apps-workflows.md`](teams-app/docs/adding-skills-apps-workflows.md) | How to add skills, apps, and workflows |
+| [`teams-app/bot/skills/teams/reference-layout.md`](teams-app/bot/skills/teams/reference-layout.md) | Catalog, team, and runtime YAML schemas |
+| [`teams-app/bot/skills/teams/reference-overview.md`](teams-app/bot/skills/teams/reference-overview.md) | Product overview and constraints |
+| [`teams-app/ui/client/README.md`](teams-app/ui/client/README.md) | Browser client source-part rules |
+| [`marketplace/README.md`](marketplace/README.md) | Marketplace package layout and `/marketplace/v1` routes |
+| [`teams-app/catalog/README.md`](teams-app/catalog/README.md) | Catalog contents and resolution rules |
+
+## Checks
+
+Always finish changes with:
+
+```bash
+make docker-verify     # from the repo root
+# or, inside teams-app/:
+npm run verify         # tsc --noEmit then npm test
+```
+
+Additional Agent SDK checks (from `teams-app/`):
+
+```bash
+agent-sdk validate --dir .
+agent-sdk eval --dir . # needs a Cursor credential for model turns
+```

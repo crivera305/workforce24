@@ -18,7 +18,6 @@ workflows, and a HTTP UI. Built on [`@grok/agent-sdk`](https://www.npmjs.com/pac
 ../marketplace/          # installable apps, members, and workflows (local marketplace webservice)
 catalog/                 # installed apps, members, and workflows, plus shared skills
 team/<id>/               # committed team config (team.yaml, member/<id>/, overrides)
-runtime/team/<id>/       # secrets, executions, member/<id>/ runtime (gitignored)
 bot/                     # Agent SDK agent (tools + lib)
 ui/                      # Teams UI + webhooks (Slack)
 evals/                   # Agent SDK evals
@@ -26,18 +25,33 @@ test/                    # platform Node unit tests (app tests live in catalog/a
 docs/                    # contributor guides
 ```
 
+## First-time setup
+
+Copy [`.env.example`](.env.example) if you want to customize configuration, and
+generate the secrets encryption key:
+
+```bash
+npm run secrets:init   # creates .env.local (0600) with a random TEAMS_SECRETS_KEY
+```
+
+This step is required: the UI server refuses to start without a key, and
+credential files are never written in plaintext. See [Secrets at rest](#secrets-at-rest).
+
 ## Run with Docker (recommended)
 
 Works from either the repo root or `teams-app/`:
 
 ```bash
+make secrets-init   # one-time: generate TEAMS_SECRETS_KEY in .env.local (or run npm run secrets:init)
 make docker-build   # build the Node 22 container image (teams-app:latest)
 make docker-up      # start Teams UI on http://teams.localhost:3924 (override with TEAMS_UI_PORT)
 make docker-bash    # open an interactive bash shell inside the container
+make docker-verify  # typecheck + run tests inside the container
+make docker-test    # run tests inside the container
 make docker-down    # stop and remove the container
 ```
 
-`team/`, `catalog/`, and gitignored `runtime/` are bind-mounted from your host, while container `node_modules` stays isolated inside Docker. Local LLM URLs on `127.0.0.1` / `localhost` automatically route to `host.docker.internal` inside the container.
+`team/` and `catalog/` are bind-mounted from your host, while container `node_modules` stays isolated inside Docker. Runtime state (secrets, kv, executions, per-member workspaces, chats, logs) lives outside the checkout at `~/.local/state/teams-app` (mode `700`), mounted at `/state` in the container; override the host path with `TEAMS_STATE_HOST_DIR`. The UI port is published on `127.0.0.1` only. Local LLM URLs on `127.0.0.1` / `localhost` automatically route to `host.docker.internal` inside the container.
 
 ## Run locally (two processes)
 
@@ -45,6 +59,7 @@ Node 22.13+ (never Bun).
 
 ```bash
 # 1) Teams UI + webhooks (main surface for non-technical setup)
+npm run secrets:init   # one-time: generate TEAMS_SECRETS_KEY in .env.local
 npm run ui
 # open http://teams.localhost:3924  (or the URL printed)
 
@@ -60,13 +75,45 @@ npm run dev
 | Default team | `1` (VisitorHive) |
 | Override default | `TEAMS_TEAM_ID` |
 
-Runtime state lives in gitignored `runtime/` (excluded from local LLM indexing via
-`.ignore` / `.aiderignore`). Set `TEAMS_STATE_ROOT` in `.env.local` (loaded by
-`npm run ui` / `npm test`) only if you want to relocate it outside the checkout.
+Runtime state defaults to `~/.local/state/teams-app` (mode `700`), outside the
+git checkout. Local runs load `TEAMS_STATE_ROOT=~/.local/state/teams-app` from
+`.env.local` (loaded by `npm run ui` / `npm test`); Docker sets
+`TEAMS_STATE_ROOT=/state` and mounts the host state directory there. State
+lives at `<state root>/team/<id>/` and is never stored in the checkout.
 
-Secrets live in `runtime/team/<id>/secrets.json` (never commit). Per-member
+Secrets live in `<state root>/team/<id>/secrets.json` (never commit). Per-member
 app credentials, workspace files, chats, and logs live under
-`runtime/team/<id>/member/<memberId>/`.
+`<state root>/team/<id>/member/<memberId>/`. Runtime credential files
+(`secrets.json`, `github.json`, `ftp.json`, `elevenlabs.json`, `apps/*.json`)
+are omitted from the Team Files listing and blocked from the preview API.
+
+### Secrets at rest
+
+Credential files are written atomically with mode `0600` inside `0700` state
+directories (enforced by `bot/lib/secrets-store.ts`, not just the Makefile).
+Every credential file is stored as an AES-256-GCM envelope with a `key_id`;
+plaintext storage is never used and there is no opt-out. A master key from
+`TEAMS_SECRETS_KEY` (32 bytes base64 or hex) or `TEAMS_SECRETS_KEY_FILE` (path
+to a key file outside the state dir) is **required**: reads and writes fail
+closed without one, and the UI server refuses to start. Non-envelope (plaintext
+or malformed) secret files are rejected, and encrypted files fail closed when
+the key is missing or does not match.
+
+```bash
+npm run secrets:init    # generate TEAMS_SECRETS_KEY in .env.local (mode 0600)
+# or: make secrets-init
+# manual key: cp .env.example .env.local && openssl rand -base64 32
+```
+
+Run this once in a fresh checkout before `npm run ui` or `make docker-up`
+(`make docker-up` refuses to start without a key). All supported variables are
+documented in [`.env.example`](.env.example). For
+Docker, `.env.local` is passed through `env_file`. Back up the key separately
+from the state directory: losing it makes encrypted credential files
+unreadable, and changing it requires re-encrypting them. Encryption at rest
+protects backups, copies, and other local users; it does not replace host disk
+encryption (FileVault/LUKS) or container isolation, since code running as the
+same user/container can read the key too.
 
 Slack Socket Mode attaches to **`ui/server.ts`**, not `bot/channels/`.
 
@@ -78,11 +125,17 @@ npm run check          # tsc --noEmit only
 npm test               # platform tests + catalog/apps/*/test/
 agent-sdk validate --dir .
 agent-sdk eval --dir . # needs Cursor credential for model turns
+# from the repo root: make docker-verify (runs npm run verify in the container)
 ```
 
 ## Extending the catalog
 
 Follow [`docs/adding-skills-apps-workflows.md`](docs/adding-skills-apps-workflows.md).
+
+Workflow display names follow the `<App>: <Action>` convention using a real app
+display name (for example `HubSpot: Create Ticket` or `GitHub: Vulnerability
+Check`). It is enforced on create and update by `bot/lib/workflow-naming.ts`;
+see the contributor guide for details.
 
 Schemas: [`bot/skills/teams/reference-layout.md`](bot/skills/teams/reference-layout.md).
 

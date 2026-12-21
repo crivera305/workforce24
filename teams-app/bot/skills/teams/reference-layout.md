@@ -1,6 +1,7 @@
 # Catalog, team, and runtime file layout
 
-Roots live under this Agent SDK project: `catalog/`, `team/`, and `runtime/team/`.
+Roots live under this Agent SDK project: `catalog/` and `team/`. Runtime state
+lives in the state directory (`~/.local/state/teams-app/team/` by default).
 
 ## Shared catalog (main repo)
 
@@ -132,7 +133,7 @@ procedures:
 
 ```yaml
 id: intake
-name: Intake
+name: 'HubSpot: Ticket Intake'
 description: Receive and triage an inbound request
 members:
   - support-specialist
@@ -148,6 +149,11 @@ steps:
       ticket_id: "{{input.ticket_id}}"   # required field, filled
       # No steps[].id — order is identity; templates use {{steps.1…}}
 ```
+
+**Naming.** Workflow display names must follow `"<App>: <Action>"` using an app
+display name — for example `HubSpot: Create Ticket` or `GitHub: Vulnerability Check`.
+Catalog workflow ids stay kebab-case and are independent of the name (team-created
+workflow ids are generated UUIDs). Quote names containing a colon in YAML.
 
 **Requirements gate runs.** A workflow cannot run until:
 
@@ -184,13 +190,13 @@ permissions:
     - apply-priority-and-tags
 ```
 
-## Runtime tree (per team, gitignored)
+## Runtime tree (per team, state directory)
 
 ```text
-runtime/team/
+<state root>/team/
   <team-id>/
     secrets.json
-    kv.json
+    runtime.db
     member/
       <member-id>/
         workspace/              # generated files, clones, scratch

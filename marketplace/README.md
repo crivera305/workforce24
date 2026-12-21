@@ -48,3 +48,10 @@ The Teams UI serves this directory at:
 Each app package needs `app.yaml` (with `version`), `instructions.md`, and
 `plugin.ts`. Each member needs `member.yaml` and `instructions.md`. Each
 workflow needs `workflow.yaml`.
+
+Workflow template display names follow `<App>: <Action>` using a real app display
+name, for example `HubSpot: Create Ticket` or `GitHub: Vulnerability Check`.
+App-packaged workflows use their own app's display name; shared multi-app
+workflows use the primary app's display name. Quote names containing a colon in
+YAML. See
+[`../teams-app/docs/adding-skills-apps-workflows.md`](../teams-app/docs/adding-skills-apps-workflows.md).

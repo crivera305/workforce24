@@ -12,7 +12,7 @@ consistent with the architecture. Deeper schemas:
 | **App** | Connection to an external product (HubSpot, Slack, FTP, …) | `catalog/apps/<id>/` + host integration code |
 | **Skill** | Procedure / SkillMD pack (docx, pdf, …) | `catalog/skills/<id>/` |
 | **Workflow** | Ordered process members run | `catalog/workflows/<id>/`, or `catalog/apps/<app>/workflows/<id>/` for app-specific templates (team copies live under `team/<id>/workflows/`) |
-| **Execution** | One run of a workflow | `runtime/team/<id>/executions/` (gitignored) |
+| **Execution** | One run of a workflow | `<state root>/team/<id>/executions/` |
 
 Rules:
 
@@ -23,7 +23,7 @@ Rules:
 - Keep apps independent. Do not import another catalog app or read its secrets. Compose multi-app work in a workflow.
 - Chat can run a member's assigned tools and procedures directly. Workflows are for scheduled or multi-app processes.
 - Workflows stay separate from executions.
-- Secrets never go in Git (`runtime/` / team secrets only).
+- Secrets never go in Git (state directory / team secrets only).
 
 Ids are lowercase kebab-case: `slack`, `inbound-faq-reply`.
 Directory name must match `id` in the yaml.
@@ -51,7 +51,7 @@ catalog/apps/<app-id>/
   test/               # package tests (`*.test.ts`); picked up by `npm test`
 ```
 
-Back up and import a first-class app by copying the whole package folder, or by installing it from **Marketplace**. `marketplace/` is the package source (the local stand-in for the remote Marketplace service); `catalog/` is the installed state for teams. Change a shipped template in `marketplace/` first, then install or update it into `catalog/`. Do not expect them to stay identical — uninstalls, deletes, and local edits make `catalog/` diverge legitimately, and `marketplace/` keeps templates that are not installed anywhere. Publish installable templates in repo-root `marketplace/apps/<app-id>/`, `marketplace/members/<member-id>/`, and `marketplace/workflows/<workflow-id>/`. App zip roots are the app folder (`hubspot/app.yaml`, `hubspot/plugin.ts`, …). Install extracts apps to `catalog/apps/<app-id>/`, members to `catalog/members/<member-id>/`, and workflows to `catalog/workflows/<workflow-id>/`. Marketplace packages install with one click, then can be disabled or deleted like WordPress plugins. Install, disable, and delete apply to the current team only. If Marketplace is unavailable, already installed catalog packages stay available. The local marketplace webservice is `GET /marketplace/v1`. The host loads `plugin.ts` and reads secret keys from that plugin. App tools stay in `tools/` inside that package. App-specific workflows live in `workflows/` inside that same package and appear as catalog templates after install. Team enablement and credentials stay on the destination team (`team/<id>/team.yaml` + `runtime/team/<id>/`). `npm test` discovers every `catalog/apps/*/test/*.test.ts` file.
+Back up and import a first-class app by copying the whole package folder, or by installing it from **Marketplace**. `marketplace/` is the package source (the local stand-in for the remote Marketplace service); `catalog/` is the installed state for teams. Change a shipped template in `marketplace/` first, then install or update it into `catalog/`. Do not expect them to stay identical — uninstalls, deletes, and local edits make `catalog/` diverge legitimately, and `marketplace/` keeps templates that are not installed anywhere. Publish installable templates in repo-root `marketplace/apps/<app-id>/`, `marketplace/members/<member-id>/`, and `marketplace/workflows/<workflow-id>/`. App zip roots are the app folder (`hubspot/app.yaml`, `hubspot/plugin.ts`, …). Install extracts apps to `catalog/apps/<app-id>/`, members to `catalog/members/<member-id>/`, and workflows to `catalog/workflows/<workflow-id>/`. Marketplace packages install with one click, then can be disabled or deleted like WordPress plugins. Install, disable, and delete apply to the current team only. If Marketplace is unavailable, already installed catalog packages stay available. The local marketplace webservice is `GET /marketplace/v1`. The host loads `plugin.ts` and reads secret keys from that plugin. App tools stay in `tools/` inside that package. App-specific workflows live in `workflows/` inside that same package and appear as catalog templates after install. Team enablement and credentials stay on the destination team (`team/<id>/team.yaml` + `<state root>/team/<id>/`). `npm test` discovers every `catalog/apps/*/test/*.test.ts` file.
 
 Skills (procedures / SkillMD) stay under `catalog/skills/<id>/skill.yaml`.
 
@@ -184,13 +184,15 @@ catalog/apps/<app-id>/workflows/<workflow-id>/
   workflow.yaml       # required; id matches the folder
 ```
 
-Use `ai.run`, `set_value`, `workflow.exit`, `app.action`, and that app's own step types. Keep multi-app workflows in `catalog/workflows/`. Workflow ids stay unique across both trees. When a team enables the app, those starter workflows are copied onto `team/<id>/workflows/` so they can be run immediately. Deleting a copied starter keeps it from coming back.
+Use `ai.run`, `set_value`, `workflow.exit`, and that app's own step types. Keep multi-app workflows in `catalog/workflows/`. Workflow ids stay unique across both trees. When a team enables the app, those starter workflows are copied onto `team/<id>/workflows/` so they can be run immediately. Deleting a copied starter keeps it from coming back.
+
+**Naming convention.** Workflow display names must follow `"<App>: <Action>"`, where `<App>` is an installed (or marketplace/team) app display name and `<Action>` describes what the workflow does — for example `HubSpot: Create Ticket` or `GitHub: Vulnerability Check`. App-packaged workflows must use their own app's display name; shared multi-app workflows use the primary app's display name. Catalog template ids stay kebab-case and are independent of the display name (team-created workflow ids are generated UUIDs). The name is validated by `assertWorkflowName` (`bot/lib/workflow-naming.ts`) on create and update from the API, Teams UI, and Builder; app-packaged workflow names are additionally checked against their own app's display name by tests. In YAML, quote names that contain a colon.
 
 ### `workflow.yaml`
 
 ```yaml
 id: pr-review-risk-brief
-name: PR Review Risk Brief
+name: 'GitHub: PR Review & Risk Brief'
 description: >-
   Summarize pull-request risk for an engineering reviewer.
 members: []                 # leave empty in catalog; teams assign members
@@ -234,7 +236,6 @@ Do not author `steps[].id` or `{{steps.<id>…}}`. Step identity is position onl
 | --- | --- |
 | `ai.run` | Default for reasoning, drafting, deciding — uses the assigned member's model |
 | Host step (`hubspot.get_ticket`, `github.list_prs`, …) | Deterministic I/O against an enabled app |
-| `app.action` | Execute a declarative action on any app (`app_id` + `action` + optional `params_json`) |
 | `set_value` | Wire/test values without calling a model |
 | `workflow.exit` (`Workflow: Exit`) | End the run successfully when reached; remaining steps are not run |
 
@@ -246,12 +247,13 @@ Prefer `ai.run` for judgment; prefer host steps for side effects that must not b
 ### Checklist: new workflow
 
 1. Create `catalog/workflows/<id>/workflow.yaml`, or `catalog/apps/<app-id>/workflows/<id>/workflow.yaml` when the workflow belongs to one app.
-2. Declare `inputs` for anything a run must supply.
-3. Use only registered step types (see `bot/lib/workflow-steps.ts` / `WORKFLOW_STEP_TYPES`).
-4. Keep catalog `members: []`; teams assign who runs it.
-5. If steps need a new integration, add the skill/app **and** register the step type first.
-6. Wire into member docs when it is a recommended path.
-7. Smoke: create from UI or API, fill inputs, run one execution.
+2. Name it `"<App>: <Action>"` using a real app display name (e.g. `HubSpot: Create Ticket`).
+3. Declare `inputs` for anything a run must supply.
+4. Use only registered step types (see `bot/lib/workflow-steps.ts` / `WORKFLOW_STEP_TYPES`).
+5. Keep catalog `members: []`; teams assign who runs it.
+6. If steps need a new integration, add the skill/app **and** register the step type first.
+7. Wire into member docs when it is a recommended path.
+8. Smoke: create from UI or API, fill inputs, run one execution.
 
 ### Team override
 
@@ -303,7 +305,7 @@ skills: []
 | Real product I/O (HubSpot, FTP, Slack, …) | `catalog/apps/<id>/host/` + `isAppEnabled` — only for apps we actually integrate |
 | Repeatable multi-step job | `workflow.yaml` |
 | Who can use which app tools | Member + `assigned-apps` permissions |
-| One run’s history | Execution under `runtime/` |
+| One run’s history | Execution under `<state root>/team/<id>/executions/` |
 
 ---
 

@@ -17,3 +17,6 @@ they resolve by id (team override under `team/<id>/` first, then here).
 
 **Schemas:**  
 [`bot/skills/teams/reference-layout.md`](../bot/skills/teams/reference-layout.md)
+
+Workflow display names follow `<App>: <Action>` using a real app display name
+(for example `HubSpot: Create Ticket`), validated by `bot/lib/workflow-naming.ts`.

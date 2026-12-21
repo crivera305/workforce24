@@ -21,5 +21,5 @@ Rules for editing parts:
   order).
 - The server assembles `/app.js` and `/styles.css` from these parts at request
   time; there is no checked-in bundle to edit.
-- `readClientAppSource()` / `readClientStylesSource()` in
-  `ui/client-source.ts` return the same concatenated text for tests.
+- `readClientAppSource()` in `ui/client-source.ts` returns the same
+  concatenated JavaScript text for tests.

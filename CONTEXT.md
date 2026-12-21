@@ -18,16 +18,16 @@ the files a task needs. Deeper docs are listed at the bottom.
 
 | Term | Meaning | Lives in |
 | --- | --- | --- |
-| **Team** | One AI team: config + runtime. Default id `1` (`TEAMS_TEAM_ID`). | config `team/<teamId>/`, runtime `runtime/team/<teamId>/` |
-| **Member** | A worker with a role, model, apps, skills, and permissions | `team/<teamId>/member/<memberId>/`, runtime `runtime/team/<teamId>/member/<memberId>/` |
+| **Team** | One AI team: config + runtime. Default id `1` (`TEAMS_TEAM_ID`). | config `team/<teamId>/`, runtime `<state root>/team/<teamId>/` |
+| **Member** | A worker with a role, model, apps, skills, and permissions | `team/<teamId>/member/<memberId>/`, runtime `<state root>/team/<teamId>/member/<memberId>/` |
 | **App** | Connection to an external product (GitHub, Slack, HubSpot, FTP, …) | `catalog/apps/<appId>/`, enabled per team in `team.yaml` `settings.enabled_apps` |
 | **Skill** | Procedure / SkillMD pack | `catalog/skills/<skillId>/`, team toggle `settings.enabled_skills` |
 | **Workflow** | Ordered steps members run (templates under catalog / app packages; team runs use the team copy) | `team/<teamId>/workflows/<workflowId>/workflow.yaml`; templates in `catalog/workflows/`, `catalog/apps/<appId>/workflows/` |
-| **Execution** | One run of a workflow (steps, events, tasks) | `runtime/team/<teamId>/executions/<executionId>/` |
-| **Schedule** | Cron-like trigger for a workflow | `runtime/team/<teamId>/schedules.json` |
+| **Execution** | One run of a workflow (steps, events, tasks) | `<state root>/team/<teamId>/executions/<executionId>/` |
+| **Schedule** | Cron-like trigger for a workflow | `<state root>/team/<teamId>/schedules.json` |
 | **Catalog** | Installed packages shared by teams | `teams-app/catalog/{apps,members,skills,workflows}` |
 | **Marketplace** | Template source that installs into the catalog | repo-root `marketplace/{apps,members,workflows}` |
-| **Builder** | Conversational in-app studio that creates members, workflows, and declarative apps | `bot/lib/builder-agent.ts`, `ui/routes/builder.ts`, `ui/public/builder.js` |
+| **Builder** | Conversational in-app studio that creates members and workflows | `bot/lib/builder-agent.ts`, `ui/routes/builder.ts`, `ui/public/builder.js` |
 
 Resolution order for apps/skills/workflows: **team override first, then catalog**.
 `marketplace/` and `catalog/` are not the same thing: edit templates under
@@ -54,7 +54,8 @@ teams-app/
       member-chat.ts      # member chats, streaming turns, tool calls, chat summaries
       llm-runner.ts       # model turn execution (Cursor SDK / local backends / external chat)
       workflow-steps.ts   # step type definitions + per-step runners
-      app-registry.ts app-plugin.ts declarative-app.ts app-credentials.ts
+      workflow-naming.ts  # workflow display-name validation (<App>: <Action>)
+      app-registry.ts app-plugin.ts app-credentials.ts
       catalog.ts catalog-plugin-scan.ts catalog-workflow-paths.ts app-workflow-starters.ts
       marketplace-store.ts marketplace-catalog.ts app-marketplace.ts
       team-settings.ts    # team.yaml/settings, users, providers, secret storage
@@ -77,7 +78,8 @@ teams-app/
   docs/                   # contributor guides
 ```
 
-Runtime state (`runtime/team/<teamId>/`, gitignored, excluded from LLM indexing):
+Runtime state (state root defaults to `~/.local/state/teams-app`, outside the
+checkout; Docker mounts it at `/state`; per-team under `team/<teamId>/`):
 `secrets.json`, `runtime.db` (SQLite: `kv`, `meta`, `executions`, `execution_events`,
 `tasks`, `chat_summaries`), `executions/<id>/` (`execution.yaml`, `state.yaml`,
 `events/*.yaml`, `tasks/`), `member/<memberId>/` (`workspace/`, `chats/`,
@@ -154,10 +156,16 @@ make docker-verify  # tsc + tests inside the container
 - **Team scoping is implicit**: `currentTeamId()` reads `AsyncLocalStorage`
   from `bot/lib/paths.ts`. Team-scoped code must run inside `withTeam(teamId, fn)`;
   the UI server does this for `/api/team/<teamId>/…`. Never read `team/` paths
-  without going through `teamPaths()` / `memberConfigDir()`.
-- **Never store secrets in git.** Secrets live in `runtime/team/<id>/secrets.json`
+  without going through `teamPaths()`.
+- **Never store secrets in git.** Secrets live in `<state root>/team/<id>/secrets.json`
   or per-member runtime; config validation rejects secrets in `team.yaml` /
-  workflow yaml. `runtime/` is also excluded from local LLM indexing.
+  workflow yaml. All runtime
+  credential files go through `bot/lib/secrets-store.ts`: `0600` files inside
+  `0700` state directories, always AES-256-GCM envelopes, and fail-closed
+  reads/writes when no `TEAMS_SECRETS_KEY` / `TEAMS_SECRETS_KEY_FILE` is
+  configured, the file is not an encrypted envelope, or the key is wrong. Fresh
+  checkouts run `npm run secrets:init` before the UI server starts (template in
+  `teams-app/.env.example`).
 - **No build step for the frontend.** Plain ES modules concatenated at request
   time; keep parts in numeric order. Tests that assert on client source use
   `readClientAppSource()` from `ui/client-source.ts`.
@@ -168,7 +176,9 @@ make docker-verify  # tsc + tests inside the container
   definitions). Submodules re-export from it instead of redeclaring types.
 - **Naming**: TypeScript identifiers are `camelCase`; JSON/YAML/SQLite/tool
   fields are `snake_case`; catalog/team ids are kebab-case; runtime step ids are
-  positional (`step-1`). Full table in `teams-app/AGENTS.md`.
+  positional (`step-1`); workflow display names follow `<App>: <Action>` using
+  a real app display name (`HubSpot: Create Ticket`, `GitHub: Vulnerability Check`),
+  validated by `bot/lib/workflow-naming.ts`. Full table in `teams-app/AGENTS.md`.
 - **Apps are real integrations only.** One product per app; app code, tools,
   workflows, and tests stay inside `catalog/apps/<id>/`. Apps must not import
   another app. Use `docs/adding-skills-apps-workflows.md` for schemas.
@@ -184,6 +194,7 @@ make docker-verify  # tsc + tests inside the container
 
 ## Deeper docs
 
+- `README.md` (repo root) — human quick start, layout, and documentation map.
 - `teams-app/AGENTS.md` — coding-agent loop, layout rules, what not to do.
 - `teams-app/README.md` — human onboarding, products, commands.
 - `teams-app/docs/adding-skills-apps-workflows.md` — catalog/package authoring rules.

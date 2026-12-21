@@ -18,7 +18,7 @@ PostgreSQL remembers operations (Phase 2).
 | Layer | Authority | v1 location |
 | --- | --- | --- |
 | Team definitions | Filesystem + Git | `team/<id>/` |
-| Runtime executions / tasks / events | Files + `ctx.host.kv` indexes | `runtime/team/<id>/` + kv |
+| Runtime executions / tasks / events | Files + `ctx.host.kv` indexes | `<state root>/team/<id>/` + kv |
 | Artifacts / workspaces | Filesystem | under each execution |
 | Postgres operational DB | Phase 2 target | not wired in v1 |
 
@@ -31,6 +31,8 @@ Never store secrets in Git. Never invent team files off the schemas in
 - Knowledge, tools, and permissions are configured independently.
 - Delegating work does not transfer permissions.
 - Workflow definitions stay separate from executions.
+- Workflow display names follow `<App>: <Action>` using an app display name
+  (see [reference-layout.md](reference-layout.md)).
 - Events are append-only.
 
 ## Execution terminology
@@ -51,7 +53,7 @@ Never store secrets in Git. Never invent team files off the schemas in
 | `create_member` | write | Write member dir (optional catalog template) |
 | `list_workflows` | read | Team workflows; catalog templates also come from `catalog/workflows/` and `catalog/apps/<id>/workflows/` |
 | `start_execution` | write | Allocate execution + per-team kv index |
-| `list_executions` | read | From kv + `runtime/team/<id>/executions/` |
+| `list_executions` | read | From kv + `<state root>/team/<id>/executions/` |
 | `assign_task` | write | Create task; optional `delegate_to` |
 | `list_tasks` | read | Filter by execution / member / status |
 | `record_event` | idempotent | Append-only event file |
@@ -63,5 +65,5 @@ The UI scopes every team API under `/api/team/<teamId>/…` and paths under
 ## Additional resources
 
 - [reference-overview.md](reference-overview.md) — product overview
-- [reference-layout.md](reference-layout.md) — catalog/, team/, and runtime/team/ schemas
+- [reference-layout.md](reference-layout.md) — catalog/, team/, and state-directory schemas
 - [docs/adding-skills-apps-workflows.md](../../../docs/adding-skills-apps-workflows.md) — how to add skills, apps, and workflows
