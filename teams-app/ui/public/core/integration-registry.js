@@ -207,10 +207,10 @@ export function renderTeamAppConfigHtml(app, secrets = {}) {
   return `
     <div class="team-app-config" data-team-app-config="${esc(app.id)}">
       ${headerHtml}
-      <div class="item-title">
+      <div class="team-app-config-title">
         <strong>${esc(cfg.title || `${displayName} credentials`)}</strong>
-        <span class="badge ${configured ? "running" : "pending"}" data-team-app-secret-status>
-          ${configured ? "configured" : "missing"}
+        <span class="provider-status ${configured ? "is-ready" : "is-setup"}" data-team-app-secret-status>
+          <span class="provider-status-dot" aria-hidden="true"></span>${configured ? "Configured" : "Missing"}
         </span>
       </div>
       ${cfg.introHtml || ""}
@@ -410,7 +410,7 @@ export function bindMemberAppSettings(containerEl, memberId) {
   memberBindAbort = new AbortController();
   const { signal } = memberBindAbort;
 
-  // Generic declarative click handler (validate + save)
+  // Generic integration click handler (validate + save)
   containerEl.addEventListener(
     "click",
     async (event) => {

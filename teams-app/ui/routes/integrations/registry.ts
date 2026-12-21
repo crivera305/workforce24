@@ -1,7 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 import { catalogAppsRoot } from "../../../bot/lib/paths.js";
 import type { RouteContext } from "../../http.js";
 
@@ -87,15 +87,6 @@ export async function loadIntegrationRoutePlugins(): Promise<IntegrationRoutePlu
     }
   }
 
-  // Legacy: leftover route plugins under ui/routes/integrations/.
-  const dir = fileURLToPath(new URL(".", import.meta.url));
-  const files = readdirSync(dir)
-    .filter((f) => (f.endsWith(".ts") || f.endsWith(".js")) && !f.startsWith("registry.") && !f.endsWith(".d.ts"))
-    .sort((a, b) => a.localeCompare(b));
-
-  for (const file of files) {
-    await importPlugin(join(dir, file));
-  }
   return plugins;
 }
 

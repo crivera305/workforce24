@@ -320,20 +320,6 @@ function resetWorkflowTemplateForm() {
   document.getElementById("workflow-template-submit").textContent = "Create workflow template";
 }
 
-function openWorkflowTemplateEditor(wf) {
-  const form = document.getElementById("workflow-template-form");
-  if (!form) return;
-  form.classList.remove("hidden");
-  document.getElementById("workflow-template-editing-id").value = wf.id;
-  document.getElementById("workflow-template-id").value = wf.id;
-  document.getElementById("workflow-template-id").disabled = true;
-  form.elements.name.value = wf.name || "";
-  form.elements.description.value = wf.description || "";
-  form.elements.steps.value = wf.steps?.length ? JSON.stringify(wf.steps, null, 2) : "";
-  document.getElementById("workflow-template-submit").textContent = "Save workflow template";
-  form.elements.name.focus();
-}
-
 function resetSkillForm() {
   const form = document.getElementById("skill-form");
   form.reset();
@@ -436,7 +422,9 @@ async function switchTeam(teamId) {
   activeChatId = null;
   await refreshTeam();
   notifyWorkspaceAppsTeamChange(teamId);
-  refreshStatusWidgets().catch(() => undefined);
+  refreshStatusWidgets().catch((err) => {
+    console.warn("[admin] failed to refresh status widgets:", err);
+  });
 }
 
 async function routeFromHash() {
@@ -494,36 +482,12 @@ async function routeFromHash() {
     return;
   }
 
-  // Legacy /admin/* and /team/settings redirects to unified team routes
-  const legacyAdminMatch = rest.match(
-    /^\/admin(?:\/(dashboard|settings|users|onboarding|files|profile|providers|apps|crm))?$|^\/team\/settings$/,
-  );
-  if (legacyAdminMatch) {
-    const legacyPage = rest === "/team/settings" ? "settings" : legacyAdminMatch[1] || "";
-    if (!legacyPage || legacyPage === "dashboard" || legacyPage === "crm") {
-      history.replaceState(null, "", teamHash(""));
-      showHome();
-      return;
-    }
-    const canonicalPage = TEAM_ADMIN_ALIASES[legacyPage] || legacyPage;
-    const scrollTo = legacyPage === "apps" ? "#team-apps-panel" : null;
-    history.replaceState(null, "", teamHash(`/${canonicalPage}`));
-    await showTeamSettings(canonicalPage, { scrollTo }).catch((err) => {
-      toast(err.message, true);
-      navigate(teamHash(""));
-      showHome();
-    });
-    return;
-  }
-
-  if (rest === "/members" || rest === "/admin/members") {
-    if (rest === "/admin/members") history.replaceState(null, "", teamHash("/members"));
+  if (rest === "/members") {
     showMembersPage();
     return;
   }
 
-  if (rest === "/members/new" || rest === "/admin/members/new") {
-    if (rest === "/admin/members/new") history.replaceState(null, "", teamHash("/members/new"));
+  if (rest === "/members/new") {
     showMemberEnablePage();
     return;
   }
@@ -609,18 +573,11 @@ async function routeFromHash() {
   }
 
   const memberMatch = rest.match(
-    /^\/(?:admin\/)?members\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/(chat|workspace|settings|skills|apps|workflows|executions|instructions|logs|analytics|webhook|scheduler))?$/,
+    /^\/members\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/(chat|workspace|settings|skills|apps|workflows|executions|instructions|logs|analytics|webhook|scheduler))?$/,
   );
   if (memberMatch) {
     const memberId = memberMatch[1];
     const section = memberMatch[2] || "chat";
-    if (rest.startsWith("/admin/members/")) {
-      history.replaceState(
-        null,
-        "",
-        teamHash(`/members/${encodeURIComponent(memberId)}${memberMatch[2] ? `/${memberMatch[2]}` : ""}`),
-      );
-    }
     await showMember(memberId, section).catch((err) => {
       console.error("showMember failed", err);
       toast(err.message, true);
@@ -650,7 +607,7 @@ let prefetchedMemberDetail = null;
 let executionsLoadedTeamId = null;
 
 function memberIdFromRouteRest(rest) {
-  const m = String(rest || "").match(/^\/(?:admin\/)?members\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/|$)/);
+  const m = String(rest || "").match(/^\/members\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/|$)/);
   return m ? m[1] : null;
 }
 
@@ -664,7 +621,6 @@ async function refreshTeam() {
   const isHomeRoute = !rest || rest === "/admin" || rest === "/admin/dashboard";
   const needsCatalogUpfront =
     rest === "/members/new" ||
-    rest === "/admin/members/new" ||
     rest === "/apps" ||
     rest.startsWith("/apps/") ||
     rest === "/marketplace" ||
@@ -725,8 +681,6 @@ async function refreshTeam() {
     members: members.members || [],
     workflows: workflows.workflows || [],
     executions: executionsPayload?.executions || [],
-    tasks: [],
-    templates: state.templates || [],
     models: state.models?.length
       ? state.models
       : [{ id: defaultModelForProvider(createProvider), label: defaultModelForProvider(createProvider), provider: createProvider }],
@@ -752,24 +706,23 @@ async function refreshTeam() {
   // Hydrate secondary team metadata in the background so initial paint is never blocked.
   const hydrateTeamId = activeTeamId;
   Promise.all([
-    catalogPayload ? Promise.resolve(null) : api("/api/catalog").catch(() => null),
-    api("/api/tasks").catch(() => null),
-    api("/api/member-templates").catch(() => null),
-    api(`/api/models?provider=${encodeURIComponent(createProvider)}`).catch(() => null),
-  ]).then(async ([bgCatalog, bgTasks, bgTemplates, bgModels]) => {
+    catalogPayload
+      ? Promise.resolve(null)
+      : api("/api/catalog").catch((err) => {
+          console.warn("[admin] failed to load catalog:", err);
+          return null;
+        }),
+    api(`/api/models?provider=${encodeURIComponent(createProvider)}`).catch((err) => {
+      console.warn("[admin] failed to load models:", err);
+      return null;
+    }),
+  ]).then(async ([bgCatalog, bgModels]) => {
     if (activeTeamId !== hydrateTeamId) return;
     if (bgCatalog) {
       catalogState = await scopeCatalogToTeam(bgCatalog);
       renderWorkspaceAppsNav();
-    }
-    if (bgTasks) {
-      state.tasks = bgTasks.tasks || [];
-      renderTasks();
-      syncTaskSelects();
-    }
-    if (bgTemplates) {
-      state.templates = bgTemplates.templates || [];
-      fillTemplateSelect(state.templates);
+      renderMembers();
+      if (executionsLoadedTeamId === activeTeamId) renderDashboard();
     }
     if (bgModels) {
       state.models = bgModels.models || state.models;

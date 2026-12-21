@@ -40,6 +40,27 @@ describe("workspace apps page", () => {
     assert.equal(js.includes("apps.filter((app) => !app.installed && marketplaceMatches(app, query))"), true);
   });
 
+  it("opens credential fields and offers a Set up button for unconfigured apps", () => {
+    const js = src();
+    assert.equal(js.includes("const needsCredentials = teamAppNeedsCredentials(skill.id);"), true);
+    assert.equal(js.includes("const needsSetup = on && needsCredentials && !configured;"), true);
+    assert.equal(
+      js.includes("const settingsOpen = on && (openTeamAppSettingsIds.has(skill.id) || needsSetup);"),
+      true,
+    );
+    assert.equal(js.includes('const closedLabel = needsSetup ? "Set up" : "Configure";'), true);
+    assert.equal(js.includes("${configBtn}"), true);
+  });
+
+  it("links an unconfigured workspace app directly to its team settings panel", () => {
+    const js = src();
+    assert.equal(js.includes('data-ws-apps-configure-app="${escapeHtml(requested.id)}"'), true);
+    assert.match(
+      js,
+      /\[data-ws-apps-configure-app\][\s\S]{0,160}focusTeamAppSettings\(configureAppBtn\.dataset\.wsAppsConfigureApp\)/,
+    );
+  });
+
   it("lets a person disable or delete an installed app", () => {
     const js = src();
     const start = js.indexOf("function renderInstalledAppsTable");

@@ -570,7 +570,7 @@ button.contrib-cell:focus-visible {
 .dash-person {
   display: flex;
   justify-content: flex-start;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.75rem;
   width: 100%;
   padding: 0.55rem 0.5rem;
@@ -590,12 +590,50 @@ button.contrib-cell:focus-visible {
   width: 34px;
   height: 34px;
   font-size: 0.9rem;
+  flex-shrink: 0;
+  margin-top: 1px;
 }
 
 .dash-person-text {
   display: grid;
-  gap: 0.15rem;
+  gap: 0.2rem;
   min-width: 0;
+  flex: 1;
+}
+
+.dash-person-text strong {
+  line-height: 1.25;
+}
+
+.dash-person-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  color: var(--hs-text-muted);
+  font-size: 0.78rem;
+}
+
+.dash-person-truncate {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dash-person-last .dash-person-truncate {
+  flex: 1 1 0;
+}
+
+.dash-person-last .badge {
+  padding: 0.08rem 0.4rem;
+  font-size: 0.62rem;
+}
+
+.dash-person-when {
+  color: var(--hs-text-subtle);
+  white-space: nowrap;
 }
 
 .dash-exec-tabs.wh-tabs {

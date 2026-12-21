@@ -211,13 +211,12 @@ function renderExecutionEventDetailText(ev) {
   return lines.join("\n").trim();
 }
 
-/** Step output JSON — omit reply text when chat is the source of truth. */
+/** Step output JSON — keep the resolved chat reply so AI step output is readable here. */
 function renderExecutionEventStructuredText(ev) {
   const raw = ev?.payload;
   if (!raw || typeof raw !== "object") return "";
   const p = { ...raw };
   if (p.detail_source === "chat" || (p.chat_id && p.member_id)) {
-    delete p.summary;
     delete p.reply;
     delete p.text;
   }

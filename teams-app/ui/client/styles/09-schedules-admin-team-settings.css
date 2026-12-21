@@ -528,35 +528,6 @@
     font-size: 0.82rem;
   }
 
-  .hs-record-hero {
-    padding: 0.55rem 0.65rem;
-    gap: 0.5rem;
-    border-radius: 8px;
-  }
-
-  .hs-record-title-row {
-    gap: 0.6rem;
-    align-items: center;
-  }
-
-  .hs-record-avatar {
-    width: 34px;
-    height: 34px;
-    font-size: 0.9rem;
-    flex-shrink: 0;
-  }
-
-  .hs-record-eyebrow-row,
-  .hs-record-desc,
-  .hs-record-apps {
-    display: none;
-  }
-
-  .hs-record-name {
-    font-size: 1.05rem;
-    margin: 0;
-  }
-
   .hs-record-action-bar {
     padding: 0.35rem 0.5rem;
     border-radius: 8px;
@@ -718,15 +689,6 @@
 /* Unified team nav: hide the canvas header (team name is already in the top bar). */
 body:has(#hs-workspace-nav:not(.hidden)) .hs-canvas-header {
   display: none;
-}
-
-/* Member header: apps the member can use. */
-.hs-record-apps {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
 }
 
 /* Team menu opened from the top-bar team pill. */

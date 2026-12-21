@@ -18,19 +18,29 @@
   margin: 0 !important;
   overflow: hidden;
   background: var(--gh-canvas) !important;
-  border: 1px solid var(--gh-border) !important;
-  border-radius: 6px !important;
+  border: 1px solid var(--hs-border-light, #dfe3eb) !important;
+  border-radius: 10px !important;
   box-shadow: none !important;
-  min-height: min(78vh, 820px);
+  min-height: 0;
   font-family: var(--gh-sans);
   color: var(--gh-fg);
+}
+
+.gh-files-panel > .settings-page-head {
+  padding: 1.35rem 1.4rem 1.1rem;
+  margin: 0;
+  border-bottom: 1px solid var(--hs-border-light, #dfe3eb);
+}
+
+.gh-files-panel > .settings-page-head .settings-page-heading h2 {
+  margin-bottom: 0.3rem;
 }
 
 .gh-code-layout {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
-  min-height: min(78vh, 820px);
-  height: min(78vh, 820px);
+  min-height: min(68vh, 720px);
+  height: min(68vh, 720px);
 }
 
 .gh-code-sidebar {
@@ -623,6 +633,9 @@
     height: auto;
     min-height: 0;
   }
+  .gh-files-panel > .settings-page-head {
+    padding: 1rem 1rem 0.9rem;
+  }
   .gh-code-sidebar {
     border-right: 0;
     border-bottom: 1px solid var(--gh-border);
@@ -870,7 +883,8 @@
 }
 
 .member-wizard-field input,
-.member-wizard-field textarea {
+.member-wizard-field textarea,
+.member-wizard-field select {
   width: 100%;
   border: 1.5px solid var(--hs-border-light, #dfe3eb);
   border-radius: 8px;
@@ -881,7 +895,8 @@
 }
 
 .member-wizard-field input:focus,
-.member-wizard-field textarea:focus {
+.member-wizard-field textarea:focus,
+.member-wizard-field select:focus {
   border-color: var(--hs-orange, #ff7a59);
   box-shadow: 0 0 0 2px rgba(255, 122, 89, 0.2);
   outline: none;

@@ -380,7 +380,6 @@ textarea:focus {
   border: 1px solid var(--hs-border);
 }
 
-#detail-status-badge,
 .badge.active,
 .badge.online {
   background: #e5f5f3;

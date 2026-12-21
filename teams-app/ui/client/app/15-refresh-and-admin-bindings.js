@@ -478,6 +478,8 @@ document.getElementById("team-enabled-apps").addEventListener("click", async (ev
     panel.toggleAttribute("hidden", !opening);
     settingsBtn.classList.toggle("is-active", opening);
     settingsBtn.setAttribute("aria-expanded", opening ? "true" : "false");
+    const labelEl = settingsBtn.querySelector(".provider-config-label");
+    if (labelEl) labelEl.textContent = opening ? "Done" : settingsBtn.dataset.labelClosed || "Configure";
     card?.classList.toggle("is-config-open", opening);
     if (opening) openTeamAppSettingsIds.add(skillId);
     else openTeamAppSettingsIds.delete(skillId);
@@ -521,6 +523,25 @@ document.getElementById("team-enabled-apps").addEventListener("change", async (e
 document.getElementById("team-profile-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const fd = new FormData(event.currentTarget);
+  try {
+    const payload = await api("/api/team-settings", {
+      method: "PATCH",
+      body: JSON.stringify({
+        name: String(fd.get("name") || "").trim(),
+        description: String(fd.get("description") || "").trim(),
+      }),
+    });
+    renderTeamSettings(payload);
+    toast("Team settings saved");
+    await refresh();
+  } catch (err) {
+    toast(err.message, true);
+  }
+});
+
+document.getElementById("team-default-provider-form")?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const fd = new FormData(event.currentTarget);
   const usable = usableTeamProviders();
   if (!usable.length) {
     toast("Enable and configure at least one provider first", true);
@@ -534,16 +555,10 @@ document.getElementById("team-profile-form").addEventListener("submit", async (e
   try {
     const payload = await api("/api/team-settings", {
       method: "PATCH",
-      body: JSON.stringify({
-        name: String(fd.get("name") || "").trim(),
-        description: String(fd.get("description") || "").trim(),
-        settings: {
-          default_provider: defaultProvider,
-        },
-      }),
+      body: JSON.stringify({ settings: { default_provider: defaultProvider } }),
     });
     renderTeamSettings(payload);
-    toast("Team settings saved");
+    toast("Default provider saved");
     await refresh();
   } catch (err) {
     toast(err.message, true);
@@ -596,6 +611,44 @@ document.getElementById("team-providers-list").addEventListener("click", async (
     return;
   }
 
+  const testDeepSeekBtn = event.target.closest("[data-test-team-deepseek]");
+  if (testDeepSeekBtn) {
+    event.preventDefault();
+    const panel = testDeepSeekBtn.closest("[data-team-provider-config='deepseek']");
+    const apiKey = String(panel?.querySelector("[data-team-deepseek-key]")?.value || "").trim();
+    const baseUrl = String(panel?.querySelector("[data-team-deepseek-base]")?.value || "").trim();
+    const statusEl = panel?.querySelector("[data-team-deepseek-test-status]");
+    testDeepSeekBtn.disabled = true;
+    if (statusEl) {
+      statusEl.classList.remove("hidden");
+      statusEl.textContent = "Validating DeepSeek credentials…";
+    }
+    try {
+      const result = await api("/api/team-settings/providers/deepseek/test", {
+        method: "POST",
+        body: JSON.stringify({ base_url: baseUrl, api_key: apiKey }),
+      });
+      if (result.ok) {
+        const preview = (result.models || []).slice(0, 4).join(", ");
+        const more = result.models?.length > 4 ? ` (+${result.models.length - 4} more)` : "";
+        const msg = result.models?.length
+          ? `Credentials valid — models available: ${preview}${more}`
+          : "Credentials valid — DeepSeek accepted the key.";
+        if (statusEl) statusEl.textContent = msg;
+        toast("DeepSeek credentials are valid");
+      } else {
+        if (statusEl) statusEl.textContent = result.error || "Credentials check failed.";
+        toast(result.error || "Credentials check failed", true);
+      }
+    } catch (err) {
+      if (statusEl) statusEl.textContent = err.message;
+      toast(err.message, true);
+    } finally {
+      testDeepSeekBtn.disabled = false;
+    }
+    return;
+  }
+
   const settingsBtn = event.target.closest("[data-open-team-provider-settings]");
   if (settingsBtn) {
     event.preventDefault();
@@ -608,9 +661,21 @@ document.getElementById("team-providers-list").addEventListener("click", async (
     panel.toggleAttribute("hidden", !opening);
     settingsBtn.classList.toggle("is-active", opening);
     settingsBtn.setAttribute("aria-expanded", opening ? "true" : "false");
+    const labelEl = settingsBtn.querySelector(".provider-config-label");
+    if (labelEl) labelEl.textContent = opening ? "Done" : "Configure";
+    const providerLabel = findProviderEntry(providerId)?.label || providerId;
+    settingsBtn.setAttribute(
+      "aria-label",
+      `${opening ? "Close" : "Configure"} ${providerLabel} settings`,
+    );
     card?.classList.toggle("is-config-open", opening);
-    if (opening) openTeamProviderSettingsIds.add(providerId);
-    else openTeamProviderSettingsIds.delete(providerId);
+    if (opening) {
+      openTeamProviderSettingsIds.add(providerId);
+      closedTeamProviderSettingsIds.delete(providerId);
+    } else {
+      openTeamProviderSettingsIds.delete(providerId);
+      closedTeamProviderSettingsIds.add(providerId);
+    }
     if (opening && providerId === "cursor") {
       setCursorLoginUi({
         status: teamSecretsSnapshot.CURSOR_API_KEY ? "completed" : "idle",
@@ -696,6 +761,12 @@ document.getElementById("team-providers-list").addEventListener("click", async (
         anthropic: { base_url: String(panel?.querySelector("[data-team-anthropic-base]")?.value || "").trim() },
       };
       toastLabel = "Anthropic credentials saved";
+    } else if (providerId === "deepseek") {
+      secretsBody = { DEEPSEEK_API_KEY: String(panel?.querySelector("[data-team-deepseek-key]")?.value || "") };
+      settingsBody = {
+        deepseek: { base_url: String(panel?.querySelector("[data-team-deepseek-base]")?.value || "").trim() },
+      };
+      toastLabel = "DeepSeek credentials saved";
     } else if (providerId === "local") {
       secretsBody = { LOCAL_API_KEY: String(panel?.querySelector("[data-team-local-key]")?.value || "") };
       settingsBody = {
@@ -726,6 +797,7 @@ document.getElementById("team-providers-list").addEventListener("click", async (
     });
     const teamPayload = await api("/api/team-settings");
     openTeamProviderSettingsIds.add(providerId);
+    closedTeamProviderSettingsIds.delete(providerId);
     renderTeamSettings({ ...teamPayload, secrets: secrets.configured || teamPayload.secrets });
     toast(toastLabel);
     await refresh();
@@ -785,6 +857,50 @@ document.getElementById("team-providers-list").addEventListener("change", async 
     return;
   }
 
+  const apiToggle = event.target.closest("[data-toggle-team-provider-api]");
+  if (apiToggle) {
+    const providerId = apiToggle.dataset.toggleTeamProviderApi;
+    openTeamProviderRuntimeIds.add(providerId);
+    apiToggle.disabled = true;
+    try {
+      await saveTeamProviderRuntime(providerId, { api_enabled: apiToggle.checked });
+    } catch (err) {
+      apiToggle.checked = !apiToggle.checked;
+      apiToggle.disabled = false;
+      toast(err.message, true);
+    }
+    return;
+  }
+
+  const harnessToggle = event.target.closest("[data-toggle-team-provider-harness]");
+  if (harnessToggle) {
+    const providerId = harnessToggle.dataset.toggleTeamProviderHarness;
+    openTeamProviderRuntimeIds.add(providerId);
+    harnessToggle.disabled = true;
+    try {
+      await saveTeamProviderRuntime(providerId, { harness_enabled: harnessToggle.checked });
+    } catch (err) {
+      harnessToggle.checked = !harnessToggle.checked;
+      harnessToggle.disabled = false;
+      toast(err.message, true);
+    }
+    return;
+  }
+
+  const harnessSelect = event.target.closest("[data-provider-harness]");
+  if (harnessSelect) {
+    const providerId = harnessSelect.dataset.providerHarness;
+    openTeamProviderRuntimeIds.add(providerId);
+    harnessSelect.disabled = true;
+    try {
+      await saveTeamProviderRuntime(providerId, { harness: harnessSelect.value });
+    } catch (err) {
+      harnessSelect.disabled = false;
+      toast(err.message, true);
+    }
+    return;
+  }
+
   const toggle = event.target.closest("[data-toggle-team-provider]");
   if (!toggle || teamProviderToggleBusy) return;
   const providerId = toggle.dataset.toggleTeamProvider;
@@ -810,15 +926,6 @@ document.getElementById("cancel-member-form")?.addEventListener("click", () => {
 });
 document.getElementById("back-from-new-member")?.addEventListener("click", () => {
   closeMemberWizard();
-});
-
-document.getElementById("toggle-task-form")?.addEventListener("click", () => {
-  syncTaskSelects();
-  taskForm?.classList.remove("hidden");
-});
-document.getElementById("cancel-task-form")?.addEventListener("click", () => {
-  taskForm?.classList.add("hidden");
-  taskForm?.reset();
 });
 
 mwEls.roleGrid?.addEventListener("click", (event) => {
@@ -861,6 +968,23 @@ mwEls.name?.addEventListener("input", () => {
 mwEls.description?.addEventListener("input", () => {
   memberWizardState.description = mwEls.description.value;
   memberWizardState.descriptionFromRole = false;
+  updateMemberWizardNav();
+});
+
+mwEls.category?.addEventListener("change", () => {
+  memberWizardState.category = normalizeMemberCategory(mwEls.category.value);
+});
+
+mwEls.provider?.addEventListener("change", async () => {
+  memberWizardState.provider = mwEls.provider.value || "";
+  memberWizardState.model = "";
+  memberWizardState.loadedModelsProvider = "";
+  await renderMemberWizardAiFields(true);
+  updateMemberWizardNav();
+});
+
+mwEls.model?.addEventListener("change", () => {
+  memberWizardState.model = mwEls.model.value || "";
   updateMemberWizardNav();
 });
 
@@ -960,27 +1084,27 @@ mwEls.workflowGrid?.addEventListener("click", (event) => {
 mwEls.back?.addEventListener("click", () => goMemberWizard(-1));
 mwEls.next?.addEventListener("click", () => goMemberWizard(1));
 
-taskForm?.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const fd = new FormData(taskForm);
-  const delegate = String(fd.get("delegate_to") || "");
-  try {
-    await api("/api/tasks", {
-      method: "POST",
-      body: JSON.stringify({
-        execution_id: fd.get("execution_id"),
-        member_id: fd.get("member_id"),
-        title: fd.get("title"),
-        delegate_to: delegate || null,
-        requested_by: delegate ? fd.get("member_id") : null,
-      }),
-    });
-    taskForm.reset();
-    taskForm.classList.add("hidden");
-    toast("Task assigned");
-    await refresh();
-  } catch (err) {
-    toast(err.message, true);
-  }
+// Team settings tabs (Profile / AI / Apps) and AI sub-tabs (Providers / Priority).
+document.getElementById("team-settings-tabs")?.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-team-settings-tab]");
+  if (!btn) return;
+  setTeamSettingsTab(btn.dataset.teamSettingsTab);
 });
 
+document.getElementById("team-ai-subtabs")?.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-team-ai-subtab]");
+  if (!btn) return;
+  setTeamSettingsTab("ai", { aiSubtab: btn.dataset.teamAiSubtab });
+});
+
+document.getElementById("team-provider-priority-list")?.addEventListener("click", async (event) => {
+  const btn = event.target.closest("[data-move-team-provider]");
+  if (!btn || btn.disabled) return;
+  btn.disabled = true;
+  try {
+    await moveTeamProviderPriority(btn.dataset.moveTeamProvider, btn.dataset.moveDirection);
+  } catch (err) {
+    toast(err.message, true);
+    btn.disabled = false;
+  }
+});

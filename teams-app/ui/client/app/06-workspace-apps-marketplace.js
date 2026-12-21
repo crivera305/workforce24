@@ -238,6 +238,7 @@ async function showWorkspaceAppsPage(appId = null, tab = "installed") {
             <h2>${escapeHtml(requested.name)}</h2>
             <p class="meta">Enable and configure this app in Settings before using its operational view.</p>
           </div>
+          <button type="button" class="primary" data-ws-apps-configure-app="${escapeHtml(requested.id)}">Set up ${escapeHtml(requested.name)}</button>
           <button type="button" class="ghost" data-ws-apps-configure>Configure apps</button>
         </div>
       </section>
@@ -419,8 +420,6 @@ async function setMarketplaceBrowsePackageState(kind, id, action) {
     if (action === "enable") teamEnabledApps.add(id);
     if (action === "delete") teamEnabledApps.delete(id);
     await loadCatalog({ force: true });
-  } else if (kind === "workflow") {
-    catalogWorkflowTemplates = null;
   }
   toast(`${action === "delete" ? "Deleted" : action === "disable" ? "Disabled" : "Enabled"} ${id}.`);
   if (workspaceMarketplaceViewEl && !workspaceMarketplaceViewEl.classList.contains("hidden")) {

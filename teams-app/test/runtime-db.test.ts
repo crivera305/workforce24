@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 import { createFileKv } from "../bot/lib/file-kv.js";
@@ -34,23 +34,18 @@ describe("SQLite runtime store (runtime-db)", () => {
     }
   });
 
-  it("migrates legacy kv.json, backfills existing executions from disk, and indexes live writes", async () => {
+  it("backfills existing executions from disk and indexes live writes", async () => {
     createTeam({ id: TEST_TEAM_ID, name: "Runtime DB Test Team" });
     const paths = teamPaths(TEST_TEAM_ID);
 
-    // Seed a legacy kv.json and one pre-existing execution on disk BEFORE opening runtime.db.
+    // Seed one pre-existing execution on disk BEFORE opening runtime.db.
     mkdirSync(join(paths.executionsRoot, "EX-00001", "events"), { recursive: true });
-    writeFileSync(
-      paths.kvPath,
-      JSON.stringify({ "counters:execution": { next: 2 }, "legacy:key": { hello: "world" } }),
-      "utf8",
-    );
     writeYamlFile(join(paths.executionsRoot, "EX-00001", "execution.yaml"), {
       id: "EX-00001",
-      workflow_id: "wf-legacy",
+      workflow_id: "wf-demo",
       status: "completed",
       created_at: "2026-01-01T00:00:00.000Z",
-      config_ref: "team/test/workflows/wf-legacy/workflow.yaml",
+      config_ref: "team/test/workflows/wf-demo/workflow.yaml",
     });
     writeYamlFile(join(paths.executionsRoot, "EX-00001", "state.yaml"), {
       status: "completed",
@@ -64,7 +59,7 @@ describe("SQLite runtime store (runtime-db)", () => {
         type: "execution-started",
         execution_id: "EX-00001",
         at: "2026-01-01T00:00:00.000Z",
-        payload: { workflow_id: "wf-legacy", member_id: "eng-one" },
+        payload: { workflow_id: "wf-demo", member_id: "eng-one" },
       },
     );
     writeYamlFile(
@@ -91,12 +86,12 @@ describe("SQLite runtime store (runtime-db)", () => {
     await withTeam(TEST_TEAM_ID, async () => {
       const kv = createFileKv();
 
-      // 1. Legacy kv.json migrated automatically.
-      assert.deepEqual(await kv.get("legacy:key"), { hello: "world" });
+      // 1. KV writes/reads round-trip through runtime.db.
       await kv.put("new:key", { ok: true });
       assert.deepEqual(await kv.get("new:key"), { ok: true });
+      await kv.put("counters:execution", { next: 2 });
 
-      // 2. Legacy execution backfilled automatically with precomputed metrics.
+      // 2. Existing execution backfilled automatically with precomputed metrics.
       const backfilled = queryExecutionsFromDb();
       assert.equal(backfilled.total, 1);
       assert.equal(backfilled.executions[0].id, "EX-00001");
@@ -115,7 +110,7 @@ describe("SQLite runtime store (runtime-db)", () => {
       // 3. Create a member & workflow and run a live execution through runtime.ts.
       await createMember({ id: "eng-one", name: "Eng One", description: "Test engineer", model: "auto" });
       const wf = createWorkflow({
-        name: "Live Test Workflow",
+        name: "HubSpot: Live Test Workflow",
         description: "Test",
         members: ["eng-one"],
         steps: [],
@@ -152,7 +147,7 @@ describe("SQLite runtime store (runtime-db)", () => {
 
       // 5. Counts & recent events come directly from SQLite.
       const byWf = countExecutionsByWorkflow();
-      assert.equal(byWf["wf-legacy"], 1);
+      assert.equal(byWf["wf-demo"], 1);
       assert.equal(byWf[wf.id], 1);
 
       const byMemberWf = countExecutionsByMemberWorkflow();

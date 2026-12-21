@@ -8,6 +8,9 @@ import { fileURLToPath } from "node:url";
 // this module concatenates those parts in filename order on demand.
 
 const clientRoot = fileURLToPath(new URL("./client/", import.meta.url));
+const proactivityPromptsPath = fileURLToPath(
+  new URL("../catalog/proactivity-prompts.json", import.meta.url),
+);
 
 export type ClientAssetName = "app.js" | "styles.css";
 
@@ -32,7 +35,13 @@ function buildAsset(name: ClientAssetName): BuiltClientAsset {
   if (!files.length) {
     throw new Error(`No ${ext} client source parts in ${partsDir}`);
   }
-  const text = files.map((file) => readFileSync(join(partsDir, file), "utf8")).join("");
+  let text = files.map((file) => readFileSync(join(partsDir, file), "utf8")).join("");
+  if (name === "app.js") {
+    // Proactivity prompts live once in the shared catalog and are injected
+    // into the browser bundle so client and server never drift.
+    const prompts = readFileSync(proactivityPromptsPath, "utf8").trim();
+    text = `const MEMBER_PROACTIVITY_PROMPTS = ${prompts};\n${text}`;
+  }
   const version = createHash("sha1").update(text).digest("hex").slice(0, 12);
   return { text, version };
 }
@@ -47,8 +56,4 @@ export function readClientAsset(name: ClientAssetName): BuiltClientAsset {
 
 export function readClientAppSource(): string {
   return readClientAsset("app.js").text;
-}
-
-export function readClientStylesSource(): string {
-  return readClientAsset("styles.css").text;
 }

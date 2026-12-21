@@ -53,8 +53,7 @@ onRouteChange(() => {
 try {
   checkHealth().catch(() => undefined);
   await loadTeams();
-  // Old hash links (/#/team/1/...) become path URLs, and the root goes to Team Admin.
-  if (location.hash.startsWith("#/")) history.replaceState(null, "", location.hash.slice(1));
+  // The root goes to Team Admin.
   if (currentPath() === "/") {
     history.replaceState(null, "", "/admin");
   }

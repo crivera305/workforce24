@@ -240,8 +240,9 @@
           <input type="hidden" name="editing_id" id="workflow-template-editing-id" value="" />
           <div class="grid-2">
             <label>Id<input name="id" id="workflow-template-id" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="ticket-triage" /></label>
-            <label>Name<input name="name" required placeholder="Ticket Triage" /></label>
+            <label>Name<input name="name" required placeholder="HubSpot: Create Ticket" /></label>
           </div>
+          <p class="meta">Name format: <code>&lt;App&gt;: &lt;Action&gt;</code> — e.g. HubSpot: Create Ticket or GitHub: Vulnerability Check.</p>
           <label>Description<textarea name="description" rows="2" placeholder="What this workflow does"></textarea></label>
           <label>Steps <span class="meta">(JSON array of workflow steps, optional)</span>
             <textarea name="steps" id="workflow-template-steps" rows="6" placeholder='[{"id":"step-1","name":"List tickets","type":"hubspot.list_tickets","config":{}}]'></textarea>
@@ -332,11 +333,26 @@
 
     <main id="team-settings-view" class="detail-layout hidden">
 
+      <div class="team-settings-tabbar" id="team-settings-tabs" role="tablist" aria-label="Team settings">
+        <button type="button" class="team-settings-tab is-active" role="tab" data-team-settings-tab="profile" aria-selected="true">Profile</button>
+        <button type="button" class="team-settings-tab" role="tab" data-team-settings-tab="ai" aria-selected="false">AI</button>
+        <button type="button" class="team-settings-tab" role="tab" data-team-settings-tab="apps" aria-selected="false">Apps</button>
+      </div>
+      <div class="team-settings-tabbar team-settings-subtabbar hidden" id="team-ai-subtabs" role="tablist" aria-label="AI settings">
+        <button type="button" class="team-settings-tab is-active" role="tab" data-team-ai-subtab="providers" aria-selected="true">Providers</button>
+        <button type="button" class="team-settings-tab" role="tab" data-team-ai-subtab="priority" aria-selected="false">Provider priority</button>
+      </div>
+
       <div class="team-settings-grid">
-        <section class="panel" id="team-users-panel" aria-labelledby="team-users-title">
-          <div class="panel-head"><h2 id="team-users-title">Users &amp; permissions</h2></div>
-          <p class="meta">Add or remove users in this team and choose whether they have Admin or Workspace Member access.</p>
-          <form id="team-user-add-form" class="form" autocomplete="off">
+        <section class="panel settings-panel" id="team-users-panel" aria-labelledby="team-users-title">
+          <div class="settings-page-head">
+            <div class="settings-page-heading">
+              <p class="eyebrow">Access</p>
+              <h2 id="team-users-title">Users &amp; permissions</h2>
+              <p class="meta settings-lede">Add or remove users in this team and choose whether they have Admin or Workspace Member access.</p>
+            </div>
+          </div>
+          <form id="team-user-add-form" class="form settings-form" autocomplete="off">
             <div class="grid-2">
               <label>Name<input id="team-user-name" name="name" placeholder="Jane Doe" required /></label>
               <label>Email<input id="team-user-email" name="email" type="email" placeholder="jane@company.com" required /></label>
@@ -351,58 +367,135 @@
               <button type="submit" class="primary">Add user</button>
             </div>
           </form>
-          <div id="team-users-list" class="stack"></div>
+          <div class="settings-section-head">
+            <h3>Team members</h3>
+            <span class="meta" id="team-users-count"></span>
+          </div>
+          <div id="team-users-list" class="stack settings-list"></div>
         </section>
 
-        <section class="panel" id="team-profile-panel" aria-labelledby="team-profile-title">
-          <div class="panel-head"><h2 id="team-profile-title">Profile</h2></div>
+        <section class="panel settings-panel" id="team-profile-panel" aria-labelledby="team-profile-title">
+          <div class="settings-page-head">
+            <div class="settings-page-heading">
+              <p class="eyebrow">Team</p>
+              <h2 id="team-profile-title">Profile</h2>
+              <p class="meta settings-lede">The name and description members see across the workspace.</p>
+            </div>
+          </div>
           <form id="team-profile-form" class="settings-form" autocomplete="off">
             <label>Name<input id="team-settings-name" name="name" required /></label>
             <label>Description<textarea id="team-settings-description" name="description" rows="3"></textarea></label>
-            <div id="team-default-provider-wrap">
-              <label id="team-default-provider-label">Default provider
-                <select id="team-default-provider" name="default_provider" required></select>
-              </label>
-              <p class="meta hidden" id="team-default-provider-single">
-                Default provider: <strong id="team-default-provider-single-name">Cursor</strong>
-              </p>
-              <input type="hidden" id="team-default-provider-hidden" name="default_provider" value="cursor" disabled />
-            </div>
             <div class="form-actions">
               <button type="submit" class="primary">Save team settings</button>
             </div>
           </form>
         </section>
 
-        <section class="panel" id="team-providers-panel" aria-labelledby="team-providers-title">
-          <div class="panel-head"><h2 id="team-providers-title">AI Providers</h2></div>
-          <p class="meta team-apps-intro">
-            Toggle a provider on for this team, then use the settings icon to configure credentials.
-            Only enabled and configured providers can be used by members.
-          </p>
-          <div id="team-providers-list" class="stack skill-toggle-list"></div>
-        </section>
-
-        <section class="panel" id="team-apps-panel" aria-labelledby="team-apps-title">
-          <div class="panel-head">
-            <h2 id="team-apps-title">Apps</h2>
-            <a class="ghost" href="#" id="team-apps-marketplace-link">Browse marketplace</a>
+        <section class="panel providers-panel" id="team-providers-panel" aria-labelledby="team-providers-title">
+          <div class="providers-panel-head">
+            <div class="providers-panel-heading">
+              <p class="eyebrow">Models</p>
+              <h2 id="team-providers-title">Providers</h2>
+              <p class="meta providers-lede">
+                Connect the models your team can use. Turn on only what you need — members will pick from the ready ones.
+              </p>
+            </div>
+            <form id="team-default-provider-form" class="providers-default-form" autocomplete="off">
+              <div id="team-default-provider-wrap" class="providers-default-field">
+                <label id="team-default-provider-label">Default provider
+                  <select id="team-default-provider" name="default_provider" required></select>
+                </label>
+                <p class="meta hidden" id="team-default-provider-single">
+                  Default provider: <strong id="team-default-provider-single-name">Cursor</strong>
+                </p>
+                <input type="hidden" id="team-default-provider-hidden" name="default_provider" value="cursor" disabled />
+              </div>
+              <button type="submit" class="ghost small providers-default-save" id="team-default-provider-save">Save</button>
+            </form>
           </div>
-          <p class="meta team-apps-intro">
-            Toggle an app on for this team, then use the settings icon to configure it.
-            Only enabled apps can be connected on member profiles.
-          </p>
-          <div id="team-enabled-apps" class="stack skill-toggle-list"></div>
+          <div id="team-providers-list" class="providers-list"></div>
         </section>
 
-        <section class="panel" id="team-onboarding-panel" aria-labelledby="team-onboarding-title">
-          <div class="panel-head"><h2 id="team-onboarding-title">Onboarding</h2></div>
-          <p class="meta">Connect → Train → Go live. The standard setup path for every team.</p>
-          <div id="team-onboarding-body"></div>
+        <section class="panel priority-panel settings-panel" id="team-priority-panel" aria-labelledby="team-priority-title">
+          <div class="priority-panel-head settings-page-head">
+            <div class="settings-page-heading">
+              <p class="eyebrow">Models</p>
+              <h2 id="team-priority-title">Provider priority</h2>
+              <p class="meta priority-lede">
+                When a member’s provider fails, the team tries the other enabled and configured providers
+                top to bottom in this order.
+              </p>
+            </div>
+          </div>
+          <div id="team-provider-priority-list" class="stack"></div>
         </section>
 
-        <section class="panel gh-files-panel" id="team-files-panel" aria-labelledby="team-files-title">
-          <h2 id="team-files-title" class="sr-only">File system</h2>
+        <section class="panel settings-panel" id="team-apps-panel" aria-labelledby="team-apps-title">
+          <div class="settings-page-head">
+            <div class="settings-page-heading">
+              <p class="eyebrow">Catalog</p>
+              <h2 id="team-apps-title">Apps</h2>
+              <p class="meta settings-lede">Turn on the tools your team uses. Each app can be configured once for the whole team.</p>
+            </div>
+            <div class="settings-page-actions">
+              <a class="ghost" href="#" id="team-apps-marketplace-link">Browse marketplace</a>
+            </div>
+          </div>
+          <div id="team-enabled-apps" class="stack settings-list"></div>
+        </section>
+
+        <section class="panel settings-panel onboarding-page" id="team-onboarding-panel" aria-labelledby="team-onboarding-title">
+          <header class="onboarding-hero">
+            <p class="eyebrow">Getting started</p>
+            <h2 id="team-onboarding-title">Set up your team in a few minutes</h2>
+            <p class="meta settings-lede">Get the basics ready, then try a teammate with one click. No workflows or schedules needed.</p>
+            <div class="onboarding-total">
+              <span class="onboarding-total-label" id="onboarding-total-label">0 of 7 steps done</span>
+              <div class="onboarding-total-bar" id="onboarding-total-bar" role="progressbar" aria-label="Onboarding progress" aria-valuemin="0" aria-valuemax="7" aria-valuenow="0">
+                <span id="onboarding-total-fill"></span>
+              </div>
+            </div>
+          </header>
+
+          <section class="onboarding-section" aria-labelledby="onboarding-ready-title">
+            <header class="onboarding-section-head">
+              <span class="onboarding-section-num" aria-hidden="true">1</span>
+              <div>
+                <h3 id="onboarding-ready-title">Team Settings</h3>
+                <p class="meta">The three basics every new team needs first.</p>
+              </div>
+            </header>
+            <div id="team-onboarding-body"></div>
+          </section>
+
+          <section class="onboarding-section" aria-labelledby="onboarding-try-title">
+            <header class="onboarding-section-head">
+              <span class="onboarding-section-num" aria-hidden="true">2</span>
+              <div>
+                <h3 id="onboarding-try-title">Member Settings</h3>
+                <p class="meta">Pick a teammate, connect their AI and an app, then click a prompt.</p>
+              </div>
+            </header>
+            <section class="happy-path-home" id="happy-path-home" aria-label="Member Settings"></section>
+          </section>
+
+          <footer class="onboarding-footer">
+            <label class="onboarding-dont-show">
+              <input type="checkbox" id="onboarding-dont-show" />
+              Don’t show onboarding again
+            </label>
+            <button type="button" class="primary" data-onboarding-continue>Continue to Home</button>
+          </footer>
+        </section>
+
+        <section class="panel gh-files-panel settings-panel" id="team-files-panel" aria-labelledby="team-files-title">
+          <div class="settings-page-head">
+            <div class="settings-page-heading">
+              <p class="eyebrow">Workspace</p>
+              <h2 id="team-files-title">File system</h2>
+              <p class="meta settings-lede">Browse the files stored for this team. Select a file to inspect its contents.</p>
+            </div>
+          </div>
           <div class="gh-code-layout" id="team-files-split">
             <aside class="gh-code-sidebar" aria-label="File tree">
               <div class="gh-code-sidebar-head">
@@ -458,12 +551,15 @@
           </div>
         </section>
 
-        <section class="panel hidden" id="team-skills-panel" aria-labelledby="team-skills-title">
-          <div class="panel-head"><h2 id="team-skills-title">Skills</h2></div>
-          <p class="meta team-apps-intro">
-            Toggle imported SkillMD skills on for this team. Enabled skills can be turned on per member.
-          </p>
-          <div id="team-enabled-skills" class="stack skill-toggle-list"></div>
+        <section class="panel settings-panel hidden" id="team-skills-panel" aria-labelledby="team-skills-title">
+          <div class="settings-page-head">
+            <div class="settings-page-heading">
+              <p class="eyebrow">Catalog</p>
+              <h2 id="team-skills-title">Skills</h2>
+              <p class="meta settings-lede">Toggle imported SkillMD skills on for this team. Enabled skills can be turned on per member.</p>
+            </div>
+          </div>
+          <div id="team-enabled-skills" class="stack settings-list"></div>
         </section>
       </div>
     </main>
@@ -473,7 +569,10 @@
         <div>
           <p class="eyebrow">Team</p>
           <h2>Dashboard</h2>
-          <p class="lede">Your team’s members, workflows, apps, and recent activity at a glance.</p>
+          <p class="lede">Connect a member to an AI and an app, then run a proactive prompt to see the value right away.</p>
+        </div>
+        <div class="dash-hero-actions">
+          <a class="ghost small" href="#" id="dash-open-onboarding">Open onboarding</a>
         </div>
       </section>
 
@@ -755,7 +854,7 @@
             </div>
           </div>
           <div class="wf-studio-meta">
-            <label>Name<input id="workflow-edit-name" /></label>
+            <label>Name<input id="workflow-edit-name" placeholder="HubSpot: Create Ticket" /></label>
             <label>Description<input id="workflow-edit-description" /></label>
             <label>Default member
               <select id="workflow-edit-members" aria-label="Default member for AI steps">
@@ -861,9 +960,9 @@
             <div id="workflow-template-picker" class="template-picker-grid" role="radiogroup" aria-label="Workflow template"></div>
             <input type="hidden" name="template" id="workflow-new-template" value="" />
           </div>
-          <label>Name<input name="name" required placeholder="Open tickets to Slack" autofocus /></label>
+          <label>Name<input name="name" required placeholder="HubSpot: Create Ticket" autofocus /></label>
           <label>Description<input name="description" placeholder="List open HubSpot tickets and DM Chris" /></label>
-          <p class="meta">The workflow ID is generated automatically and cannot be changed.</p>
+          <p class="meta">Start the name with an app: <code>&lt;App&gt;: &lt;Action&gt;</code> — e.g. HubSpot: Create Ticket or GitHub: Vulnerability Check. The workflow ID is generated automatically and cannot be changed.</p>
           <div class="form-actions">
             <button type="submit" class="primary">Create and edit</button>
             <button type="button" class="ghost" id="cancel-new-workflow">Cancel</button>
@@ -892,17 +991,17 @@
 
           <div class="member-wizard-panel">
             <section class="member-wizard-step is-active" data-mw-step="0" aria-labelledby="mw-s0-title">
-              <p class="member-wizard-kicker">Step 1 of 6</p>
+              <p class="member-wizard-kicker">Step 1 of 4</p>
               <h3 id="mw-s0-title">Who are you enabling?</h3>
-              <p class="meta" id="mw-role-lede">First pick a department, then choose a role. You can still adjust apps, skills, and workflows next.</p>
+              <p class="meta" id="mw-role-lede">Pick a role to start. Next you’ll connect an AI provider and an app.</p>
               <div id="mw-role-group-bar" class="member-wizard-group-bar" hidden></div>
               <div class="member-wizard-role-grid" id="mw-role-grid" role="radiogroup" aria-label="Member role"></div>
             </section>
 
             <section class="member-wizard-step" data-mw-step="1" aria-labelledby="mw-s1-title">
-              <p class="member-wizard-kicker">Step 2 of 6</p>
-              <h3 id="mw-s1-title">Give them a name</h3>
-              <p class="meta">This is how they show up on your team. Edit the description if you want a clearer summary of what they own.</p>
+              <p class="member-wizard-kicker">Step 2 of 4</p>
+              <h3 id="mw-s1-title">Connect their AI</h3>
+              <p class="meta">Name the member and choose which AI provider and model powers their work.</p>
               <div class="member-wizard-field">
                 <label for="mw-member-name">Display name</label>
                 <input id="mw-member-name" type="text" maxlength="60" placeholder="e.g. Avery — Software Engineer" autocomplete="off" />
@@ -911,56 +1010,34 @@
                 <label for="mw-member-description">Description</label>
                 <textarea id="mw-member-description" rows="3" maxlength="400" placeholder="What this member owns"></textarea>
               </div>
+              <div class="member-wizard-field">
+                <label for="mw-member-provider">AI provider</label>
+                <select id="mw-member-provider"></select>
+                <p class="meta" id="mw-member-provider-hint">Only providers enabled and connected for this team are shown.</p>
+              </div>
+              <div class="member-wizard-field">
+                <label for="mw-member-model">Model</label>
+                <select id="mw-member-model"></select>
+              </div>
+              <div class="member-wizard-field">
+                <label for="mw-member-category">Category</label>
+                <select id="mw-member-category"></select>
+                <p class="meta">Tailors proactive prompts in this member's chat (for example CEO → Operations, Software Engineer → Engineering).</p>
+              </div>
             </section>
 
             <section class="member-wizard-step" data-mw-step="2" aria-labelledby="mw-s2-title">
-              <p class="member-wizard-kicker">Step 3 of 6</p>
-              <h3 id="mw-s2-title">Connect their tools</h3>
-              <p class="meta">Apps are the products this member can use. Turn on only what they need.</p>
+              <p class="member-wizard-kicker">Step 3 of 4</p>
+              <h3 id="mw-s2-title">Connect an app</h3>
+              <p class="meta">Pick the app this member should work in. You can add more apps later.</p>
               <div class="member-wizard-toggle-grid" id="mw-app-grid"></div>
               <p class="meta" id="mw-app-hint" hidden></p>
             </section>
 
             <section class="member-wizard-step" data-mw-step="3" aria-labelledby="mw-s3-title">
-              <p class="member-wizard-kicker">Step 4 of 6</p>
-              <h3 id="mw-s3-title">Specialize with skills</h3>
-              <p class="meta">Skills tailor the member — search the catalog, or type a new one and we’ll create it.</p>
-              <div class="member-wizard-skill-picker">
-                <div class="member-wizard-selected-skills" id="mw-selected-skills" aria-live="polite"></div>
-                <div class="member-wizard-skill-search-wrap">
-                  <label class="sr-only" for="mw-skill-search">Search or create skills</label>
-                  <input
-                    id="mw-skill-search"
-                    type="text"
-                    maxlength="80"
-                    placeholder="Try PHP 7.2, Symfony 4.4, or anything specific…"
-                    autocomplete="off"
-                    aria-autocomplete="list"
-                    aria-controls="mw-skill-suggestions"
-                    aria-expanded="false"
-                  />
-                  <ul class="member-wizard-skill-suggestions" id="mw-skill-suggestions" role="listbox" hidden></ul>
-                </div>
-                <p class="meta" id="mw-skill-hint"></p>
-              </div>
-            </section>
-
-            <section class="member-wizard-step" data-mw-step="4" aria-labelledby="mw-s4-title">
-              <p class="member-wizard-kicker">Step 5 of 6</p>
-              <h3 id="mw-s4-title">Choose their workflows</h3>
-              <p class="meta">Workflows are ready-made jobs they can run. Only ones that match the apps you connected are shown. You can skip this step.</p>
-              <div class="member-wizard-filter-bar" id="mw-workflow-filter" hidden>
-                <span class="member-wizard-filter-label">Filter by app</span>
-                <div class="member-wizard-filter-chips" id="mw-workflow-filter-chips" role="group" aria-label="Filter workflows by app"></div>
-              </div>
-              <div class="member-wizard-toggle-grid" id="mw-workflow-grid"></div>
-              <p class="meta" id="mw-workflow-hint">Skip this if you’re not sure — you can assign workflows after the member is enabled.</p>
-            </section>
-
-            <section class="member-wizard-step" data-mw-step="5" aria-labelledby="mw-s5-title">
-              <p class="member-wizard-kicker">Step 6 of 6</p>
-              <h3 id="mw-s5-title">Ready to enable?</h3>
-              <p class="meta">Double-check the setup. Nothing is saved until you tap Enable member.</p>
+              <p class="member-wizard-kicker">Step 4 of 4</p>
+              <h3 id="mw-s3-title">Ready to enable?</h3>
+              <p class="meta">Nothing is saved until you tap Enable &amp; open chat. You’ll land on proactive prompts tailored to this member.</p>
               <div class="member-wizard-review" id="mw-review"></div>
             </section>
 
@@ -977,24 +1054,6 @@
       <div class="detail-nav hs-record-nav">
         <button type="button" class="ghost hs-back-link" id="back-home">‹ All members</button>
       </div>
-      <header class="detail-hero hs-record-hero">
-        <div class="hs-record-title-row">
-          <div class="hs-record-avatar" id="detail-avatar">E</div>
-          <div>
-            <div class="hs-record-eyebrow-row">
-              <span class="badge" id="detail-status-badge">active</span>
-            </div>
-            <h2 id="detail-name" class="hs-record-name">Member</h2>
-            <p class="lede hs-record-desc" id="detail-description"></p>
-            <div class="hs-record-apps" id="detail-apps" aria-label="Apps this member can use"></div>
-          </div>
-        </div>
-        <div class="detail-hero-meta hs-record-hero-actions">
-          <div class="meta admin-only" id="detail-id-model"></div>
-          <button type="button" class="ghost admin-only" id="duplicate-member-btn">Duplicate</button>
-        </div>
-      </header>
-
       <div class="mw-mobile-section-bar">
         <label class="hs-section-select-wrap" aria-label="Member section">
           <select id="detail-section-select" class="hs-section-select">
@@ -1017,6 +1076,15 @@
       <div class="detail-shell mw-shell" id="mw-shell">
         <aside class="mw-sidebar" id="mw-sidebar" aria-label="Member navigation">
           <div class="mw-sidebar-inner">
+            <div class="mw-sidebar-mobile-head">
+              <span class="mw-sidebar-mobile-title">Navigation</span>
+              <button type="button" class="mw-icon-btn" id="mw-sidebar-close" title="Close navigation" aria-label="Close navigation">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                </svg>
+              </button>
+            </div>
             <div class="mw-search-wrap">
               <span class="mw-search-icon" aria-hidden="true">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1108,11 +1176,27 @@
                 </div>
               </nav>
 
-              <div class="mw-recent-header">
-                <span>Recent</span>
-                <button type="button" class="mw-new-chat-icon-btn" id="new-chat-btn" title="New chat" aria-label="New chat">+</button>
+              <div class="mw-side-group" data-side-group="chats">
+                <div class="mw-recent-header mw-side-group-head">
+                  <button type="button" class="mw-side-group-toggle" id="mw-side-chats-toggle" data-side-group-toggle="chats" aria-expanded="true" aria-controls="chat-list">
+                    <svg class="mw-side-group-chevron" width="11" height="11" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 6l4 4 4-4z"></path></svg>
+                    <span>Chats</span>
+                    <span class="mw-side-group-count" id="mw-side-chats-count">0</span>
+                  </button>
+                  <button type="button" class="mw-new-chat-icon-btn" id="new-chat-btn" title="New chat" aria-label="New chat">+</button>
+                </div>
+                <div class="mw-recent-list" id="chat-list" data-side-group-body="chats"></div>
               </div>
-              <div class="mw-recent-list" id="chat-list"></div>
+              <div class="mw-side-group" data-side-group="executions">
+                <div class="mw-recent-header mw-side-group-head">
+                  <button type="button" class="mw-side-group-toggle" id="mw-side-executions-toggle" data-side-group-toggle="executions" aria-expanded="true" aria-controls="exec-chat-list">
+                    <svg class="mw-side-group-chevron" width="11" height="11" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 6l4 4 4-4z"></path></svg>
+                    <span>Executions</span>
+                    <span class="mw-side-group-count" id="mw-side-executions-count">0</span>
+                  </button>
+                </div>
+                <div class="mw-recent-list" id="exec-chat-list" data-side-group-body="executions"></div>
+              </div>
             </div>
 
             <div class="mw-sidebar-footer">
@@ -1138,6 +1222,7 @@
             </div>
           </div>
         </aside>
+        <div class="mw-sidebar-backdrop" id="mw-sidebar-backdrop" aria-hidden="true"></div>
 
         <div class="mw-canvas">
           <div class="mw-canvas-topbar">
@@ -1148,23 +1233,37 @@
                   <line x1="9" y1="4" x2="9" y2="20"></line>
                 </svg>
               </button>
-              <div class="mw-breadcrumb" id="mw-breadcrumb"></div>
+              <div class="mw-topbar-member" aria-label="Member summary">
+                <div class="mw-topbar-avatar" id="detail-avatar">E</div>
+                <div class="mw-topbar-member-copy">
+                  <div class="mw-topbar-member-row">
+                    <h2 id="detail-name" class="mw-topbar-member-name">Member</h2>
+                    <span class="mw-topbar-category" id="detail-category"></span>
+                  </div>
+                  <p class="mw-topbar-member-desc" id="detail-description"></p>
+                  <div class="mw-topbar-member-subrow">
+                    <div class="mw-topbar-apps" id="detail-apps" aria-label="Apps this member can use"></div>
+                  </div>
+                </div>
+              </div>
             </div>
             <div class="mw-topbar-right">
-              <button type="button" class="mw-pill-btn hidden" id="mw-topbar-new-chat-btn">+ New chat</button>
-              <button type="button" class="mw-icon-btn" id="mw-topbar-history-btn" title="Jump to recent chats" aria-label="Jump to recent chats">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
-                  <path d="M3 3v5h5"></path>
-                  <path d="M12 7v5l3 2"></path>
-                </svg>
-              </button>
-              <button type="button" class="mw-icon-btn admin-only" id="mw-topbar-settings-btn" title="Member settings" aria-label="Member settings">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                  <circle cx="12" cy="12" r="3"></circle>
-                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
-                </svg>
-              </button>
+              <div class="mw-topbar-actions">
+                <button type="button" class="mw-pill-btn hidden" id="mw-topbar-new-chat-btn">+ New chat</button>
+                <button type="button" class="mw-icon-btn" id="mw-topbar-history-btn" title="Jump to recent chats" aria-label="Jump to recent chats">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                    <path d="M3 3v5h5"></path>
+                    <path d="M12 7v5l3 2"></path>
+                  </svg>
+                </button>
+                <button type="button" class="mw-icon-btn admin-only" id="mw-topbar-settings-btn" title="Member settings" aria-label="Member settings">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <circle cx="12" cy="12" r="3"></circle>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path>
+                  </svg>
+                </button>
+              </div>
             </div>
           </div>
 
@@ -1212,7 +1311,7 @@
                       </div>
                     </form>
 
-                    <div class="mw-suggestions-row" id="mw-suggestions-row"></div>
+                    <div class="mw-prompt-picker" id="mw-prompt-picker" aria-label="Prompt library"></div>
 
                     <div class="mw-callout-strip" id="mw-callout-strip">
                       <div class="mw-callout-left">
@@ -1345,6 +1444,9 @@
                   <select id="settings-provider" name="provider" required></select>
                 </label>
                 <label>Name<input id="settings-name" name="name" required /></label>
+                <label>Category
+                  <select id="settings-category" name="category" required></select>
+                </label>
                 <label>Model
                   <select id="settings-model" name="model" required>
                     <option value="auto">Auto</option>
@@ -1353,6 +1455,39 @@
               </div>
               <p class="meta" id="settings-provider-hint"></p>
               <label>Description<textarea id="settings-description" name="description" rows="3" required></textarea></label>
+              <fieldset class="member-voice-settings" id="member-voice-settings">
+                <legend>Voice replies</legend>
+                <p class="meta">Read chat replies aloud with free neural voices (clear, natural, no install) or your browser's built-in voices. Saved per member.</p>
+                <label class="check">
+                  <input id="settings-voice-enabled" type="checkbox" name="voice_enabled" />
+                  Speak replies aloud
+                </label>
+                <label class="check">
+                  <input id="settings-voice-auto" type="checkbox" name="voice_auto_speak" checked />
+                  Automatically read new replies
+                </label>
+                <div class="grid-2">
+                  <label>Voice
+                    <select id="settings-voice-select" name="voice_voice"></select>
+                  </label>
+                  <label>Language
+                    <input id="settings-voice-lang" name="voice_lang" placeholder="en-US" autocomplete="off" />
+                  </label>
+                  <label>Rate <span class="meta" id="settings-voice-rate-val">1.00</span>
+                    <input id="settings-voice-rate" type="range" min="0.5" max="2" step="0.05" value="1" />
+                  </label>
+                  <label>Pitch <span class="meta" id="settings-voice-pitch-val">1.00</span>
+                    <input id="settings-voice-pitch" type="range" min="0" max="2" step="0.05" value="1" />
+                  </label>
+                  <label>Volume <span class="meta" id="settings-voice-volume-val">1.00</span>
+                    <input id="settings-voice-volume" type="range" min="0" max="1" step="0.05" value="1" />
+                  </label>
+                </div>
+                <p class="meta" id="settings-voice-hint"></p>
+                <div class="form-actions">
+                  <button type="button" class="ghost" id="settings-voice-preview">▶ Preview voice</button>
+                </div>
+              </fieldset>
               <label class="check hidden">
                 <input id="settings-autonomous" type="checkbox" name="autonomous" disabled />
                 Autonomous delegation
@@ -1361,6 +1496,10 @@
                 <button type="submit" class="primary" id="settings-save">Save settings</button>
               </div>
             </form>
+
+            <div class="member-settings-actions admin-only">
+              <button type="button" class="ghost" id="duplicate-member-btn">Duplicate</button>
+            </div>
 
             <div class="danger-zone">
               <h3>Danger Zone</h3>
@@ -1747,8 +1886,8 @@
         <div>
           <h2 style="margin:0;">Teams Builder</h2>
           <p class="meta" style="margin:4px 0 0;">
-            Ask questions, create members, generate workflows, and build declarative integrations 100% in-app.
-            Shareable config saves to <code>team/</code>; credentials save strictly to gitignored <code>runtime/</code>.
+            Ask questions, create members, generate workflows, and test them 100% in-app.
+            Shareable config saves to <code>team/</code>; app credentials stay in the private state directory.
           </p>
         </div>
         <div class="builder-header-controls">
@@ -1767,21 +1906,13 @@
             <textarea
               id="builder-chat-input"
               rows="2"
-              placeholder="Describe the member, workflow, or integration you want to build… (never paste API keys here)"
+              placeholder="Describe the member or workflow you want to build… (never paste API keys here)"
             ></textarea>
             <button type="submit" class="primary" id="builder-send-btn">Send</button>
           </form>
         </section>
 
-        <section class="panel builder-right-pane" aria-label="Shareable config and runtime credentials">
-          <div class="builder-right-tabs" role="tablist">
-            <button type="button" class="builder-right-tab active" data-tab="artifacts" role="tab">
-              Build Artifacts
-            </button>
-            <button type="button" class="builder-right-tab" data-tab="integrations" role="tab">
-              Integrations &amp; Runtime Vault
-            </button>
-          </div>
+        <section class="panel builder-right-pane" aria-label="Build artifacts and self-tests">
           <div id="builder-right-body" class="builder-right-body"></div>
         </section>
       </div>
