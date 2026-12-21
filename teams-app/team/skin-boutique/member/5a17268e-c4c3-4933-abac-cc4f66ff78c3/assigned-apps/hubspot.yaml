@@ -1,0 +1,12 @@
+app_id: hubspot
+permissions:
+  tools:
+    - hubspot.contacts
+    - hubspot.deals
+    - hubspot.tickets
+    - hubspot.notes
+  procedures:
+    - hubspot.find-or-create-contact
+    - hubspot.update-deal-stage
+    - hubspot.open-support-ticket
+    - hubspot.log-activity-note

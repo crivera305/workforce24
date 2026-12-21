@@ -5,8 +5,15 @@ settings:
   default_provider: cursor
   enabled_providers:
     - cursor
+    - local
+  provider_priority:
+    - cursor
+    - local
   enabled_apps:
     - ftp
+    - github
+    - hubspot
+    - notion
   enabled_skills: []
   disabled_workflows: []
   disabled_members:
@@ -32,9 +39,32 @@ settings:
     base_url: https://api.openai.com/v1
   anthropic:
     base_url: https://api.anthropic.com
+  deepseek:
+    base_url: https://api.deepseek.com/v1
   local:
-    base_url: http://127.0.0.1:11434/v1
+    base_url: http://127.0.0.1:1234/v1
     default_model: ''
     splash:
-      base_url: ''
-      default_model: ''
+      base_url: http://127.0.0.1:1234/v1
+      default_model: mlx-community/qwen3.6-35b-a3b
+  providers:
+    cursor:
+      api_enabled: true
+      harness_enabled: true
+      harness: default
+    openai:
+      api_enabled: true
+      harness_enabled: true
+      harness: default
+    anthropic:
+      api_enabled: true
+      harness_enabled: true
+      harness: default
+    deepseek:
+      api_enabled: true
+      harness_enabled: true
+      harness: default
+    local:
+      api_enabled: true
+      harness_enabled: true
+      harness: default

@@ -6,6 +6,11 @@ settings:
   enabled_providers:
     - local
     - cursor
+    - deepseek
+  provider_priority:
+    - cursor
+    - deepseek
+    - local
   enabled_apps:
     - slack
     - hubspot
@@ -13,24 +18,16 @@ settings:
     - ftp
     - elevenlabs
     - twilio
+    - notion
   enabled_skills: []
   disabled_workflows: []
   disabled_members: []
-  openai:
-    base_url: https://api.openai.com/v1
-  anthropic:
-    base_url: https://api.anthropic.com
-  local:
-    base_url: http://127.0.0.1:1234/v1
-    default_model: ''
-    splash:
-      base_url: http://127.0.0.1:1234/v1
-      default_model: mlx-community/Qwen3.6-35B-A3B-4bit
   installed_apps:
     - elevenlabs
     - ftp
     - github
     - hubspot
+    - notion
     - slack
     - twilio
   installed_members:
@@ -43,3 +40,36 @@ settings:
     - pr-review-risk-brief
     - prequalify-tickets
     - ticket-autopilot
+  openai:
+    base_url: https://api.openai.com/v1
+  anthropic:
+    base_url: https://api.anthropic.com
+  deepseek:
+    base_url: https://api.deepseek.com/v1
+  local:
+    base_url: http://127.0.0.1:1234/v1
+    default_model: ''
+    splash:
+      base_url: http://127.0.0.1:1234/v1
+      default_model: mlx-community/Qwen3.6-35B-A3B-4bit
+  providers:
+    cursor:
+      api_enabled: true
+      harness_enabled: true
+      harness: default
+    openai:
+      api_enabled: true
+      harness_enabled: true
+      harness: default
+    anthropic:
+      api_enabled: true
+      harness_enabled: true
+      harness: default
+    deepseek:
+      api_enabled: true
+      harness_enabled: true
+      harness: default
+    local:
+      api_enabled: true
+      harness_enabled: true
+      harness: default
