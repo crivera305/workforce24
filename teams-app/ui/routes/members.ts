@@ -1,6 +1,7 @@
 import { extname } from "node:path";
 import {
   createChat,
+  deleteChat,
   getChat,
   getMemberAnalytics,
   listChatSummaries,
@@ -17,11 +18,10 @@ import {
   deleteMemberWorkspaceFile,
   duplicateMember,
   getMemberDetail,
-  linkedWorkflowIds,
   listMemberDelegators,
+  listMemberSummaries,
   listMemberTemplates,
   listMemberWorkspaceFiles,
-  listMembers,
   listWorkflows,
   readMemberWorkspaceFile,
   readMemberWorkspaceFileBytes,
@@ -36,6 +36,7 @@ import {
   updateMemberSkillPermissions,
   workflowExists,
 } from "../../bot/lib/team.js";
+import { memberExecutionScope } from "../../bot/lib/team/execution-scope.js";
 import {
   countExecutionsByMemberWorkflow,
   memberWorkflowExecutionKey,
@@ -60,7 +61,7 @@ import { enrichStoredExecutions } from "./executions.js";
 export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteContext): Promise<boolean> {
   if (req.method === "GET" && pathname === "/api/members") {
     sendJson(res, 200, {
-      members: listMembers().map((e) => ({ ...e, workflows_count: linkedWorkflowIds(e.id).length })),
+      members: listMemberSummaries(),
     });
     return true;
   }
@@ -123,6 +124,10 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
   );
   if (req.method === "GET" && chatMatch) {
     sendJson(res, 200, { chat: getChat(chatMatch[1], chatMatch[2]) });
+    return true;
+  }
+  if (req.method === "DELETE" && chatMatch) {
+    sendJson(res, 200, deleteChat(chatMatch[1], chatMatch[2]));
     return true;
   }
 
@@ -364,12 +369,14 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
     const body = (await readBody(req)) as {
       name?: string;
       description?: string;
+      category?: string;
       provider?: string;
       model?: string;
       autonomous?: boolean;
       local_backend?: string;
       agents_md?: string;
       instructions?: string;
+      voice?: Record<string, unknown>;
     };
     const member = await updateMember(memberId, body);
     sendJson(res, 200, { member });
@@ -391,12 +398,10 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
     getMemberDetail(memberId);
     await reconcileActiveExecutions(kv);
     const workflows = listWorkflows();
-    const scheduleExecutionIds = listMemberSchedules(memberId)
-      .map((s) => s.last_execution_id)
-      .filter((id): id is string => typeof id === "string" && id.length > 0);
-    const soleWorkflowIds = workflows
-      .filter((w) => Array.isArray(w.members) && w.members.length === 1 && w.members[0] === memberId)
-      .map((w) => w.id);
+    const { extraExecutionIds: scheduleExecutionIds, soleWorkflowIds } = memberExecutionScope(
+      memberId,
+      workflows,
+    );
     const { limit, offset } = parsePaginationParams(url);
     const workflowId = url.searchParams.get("workflow_id")?.trim() || undefined;
     const status = url.searchParams.get("status")?.trim() || undefined;
@@ -419,13 +424,11 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
     const detail = getMemberDetail(memberId);
     const includeExecutions = url.searchParams.get("executions") !== "0";
     const tasks = queryTasksFromDb({ memberId });
-    const scheduleExecutionIds = listMemberSchedules(memberId)
-      .map((s) => s.last_execution_id)
-      .filter((id): id is string => typeof id === "string" && id.length > 0);
     const workflows = listWorkflows();
-    const soleWorkflowIds = workflows
-      .filter((w) => Array.isArray(w.members) && w.members.length === 1 && w.members[0] === memberId)
-      .map((w) => w.id);
+    const { extraExecutionIds: scheduleExecutionIds, soleWorkflowIds } = memberExecutionScope(
+      memberId,
+      workflows,
+    );
 
     const memberExecutionCounts = countExecutionsByWorkflowForMemberFromDb(memberId, {
       extraExecutionIds: scheduleExecutionIds,
@@ -464,6 +467,7 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
       id?: string;
       name?: string;
       description?: string;
+      category?: string;
       provider?: string;
       model?: string;
       autonomous?: boolean;
@@ -481,6 +485,7 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
       id: body.id,
       name: body.name ?? "",
       description: body.description ?? "",
+      category: body.category,
       provider: body.provider,
       model: body.model ?? "auto",
       autonomous: body.autonomous,

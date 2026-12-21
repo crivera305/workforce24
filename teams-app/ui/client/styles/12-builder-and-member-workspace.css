@@ -195,29 +195,6 @@
   min-height: 620px;
 }
 
-.builder-right-tabs {
-  display: flex;
-  border-bottom: 1px solid var(--line);
-  background: #fafcfd;
-}
-
-.builder-right-tab {
-  flex: 1 1 0;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  padding: 12px 14px;
-  font-weight: 600;
-  color: var(--ink-soft);
-  cursor: pointer;
-}
-
-.builder-right-tab.active {
-  color: var(--ink);
-  border-bottom-color: var(--hs-orange);
-  background: var(--panel);
-}
-
 .builder-right-body {
   padding: 16px;
   display: grid;
@@ -249,12 +226,6 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);
-}
-
-.builder-artifact-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .builder-card {
@@ -337,95 +308,5 @@
   background: #fff3ef;
   color: var(--hs-orange-dark);
   font-weight: 600;
-}
-
-.builder-apps-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.builder-app-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.builder-app-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 11px;
-  border-radius: var(--radius-pill);
-  border: 1px solid var(--hs-border);
-  background: var(--panel);
-  cursor: pointer;
-  font-size: 0.86rem;
-}
-
-.builder-app-chip.is-selected {
-  border-color: var(--hs-blue);
-  background: #ebf7fa;
-  font-weight: 600;
-}
-
-.builder-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #cbd6e2;
-}
-
-.builder-dot.is-ok {
-  background: var(--ok);
-}
-
-.builder-dot.is-warn {
-  background: #e89b2d;
-}
-
-.builder-cred-field {
-  display: grid;
-  gap: 4px;
-}
-
-.builder-action-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.86rem;
-}
-
-.builder-mono {
-  font-family: var(--mono);
-  font-size: 0.82rem;
-}
-
-.builder-test-result {
-  border-radius: var(--radius);
-  padding: 10px 12px;
-  border: 1px solid var(--line);
-  margin-top: 8px;
-}
-
-.builder-test-result.is-ok {
-  background: #edf9f7;
-  border-color: #a9dfd6;
-}
-
-.builder-test-result.is-err {
-  background: #fdf0f0;
-  border-color: #f3b8b8;
-}
-
-.builder-test-result pre {
-  margin: 6px 0 0;
-  white-space: pre-wrap;
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  max-height: 180px;
-  overflow-y: auto;
 }
 

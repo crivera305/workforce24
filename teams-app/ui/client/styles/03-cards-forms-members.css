@@ -21,61 +21,6 @@
   color: var(--hs-blue-hover);
 }
 
-.hs-record-hero {
-  background: #ffffff;
-  border: 1px solid var(--hs-border-light);
-  border-radius: 8px 8px 0 0;
-  padding: 1.25rem 1.5rem;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 1rem;
-  border-bottom: 1px solid var(--hs-border-light);
-}
-
-.hs-record-title-row {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.hs-record-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--hs-dark-search);
-  color: #ffffff;
-  font-weight: 700;
-  font-size: 1.25rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--hs-orange);
-}
-
-.hs-record-eyebrow-row {
-  display: flex;
-  align-items: center;
-  gap: 0.65rem;
-}
-
-.hs-record-name {
-  margin: 0.15rem 0 0.25rem;
-  font-size: 1.45rem;
-  color: var(--hs-text-dark);
-}
-
-.hs-record-desc {
-  margin: 0;
-  font-size: 0.85rem;
-}
-
-.hs-record-hero-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
 /* Record Action Pills Bar (HubSpot Record Tabs) */
 .hs-record-action-bar {
   background: #ffffff;

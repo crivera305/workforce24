@@ -14,21 +14,6 @@ function filteredMemberChats(chats = memberChatsCache) {
   return list.filter((c) => !isExecutionChat(c));
 }
 
-const MEMBER_SECTION_LABELS = {
-  chat: "Home",
-  workspace: "Workspace",
-  apps: "Apps & Tools",
-  workflows: "Workflows",
-  executions: "Executions",
-  instructions: "Instructions",
-  skills: "Skills",
-  logs: "Logs",
-  analytics: "Analytics",
-  scheduler: "Scheduler",
-  settings: "Member settings",
-  webhook: "Webhook & API",
-};
-
 const MEMBER_MORE_SECTIONS = new Set(["skills", "logs", "analytics", "scheduler"]);
 
 function syncComposerSendReady(inputEl, btnEl) {
@@ -37,27 +22,16 @@ function syncComposerSendReady(inputEl, btnEl) {
 }
 
 function syncMemberWorkspaceTopbar() {
-  const crumb = document.getElementById("mw-breadcrumb");
   const newChatBtn = document.getElementById("mw-topbar-new-chat-btn");
   const homeNavBtn = document.querySelector('#mw-sidebar [data-section-link="chat"]');
 
   if (activeMemberSection === "chat" && memberChatViewMode === "home") {
-    if (crumb) crumb.innerHTML = "";
     newChatBtn?.classList.add("hidden");
     homeNavBtn?.classList.add("active");
   } else if (activeMemberSection === "chat" && memberChatViewMode === "thread") {
-    const current = (memberChatsCache || []).find((c) => c.id === activeChatId);
-    const chatTitle = current?.title || "Conversation";
-    if (crumb) {
-      crumb.innerHTML = `<button type="button" class="mw-crumb-link" id="mw-crumb-home">Home</button><span>/</span><strong>${escapeHtml(chatTitle)}</strong>`;
-    }
     newChatBtn?.classList.remove("hidden");
     homeNavBtn?.classList.remove("active");
   } else {
-    const label = MEMBER_SECTION_LABELS[activeMemberSection] || activeMemberSection;
-    if (crumb) {
-      crumb.innerHTML = `<button type="button" class="mw-crumb-link" id="mw-crumb-home">${escapeHtml(activeMemberName || "Member")}</button><span>/</span><strong>${escapeHtml(label)}</strong>`;
-    }
     newChatBtn?.classList.remove("hidden");
   }
 }
@@ -68,70 +42,6 @@ function setMemberChatViewMode(mode) {
   if (page) page.dataset.chatMode = memberChatViewMode;
   syncMemberWorkspaceTopbar();
   renderChatList();
-}
-
-function buildMemberSuggestionSets(apps) {
-  const list = Array.isArray(apps) ? apps : [];
-  const primary = [];
-  const secondary = [];
-
-  for (const app of list) {
-    const cat = app?.ui ? app : (catalogState.apps || []).find((a) => a.id === app?.id);
-    const sug = cat?.ui?.chat_suggestions;
-    if (Array.isArray(sug?.primary)) {
-      for (const p of sug.primary) {
-        if (p && !primary.includes(p)) primary.push(p);
-      }
-    }
-    if (Array.isArray(sug?.secondary)) {
-      for (const s of sug.secondary) {
-        if (s && !secondary.includes(s)) secondary.push(s);
-      }
-    }
-  }
-
-  const fallbacksPrimary = [
-    "Summarize your capabilities",
-    "Inspect workspace files",
-    "Check assigned workflows",
-    "Draft an executive update",
-  ];
-  const fallbacksSecondary = [
-    "Review recent executions",
-    "What apps can you access?",
-    "Help me plan a workflow",
-    "Summarize recent activity",
-  ];
-
-  while (primary.length < 4 && fallbacksPrimary.length) {
-    primary.push(fallbacksPrimary.shift());
-  }
-  while (secondary.length < 4 && fallbacksSecondary.length) {
-    secondary.push(fallbacksSecondary.shift());
-  }
-  return [primary.slice(0, 4), secondary.slice(0, 4)];
-}
-
-function renderMemberHomeSuggestions(apps = memberCurrentAppsCache) {
-  const row = document.getElementById("mw-suggestions-row");
-  if (!row) return;
-  const sets = buildMemberSuggestionSets(apps);
-  const items = sets[memberSuggestionSetIdx % sets.length] || [];
-  row.innerHTML =
-    items
-      .map(
-        (prompt) =>
-          `<button type="button" class="mw-suggestion-pill" data-mw-suggestion="${escapeHtml(prompt)}">${escapeHtml(prompt)}</button>`,
-      )
-      .join("") +
-    `<button type="button" class="mw-refresh-pill" id="mw-shuffle-suggestions" title="More suggestions" aria-label="More suggestions">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
-        <path d="M3 3v5h5"></path>
-        <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
-        <path d="M16 16h5v5"></path>
-      </svg>
-    </button>`;
 }
 
 function syncMemberWorkspaceChrome(detail) {
@@ -190,7 +100,7 @@ function syncMemberWorkspaceChrome(detail) {
       : `Add Twilio, ElevenLabs, HubSpot, Slack, or GitHub so ${name} can run real actions in chat.`,
   );
 
-  renderMemberHomeSuggestions(apps);
+  renderMemberPromptPicker();
   syncMemberWorkspaceTopbar();
 }
 
@@ -218,40 +128,161 @@ function syncMemberChatScopeToggle() {
   }
 }
 
+const MEMBER_SIDEBAR_GROUPS = ["chats", "executions"];
+const MEMBER_SIDEBAR_GROUPS_KEY = "teams.memberSidebarGroups";
+
+function readMemberSidebarCollapsedSections() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MEMBER_SIDEBAR_GROUPS_KEY) || "{}");
+    return {
+      chats: raw?.chats === true,
+      executions: raw?.executions === true,
+    };
+  } catch {
+    return { chats: false, executions: false };
+  }
+}
+
+let memberSidebarCollapsedSections = readMemberSidebarCollapsedSections();
+
+function syncMemberSidebarGroupCollapse() {
+  const searching = !!memberSidebarSearch.trim();
+  document.querySelectorAll("[data-side-group]").forEach((group) => {
+    const key = group.getAttribute("data-side-group");
+    const collapsed = !!memberSidebarCollapsedSections[key] && !searching;
+    group.classList.toggle("is-collapsed", collapsed);
+    group
+      .querySelector("[data-side-group-toggle]")
+      ?.setAttribute("aria-expanded", collapsed ? "false" : "true");
+  });
+}
+
+function toggleMemberSidebarGroup(key) {
+  if (!MEMBER_SIDEBAR_GROUPS.includes(key)) return;
+  memberSidebarCollapsedSections = {
+    ...memberSidebarCollapsedSections,
+    [key]: !memberSidebarCollapsedSections[key],
+  };
+  try {
+    localStorage.setItem(MEMBER_SIDEBAR_GROUPS_KEY, JSON.stringify(memberSidebarCollapsedSections));
+  } catch {}
+  syncMemberSidebarGroupCollapse();
+}
+
+document.querySelectorAll("[data-side-group-toggle]").forEach((btn) => {
+  btn.addEventListener("click", () => toggleMemberSidebarGroup(btn.dataset.sideGroupToggle || ""));
+});
+
+function memberChatDeleteIcon() {
+  return `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>`;
+}
+
+async function deleteMemberChat(chatId, chatTitle) {
+  if (!activeMemberId || !chatId) return;
+  const label = String(chatTitle || "this chat").trim();
+  const confirmed = await openConfirmModal({
+    title: "Delete chat",
+    message: `Delete "${label}"? This removes the chat transcript and cannot be undone.`,
+    confirmLabel: "Delete chat",
+    danger: true,
+  });
+  if (!confirmed) return;
+  try {
+    await api(
+      `/api/members/${encodeURIComponent(activeMemberId)}/chats/${encodeURIComponent(chatId)}`,
+      { method: "DELETE" },
+    );
+    memberChatsCache = (Array.isArray(memberChatsCache) ? memberChatsCache : []).filter(
+      (c) => c.id !== chatId,
+    );
+    if (activeChatId === chatId) {
+      memberVoiceStop();
+      activeChatId = null;
+      memberChatMessagesCache = [];
+      memberChatLastError = null;
+      memberChatLiveTools = [];
+      memberChatExpandedTool = null;
+      setMemberChatViewMode("home");
+      renderChatMessages([]);
+    }
+    renderChatList();
+    toast("Chat deleted");
+  } catch (err) {
+    toast(err?.message || "Could not delete chat", true);
+  }
+}
+
+async function handleMemberChatListClick(event) {
+  const deleteBtn = event.target.closest("[data-delete-chat]");
+  if (deleteBtn) {
+    event.preventDefault();
+    event.stopPropagation();
+    await deleteMemberChat(deleteBtn.dataset.deleteChat, deleteBtn.dataset.deleteChatTitle);
+    return;
+  }
+  const btn = event.target.closest("[data-open-chat]");
+  if (!btn || !activeMemberId) return;
+  try {
+    await openMemberChatThread(btn.dataset.openChat);
+    closeMemberSidebarDrawer();
+  } catch (err) {
+    toast(err.message, true);
+  }
+}
+
+function renderMemberSidebarChatItems(items, isExec) {
+  const activeInThread = activeMemberSection === "chat" && memberChatViewMode === "thread";
+  return items
+    .slice(0, 10)
+    .map((c) => {
+      const isActive = activeInThread && c.id === activeChatId;
+      const id = escapeHtml(c.id);
+      const title = escapeHtml(c.title || "Chat");
+      const kindLabel = isExec ? "execution chat" : "chat";
+      return `
+        <div class="mw-chat-row ${isActive ? "active" : ""}">
+          <button type="button" class="chat-list-item ${isActive ? "active" : ""}" data-open-chat="${id}" title="${title}">
+            <span class="mw-recent-dot ${isExec ? "exec" : ""}" aria-hidden="true">${isExec ? "⚡" : "✦"}</span>
+            <span class="mw-recent-title">${title}</span>
+          </button>
+          <button type="button" class="chat-delete-btn" data-delete-chat="${id}" data-delete-chat-title="${title}" title="Delete ${kindLabel}" aria-label="Delete ${kindLabel}">${memberChatDeleteIcon()}</button>
+        </div>`;
+    })
+    .join("");
+}
+
 function renderChatList(chats) {
   if (Array.isArray(chats)) memberChatsCache = chats;
   syncMemberChatScopeToggle();
 
   const all = Array.isArray(memberChatsCache) ? memberChatsCache : [];
   const q = memberSidebarSearch.trim().toLowerCase();
+  const matching = all.filter((c) => {
+    if (!q) return true;
+    return String(c.title || "Chat").toLowerCase().includes(q);
+  });
+  const sidebarChats = matching.filter((c) => !isExecutionChat(c));
+  const sidebarExecutions = matching.filter(isExecutionChat);
 
-  // 1) Left inner sidebar "Recent" list (all recent chats + executions, filtered by sidebar search)
-  const sidebarList = document.getElementById("chat-list");
-  if (sidebarList) {
-    const sidebarItems = all.filter((c) => {
-      if (!q) return true;
-      return String(c.title || "Chat").toLowerCase().includes(q);
-    });
-    if (!sidebarItems.length) {
-      sidebarList.innerHTML = `<p class="mw-recent-empty">${q ? "No matching chats." : "No chats yet."}</p>`;
-    } else {
-      sidebarList.innerHTML = sidebarItems
-        .slice(0, 18)
-        .map((c) => {
-          const isExec = isExecutionChat(c);
-          const isActive =
-            activeMemberSection === "chat" &&
-            memberChatViewMode === "thread" &&
-            c.id === activeChatId;
-          return `
-        <button type="button" class="chat-list-item ${isActive ? "active" : ""}" data-open-chat="${escapeHtml(c.id)}" title="${escapeHtml(c.title || "Chat")}">
-          <span class="mw-recent-dot ${isExec ? "exec" : ""}" aria-hidden="true">${isExec ? "⚡" : "✦"}</span>
-          <span class="mw-recent-title">${escapeHtml(c.title || "Chat")}</span>
-        </button>`;
-        })
-        .join("");
-    }
+  // 1) Left inner sidebar — Chats and Executions are separate collapsible groups.
+  const chatsHost = document.getElementById("chat-list");
+  if (chatsHost) {
+    chatsHost.innerHTML = sidebarChats.length
+      ? renderMemberSidebarChatItems(sidebarChats, false)
+      : `<p class="mw-recent-empty">${q ? "No matching chats." : "No chats yet."}</p>`;
   }
+  const chatsCount = document.getElementById("mw-side-chats-count");
+  if (chatsCount) chatsCount.textContent = String(sidebarChats.length);
+
+  const execHost = document.getElementById("exec-chat-list");
+  if (execHost) {
+    execHost.innerHTML = sidebarExecutions.length
+      ? renderMemberSidebarChatItems(sidebarExecutions, true)
+      : `<p class="mw-recent-empty">${q ? "No matching chats." : "No execution chats yet."}</p>`;
+  }
+  const execCount = document.getElementById("mw-side-executions-count");
+  if (execCount) execCount.textContent = String(sidebarExecutions.length);
+  syncMemberSidebarGroupCollapse();
 
   // 2) Home canvas "Recent chats" list (scoped by Chats | Executions toggle)
   const homeList = document.getElementById("mw-home-recent-list");
@@ -278,17 +309,22 @@ function renderChatList(chats) {
               : isExecutionChat(c)
                 ? "execution"
                 : "";
+          const id = escapeHtml(c.id);
+          const title = escapeHtml(c.title || "Chat");
           return `
-        <button type="button" class="mw-recent-row" data-open-chat="${escapeHtml(c.id)}">
-          <div class="mw-recent-row-left">
-            <div class="mw-recent-row-title">${escapeHtml(c.title || "Chat")}</div>
-            <div class="mw-recent-row-meta">${escapeHtml(countLabel)}</div>
-          </div>
-          <div class="mw-recent-row-right">
-            ${sourceBadge ? `<span class="mw-row-badge">${escapeHtml(sourceBadge)}</span>` : ""}
-            <span class="mw-row-time">${escapeHtml(formatDate(c.updated_at))}</span>
-          </div>
-        </button>`;
+        <div class="mw-recent-row-wrap">
+          <button type="button" class="mw-recent-row" data-open-chat="${id}">
+            <div class="mw-recent-row-left">
+              <div class="mw-recent-row-title">${title}</div>
+              <div class="mw-recent-row-meta">${escapeHtml(countLabel)}</div>
+            </div>
+            <div class="mw-recent-row-right">
+              ${sourceBadge ? `<span class="mw-row-badge">${escapeHtml(sourceBadge)}</span>` : ""}
+              <span class="mw-row-time">${escapeHtml(formatDate(c.updated_at))}</span>
+            </div>
+          </button>
+          <button type="button" class="mw-recent-row-delete" data-delete-chat="${id}" data-delete-chat-title="${title}" title="Delete chat" aria-label="Delete chat">${memberChatDeleteIcon()}</button>
+        </div>`;
         })
         .join("");
     }
@@ -298,6 +334,7 @@ function renderChatList(chats) {
 async function openMemberChatThread(chatId, highlightAt = null) {
   if (!activeMemberId || !chatId) return;
   activeChatId = chatId;
+  memberVoiceStop();
   memberChatExpandedTool = null;
   memberChatLastError = null;
   memberChatLiveTools = [];
@@ -374,13 +411,6 @@ function syncMemberLogsPolling() {
   stopMemberLogsPolling();
   if (activeMemberSection !== "logs" || !activeMemberId) return;
   loadMemberLogs().catch((err) => toast(err.message, true));
-}
-
-function memberLabelById(memberId) {
-  if (!memberId) return "";
-  const match = (state.members || []).find((e) => e.id === memberId);
-  if (match?.name) return `${match.name} (${memberId})`;
-  return memberId;
 }
 
 function isInboundAssistLog(entry) {
@@ -793,13 +823,25 @@ function renderChatMessages(messages, highlightAt = null) {
       const toolHtml =
         m.role === "assistant" ? renderChatToolCalls(m.tool_calls, `msg:${idx}`) : "";
       const displayTime = formatChatTime(m.at);
+      const speakHtml =
+        m.role === "assistant"
+          ? `<button type="button" class="chat-speak-btn" data-speak-idx="${idx}" data-speak-key="msg:${idx}" title="Read reply aloud" aria-label="Read reply aloud" aria-pressed="false"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg></button>`
+          : "";
+      const spokenTldr = m.role === "assistant" ? memberVoiceMessageTldr(m) : "";
+      const displayBody =
+        m.role === "assistant" ? memberVoiceMessageBodyForDisplay(m) : m.content;
+      const tldrHtml = spokenTldr
+        ? `<div class="chat-tldr" role="note" aria-label="TL;DR"><span class="chat-tldr-label">TL;DR</span><span class="chat-tldr-text">${escapeHtml(spokenTldr)}</span></div>`
+        : "";
       return `
     <div class="bubble ${escapeHtml(m.role)} md" data-message-at="${escapeHtml(m.at || "")}">
       <div class="chat-msg-meta">
         <strong>${escapeHtml(chatSpeakerLabel(m.role))}</strong>
+        ${speakHtml}
         <span class="meta" title="${escapeHtml(m.at || "")}">${escapeHtml(displayTime)}</span>
       </div>
-      <div class="chat-msg-body">${renderMarkdown(m.content)}</div>
+      ${tldrHtml}
+      <div class="chat-msg-body">${renderMarkdown(displayBody)}</div>
       ${toolHtml}
     </div>`;
     })

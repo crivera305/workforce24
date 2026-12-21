@@ -235,7 +235,7 @@ document.getElementById("workflow-builder")?.addEventListener("click", async (ev
   if (event.target.closest("#add-workflow-step")) {
     readBuilderDraftFromDom();
     const typeEl = document.getElementById("add-step-type");
-    const type = typeEl?.value || workflowStepTypes[0]?.type;
+    const type = typeEl?.value || sortedWorkflowStepTypes()[0]?.type;
     if (!type || !workflowBuilderDraft) return;
     const meta = stepTypeMeta(type);
     const id = newStepId(workflowBuilderDraft.steps);
@@ -477,18 +477,12 @@ document.getElementById("new-chat-btn").addEventListener("click", () => {
   if (activeMemberSection !== "chat") {
     navigate(teamHash(`${memberBasePath()}/${activeMemberId}/chat`));
   }
+  closeMemberSidebarDrawer();
   setTimeout(() => document.getElementById("mw-hero-input")?.focus(), 40);
 });
 
-document.getElementById("chat-list").addEventListener("click", async (event) => {
-  const btn = event.target.closest("[data-open-chat]");
-  if (!btn || !activeMemberId) return;
-  try {
-    await openMemberChatThread(btn.dataset.openChat);
-  } catch (err) {
-    toast(err.message, true);
-  }
-});
+document.getElementById("chat-list")?.addEventListener("click", handleMemberChatListClick);
+document.getElementById("exec-chat-list")?.addEventListener("click", handleMemberChatListClick);
 
 async function submitMemberChatText(rawMessage) {
   if (!activeMemberId || !activeChatId || chatBusy) return;
@@ -504,6 +498,7 @@ async function submitMemberChatText(rawMessage) {
   const input = document.getElementById("chat-input");
   const sendBtn = document.getElementById("chat-send");
   const form = document.getElementById("chat-form");
+  memberVoiceStop();
   chatBusy = true;
   memberChatExpandedTool = null;
   appendOptimisticChatTurn(message);
@@ -526,6 +521,7 @@ async function submitMemberChatText(rawMessage) {
     memberChatLiveTools = [];
     memberChatLastError = null;
     renderChatMessages(result.chat.messages || []);
+    memberVoiceMaybeAutoSpeakReply(activeMemberId, result.chat.messages || []);
     const detail = await api(`/api/members/${encodeURIComponent(activeMemberId)}`);
     renderChatList(detail.chats || []);
     syncMemberWorkspaceTopbar();
@@ -543,7 +539,9 @@ async function submitMemberChatText(rawMessage) {
             memberChatMessagesCache = full.chat.messages;
           }
         })
-        .catch(() => {});
+        .catch((err) => {
+          console.warn("[member-chat] failed to reload chat after error:", err);
+        });
     }
     renderChatMessages(memberChatMessagesCache);
     toast(msg, true);
@@ -623,6 +621,7 @@ document.getElementById("chat-form").addEventListener("submit", async (event) =>
 });
 
 document.getElementById("chat-input").addEventListener("keydown", (event) => {
+  if (handleMemberSlashMenuKeydown(event)) return;
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
     document.getElementById("chat-form").requestSubmit();
@@ -669,6 +668,11 @@ document.getElementById("hs-nav-schedules")?.addEventListener("click", (e) => {
 });
 
 document.getElementById("hs-nav-onboarding")?.addEventListener("click", (e) => {
+  e.preventDefault();
+  navigate(workspaceHashFor("/onboarding"));
+});
+
+document.getElementById("dash-open-onboarding")?.addEventListener("click", (e) => {
   e.preventDefault();
   navigate(workspaceHashFor("/onboarding"));
 });

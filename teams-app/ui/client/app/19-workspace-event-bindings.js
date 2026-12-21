@@ -1,8 +1,4 @@
 // 19-workspace-event-bindings.js — Workspace page event bindings (home, nav, schedules, executions, apps, marketplace). (source lines 13250-13794; concatenated in filename order into /app.js)
-function goToWorkspaceExecutionsForDay(dateKey) {
-  applyWorkspaceExecDayFilter(dateKey);
-}
-
 document.getElementById("home-view")?.addEventListener("click", (event) => {
   const tabBtn = event.target.closest("[data-dash-exec-tab]");
   if (!tabBtn) return;
@@ -507,6 +503,12 @@ workspaceAppsRootEl?.addEventListener("click", async (e) => {
     } finally {
       deleteAppBtn.disabled = false;
     }
+    return;
+  }
+
+  const configureAppBtn = e.target.closest?.("[data-ws-apps-configure-app]");
+  if (configureAppBtn) {
+    void focusTeamAppSettings(configureAppBtn.dataset.wsAppsConfigureApp);
     return;
   }
 

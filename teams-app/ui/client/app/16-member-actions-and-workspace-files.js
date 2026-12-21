@@ -125,6 +125,64 @@ document.getElementById("detail-section-select").addEventListener("change", (eve
   navigate(teamHash(`${memberBasePath()}/${activeMemberId}/${target}`));
 });
 
+// On narrow screens the member sidebar becomes an off-canvas drawer toggled
+// with `mobile-open`; on desktop it keeps the existing `collapsed` behavior.
+var memberSidebarMobileQuery = window.matchMedia("(max-width: 900px)");
+
+function isMemberSidebarDrawerMode() {
+  return Boolean(memberSidebarMobileQuery?.matches);
+}
+
+function setMemberSidebarDrawerOpen(open, options = {}) {
+  const sidebar = document.getElementById("mw-sidebar");
+  const backdrop = document.getElementById("mw-sidebar-backdrop");
+  const toggle = document.getElementById("mw-sidebar-toggle");
+  if (!sidebar) return;
+  const drawerMode = isMemberSidebarDrawerMode();
+  const isOpen = drawerMode && Boolean(open);
+  sidebar.classList.toggle("mobile-open", isOpen);
+  backdrop?.classList.toggle("is-open", isOpen);
+  if (drawerMode) {
+    sidebar.setAttribute("aria-hidden", String(!isOpen));
+  } else {
+    sidebar.removeAttribute("aria-hidden");
+  }
+  toggle?.setAttribute(
+    "aria-expanded",
+    String(drawerMode ? isOpen : !sidebar.classList.contains("collapsed")),
+  );
+  document.body.classList.toggle("mw-sidebar-drawer-open", isOpen);
+  if (isOpen && options.focusSearch) {
+    setTimeout(() => document.getElementById("mw-sidebar-search")?.focus(), 60);
+  }
+}
+
+function closeMemberSidebarDrawer() {
+  if (!isMemberSidebarDrawerMode()) return;
+  const sidebar = document.getElementById("mw-sidebar");
+  if (sidebar?.classList.contains("mobile-open")) setMemberSidebarDrawerOpen(false);
+}
+
+function syncMemberSidebarForViewport() {
+  const sidebar = document.getElementById("mw-sidebar");
+  if (!sidebar) return;
+  if (isMemberSidebarDrawerMode()) {
+    sidebar.classList.remove("collapsed");
+    setMemberSidebarDrawerOpen(false);
+  } else {
+    sidebar.classList.remove("mobile-open");
+    sidebar.removeAttribute("aria-hidden");
+    document.getElementById("mw-sidebar-backdrop")?.classList.remove("is-open");
+    document.body.classList.remove("mw-sidebar-drawer-open");
+    document
+      .getElementById("mw-sidebar-toggle")
+      ?.setAttribute("aria-expanded", String(!sidebar.classList.contains("collapsed")));
+  }
+}
+
+memberSidebarMobileQuery.addEventListener?.("change", syncMemberSidebarForViewport);
+syncMemberSidebarForViewport();
+
 document.getElementById("mw-sidebar")?.addEventListener("click", (event) => {
   const btn = event.target.closest("[data-section-link]");
   if (!btn || !activeMemberId) return;
@@ -133,10 +191,39 @@ document.getElementById("mw-sidebar")?.addEventListener("click", (event) => {
     setMemberChatViewMode("home");
   }
   navigate(teamHash(`${memberBasePath()}/${activeMemberId}/${section}`));
+  closeMemberSidebarDrawer();
 });
 
 document.getElementById("mw-sidebar-toggle")?.addEventListener("click", () => {
-  document.getElementById("mw-sidebar")?.classList.toggle("collapsed");
+  const sidebar = document.getElementById("mw-sidebar");
+  if (!sidebar) return;
+  if (isMemberSidebarDrawerMode()) {
+    setMemberSidebarDrawerOpen(!sidebar.classList.contains("mobile-open"));
+  } else {
+    sidebar.classList.toggle("collapsed");
+    document
+      .getElementById("mw-sidebar-toggle")
+      ?.setAttribute("aria-expanded", String(!sidebar.classList.contains("collapsed")));
+  }
+});
+
+document.getElementById("mw-sidebar-close")?.addEventListener("click", () => {
+  setMemberSidebarDrawerOpen(false);
+  document.getElementById("mw-sidebar-toggle")?.focus();
+});
+
+document.getElementById("mw-sidebar-backdrop")?.addEventListener("click", () => {
+  setMemberSidebarDrawerOpen(false);
+  document.getElementById("mw-sidebar-toggle")?.focus();
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !isMemberSidebarDrawerMode()) return;
+  const sidebar = document.getElementById("mw-sidebar");
+  if (!sidebar?.classList.contains("mobile-open")) return;
+  event.preventDefault();
+  setMemberSidebarDrawerOpen(false);
+  document.getElementById("mw-sidebar-toggle")?.focus();
 });
 
 document.getElementById("mw-more-toggle")?.addEventListener("click", () => {
@@ -159,16 +246,12 @@ document.addEventListener("keydown", (event) => {
     !memberView.classList.contains("hidden")
   ) {
     event.preventDefault();
-    document.getElementById("mw-sidebar")?.classList.remove("collapsed");
-    document.getElementById("mw-sidebar-search")?.focus();
-  }
-});
-
-document.getElementById("mw-breadcrumb")?.addEventListener("click", (event) => {
-  if (!event.target.closest("#mw-crumb-home") || !activeMemberId) return;
-  setMemberChatViewMode("home");
-  if (activeMemberSection !== "chat") {
-    navigate(teamHash(`${memberBasePath()}/${activeMemberId}/chat`));
+    if (isMemberSidebarDrawerMode()) {
+      setMemberSidebarDrawerOpen(true, { focusSearch: true });
+    } else {
+      document.getElementById("mw-sidebar")?.classList.remove("collapsed");
+      document.getElementById("mw-sidebar-search")?.focus();
+    }
   }
 });
 
@@ -201,6 +284,7 @@ document.getElementById("mw-runtime-card")?.addEventListener("click", () => {
   if (!activeMemberId) return;
   const target = isTeamAdmin() ? "settings" : "workspace";
   navigate(teamHash(`${memberBasePath()}/${activeMemberId}/${target}`));
+  closeMemberSidebarDrawer();
 });
 
 document.getElementById("mw-hero-apps-chip")?.addEventListener("click", () => {
@@ -227,24 +311,12 @@ document.getElementById("mw-notice-bar")?.addEventListener("click", (event) => {
   }
 });
 
-document.getElementById("mw-suggestions-row")?.addEventListener("click", (event) => {
-  const shuffle = event.target.closest("#mw-shuffle-suggestions");
-  if (shuffle) {
-    memberSuggestionSetIdx += 1;
-    renderMemberHomeSuggestions();
-    return;
-  }
-  const pill = event.target.closest("[data-mw-suggestion]");
-  if (pill) {
-    startChatFromHome(pill.dataset.mwSuggestion || "").catch((err) => toast(err.message, true));
-  }
-});
-
 document.getElementById("mw-hero-input")?.addEventListener("input", () => {
   syncComposerSendReady(document.getElementById("mw-hero-input"), document.getElementById("mw-hero-send"));
 });
 
 document.getElementById("mw-hero-input")?.addEventListener("keydown", (event) => {
+  if (handleMemberSlashMenuKeydown(event)) return;
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
     document.getElementById("mw-hero-form")?.requestSubmit();
@@ -266,6 +338,10 @@ document.getElementById("mw-hero-form")?.addEventListener("submit", async (event
 });
 
 document.getElementById("mw-home-recent-list")?.addEventListener("click", async (event) => {
+  if (event.target.closest("[data-delete-chat]")) {
+    await handleMemberChatListClick(event);
+    return;
+  }
   const btn = event.target.closest("[data-open-chat]");
   if (!btn || !activeMemberId) return;
   try {
@@ -310,11 +386,13 @@ document.getElementById("member-settings-form").addEventListener("submit", async
       method: "PATCH",
       body: JSON.stringify({
         name: String(fd.get("name") || "").trim(),
+        category: normalizeMemberCategory(fd.get("category"), "Operations"),
         provider: String(fd.get("provider") || "cursor").trim(),
         model: String(fd.get("model") || "auto").trim(),
         description: String(fd.get("description") || "").trim(),
         // Autonomous delegation is disabled for now; keep it off on every save.
         autonomous: false,
+        voice: memberVoiceFormConfig(),
       }),
     });
     toast("Settings saved");

@@ -1,0 +1,205 @@
+/* 14-chat-slash-menu.css — Slash (/) action menu for member chat composers. */
+.mw-slash-menu {
+  position: fixed;
+  z-index: 1150;
+  display: flex;
+  flex-direction: column;
+  min-width: 260px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06);
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  color: #111827;
+}
+
+.mw-slash-menu[hidden] {
+  display: none;
+}
+
+.mw-slash-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+}
+
+.mw-slash-group {
+  padding: 2px 0 4px;
+}
+
+.mw-slash-group + .mw-slash-group {
+  border-top: 1px solid #f3f4f6;
+  margin-top: 4px;
+  padding-top: 6px;
+}
+
+.mw-slash-group-label {
+  padding: 4px 8px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  color: #9ca3af;
+}
+
+.mw-slash-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background 0.1s ease;
+}
+
+.mw-slash-item.is-active,
+.mw-slash-item:hover {
+  background: #f3f4f6;
+}
+
+.mw-slash-mark {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  background: var(--app-color, #516f90);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  overflow: hidden;
+}
+
+.mw-slash-mark svg {
+  width: 14px;
+  height: 14px;
+}
+
+.mw-slash-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+
+.mw-slash-label {
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.3;
+  color: #111827;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mw-slash-desc {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: #6b7280;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mw-slash-enter {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: #9ca3af;
+  opacity: 0;
+  transition: opacity 0.1s ease;
+}
+
+.mw-slash-item.is-active .mw-slash-enter {
+  opacity: 1;
+}
+
+.mw-slash-empty {
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #6b7280;
+}
+
+.mw-slash-empty code {
+  font-family: var(--mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  color: #374151;
+  background: #f3f4f6;
+  border-radius: 5px;
+  padding: 1px 5px;
+}
+
+.mw-slash-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  border-top: 1px solid #eef0f3;
+  background: #fbfcfd;
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+.mw-slash-foot-note {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mw-slash-foot-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.mw-slash-foot-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mw-slash-kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 5px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #6b7280;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+@media (max-width: 640px) {
+  .mw-slash-foot-note {
+    display: none;
+  }
+
+  .mw-slash-foot {
+    justify-content: flex-end;
+  }
+}

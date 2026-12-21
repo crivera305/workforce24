@@ -69,16 +69,11 @@ function showHome() {
         renderExecutions();
         renderDashboard();
       })
-      .catch(() => undefined);
+      .catch((err) => {
+        console.warn("[workspace] failed to load executions:", err);
+      });
   }
   document.title = `${document.getElementById("team-name").textContent || "Team"} · Team`;
-}
-
-function secretBadge(el, configured) {
-  if (!el) return;
-  el.textContent = configured ? "configured" : "missing";
-  el.classList.toggle("running", !!configured);
-  el.classList.toggle("pending", !configured);
 }
 
 function fillProviderSelect(select, providers, selected) {
@@ -96,11 +91,8 @@ function fillProviderSelect(select, providers, selected) {
   else if (select.options.length) select.selectedIndex = 0;
 }
 
-/** @deprecated Old create form removed; kept as no-op for refresh() callers. */
-function fillTemplateSelect() {}
-
-const MW_STEP_LABELS = ["Role", "Name", "Apps", "Skills", "Workflows", "Review"];
-const MW_REVIEW_STEP = 5;
+const MW_STEP_LABELS = ["Role", "AI", "App", "Review"];
+const MW_REVIEW_STEP = 3;
 
 /** Catalog role ids grouped so the wizard Role step stays scannable. */
 const MW_ROLE_GROUPS = [
@@ -108,12 +100,14 @@ const MW_ROLE_GROUPS = [
     id: "leadership",
     name: "Leadership",
     desc: "Executives and chiefs who set direction and priorities.",
+    category: "Operations",
     roleIds: ["ceo", "cto", "coo", "cfo", "chief-of-staff"],
   },
   {
     id: "engineering",
     name: "Engineering",
     desc: "Build, ship, secure, and operate the product.",
+    category: "Engineering",
     roleIds: [
       "software-engineer",
       "software-architect",
@@ -129,12 +123,14 @@ const MW_ROLE_GROUPS = [
     id: "product",
     name: "Product & design",
     desc: "Shape the roadmap, experience, and delivery.",
+    category: "Operations",
     roleIds: ["product-manager", "ux-ui-designer", "business-analyst", "project-manager"],
   },
   {
     id: "gtm",
     name: "Go-to-market",
     desc: "Grow pipeline, brand, and content.",
+    category: "Sales",
     roleIds: [
       "marketing-manager",
       "content-strategist",
@@ -146,27 +142,60 @@ const MW_ROLE_GROUPS = [
     id: "customer",
     name: "Customer",
     desc: "Support and retain customers.",
+    category: "Support",
     roleIds: ["customer-success-manager", "customer-support-specialist"],
   },
   {
     id: "people-finance",
     name: "People & finance",
     desc: "People ops and financial planning.",
+    category: "Team",
     roleIds: ["hr-manager", "finance-analyst"],
   },
   {
     id: "other",
     name: "Other",
     desc: "Catalog roles that aren’t in a department yet.",
+    category: "Operations",
     roleIds: [], // filled dynamically from unclaimed templates
   },
   {
     id: "custom",
     name: "Custom",
     desc: "Start blank without a catalog template.",
+    category: "Operations",
     roleIds: [],
   },
 ];
+
+/** Proactive-prompt category per role when it differs from the department default. */
+const MW_ROLE_CATEGORY_OVERRIDES = {
+  "product-manager": "Operations",
+  "ux-ui-designer": "Marketing",
+  "business-analyst": "Data",
+  "project-manager": "Operations",
+  "marketing-manager": "Marketing",
+  "content-strategist": "Marketing",
+  "sales-development-representative": "Sales",
+  "sales-representative": "Sales",
+  "customer-success-manager": "Support",
+  "customer-support-specialist": "Support",
+  "technical-support-engineer": "Support",
+  "hr-manager": "Team",
+  "finance-analyst": "Finance",
+};
+
+function mwRoleCategory(roleId, groupId) {
+  const role = mwRoleById(roleId);
+  if (role?.category) return normalizeMemberCategory(role.category);
+  if (roleId && MW_ROLE_CATEGORY_OVERRIDES[roleId]) {
+    return normalizeMemberCategory(MW_ROLE_CATEGORY_OVERRIDES[roleId]);
+  }
+  const group =
+    mwRoleGroupById(groupId) ||
+    MW_ROLE_GROUPS.find((entry) => (entry.roleIds || []).includes(roleId));
+  return normalizeMemberCategory(group?.category, "Operations");
+}
 
 const memberWizardState = {
   open: false,
@@ -176,6 +205,10 @@ const memberWizardState = {
   roleId: "",
   name: "",
   description: "",
+  provider: "",
+  model: "",
+  loadedModelsProvider: "",
+  category: "Operations",
   apps: new Set(),
   skills: new Set(),
   workflows: new Set(),
@@ -193,6 +226,10 @@ const mwEls = {
   roleGrid: document.getElementById("mw-role-grid"),
   name: document.getElementById("mw-member-name"),
   description: document.getElementById("mw-member-description"),
+  provider: document.getElementById("mw-member-provider"),
+  providerHint: document.getElementById("mw-member-provider-hint"),
+  model: document.getElementById("mw-member-model"),
+  category: document.getElementById("mw-member-category"),
   appGrid: document.getElementById("mw-app-grid"),
   appHint: document.getElementById("mw-app-hint"),
   selectedSkills: document.getElementById("mw-selected-skills"),
@@ -304,6 +341,10 @@ function resetMemberWizard() {
   memberWizardState.roleId = "";
   memberWizardState.name = "";
   memberWizardState.description = "";
+  memberWizardState.provider = "";
+  memberWizardState.model = "";
+  memberWizardState.loadedModelsProvider = "";
+  memberWizardState.category = "Operations";
   memberWizardState.apps = new Set();
   memberWizardState.skills = new Set();
   memberWizardState.workflows = new Set();
@@ -319,6 +360,7 @@ function resetMemberWizard() {
     mwEls.description.value = "";
     delete mwEls.description.dataset.fromRole;
   }
+  fillMemberCategorySelect(mwEls.category, memberWizardState.category);
   if (mwEls.skillSearch) mwEls.skillSearch.value = "";
   if (mwEls.skillSuggestions) {
     mwEls.skillSuggestions.hidden = true;
@@ -397,12 +439,12 @@ function applyMemberWizardRoleDefaults(roleId) {
   const catalogSkillIds = new Set((catalogState.skills || []).map((s) => s.id));
 
   if (!role) {
+    memberWizardState.category = mwRoleCategory("", memberWizardState.roleGroupId);
+    fillMemberCategorySelect(mwEls.category, memberWizardState.category);
     memberWizardState.apps = new Set(
       (defaults.default_apps || []).filter((id) => catalogAppIds.has(id)),
     );
-    memberWizardState.skills = new Set(
-      (defaults.default_skills || []).filter((id) => catalogSkillIds.has(id)),
-    );
+    memberWizardState.skills = new Set();
     memberWizardState.workflows = new Set();
     memberWizardState.workflowAppFilter = null;
     if (!mwEls.name?.value.trim() || memberWizardState.nameFromRole) {
@@ -418,15 +460,12 @@ function applyMemberWizardRoleDefaults(roleId) {
     return;
   }
 
+  memberWizardState.category = mwRoleCategory(role.id || memberWizardState.roleId, memberWizardState.roleGroupId);
+  fillMemberCategorySelect(mwEls.category, memberWizardState.category);
   memberWizardState.apps = new Set((role.apps || []).filter((id) => catalogAppIds.has(id)));
-  memberWizardState.skills = new Set((role.skills || []).filter((id) => catalogSkillIds.has(id)));
+  memberWizardState.skills = new Set();
+  memberWizardState.workflows = new Set();
   memberWizardState.workflowAppFilter = null;
-
-  const suggested = mwUnifiedWorkflows()
-    .filter((wf) => wf.apps.length && wf.apps.every((id) => memberWizardState.apps.has(id)))
-    .slice(0, 3)
-    .map((wf) => wf.id);
-  memberWizardState.workflows = new Set(suggested);
 
   if (!mwEls.name?.value.trim() || memberWizardState.nameFromRole) {
     const name = role.name || role.id;
@@ -465,7 +504,7 @@ function renderMemberWizardRoleGroups() {
   if (!mwEls.roleGrid) return;
   if (mwEls.roleLede) {
     mwEls.roleLede.textContent =
-      "First pick a department, then choose a role. You can still adjust apps, skills, and workflows next.";
+      "First pick a department, then choose a role. Next you’ll connect an AI provider and an app.";
   }
   if (mwEls.roleGroupBar) {
     mwEls.roleGroupBar.hidden = true;
@@ -508,7 +547,7 @@ function renderMemberWizardRolesInGroup() {
     mwEls.roleLede.textContent =
       group.id === "custom"
         ? "Start from a blank member, or go back and pick another department."
-        : `Pick a ${group.name.toLowerCase()} role. This sets a starting point — you can still choose apps, skills, and workflows next.`;
+        : `Pick a ${group.name.toLowerCase()} role. This sets a starting point — next you’ll connect an AI provider and an app.`;
   }
   if (mwEls.roleGroupBar) {
     mwEls.roleGroupBar.hidden = false;
@@ -549,6 +588,40 @@ function renderMemberWizardRolesInGroup() {
 function renderMemberWizardRoles() {
   if (!memberWizardState.roleGroupId) renderMemberWizardRoleGroups();
   else renderMemberWizardRolesInGroup();
+}
+
+function mwProviderOptions() {
+  const enabled = (state.providers || []).filter((p) => p && p.id);
+  if (enabled.length) return enabled.map((p) => ({ id: p.id, label: p.label || p.id }));
+  const all = typeof allTeamProviders !== "undefined" && Array.isArray(allTeamProviders) ? allTeamProviders : [];
+  if (all.length) return all.map((p) => ({ id: p.id, label: p.label || p.id }));
+  return [{ id: "cursor", label: "Cursor" }];
+}
+
+async function renderMemberWizardAiFields(loadModels = true) {
+  const providers = mwProviderOptions();
+  const ids = providers.map((p) => p.id);
+  if (!memberWizardState.provider || !ids.includes(memberWizardState.provider)) {
+    const preferred = teamSettingsSnapshot?.default_provider || "cursor";
+    memberWizardState.provider = ids.includes(preferred) ? preferred : ids[0] || "cursor";
+    memberWizardState.model = "";
+  }
+  fillProviderSelect(mwEls.provider, providers, memberWizardState.provider);
+  const provider = memberWizardState.provider;
+  if (mwEls.providerHint) {
+    mwEls.providerHint.textContent =
+      providerHint(provider) || "Choose an AI provider that is connected for this team.";
+  }
+  if (loadModels) {
+    try {
+      await loadModelsForProvider(provider);
+    } catch {
+      // Fall back to the provider default model when the catalog cannot be loaded.
+    }
+  }
+  const wanted = memberWizardState.model || defaultModelForProvider(provider);
+  fillModelSelect(mwEls.model, wanted, provider);
+  memberWizardState.model = mwEls.model?.value || wanted || "";
 }
 
 function renderMemberWizardApps() {
@@ -841,12 +914,19 @@ function renderMemberWizardReview() {
   const apps = [...memberWizardState.apps]
     .map((id) => skillDisplayName(mwAppById(id) || { id }))
     .filter(Boolean);
-  const skills = [...memberWizardState.skills]
-    .map((id) => mwSkillLabel(mwSkillById(id)))
-    .filter(Boolean);
-  const workflows = [...memberWizardState.workflows]
-    .map((id) => mwWorkflowById(id)?.name)
-    .filter(Boolean);
+  const appIds = new Set(memberWizardState.apps);
+  const category = normalizeMemberCategory(memberWizardState.category);
+  const providerId = memberWizardState.provider || defaultModelForProvider("cursor");
+  const providerLabel =
+    mwProviderOptions().find((p) => p.id === providerId)?.label || providerId;
+  const modelLabel = memberWizardState.model || defaultModelForProvider(providerId) || "auto";
+  const prompts = (typeof MEMBER_PROACTIVITY_PROMPTS !== "undefined" ? MEMBER_PROACTIVITY_PROMPTS : [])
+    .filter((item) => {
+      const required = Array.isArray(item.apps) ? item.apps : [];
+      return required.every((id) => appIds.has(id));
+    })
+    .filter((item) => item.category === category || !apps.length)
+    .slice(0, 3);
 
   mwEls.review.innerHTML = `
     <div class="member-wizard-review-block">
@@ -856,27 +936,29 @@ function renderMemberWizardReview() {
       ${memberWizardState.description ? `<p class="member-wizard-choice-desc">${escapeHtml(memberWizardState.description)}</p>` : ""}
     </div>
     <div class="member-wizard-review-block">
-      <p class="member-wizard-review-label">Apps</p>
+      <p class="member-wizard-review-label">AI</p>
+      <p class="member-wizard-review-value">${escapeHtml(providerLabel)} · ${escapeHtml(modelLabel)}</p>
+      <p class="member-wizard-choice-desc">Powers this member’s chat and proactive runs.</p>
+    </div>
+    <div class="member-wizard-review-block">
+      <p class="member-wizard-review-label">Category</p>
+      <p class="member-wizard-review-value">${escapeHtml(category)}</p>
+      <p class="member-wizard-choice-desc">Proactive prompts in chat are matched to this category.</p>
+    </div>
+    <div class="member-wizard-review-block">
+      <p class="member-wizard-review-label">App</p>
       ${
         apps.length
           ? `<ul class="member-wizard-review-list">${apps.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul>`
-          : `<p class="member-wizard-choice-desc">None selected — they can still chat, but won’t use product tools yet.</p>`
+          : `<p class="member-wizard-choice-desc">None selected — you can connect an app from the member’s profile to unlock app proactive prompts.</p>`
       }
     </div>
     <div class="member-wizard-review-block">
-      <p class="member-wizard-review-label">Skills</p>
+      <p class="member-wizard-review-label">Next: proactive prompts</p>
       ${
-        skills.length
-          ? `<ul class="member-wizard-review-list">${skills.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ul>`
-          : `<p class="member-wizard-choice-desc">None yet — they’ll stay general to the role until you add skills.</p>`
-      }
-    </div>
-    <div class="member-wizard-review-block">
-      <p class="member-wizard-review-label">Workflows</p>
-      ${
-        workflows.length
-          ? `<ul class="member-wizard-review-list">${workflows.map((w) => `<li>${escapeHtml(w)}</li>`).join("")}</ul>`
-          : `<p class="member-wizard-choice-desc">None yet — you can assign these after enabling.</p>`
+        prompts.length
+          ? `<ul class="member-wizard-review-list">${prompts.map((p) => `<li>${escapeHtml(p.title)}</li>`).join("")}</ul>`
+          : `<p class="member-wizard-choice-desc">After enabling, the member opens in chat with proactive prompts ready to run.</p>`
       }
     </div>`;
 }
@@ -887,7 +969,8 @@ function memberWizardCanContinue() {
     const nameOk = memberWizardState.name.trim().length >= 2;
     const needsDescription = !memberWizardState.roleId;
     const descriptionOk = !needsDescription || memberWizardState.description.trim().length >= 2;
-    return nameOk && descriptionOk;
+    const modelOk = Boolean(String(memberWizardState.model || "").trim());
+    return nameOk && descriptionOk && modelOk;
   }
   return true;
 }
@@ -901,20 +984,26 @@ function updateMemberWizardNav() {
     memberWizardState.step === MW_REVIEW_STEP
       ? memberWizardState.submitting
         ? "Enabling…"
-        : "Enable member"
+        : "Enable & open chat"
       : "Continue";
 }
 
 function renderMemberWizard() {
   if (!mwEls.root || !memberWizardState.open) return;
+  fillMemberCategorySelect(mwEls.category, memberWizardState.category);
   mwEls.root.querySelectorAll("[data-mw-step]").forEach((el) => {
     el.classList.toggle("is-active", Number(el.dataset.mwStep) === memberWizardState.step);
   });
   if (memberWizardState.step === 0) renderMemberWizardRoles();
+  if (memberWizardState.step === 1) {
+    renderMemberWizardAiFields(false);
+    if (memberWizardState.loadedModelsProvider !== memberWizardState.provider) {
+      memberWizardState.loadedModelsProvider = memberWizardState.provider;
+      void renderMemberWizardAiFields(true);
+    }
+  }
   if (memberWizardState.step === 2) renderMemberWizardApps();
-  if (memberWizardState.step === 3) renderMemberWizardSkills();
-  if (memberWizardState.step === 4) renderMemberWizardWorkflows();
-  if (memberWizardState.step === 5) renderMemberWizardReview();
+  if (memberWizardState.step === 3) renderMemberWizardReview();
   renderMemberWizardProgress();
   updateMemberWizardNav();
 }
@@ -963,6 +1052,12 @@ async function commitMemberWizard() {
         id,
         name,
         description,
+        category: normalizeMemberCategory(memberWizardState.category),
+        provider: memberWizardState.provider || defaultModelForProvider("cursor"),
+        model:
+          memberWizardState.model ||
+          defaultModelForProvider(memberWizardState.provider || "cursor") ||
+          "auto",
         template,
         apps,
         skills,
@@ -992,11 +1087,12 @@ async function commitMemberWizard() {
       await saveMemberWorkflowIds(id, workflowIds);
     }
 
-    toast(`Enabled ${name}`);
+    toast(`Enabled ${name} — try a proactive prompt`);
     memberWizardState.open = false;
     resetMemberWizard();
     await refresh();
-    navigate(teamHash(`/members/${encodeURIComponent(id)}/settings`));
+    resetMemberPromptPicker();
+    navigate(teamHash(`/members/${encodeURIComponent(id)}/chat`));
   } catch (err) {
     toast(err.message || "Failed to enable member", true);
   } finally {

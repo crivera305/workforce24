@@ -69,7 +69,6 @@ function skillToggleRowHtml(skill, enabled) {
         <div class="skill-toggle-copy">
           <div class="item-title">
             <strong>${escapeHtml(label)}</strong>
-            ${enabled ? `<span class="badge">on</span>` : ""}
           </div>
         </div>
         <div class="skill-toggle-controls">
@@ -122,11 +121,6 @@ async function loadCatalogSkills({ force = false } = {}) {
   return catalog.skills || [];
 }
 
-async function loadCatalogApps({ force = false } = {}) {
-  const catalog = await loadCatalog({ force });
-  return catalog.apps || [];
-}
-
 async function renderMemberSkillToggles() {
   const box = document.getElementById("detail-skills");
   if (!box) return;
@@ -163,7 +157,6 @@ async function renderMemberSkillToggles() {
                 <div class="item-title">
                   <strong>${escapeHtml(label)}</strong>
                   ${sourceMeta}
-                  ${on ? `<span class="badge running">on</span>` : ""}
                 </div>
                 <p class="meta">${escapeHtml(skill.description || "")}</p>
               </div>
@@ -323,7 +316,6 @@ async function setMemberChatScope(scope) {
   }
 }
 
-let catalogWorkflowTemplates = null;
 
 /** Team workflows not yet linked to this member (for the assign dropdown). */
 function assignableWorkflowsForMember(memberId, assignedWorkflows) {
@@ -375,28 +367,6 @@ async function assignDuplicatedWorkflowToMember(memberId, sourceWorkflowId) {
   if (!newId) throw new Error("Duplicate did not return a workflow id.");
   await saveMemberWorkflowIds(memberId, [...currentMemberWorkflowIds(), newId]);
   return created.workflow;
-}
-
-async function ensureCatalogWorkflowTemplates() {
-  if (catalogWorkflowTemplates) return catalogWorkflowTemplates;
-  try {
-    const payload = await api("/api/catalog/workflows");
-    let disabled = new Set();
-    try {
-      const market = await api("/api/marketplace/workflows");
-      disabled = new Set(
-        (market.workflows || [])
-          .filter((workflow) => workflow.installed && workflow.enabled === false)
-          .map((workflow) => workflow.id),
-      );
-    } catch {
-      disabled = new Set();
-    }
-    catalogWorkflowTemplates = (payload.workflows || []).filter((workflow) => !disabled.has(workflow.id));
-  } catch {
-    catalogWorkflowTemplates = [];
-  }
-  return catalogWorkflowTemplates;
 }
 
 /** Member-scoped run count from server-computed execution_count or cached member executions. */
@@ -520,6 +490,8 @@ function renderMemberDetail(detail) {
     const e = detail.member;
     activeMemberId = e.id;
     activeMemberName = e.name || e.id;
+    memberDetailCache = detail;
+    closeMemberSlashMenu();
     const setText = (id, value) => {
       const el = document.getElementById(id);
       if (el) el.textContent = value;
@@ -530,7 +502,13 @@ function renderMemberDetail(detail) {
     };
 
     setText("detail-name", e.name);
-    setText("detail-description", e.description || "");
+    const memberCategory = memberCategoryForMember(e);
+    setText("detail-category", memberCategory);
+    const descEl = document.getElementById("detail-description");
+    if (descEl) {
+      descEl.textContent = e.description || "";
+      descEl.title = e.description || "";
+    }
     const empWhUrl = document.getElementById("emp-wh-url");
     if (empWhUrl) {
       empWhUrl.textContent = `${location.origin}/api/webhooks/team/${encodeURIComponent(activeTeamId)}/members/${encodeURIComponent(e.id)}`;
@@ -551,7 +529,6 @@ function renderMemberDetail(detail) {
         : `<span class="meta">No apps connected.</span>`;
     }
     renderMemberWorkspaceBadges(document.getElementById("workspace-app-badges"), detail);
-    setText("detail-id-model", showsModelInfo() ? `${e.id} · ${e.model}` : "");
     const avatar = document.getElementById("detail-avatar");
     if (avatar) avatar.textContent = (e.name || "E").slice(0, 1).toUpperCase();
     const provider = e.provider || "cursor";
@@ -566,9 +543,11 @@ function renderMemberDetail(detail) {
     const settingsProvider = document.getElementById("settings-provider");
     const settingsModel = document.getElementById("settings-model");
     const settingsDescription = document.getElementById("settings-description");
+    const settingsCategory = document.getElementById("settings-category");
     const settingsAutonomous = document.getElementById("settings-autonomous");
     const settingsProviderHint = document.getElementById("settings-provider-hint");
     if (settingsName) settingsName.value = e.name || "";
+    fillMemberCategorySelect(settingsCategory, memberCategory);
     if (settingsProvider) {
       fillProviderSelect(settingsProvider, state.providers, provider);
     }
@@ -580,6 +559,7 @@ function renderMemberDetail(detail) {
     }
     if (settingsDescription) settingsDescription.value = e.description || "";
     if (settingsAutonomous) settingsAutonomous.checked = !!e.delegation?.autonomous;
+    renderMemberVoiceSettings(e);
 
     const apps = detail.apps || [];
     const skills = detail.skills || [];

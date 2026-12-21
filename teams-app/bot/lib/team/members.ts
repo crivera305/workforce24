@@ -1,4 +1,4 @@
-import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
   assertSupportedModel,
@@ -10,19 +10,63 @@ import { isMemberDisabled, isMemberInstalled } from "../team-settings.js";
 import {
   catalogMembersRoot,
   currentTeamId,
-  ensureMemberLayout,
   ensureMemberWorkspace,
   listMemberConfigIds,
   memberRuntimeRoot,
   teamPaths,
 } from "../paths.js";
-import type { MemberDef } from "../types.js";
+import type { MemberDef, MemberVoiceConfig } from "../types.js";
 import { readYamlFile, writeTextFile, writeYamlFile } from "../yaml.js";
+import {
+  normalizeMemberCategory,
+} from "../member-categories.js";
 import { readMemberPermissions } from "./assignments.js";
 import { listAppIds, resolveAppDir, resolveSkillDir } from "./catalog.js";
 import { listDirIds, memberIdPattern } from "./shared.js";
 import type { MemberGuidanceFile } from "../types.js";
 import { listWorkflows } from "./workflows.js";
+
+function clampNumber(value: unknown, fallback: number, min: number, max: number): number {
+  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  if (!Number.isFinite(n)) return fallback;
+  return Math.round(Math.min(max, Math.max(min, n)) * 100) / 100;
+}
+
+export const DEFAULT_MEMBER_VOICE: MemberVoiceConfig = {
+  enabled: false,
+  auto_speak: true,
+  voice_uri: "",
+  voice_name: "",
+  lang: "en-US",
+  rate: 1,
+  pitch: 1,
+  volume: 1,
+};
+
+/** Normalize a partial voice patch onto a base config, clamping ranges. */
+export function normalizeMemberVoiceConfig(
+  raw: unknown,
+  base: MemberVoiceConfig = DEFAULT_MEMBER_VOICE,
+): MemberVoiceConfig {
+  const input = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const pickString = (key: keyof MemberVoiceConfig, fallback: string, max = 200): string => {
+    if (!(key in input)) return fallback;
+    const value = typeof input[key] === "string" ? (input[key] as string).trim() : "";
+    return value ? value.slice(0, max) : key === "lang" ? fallback : "";
+  };
+  return {
+    enabled:
+      typeof input.enabled === "boolean" ? input.enabled : base.enabled,
+    auto_speak:
+      typeof input.auto_speak === "boolean" ? input.auto_speak : base.auto_speak,
+    voice_uri: pickString("voice_uri", base.voice_uri),
+    voice_name: pickString("voice_name", base.voice_name),
+    lang: pickString("lang", base.lang, 32) || DEFAULT_MEMBER_VOICE.lang,
+    rate: clampNumber(input.rate ?? base.rate, base.rate, 0.5, 2),
+    pitch: clampNumber(input.pitch ?? base.pitch, base.pitch, 0, 2),
+    volume: clampNumber(input.volume ?? base.volume, base.volume, 0, 1),
+  };
+}
 
 export function listMemberIds(): string[] {
   return listMemberConfigIds();
@@ -34,31 +78,34 @@ function normalizeMemberAssignments(raw: Partial<MemberDef>): MemberDef {
   const skills: string[] = [];
   for (const id of Array.isArray(raw.apps) ? raw.apps.map(String) : []) {
     if (appIdSet.has(id)) apps.add(id);
-    else if (resolveSkillDir(id)) skills.push(id);
   }
   for (const id of Array.isArray(raw.skills) ? raw.skills.map(String) : []) {
-    if (appIdSet.has(id)) apps.add(id);
-    else skills.push(id);
+    if (!appIdSet.has(id)) skills.push(id);
   }
   const local_backend =
     raw.local_backend === "splash" || raw.local_backend === "lmstudio"
       ? raw.local_backend
       : undefined;
+  const hasVoice = raw.voice && typeof raw.voice === "object";
+  const id = String(raw.id || "");
+  const name = String(raw.name || raw.id || "");
+  const description = String(raw.description || "");
   return {
-    id: String(raw.id || ""),
-    name: String(raw.name || raw.id || ""),
-    description: String(raw.description || ""),
+    id,
+    name,
+    description,
+    category: normalizeMemberCategory(raw.category, "Operations"),
     provider: raw.provider,
     local_backend,
     model: String(raw.model || "auto"),
     delegation: { autonomous: Boolean(raw.delegation?.autonomous) },
     apps: [...apps],
     skills: [...new Set(skills)],
+    ...(hasVoice ? { voice: normalizeMemberVoiceConfig(raw.voice) } : {}),
   };
 }
 
 export function readMember(id: string): MemberDef {
-  ensureMemberLayout(id);
   const raw = readYamlFile<MemberDef & { role?: string }>(
     join(teamPaths().membersRoot, id, "member.yaml"),
   );
@@ -85,19 +132,26 @@ export function listMemberTemplateIds(): string[] {
   );
 }
 
-export function listMemberTemplates(): Array<{ id: string; name: string; description: string }> {
+export function listMemberTemplates(): Array<{
+  id: string;
+  name: string;
+  description: string;
+  category: string;
+}> {
   return listMemberTemplateIds().map((id) => {
     const t = readYamlFile<Partial<MemberDef>>(join(catalogMembersRoot, id, "member.yaml"));
+    const name = t.name ?? id;
+    const description = t.description ?? "";
     return {
       id,
-      name: t.name ?? id,
-      description: t.description ?? "",
+      name,
+      description,
+      category: normalizeMemberCategory(t.category, "Operations"),
     };
   });
 }
 
 export function memberExists(id: string): boolean {
-  ensureMemberLayout(id);
   return existsSync(join(teamPaths().membersRoot, id, "member.yaml"));
 }
 
@@ -147,8 +201,11 @@ export function readMemberGuidanceDir(
         path: `${baseRel}/${folder}/${name}`,
         content: readFileSync(full, "utf8"),
       });
-    } catch {
-      // Skip unreadable file entries.
+    } catch (err) {
+      // Skip unreadable file entries, but leave a trace for diagnosis.
+      console.warn(
+        `[members] skipping unreadable guidance file ${full}: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
   return files;
@@ -159,12 +216,14 @@ export async function updateMember(
   patch: {
     name?: string;
     description?: string;
+    category?: string;
     provider?: ModelProvider | string;
     model?: string;
     local_backend?: string;
     autonomous?: boolean;
     agents_md?: string;
     instructions?: string;
+    voice?: Partial<MemberVoiceConfig> | Record<string, unknown>;
   },
 ): Promise<MemberDef> {
   if (!memberExists(id)) {
@@ -181,6 +240,11 @@ export async function updateMember(
     const description = patch.description.trim();
     if (!description) throw new Error("description cannot be empty");
     member.description = description;
+  }
+  if (typeof patch.category === "string") {
+    const category = normalizeMemberCategory(patch.category, "");
+    if (!category) throw new Error("category cannot be empty");
+    member.category = category;
   }
   if (patch.provider !== undefined) {
     member.provider = normalizeProvider(patch.provider);
@@ -203,6 +267,12 @@ export async function updateMember(
   }
   if (typeof patch.autonomous === "boolean") {
     member.delegation = { autonomous: patch.autonomous };
+  }
+  if (patch.voice && typeof patch.voice === "object") {
+    member.voice = normalizeMemberVoiceConfig(
+      patch.voice,
+      member.voice ? normalizeMemberVoiceConfig(member.voice) : DEFAULT_MEMBER_VOICE,
+    );
   }
 
   const dir = join(teamPaths().membersRoot, id);
@@ -265,11 +335,14 @@ export async function createMember(input: {
   id: string;
   name: string;
   description: string;
+  category?: string;
   provider?: ModelProvider | string;
   model: string;
   autonomous?: boolean;
   apps?: string[];
   skills?: string[];
+  /** Optional per-member voice reply configuration. */
+  voice?: Partial<MemberVoiceConfig>;
   /** Copy instructions, permissions, and assigned apps/skills from a shared catalog template. */
   template?: string;
 }): Promise<MemberDef> {
@@ -314,15 +387,21 @@ export async function createMember(input: {
     input.model || template?.model || defaultModelForProvider(provider),
     provider,
   );
+  const memberName = input.name || template?.name || input.id;
+  const memberDescription = input.description || template?.description || "";
   const member: MemberDef = {
     id: input.id,
-    name: input.name || template?.name || input.id,
-    description: input.description || template?.description || "",
+    name: memberName,
+    description: memberDescription,
+    category: normalizeMemberCategory(input.category ?? template?.category, "Operations"),
     provider,
     model,
     delegation: { autonomous: input.autonomous ?? template?.delegation?.autonomous ?? false },
     apps,
     skills,
+    ...(input.voice || template?.voice
+      ? { voice: normalizeMemberVoiceConfig(input.voice ?? template?.voice) }
+      : {}),
   };
 
   const dir = join(teamPaths().membersRoot, input.id);
@@ -391,8 +470,10 @@ export function deleteMember(
         perms.members = perms.members.filter((eId) => eId !== id);
         writeYamlFile(join(teamPaths().membersRoot, peerId, "permissions.yaml"), perms);
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      console.warn(
+        `[members] could not remove deleted member ${id} from ${peerId} permissions: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
   }
 
@@ -405,8 +486,10 @@ export function deleteMember(
         if (existsSync(join(wfDir, "workflow.yaml"))) {
           writeYamlFile(join(wfDir, "workflow.yaml"), wf);
         }
-      } catch {
-        // ignore
+      } catch (err) {
+        console.warn(
+          `[members] could not remove deleted member ${id} from workflow ${wf.id}: ${err instanceof Error ? err.message : String(err)}`,
+        );
       }
     }
   }
@@ -417,13 +500,6 @@ export function deleteMember(
     if (existsSync(runtimeDir)) {
       rmSync(runtimeDir, { recursive: true, force: true });
     }
-    // Legacy scattered paths (pre-encapsulation)
-    const legacyWs = join(teamPaths().runtimeRoot, "member-workspaces", id);
-    if (existsSync(legacyWs)) rmSync(legacyWs, { recursive: true, force: true });
-    const legacyChats = join(teamPaths().chatsRoot, id);
-    if (existsSync(legacyChats)) rmSync(legacyChats, { recursive: true, force: true });
-    const legacyLog = join(teamPaths().runtimeRoot, "member-logs", `${id}.ndjson`);
-    if (existsSync(legacyLog)) unlinkSync(legacyLog);
   }
 
   return { ok: true, deleted_id: id };
