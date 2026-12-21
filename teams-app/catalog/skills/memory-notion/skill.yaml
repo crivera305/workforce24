@@ -1,0 +1,15 @@
+id: memory-notion
+name: Memory (Notion)
+description: >-
+  Maintains two-level memory in Notion: shared team memory and private member
+  memory. Reviews both before work and saves learnings, adjustments, and
+  corrections after work so members get smarter over time.
+software: []
+tools:
+  - notion.search
+  - notion.pages.read
+  - notion.pages.write
+procedures:
+  - notion.search-knowledge
+  - notion.read-page
+  - notion.capture-knowledge

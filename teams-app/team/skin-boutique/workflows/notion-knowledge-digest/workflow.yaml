@@ -1,0 +1,30 @@
+id: notion-knowledge-digest
+name: 'Notion: Knowledge Digest'
+description: >-
+  Lists pages from the team's default Notion knowledge database and drafts a short digest of what
+  changed or needs attention.
+members: []
+inputs:
+  - key: limit
+    label: Number of pages (optional)
+    required: false
+    placeholder: '10'
+steps:
+  - name: List database pages
+    type: notion.query_database
+    config:
+      limit: '{{input.limit}}'
+  - name: Exit if no pages
+    type: workflow.exit
+    config:
+      when: '{{steps.1.output.empty}}'
+      message: No pages found in the team's default Notion database.
+  - name: Draft knowledge digest
+    type: ai.run
+    config:
+      prompt: >-
+        Draft a short digest of these Notion knowledge-base pages. Group related pages, call out
+        recently edited items, and suggest follow-up updates. Keep it under 200 words and cite page
+        titles and links. Do not invent page content.
+
+        {{steps.1.output.text}}

@@ -1,0 +1,25 @@
+id: notion
+name: Notion
+version: 1.0.0
+description: Manage team knowledge in Notion — search pages, read and update docs, query databases, and capture new knowledge pages.
+software:
+  - Notion
+tools:
+  - notion.search
+  - notion.pages.read
+  - notion.pages.write
+  - notion.databases
+procedures:
+  - notion.search-knowledge
+  - notion.read-page
+  - notion.capture-knowledge
+  - notion.update-knowledge-page
+ui:
+  mark: N
+  color: "#191919"
+  step_color: "#2f3437"
+  chat_suggestions:
+    primary:
+      - Search our Notion knowledge base
+    secondary:
+      - Save a note to Notion

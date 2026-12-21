@@ -1,0 +1,12 @@
+app_id: notion
+permissions:
+  tools:
+    - notion.search
+    - notion.pages.read
+    - notion.pages.write
+    - notion.databases
+  procedures:
+    - notion.search-knowledge
+    - notion.read-page
+    - notion.capture-knowledge
+    - notion.update-knowledge-page

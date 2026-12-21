@@ -1,10 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import {
-  isKnownWorkflowStepType as scanKnownWorkflowStepType,
-  listCatalogWorkflowStepTypesSync as scanCatalogWorkflowStepTypes,
-} from "./catalog-plugin-scan.js";
 import { catalogAppsRoot } from "./paths.js";
 import type {
   CatalogAppPlugin,
@@ -12,6 +8,7 @@ import type {
   HostChatResult,
   MemberAppTool,
   MemberToolBuildContext,
+  MemberTurnRecord,
   StepRunContext,
   WorkflowExecuteHelpers,
   WorkflowStepTypeDef,
@@ -67,34 +64,8 @@ export async function reloadCatalogAppPlugins(): Promise<CatalogAppPlugin[]> {
   return loadCatalogAppPlugins();
 }
 
-export function listPluginSecretKeys(): string[] {
-  const keys = new Set<string>();
-  for (const plugin of loadedCatalogAppPlugins()) {
-    for (const key of plugin.secretKeys || []) keys.add(key);
-  }
-  return [...keys];
-}
-
-export function listPluginPublicSecretKeys(): string[] {
-  const keys = new Set<string>();
-  for (const plugin of loadedCatalogAppPlugins()) {
-    for (const key of plugin.publicSecretKeys || []) keys.add(key);
-  }
-  return [...keys];
-}
-
 export function listPluginWorkflowStepTypes(): WorkflowStepTypeDef[] {
   return loadedCatalogAppPlugins().flatMap((plugin) => plugin.workflowSteps || []);
-}
-
-/** Sync catalog scan so workflow YAML can be read before plugins finish loading. */
-export function listCatalogWorkflowStepTypesSync(): Set<string> {
-  return scanCatalogWorkflowStepTypes();
-}
-
-export function isKnownWorkflowStepType(type: string): boolean {
-  if (listPluginWorkflowStepTypes().some((def) => def.type === type)) return true;
-  return scanKnownWorkflowStepType(type);
 }
 
 export async function executePluginWorkflowStep(
@@ -131,14 +102,31 @@ export async function tryPluginHostChat(args: HostChatArgs): Promise<HostChatRes
   return null;
 }
 
-export async function pluginMemberContextLines(memberId: string): Promise<string[]> {
+export async function pluginMemberContextLines(
+  memberId: string,
+  message?: string,
+): Promise<string[]> {
   await loadCatalogAppPlugins();
   const lines: string[] = [];
   for (const plugin of loadedCatalogAppPlugins()) {
     if (!plugin.memberContextLines) continue;
-    lines.push(...(await plugin.memberContextLines(memberId)));
+    lines.push(...(await plugin.memberContextLines(memberId, message)));
   }
   return lines;
+}
+
+export async function runPluginAfterMemberTurn(turn: MemberTurnRecord): Promise<void> {
+  await loadCatalogAppPlugins();
+  for (const plugin of loadedCatalogAppPlugins()) {
+    if (!plugin.afterMemberTurn) continue;
+    try {
+      await plugin.afterMemberTurn(turn);
+    } catch (err) {
+      console.warn(
+        `[app-registry] ${plugin.id} afterMemberTurn failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
 }
 
 await loadCatalogAppPlugins();

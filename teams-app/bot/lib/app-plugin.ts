@@ -1,5 +1,6 @@
 import type {
   StepRunContext,
+  TeamSecretStatus,
   WorkflowStep,
   WorkflowStepField,
   WorkflowStepFieldOption,
@@ -53,7 +54,20 @@ export type MemberToolBuildContext = {
     id: string;
     assignment?: { permissions?: { tools?: string[]; procedures?: string[] } } | null;
   }>;
-  secrets: Record<string, unknown>;
+  secrets: TeamSecretStatus;
+};
+
+export type MemberTurnRecord = {
+  memberId: string;
+  chatId: string;
+  userMessage: string;
+  reply: string;
+  at: string;
+  toolCalls?: Array<{ name: string; ok: boolean; input?: unknown; output?: unknown }>;
+  executionId?: string | null;
+  workflowId?: string | null;
+  stepId?: string | null;
+  source?: string | null;
 };
 
 export type CatalogAppPlugin = {
@@ -71,7 +85,9 @@ export type CatalogAppPlugin = {
   ) => Promise<unknown | undefined>;
   buildMemberTools?: (ctx: MemberToolBuildContext) => MemberAppTool[];
   tryHostChat?: (args: HostChatArgs) => Promise<HostChatResult | null>;
-  memberContextLines?: (memberId: string) => string[] | Promise<string[]>;
+  memberContextLines?: (memberId: string, message?: string) => string[] | Promise<string[]>;
+  /** Best-effort hook after a member finishes a chat or workflow turn. */
+  afterMemberTurn?: (turn: MemberTurnRecord) => void | Promise<void>;
 };
 
 /**
