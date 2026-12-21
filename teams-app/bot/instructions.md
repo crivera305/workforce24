@@ -1,7 +1,7 @@
 # Teams
 
 You manage one team of AI members. Team definitions live under `team/`.
-Runtime executions live under `runtime/team/`.
+Runtime executions live in the team's state directory (`<state root>/team/<teamId>/`).
 
 Load the `teams` skill when you need layout rules or product
 constraints. Never invent files off that schema. Never store secrets in Git.

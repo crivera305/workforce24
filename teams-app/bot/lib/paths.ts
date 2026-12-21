@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { existsSync, mkdirSync, readdirSync, renameSync, rmdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -32,12 +32,13 @@ export const teamRoot = join(projectRoot, "team");
 
 /**
  * Runtime state root: secrets, KV, chats, logs, executions, builder sessions.
- * Override with `TEAMS_STATE_ROOT` (absolute path, `~/...`, or path relative
- * to `teams-app/`) to keep mutable state outside the git checkout.
+ * Defaults to `~/.local/state/teams-app`, outside the git checkout. Override
+ * with `TEAMS_STATE_ROOT` (absolute path, `~/...`, or path relative to
+ * `teams-app/`).
  */
 function resolveStateRoot(): string {
   const raw = process.env.TEAMS_STATE_ROOT?.trim();
-  if (!raw) return join(projectRoot, "runtime");
+  if (!raw) return join(homedir(), ".local", "state", "teams-app");
   const expanded = raw.startsWith("~/") ? join(homedir(), raw.slice(2)) : raw;
   return isAbsolute(expanded) ? expanded : resolve(projectRoot, expanded);
 }
@@ -80,10 +81,7 @@ export type TeamPaths = {
   skillsRoot: string;
   runtimeRoot: string;
   executionsRoot: string;
-  /** Legacy team-level chats root; prefer `memberChatsDir`. */
-  chatsRoot: string;
   secretsPath: string;
-  kvPath: string;
   runtimeDbPath: string;
 };
 
@@ -102,9 +100,7 @@ export function teamPaths(teamId: string = currentTeamId()): TeamPaths {
     skillsRoot: join(root, "skills"),
     runtimeRoot: runtime,
     executionsRoot: join(runtime, "executions"),
-    chatsRoot: join(runtime, "chats"),
     secretsPath: join(runtime, "secrets.json"),
-    kvPath: join(runtime, "kv.json"),
     runtimeDbPath: join(runtime, "runtime.db"),
   };
 }
@@ -119,12 +115,7 @@ export function assertMemberId(memberId: string): string {
   return memberId;
 }
 
-/** Config directory: `team/<teamId>/member/<memberId>/`. */
-export function memberConfigDir(memberId: string, teamId: string = currentTeamId()): string {
-  return join(teamPaths(teamId).memberRoot, assertMemberId(memberId));
-}
-
-/** Runtime directory: `runtime/team/<teamId>/member/<memberId>/`. */
+/** Runtime directory: `<state root>/team/<teamId>/member/<memberId>/`. */
 export function memberRuntimeRoot(memberId: string, teamId: string = currentTeamId()): string {
   return join(teamPaths(teamId).runtimeRoot, "member", assertMemberId(memberId));
 }
@@ -145,105 +136,20 @@ export function memberLogsPath(memberId: string, teamId: string = currentTeamId(
   return join(memberRuntimeRoot(memberId, teamId), "logs.ndjson");
 }
 
-function tryRename(from: string, to: string): void {
-  if (!existsSync(from) || existsSync(to)) return;
-  mkdirSync(dirname(to), { recursive: true });
-  try {
-    renameSync(from, to);
-  } catch {
-    // Ignore if cannot rename (cross-device, race, etc.)
-  }
-}
-
-function tryRemoveEmptyDir(path: string): void {
-  if (!existsSync(path)) return;
-  try {
-    if (readdirSync(path).length === 0) rmdirSync(path);
-  } catch {
-    // ignore
-  }
-}
-
-/**
- * Move legacy scattered member paths into the encapsulated layout once.
- * Safe to call repeatedly.
- */
-export function ensureMemberLayout(memberId: string, teamId: string = currentTeamId()): void {
-  assertMemberId(memberId);
-  const paths = teamPaths(teamId);
-  const runtimeDir = memberRuntimeRoot(memberId, teamId);
-
-  // Config: team/<id>/members/<m> → team/<id>/member/<m>
-  tryRename(join(paths.root, "members", memberId), memberConfigDir(memberId, teamId));
-
-  // Runtime bundle: member-workspaces/<m> → member/<m>
-  // (already contains workspace/, github.json, ftp.json)
-  const legacyWorkspaceBundle = join(paths.runtimeRoot, "member-workspaces", memberId);
-  if (existsSync(legacyWorkspaceBundle)) {
-    if (!existsSync(runtimeDir)) {
-      tryRename(legacyWorkspaceBundle, runtimeDir);
-    } else {
-      for (const name of readdirSync(legacyWorkspaceBundle)) {
-        tryRename(join(legacyWorkspaceBundle, name), join(runtimeDir, name));
-      }
-    }
-  }
-
-  // Chats: runtime/.../chats/<m> → runtime/.../member/<m>/chats
-  const legacyChats = join(paths.chatsRoot, memberId);
-  const chatsDir = memberChatsDir(memberId, teamId);
-  if (existsSync(legacyChats)) {
-    if (!existsSync(chatsDir)) {
-      tryRename(legacyChats, chatsDir);
-    } else {
-      for (const name of readdirSync(legacyChats)) {
-        tryRename(join(legacyChats, name), join(chatsDir, name));
-      }
-    }
-  }
-
-  // Logs: runtime/.../member-logs/<m>.ndjson → runtime/.../member/<m>/logs.ndjson
-  tryRename(
-    join(paths.runtimeRoot, "member-logs", `${memberId}.ndjson`),
-    memberLogsPath(memberId, teamId),
-  );
-
-  // Ultra-legacy: chats/<m>/workspace → member/<m>/workspace
-  tryRename(join(paths.chatsRoot, memberId, "workspace"), memberWorkspaceDir(memberId, teamId));
-
-  // Drop empty legacy runtime roots left after a full move.
-  tryRemoveEmptyDir(join(paths.runtimeRoot, "member-workspaces", memberId));
-  tryRemoveEmptyDir(join(paths.runtimeRoot, "member-workspaces"));
-  tryRemoveEmptyDir(join(paths.chatsRoot, memberId));
-  tryRemoveEmptyDir(paths.chatsRoot);
-  tryRemoveEmptyDir(join(paths.runtimeRoot, "member-logs"));
-}
-
 /**
  * Ensures the persistent workspace directory exists for the member.
- * Also runs layout migration from older path shapes.
  */
 export function ensureMemberWorkspace(memberId: string, teamId: string = currentTeamId()): string {
-  ensureMemberLayout(memberId, teamId);
   const target = memberWorkspaceDir(memberId, teamId);
   mkdirSync(target, { recursive: true });
   return target;
 }
 
 /**
- * List member ids from the config tree, migrating legacy `members/` entries first.
+ * List member ids from the config tree.
  */
 export function listMemberConfigIds(teamId: string = currentTeamId()): string[] {
   const paths = teamPaths(teamId);
-  const legacyRoot = join(paths.root, "members");
-  if (existsSync(legacyRoot)) {
-    for (const ent of readdirSync(legacyRoot, { withFileTypes: true })) {
-      if (ent.isDirectory() && memberIdPattern.test(ent.name)) {
-        ensureMemberLayout(ent.name, teamId);
-      }
-    }
-    tryRemoveEmptyDir(legacyRoot);
-  }
   if (!existsSync(paths.memberRoot)) return [];
   return readdirSync(paths.memberRoot, { withFileTypes: true })
     .filter((d) => d.isDirectory() && memberIdPattern.test(d.name) && existsSync(join(paths.memberRoot, d.name, "member.yaml")))

@@ -6,16 +6,19 @@ services:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "${TEAMS_UI_PORT:-3924}:3924"
+      # Loopback only: the API has no auth and exposes team config/runtime files.
+      - "127.0.0.1:${TEAMS_UI_PORT:-3924}:3924"
     environment:
       TEAMS_UI_HOST: "0.0.0.0"
       TEAMS_UI_PORT: "3924"
       TEAMS_DOCKER_REWRITE_LOCALHOST: "${TEAMS_DOCKER_REWRITE_LOCALHOST:-1}"
       TEAMS_MARKETPLACE_ROOT: "/marketplace"
+      TEAMS_STATE_ROOT: "/state"
       TEAMS_TEAM_ID: "${TEAMS_TEAM_ID:-}"
       CURSOR_API_KEY: "${CURSOR_API_KEY:-}"
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
     env_file:
       - path: .env
         required: false
@@ -26,5 +29,6 @@ services:
     volumes:
       - .:/app
       - /app/node_modules
+      - "${TEAMS_STATE_HOST_DIR:-${HOME}/.local/state/teams-app}:/state"
       - ../marketplace:/marketplace
     restart: unless-stopped

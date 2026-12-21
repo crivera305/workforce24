@@ -1,0 +1,6 @@
+# Local secrets and mutable runtime state — never index.
+teams-app/.agent-serve/
+teams-app/memory/
+teams-app/.env
+teams-app/.env.local
+**/secrets.json

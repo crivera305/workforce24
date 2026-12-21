@@ -5,7 +5,12 @@ import { fileURLToPath } from "node:url";
 import { createFileKv } from "../bot/lib/file-kv.js";
 import { assertTeamPresent, catalogAppsRoot, teamExists, withTeam } from "../bot/lib/paths.js";
 import {
+  assertSecretsEncryptionConfigured,
+  hardenStateRootPermissions,
+} from "../bot/lib/secrets-store.js";
+import {
   markResponseGzipSupport,
+  safeErrorMessage,
   sendJson,
   serveStatic,
   serveTextAsset,
@@ -25,6 +30,7 @@ import {
 } from "./routes/integrations/registry.js";
 import { handleMemberRoutes } from "./routes/members.js";
 import { handleTeamRoutes } from "./routes/team.js";
+import { handleTtsRoutes } from "./routes/tts.js";
 import { handleWebhookRoutes } from "./routes/webhooks.js";
 import { handleWorkflowRoutes } from "./routes/workflows.js";
 import { startSchedulerLoop } from "./scheduler.js";
@@ -44,6 +50,7 @@ const teamRoutes: RouteHandler[] = [
   handleTeamRoutes,
   dispatchIntegrationTeamRoutes,
   handleMemberRoutes,
+  handleTtsRoutes,
   handleWorkflowRoutes,
   handleBuilderRoutes,
   handleExecutionRoutes,
@@ -107,8 +114,8 @@ async function handleTeamApi(req: IncomingMessage, res: ServerResponse, url: URL
     sendJson(res, 404, { error: "not_found" });
     return true;
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    sendJson(res, 500, { error: message });
+    console.error(`[ui] team API error ${req.method} ${url.pathname}:`, err);
+    sendJson(res, 500, { error: safeErrorMessage(err) });
     return true;
   }
 }
@@ -148,8 +155,8 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     sendJson(res, 404, { error: "not_found" });
     return true;
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    sendJson(res, 500, { error: message });
+    console.error(`[ui] API error ${req.method} ${url.pathname}:`, err);
+    sendJson(res, 500, { error: safeErrorMessage(err) });
     return true;
   }
 }
@@ -200,6 +207,15 @@ const server = createServer(async (req, res) => {
   }
   sendJson(res, 405, { error: "method_not_allowed" });
 });
+
+try {
+  assertSecretsEncryptionConfigured();
+} catch (err) {
+  console.error(`[ui] ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(1);
+}
+
+hardenStateRootPermissions();
 
 server.listen(PORT, HOST, () => {
   console.log(`Teams UI http://${HOST}:${PORT} (local: http://teams.localhost:${PORT})`);

@@ -2,8 +2,7 @@ import { runtimeKvGet, runtimeKvPut } from "./runtime-db.js";
 import type { KvStore } from "./runtime.js";
 
 /**
- * Durable SQLite-backed KV store, one database per team (`runtime/team/<id>/runtime.db`).
- * Automatically imports any legacy `kv.json` entries on first open.
+ * Durable SQLite-backed KV store, one database per team (`<state root>/team/<id>/runtime.db`).
  * The active team is resolved on every call from the current team context, so
  * one KV instance serves all teams.
  */

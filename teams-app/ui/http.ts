@@ -2,6 +2,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join } from "node:path";
 import { gzipSync } from "node:zlib";
+import { redactSecrets } from "../bot/lib/app-credentials.js";
 import type { KvStore } from "../bot/lib/runtime.js";
 
 export type Json = Record<string, unknown> | unknown[] | string | number | boolean | null;
@@ -17,6 +18,20 @@ export type RouteContext = {
 };
 
 export type RouteHandler = (ctx: RouteContext) => Promise<boolean>;
+
+/**
+ * Error text safe to return to an HTTP client: scrubs any stored runtime
+ * secret values from the message. Falls back to a generic message if secret
+ * collection itself fails (e.g. unreadable secret store).
+ */
+export function safeErrorMessage(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err);
+  try {
+    return redactSecrets(message);
+  } catch {
+    return "Internal server error";
+  }
+}
 
 const responseAcceptsGzip = new WeakMap<ServerResponse, boolean>();
 

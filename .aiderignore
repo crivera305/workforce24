@@ -1,5 +1,4 @@
 # Generated, mutable, or binary paths that a local LLM should not index.
-teams-app/runtime/
 teams-app/.agent-serve/
 teams-app/node_modules/
 node_modules/

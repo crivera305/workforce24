@@ -1,4 +1,4 @@
-.PHONY: docker-build docker-up docker-down docker-bash docker-logs docker-test
+.PHONY: secrets-init docker-build docker-up docker-down docker-bash docker-logs docker-test docker-verify
 
-docker-build docker-up docker-down docker-bash docker-logs docker-test:
+secrets-init docker-build docker-up docker-down docker-bash docker-logs docker-test docker-verify:
 	$(MAKE) -C teams-app $@

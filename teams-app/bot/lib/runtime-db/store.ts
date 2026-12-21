@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { currentTeamId, teamPaths } from "../paths.js";
@@ -113,34 +113,6 @@ export function upsertTaskRow(db: DatabaseSync, task: TaskRecord): void {
     task.requested_by ?? null,
     task.created_at,
   );
-}
-
-function migrateKvFromJsonIfNeeded(db: DatabaseSync, kvPath: string): void {
-  if (getMeta(db, "kv_migrated") === "1") return;
-  if (existsSync(kvPath)) {
-    try {
-      const parsed = JSON.parse(readFileSync(kvPath, "utf8")) as Record<string, unknown>;
-      const now = new Date().toISOString();
-      const stmt = db.prepare(
-        `INSERT OR IGNORE INTO kv (key, value, updated_at) VALUES (?, ?, ?)`,
-      );
-      db.exec("BEGIN");
-      try {
-        for (const [k, v] of Object.entries(parsed)) {
-          stmt.run(k, JSON.stringify(v), now);
-        }
-        setMeta(db, "kv_migrated", "1");
-        db.exec("COMMIT");
-      } catch (err) {
-        db.exec("ROLLBACK");
-        throw err;
-      }
-      return;
-    } catch {
-      // Corrupt or unreadable legacy kv.json — start fresh without crashing.
-    }
-  }
-  setMeta(db, "kv_migrated", "1");
 }
 
 function readScheduleMemberMap(): Map<string, string> {
@@ -279,7 +251,6 @@ export function getDbEntry(teamId: string = currentTeamId()): DbEntry {
   };
   dbCache.set(dbPath, entry);
 
-  migrateKvFromJsonIfNeeded(db, paths.kvPath);
   backfillExecutionsAndTasksFromDiskIfNeeded(db, teamId);
   entry.bootstrapped = true;
 

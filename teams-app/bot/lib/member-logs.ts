@@ -1,11 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import {
-  assertTeamPresent,
-  ensureMemberLayout,
-  memberLogsPath,
-  teamPaths,
-} from "./paths.js";
+import { assertTeamPresent, memberLogsPath, teamPaths } from "./paths.js";
 
 export type MemberLogLevel = "info" | "action" | "error";
 
@@ -23,7 +18,6 @@ export type ExecutionLogEntry = MemberLogEntry & {
 };
 
 function logPath(memberId: string): string {
-  ensureMemberLayout(memberId);
   return memberLogsPath(memberId);
 }
 
@@ -109,13 +103,6 @@ function discoverLoggedMemberIds(): string[] {
       if (ent.isDirectory() && existsSync(join(memberRuntime, ent.name, "logs.ndjson"))) {
         ids.add(ent.name);
       }
-    }
-  }
-  // Legacy flat logs during migration
-  const legacyDir = join(teamPaths().runtimeRoot, "member-logs");
-  if (existsSync(legacyDir)) {
-    for (const name of readdirSync(legacyDir)) {
-      if (name.endsWith(".ndjson")) ids.add(name.replace(/\.ndjson$/, ""));
     }
   }
   return [...ids].sort();
