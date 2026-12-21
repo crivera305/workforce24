@@ -88,6 +88,69 @@ export type SlackChannel = {
   num_members: number | null;
 };
 
+type SlackMessageRaw = {
+  ts?: string;
+  user?: string;
+  username?: string;
+  bot_id?: string;
+  subtype?: string;
+  text?: string;
+  thread_ts?: string;
+  reply_count?: number;
+  latest_reply?: string;
+  files?: Array<{
+    id?: string;
+    name?: string;
+    title?: string;
+    mimetype?: string;
+  }>;
+  reactions?: Array<{ name?: string; count?: number }>;
+};
+
+type SlackConversationsHistoryResponse = SlackApiResponse & {
+  messages?: SlackMessageRaw[];
+  has_more?: boolean;
+  response_metadata?: { next_cursor?: string };
+};
+
+type SlackConversationsRepliesResponse = SlackApiResponse & {
+  messages?: SlackMessageRaw[];
+  has_more?: boolean;
+  response_metadata?: { next_cursor?: string };
+};
+
+export type SlackMessageFile = {
+  id: string | null;
+  name: string | null;
+  title: string | null;
+  mimetype: string | null;
+};
+
+export type SlackMessage = {
+  channel: string;
+  channel_id: string;
+  ts: string;
+  iso_time: string;
+  user_id: string | null;
+  user: string;
+  text: string;
+  thread_ts: string | null;
+  reply_count: number;
+  is_thread_reply: boolean;
+  subtype: string | null;
+  files: SlackMessageFile[];
+  reactions: Array<{ name: string; count: number }>;
+};
+
+export type SlackReadMessagesResult = {
+  channels: Array<Pick<SlackChannel, "id" | "name" | "is_private" | "is_member">>;
+  messages: SlackMessage[];
+  count: number;
+  since_days: number | null;
+  oldest: string | null;
+  latest: string | null;
+};
+
 /** Subset of Slack file objects attached to message / file_share events. */
 export type SlackFileRef = {
   id?: string;
@@ -458,6 +521,307 @@ export async function listSlackChannels(limit = 200): Promise<SlackChannel[]> {
     cursor = data.response_metadata?.next_cursor?.trim() || "";
   } while (cursor);
   return channels;
+}
+
+function isSlackConversationId(value: string): boolean {
+  return /^[CDG][A-Z0-9]{8,}$/.test(value.trim());
+}
+
+function normalizeSlackBound(raw: string | null | undefined, label: string): string {
+  const value = String(raw ?? "").trim();
+  if (!value) return "";
+  if (/^\d+(?:\.\d+)?$/.test(value)) return value;
+  const ms = Date.parse(value);
+  if (Number.isNaN(ms)) {
+    throw new Error(`Invalid Slack ${label} "${value}". Use a Slack timestamp or ISO date.`);
+  }
+  return (ms / 1000).toFixed(6);
+}
+
+function slackTsToIso(ts: string): string {
+  const seconds = Number(ts);
+  if (!Number.isFinite(seconds)) return "";
+  return new Date(seconds * 1000).toISOString();
+}
+
+function slackMessageText(raw: SlackMessageRaw): string {
+  const text = String(raw.text ?? "").trim();
+  if (text.length <= 4000) return text;
+  return `${text.slice(0, 4000)}…`;
+}
+
+function normalizeSlackMessage(args: {
+  raw: SlackMessageRaw;
+  channel: SlackChannel;
+  userNames: Map<string, string>;
+  isThreadReply: boolean;
+}): SlackMessage | null {
+  const ts = String(args.raw.ts ?? "").trim();
+  if (!ts) return null;
+  const userId = args.raw.user ? String(args.raw.user) : null;
+  const mapped = userId ? args.userNames.get(userId) : null;
+  const user =
+    mapped ||
+    String(args.raw.username || "").trim() ||
+    (args.raw.bot_id ? `bot:${args.raw.bot_id}` : "") ||
+    userId ||
+    "unknown";
+  return {
+    channel: args.channel.name,
+    channel_id: args.channel.id,
+    ts,
+    iso_time: slackTsToIso(ts),
+    user_id: userId,
+    user,
+    text: slackMessageText(args.raw),
+    thread_ts: args.raw.thread_ts ? String(args.raw.thread_ts) : null,
+    reply_count: typeof args.raw.reply_count === "number" ? args.raw.reply_count : 0,
+    is_thread_reply: args.isThreadReply,
+    subtype: args.raw.subtype ? String(args.raw.subtype) : null,
+    files: (args.raw.files || []).slice(0, 5).map((file) => ({
+      id: file.id ? String(file.id) : null,
+      name: file.name ? String(file.name) : null,
+      title: file.title ? String(file.title) : null,
+      mimetype: file.mimetype ? String(file.mimetype) : null,
+    })),
+    reactions: (args.raw.reactions || [])
+      .filter((reaction) => reaction.name)
+      .slice(0, 8)
+      .map((reaction) => ({
+        name: String(reaction.name),
+        count: typeof reaction.count === "number" ? reaction.count : 1,
+      })),
+  };
+}
+
+const SLACK_SKIPPED_SUBTYPES = new Set([
+  "channel_join",
+  "channel_leave",
+  "group_join",
+  "group_leave",
+]);
+
+async function loadSlackUserNames(): Promise<Map<string, string>> {
+  try {
+    const users = await listSlackUsers(500);
+    return new Map(
+      users.map((user) => [
+        user.id,
+        user.display_name || user.real_name || user.name || user.id,
+      ]),
+    );
+  } catch {
+    return new Map();
+  }
+}
+
+/** Resolve a Slack channel reference (#name, name, or C…/D…/G… id). */
+export async function resolveSlackChannel(ref: string): Promise<SlackChannel> {
+  const target = ref.trim();
+  if (!target) throw new Error("channel is required");
+  const normalized = target.replace(/^#/, "");
+  const channels = await listSlackChannels();
+  const byId = channels.find((channel) => channel.id === normalized);
+  if (byId) return byId;
+  const byName = channels.find(
+    (channel) => channel.name.toLowerCase() === normalized.toLowerCase(),
+  );
+  if (byName) return byName;
+  if (isSlackConversationId(normalized)) {
+    return {
+      id: normalized,
+      name: normalized,
+      is_private: normalized.startsWith("G"),
+      is_archived: false,
+      is_member: true,
+      num_members: null,
+    };
+  }
+  const available = channels
+    .map((channel) => `#${channel.name}${channel.is_member ? "" : " (not joined)"}`)
+    .join(", ");
+  throw new Error(
+    `Slack channel "${target}" not found.${available ? ` Visible channels: ${available}.` : ""}`,
+  );
+}
+
+/**
+ * Read recent messages from one Slack channel or across every channel the bot
+ * has joined. Requires `channels:history` (and `groups:history` for private
+ * channels); thread replies require `conversations.replies`.
+ */
+export async function readSlackMessages(args: {
+  channel?: string | null;
+  limit?: number | null;
+  since_days?: number | null;
+  oldest?: string | null;
+  latest?: string | null;
+  thread_ts?: string | null;
+  include_thread_replies?: boolean | null;
+}): Promise<SlackReadMessagesResult> {
+  assertTeamPresent();
+  const limit = Math.max(1, Math.min(100, Math.round(Number(args.limit) || 40)));
+  const threadTs = String(args.thread_ts ?? "").trim();
+  const explicitOldest = normalizeSlackBound(args.oldest, "oldest");
+  const latest = normalizeSlackBound(args.latest, "latest");
+  const sinceDaysRaw =
+    args.since_days == null || Number.isNaN(Number(args.since_days))
+      ? 7
+      : Number(args.since_days);
+  const sinceDays = sinceDaysRaw > 0 ? sinceDaysRaw : 7;
+  const oldest =
+    explicitOldest ||
+    (threadTs ? "" : ((Date.now() - sinceDays * 24 * 60 * 60 * 1000) / 1000).toFixed(6));
+
+  if (threadTs) {
+    if (!args.channel) {
+      throw new Error("channel is required when reading a Slack thread.");
+    }
+    const channel = await resolveSlackChannel(args.channel);
+    const data = await slackApi<SlackConversationsRepliesResponse>("conversations.replies", {
+      query: {
+        channel: channel.id,
+        ts: threadTs,
+        limit: String(limit),
+      },
+    });
+    const userNames = await loadSlackUserNames();
+    const messages = (data.messages || [])
+      .map((raw) =>
+        normalizeSlackMessage({
+          raw,
+          channel,
+          userNames,
+          isThreadReply: String(raw.ts ?? "") !== threadTs,
+        }),
+      )
+      .filter((message): message is SlackMessage => message !== null)
+      .sort((a, b) => Number(a.ts) - Number(b.ts));
+    return {
+      channels: [
+        {
+          id: channel.id,
+          name: channel.name,
+          is_private: channel.is_private,
+          is_member: channel.is_member,
+        },
+      ],
+      messages,
+      count: messages.length,
+      since_days: null,
+      oldest: oldest || null,
+      latest: latest || null,
+    };
+  }
+
+  let targetChannels: SlackChannel[];
+  if (args.channel) {
+    const channel = await resolveSlackChannel(args.channel);
+    if (!channel.is_member) {
+      const joined = (await listSlackChannels())
+        .filter((item) => item.is_member && !item.is_archived)
+        .map((item) => `#${item.name}`);
+      throw new Error(
+        `The Slack bot is not a member of #${channel.name}. Invite the bot to that channel${
+          joined.length ? `, or read one of: ${joined.join(", ")}` : ""
+        }.`,
+      );
+    }
+    targetChannels = [channel];
+  } else {
+    const allChannels = await listSlackChannels();
+    targetChannels = allChannels
+      .filter((channel) => channel.is_member && !channel.is_archived)
+      .slice(0, 10);
+    if (!targetChannels.length) {
+      throw new Error(
+        "The Slack bot is not a member of any channels yet. Invite the bot to a channel or pass a channel the bot can read.",
+      );
+    }
+  }
+
+  const userNames = await loadSlackUserNames();
+  const perChannelLimit = targetChannels.length === 1 ? limit : Math.max(20, limit);
+  const topLevel: SlackMessage[] = [];
+  for (const channel of targetChannels) {
+    const data = await slackApi<SlackConversationsHistoryResponse>("conversations.history", {
+      query: {
+        channel: channel.id,
+        limit: String(perChannelLimit),
+        ...(oldest ? { oldest, inclusive: "true" } : {}),
+        ...(latest ? { latest, inclusive: "true" } : {}),
+      },
+    });
+    for (const raw of data.messages || []) {
+      if (raw.subtype && SLACK_SKIPPED_SUBTYPES.has(raw.subtype)) continue;
+      const message = normalizeSlackMessage({
+        raw,
+        channel,
+        userNames,
+        isThreadReply: Boolean(raw.thread_ts && raw.thread_ts !== raw.ts),
+      });
+      if (message) topLevel.push(message);
+    }
+  }
+
+  const sortedTopLevel = topLevel
+    .sort((a, b) => Number(b.ts) - Number(a.ts))
+    .slice(0, limit);
+
+  const includeReplies = args.include_thread_replies !== false;
+  const messages = [...sortedTopLevel];
+  if (includeReplies) {
+    const replyThreads = sortedTopLevel.filter(
+      (message) => message.reply_count > 0 && !message.is_thread_reply,
+    );
+    let replyBudget = 100;
+    for (const parent of replyThreads.slice(0, 20)) {
+      if (replyBudget <= 0) break;
+      const channel = targetChannels.find((item) => item.id === parent.channel_id);
+      if (!channel) continue;
+      try {
+        const replies = await slackApi<SlackConversationsRepliesResponse>(
+          "conversations.replies",
+          {
+            query: {
+              channel: channel.id,
+              ts: parent.ts,
+              limit: String(Math.min(50, replyBudget)),
+            },
+          },
+        );
+        for (const raw of replies.messages || []) {
+          if (!raw.ts || String(raw.ts) === parent.ts) continue;
+          const message = normalizeSlackMessage({
+            raw,
+            channel,
+            userNames,
+            isThreadReply: true,
+          });
+          if (!message) continue;
+          messages.push(message);
+          replyBudget -= 1;
+        }
+      } catch {
+        // A thread that cannot be read should not fail the channel summary.
+      }
+    }
+  }
+
+  messages.sort((a, b) => Number(a.ts) - Number(b.ts));
+  return {
+    channels: targetChannels.map((channel) => ({
+      id: channel.id,
+      name: channel.name,
+      is_private: channel.is_private,
+      is_member: channel.is_member,
+    })),
+    messages,
+    count: messages.length,
+    since_days: sinceDays,
+    oldest: oldest || null,
+    latest: latest || null,
+  };
 }
 
 /**

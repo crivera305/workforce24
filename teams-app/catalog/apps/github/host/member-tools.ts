@@ -18,7 +18,6 @@ import { resolveMemberGitHubRepo } from "./github-app.js";
 
 export function buildGithubMemberTools(ctx: MemberToolBuildContext): MemberAppTool[] {
   const tools: MemberAppTool[] = [];
-  const secrets = ctx.secrets as Record<string, any>;
   const memberId = ctx.memberId;
   const githubPerms = getAppPerms(ctx.apps, "github");
   if (githubPerms && isAppEnabled("github")) {

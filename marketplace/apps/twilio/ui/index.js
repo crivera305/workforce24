@@ -1020,9 +1020,18 @@ async function loadWorkspaceTwilioApp({ force = false, silent = false } = {}) {
   try {
     const [overview, callsRes, msgsRes, alertsRes] = await Promise.all([
       ctx.api("/api/twilio/overview"),
-      ctx.api("/api/twilio/calls?limit=50").catch(() => ({ calls: [] })),
-      ctx.api("/api/twilio/messages?limit=50").catch(() => ({ messages: [] })),
-      ctx.api("/api/twilio/alerts?limit=50").catch(() => ({ alerts: [] })),
+      ctx.api("/api/twilio/calls?limit=50").catch((err) => {
+        console.warn("[twilio] failed to load calls:", err);
+        return { calls: [] };
+      }),
+      ctx.api("/api/twilio/messages?limit=50").catch((err) => {
+        console.warn("[twilio] failed to load messages:", err);
+        return { messages: [] };
+      }),
+      ctx.api("/api/twilio/alerts?limit=50").catch((err) => {
+        console.warn("[twilio] failed to load alerts:", err);
+        return { alerts: [] };
+      }),
     ]);
     st.account = overview.account || null;
     st.ttsVoices = Array.isArray(overview.tts_voices) ? overview.tts_voices : st.ttsVoices;

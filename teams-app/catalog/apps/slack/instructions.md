@@ -9,6 +9,13 @@ Use Slack as the support operations surface, not a generic messenger.
 - Slack Workflow Builder shortcuts for paging and intake
 - Canvases or pinned runbooks linked from the channel
 
+## Read recent messages / summarize updates
+1. Use the `slack_read_messages` tool when asked to summarize recent Slack updates or inspect a channel.
+2. Omit `channel` to read across every channel the bot has joined, or pass `#channel-name` / channel id for one channel.
+3. Use `since_days` (default 7), `limit`, `oldest`, `latest`, or `thread_ts` to narrow results.
+4. Summarize only what the tool returned, grouping by channel with who said what and open items. If the bot is not in a channel, say so and suggest inviting the bot — never invent messages.
+5. Requires bot scopes `channels:history` and `groups:history`; thread replies use `conversations.replies`.
+
 ## Send a channel message
 1. Confirm the destination channel (id like `C…` or `#name` the bot can post to).
 2. Keep the message short and actionable; put detail in a thread when needed.

@@ -1,3 +1,4 @@
+import { readJsonSafe } from "../../../../bot/lib/safe-json.js";
 import { resolveSecret } from "../../../../bot/lib/team-settings.js";
 
 export type HubSpotTokenValidation = {
@@ -32,13 +33,13 @@ export async function validateHubSpotAccessToken(
       accept: "application/json",
     },
   });
-  const data = (await res.json().catch(() => ({}))) as {
+  const data = await readJsonSafe<{
     portalId?: number | string;
     uiDomain?: string;
     accountType?: string;
     message?: string;
     category?: string;
-  };
+  }>(res, "HubSpot account info");
 
   if (!res.ok) {
     return {

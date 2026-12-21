@@ -10,12 +10,12 @@ import {
   listSlackChannels,
   listSlackUsers,
   postSlackMessage,
+  readSlackMessages,
 } from "./slack.js";
 
 export function buildSlackMemberTools(ctx: MemberToolBuildContext): MemberAppTool[] {
   const tools: MemberAppTool[] = [];
-  const secrets = ctx.secrets as Record<string, any>;
-  const memberId = ctx.memberId;
+  const secrets = ctx.secrets;
   const slackPerms = getAppPerms(ctx.apps, "slack");
   if (slackPerms && isAppEnabled("slack") && secrets.SLACK_BOT_TOKEN) {
     if (hasAnyPerm(slackPerms, ["slack.conversations.list"], ["slack.list-channels"])) {
@@ -37,6 +37,80 @@ export function buildSlackMemberTools(ctx: MemberToolBuildContext): MemberAppToo
         execute: async () => {
           const users = await listSlackUsers();
           return { ok: true, count: users.length, users: users.slice(0, 100) };
+        },
+      });
+    }
+    if (hasAnyPerm(slackPerms, ["slack.conversations.history"], [])) {
+      tools.push({
+        name: "slack_read_messages",
+        description:
+          "Read recent Slack messages, threads, and updates. Omit channel to read every channel the bot has joined (use this to summarize recent Slack updates). For one channel pass #name or a channel id. Set thread_ts to read a specific thread's replies.",
+        parameters: {
+          type: "object",
+          properties: {
+            channel: {
+              type: "string",
+              description:
+                "Channel name (#development), channel ID (C…), or omit to read all joined channels.",
+            },
+            limit: {
+              type: "number",
+              description: "Maximum top-level messages to return (1-100, default 40).",
+            },
+            since_days: {
+              type: "number",
+              description: "Only include messages from the last N days (default 7).",
+            },
+            oldest: {
+              type: "string",
+              description: "Optional start bound as a Slack timestamp or ISO date.",
+            },
+            latest: {
+              type: "string",
+              description: "Optional end bound as a Slack timestamp or ISO date.",
+            },
+            thread_ts: {
+              type: "string",
+              description: "Parent message timestamp to read a specific thread.",
+            },
+            include_thread_replies: {
+              type: "boolean",
+              description: "Include thread replies for messages with existing replies (default true).",
+            },
+          },
+        },
+        execute: async (input) => {
+          const result = await readSlackMessages({
+            channel: typeof input.channel === "string" ? input.channel : null,
+            limit: typeof input.limit === "number" ? input.limit : Number(input.limit) || null,
+            since_days:
+              typeof input.since_days === "number"
+                ? input.since_days
+                : Number(input.since_days) || null,
+            oldest: typeof input.oldest === "string" ? input.oldest : null,
+            latest: typeof input.latest === "string" ? input.latest : null,
+            thread_ts: typeof input.thread_ts === "string" ? input.thread_ts : null,
+            include_thread_replies:
+              typeof input.include_thread_replies === "boolean"
+                ? input.include_thread_replies
+                : input.include_thread_replies === "false"
+                  ? false
+                  : true,
+          });
+          appendMemberLog(ctx.memberId, {
+            level: "action",
+            source: "slack.history",
+            message: `Read ${result.count} Slack message(s) from ${result.channels
+              .map((channel) => `#${channel.name}`)
+              .join(", ")}`,
+            details: {
+              channels: result.channels.map((channel) => channel.id),
+              count: result.count,
+              since_days: result.since_days,
+              thread_ts: result.messages[0]?.thread_ts ?? null,
+            },
+          });
+          return { ok: true, ...result };
         },
       });
     }

@@ -343,7 +343,7 @@ describe("marketplace members and workflows", { concurrency: 1 }, () => {
     mkdirSync(join(marketplaceWorkflowsRoot, workflowId), { recursive: true });
     writeFileSync(
       join(marketplaceWorkflowsRoot, workflowId, "workflow.yaml"),
-      `id: ${workflowId}\nname: Zipdrop Workflow\ndescription: Marketplace workflow fixture.\nsteps: []\n`,
+      `id: ${workflowId}\nname: 'HubSpot: Marketplace Workflow'\ndescription: Marketplace workflow fixture.\nsteps: []\n`,
     );
     try {
       const listed = listMarketplaceCatalogWorkflows().find((workflow) => workflow.id === workflowId);
@@ -361,7 +361,7 @@ describe("marketplace members and workflows", { concurrency: 1 }, () => {
     mkdirSync(join(marketplaceWorkflowsRoot, workflowId), { recursive: true });
     writeFileSync(
       join(marketplaceWorkflowsRoot, workflowId, "workflow.yaml"),
-      `id: ${workflowId}\nname: Zipdrop Workflow\ndescription: Marketplace workflow fixture.\nsteps: []\n`,
+      `id: ${workflowId}\nname: 'HubSpot: Marketplace Workflow'\ndescription: Marketplace workflow fixture.\nsteps: []\n`,
     );
     try {
       installMarketplaceWorkflow(workflowId);
@@ -388,7 +388,7 @@ describe("marketplace members and workflows", { concurrency: 1 }, () => {
     mkdirSync(join(marketplaceWorkflowsRoot, workflowId), { recursive: true });
     writeFileSync(
       join(marketplaceWorkflowsRoot, workflowId, "workflow.yaml"),
-      `id: ${workflowId}\nname: Zipdrop Workflow\ndescription: Marketplace workflow fixture.\nsteps: []\n`,
+      `id: ${workflowId}\nname: 'HubSpot: Marketplace Workflow'\ndescription: Marketplace workflow fixture.\nsteps: []\n`,
     );
     try {
       installMarketplaceWorkflow(workflowId);

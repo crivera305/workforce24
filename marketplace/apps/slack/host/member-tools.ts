@@ -14,7 +14,7 @@ import {
 
 export function buildSlackMemberTools(ctx: MemberToolBuildContext): MemberAppTool[] {
   const tools: MemberAppTool[] = [];
-  const secrets = ctx.secrets as Record<string, any>;
+  const secrets = ctx.secrets;
   const memberId = ctx.memberId;
   const slackPerms = getAppPerms(ctx.apps, "slack");
   if (slackPerms && isAppEnabled("slack") && secrets.SLACK_BOT_TOKEN) {

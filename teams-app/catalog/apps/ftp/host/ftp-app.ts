@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { readSecretJson, writeSecretJson } from "../../../../bot/lib/secrets-store.js";
 import { basename, dirname, join, resolve } from "node:path";
 import {
   FTP_DEFAULT_MAX_BYTES,
@@ -15,7 +16,8 @@ import {
   type FtpSecure,
 } from "./ftp.js";
 import { isAppEnabled, resolveSecret } from "../../../../bot/lib/team-settings.js";
-import { ensureMemberLayout, ensureMemberWorkspace, memberWorkspaceDir } from "../../../../bot/lib/paths.js";
+import { ensureMemberWorkspace, memberWorkspaceDir } from "../../../../bot/lib/paths.js";
+import { errorMessage } from "../../../../bot/lib/safe-json.js";
 
 export const FTP_APP_ID = "ftp";
 
@@ -58,7 +60,6 @@ export type MemberFtpPublicSettings = {
 };
 
 function memberFtpConfigPath(memberId: string): string {
-  ensureMemberLayout(memberId);
   return join(dirname(memberWorkspaceDir(memberId)), "ftp.json");
 }
 
@@ -66,12 +67,8 @@ function readMemberFtpRecord(memberId?: string): StoredMemberFtp | null {
   if (!memberId) return null;
   const path = memberFtpConfigPath(memberId);
   if (!existsSync(path)) return null;
-  try {
-    const parsed = JSON.parse(readFileSync(path, "utf8")) as StoredMemberFtp;
-    return parsed && typeof parsed === "object" ? parsed : null;
-  } catch {
-    return null;
-  }
+  const parsed = readSecretJson<StoredMemberFtp>(path);
+  return parsed && typeof parsed === "object" ? parsed : null;
 }
 
 export function readMemberFtpPublicSettings(memberId: string): MemberFtpPublicSettings {
@@ -125,8 +122,7 @@ export function saveMemberFtpSettings(
     secure,
   };
   const path = memberFtpConfigPath(memberId);
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify(next, null, 2) + "\n", { mode: 0o600 });
+  writeSecretJson(path, { ...next });
   return readMemberFtpPublicSettings(memberId);
 }
 
@@ -351,7 +347,12 @@ export async function uploadFromWorkspace(
   const remotePath = ftpRemotePath(remoteRelPath, memberId);
   if (!opts.overwrite) {
     const dir = dirname(remotePath);
-    const existing = await ftpList(cfg, dir === "/" ? "/" : dir).catch(() => [] as FtpEntry[]);
+    const existing = await ftpList(cfg, dir === "/" ? "/" : dir).catch((err) => {
+      console.warn(
+        `[ftp] could not list ${dir} before overwrite check; assuming no existing file: ${errorMessage(err)}`,
+      );
+      return [] as FtpEntry[];
+    });
     if (existing.some((entry) => entry.type === "file" && `${dir === "/" ? "" : dir}/${entry.name}` === remotePath)) {
       throw new Error(`Remote file already exists: ${remotePath}. Re-run with overwrite to replace it.`);
     }

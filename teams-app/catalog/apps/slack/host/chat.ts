@@ -9,7 +9,6 @@ import {
   type SlackUser,
 } from "./slack.js";
 import { appendMemberLog } from "../../../../bot/lib/member-logs.js";
-import { getSecretStatus } from "../../../../bot/lib/team-settings.js";
 import { getMemberDetail, readMember } from "../../../../bot/lib/team.js";
 import {
   formatDelegationPrefix,
@@ -28,6 +27,7 @@ const SLACK_PRESENCE_TOOLS = new Set(["slack.users.getPresence"]);
 const SLACK_PRESENCE_PROCEDURES = new Set(["slack.check-user-presence"]);
 const SLACK_CHANNEL_LIST_TOOLS = new Set(["slack.conversations.list"]);
 const SLACK_CHANNEL_LIST_PROCEDURES = new Set(["slack.list-channels"]);
+const SLACK_HISTORY_TOOLS = new Set(["slack.conversations.history"]);
 const SLACK_DM_TOOLS = new Set(["slack.conversations.open"]);
 const SLACK_DM_PROCEDURES = new Set(["slack.send-direct-message"]);
 function slackSkillPermissions(memberId: string): {
@@ -81,6 +81,10 @@ export function memberCanListSlackChannels(memberId: string): boolean {
     SLACK_CHANNEL_LIST_TOOLS,
     SLACK_CHANNEL_LIST_PROCEDURES,
   );
+}
+
+export function memberCanReadSlackMessages(memberId: string): boolean {
+  return memberHasSlackCapability(memberId, SLACK_HISTORY_TOOLS);
 }
 
 export function memberCanDmSlack(memberId: string): boolean {
@@ -779,6 +783,22 @@ export function memberContextLines(memberId: string): string[] {
   if (dm) {
     lines.push(
       "- Slack DMs / share-over-Slack requests are host-executed (directly or via a roster delegate). Use the host result; do not claim you cannot DM when a capable delegate is listed.",
+    );
+  }
+  const history = resolveCapabilityActor(memberId, memberCanReadSlackMessages);
+  if (history && !history.delegatedFrom) {
+    lines.push(
+      "- Slack channel history read is enabled: call `slack_read_messages` to inspect recent messages/threads before summarizing Slack updates. Omit `channel` to read every joined channel.",
+      "- If `slack_read_messages` reports the bot is not in a channel, say so and suggest inviting the bot rather than inventing updates.",
+    );
+  } else if (history?.delegatedFrom) {
+    const peer = readMember(history.actorId);
+    lines.push(
+      `- Slack channel history is not on your Apps page, but can be delegated to ${peer.name} (${peer.id}).`,
+    );
+  } else {
+    lines.push(
+      "- Slack channel history read is not enabled. Enable `slack.conversations.history` on Apps to summarize Slack messages.",
     );
   }
   return lines;

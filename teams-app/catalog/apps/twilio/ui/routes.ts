@@ -11,6 +11,7 @@ import {
   placeTwilioCall,
   sendTwilioSms,
 } from "../host/twilio.js";
+import { errorMessage } from "../../../../bot/lib/safe-json.js";
 import { readBody, sendJson } from "../../../../ui/http.js";
 import type { IntegrationRoutePlugin } from "../../../../ui/routes/integrations/registry.js";
 
@@ -65,7 +66,10 @@ const twilioPlugin: IntegrationRoutePlugin = {
       try {
         const [account, numbers] = await Promise.all([
           getTwilioAccountOverview(),
-          listTwilioPhoneNumbers({ limit: 50 }).catch(() => []),
+          listTwilioPhoneNumbers({ limit: 50 }).catch((err) => {
+            console.warn(`[twilio] phone number list failed; overview returns no numbers: ${errorMessage(err)}`);
+            return [];
+          }),
         ]);
         const classifyRouting = (voiceUrl?: string | null, smsUrl?: string | null): string => {
           const joined = `${voiceUrl || ""} ${smsUrl || ""}`.toLowerCase();

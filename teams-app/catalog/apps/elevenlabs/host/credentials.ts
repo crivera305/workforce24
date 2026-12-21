@@ -1,3 +1,4 @@
+import { readJsonSafe } from "../../../../bot/lib/safe-json.js";
 import { resolveSecret } from "../../../../bot/lib/team-settings.js";
 
 export type ElevenLabsValidation = {
@@ -47,12 +48,12 @@ export async function validateElevenLabsCredentials(
         accept: "application/json",
       },
     });
-    const userData = (await userRes.json().catch(() => ({}))) as {
+    const userData = await readJsonSafe<{
       first_name?: string;
       user_id?: string;
       subscription?: { tier?: string };
       detail?: { message?: string; status?: string } | string;
-    };
+    }>(userRes, "ElevenLabs user");
 
     if (!userRes.ok) {
       const detailMsg =
@@ -90,11 +91,11 @@ export async function validateElevenLabsCredentials(
           },
         },
       );
-      const agentData = (await agentRes.json().catch(() => ({}))) as {
+      const agentData = await readJsonSafe<{
         agent_id?: string;
         name?: string;
         detail?: { message?: string } | string;
-      };
+      }>(agentRes, "ElevenLabs agent");
       if (!agentRes.ok) {
         const detailMsg =
           typeof agentData.detail === "string"
@@ -127,11 +128,11 @@ export async function validateElevenLabsCredentials(
           },
         },
       );
-      const phoneData = (await phoneRes.json().catch(() => ({}))) as {
+      const phoneData = await readJsonSafe<{
         phone_number_id?: string;
         phone_number?: string;
         detail?: { message?: string } | string;
-      };
+      }>(phoneRes, "ElevenLabs phone number");
       if (!phoneRes.ok) {
         const detailMsg =
           typeof phoneData.detail === "string"

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { isAppEnabled, resolveSecret } from "../../../../bot/lib/team-settings.js";
-import { ensureMemberLayout, memberWorkspaceDir } from "../../../../bot/lib/paths.js";
+import { memberWorkspaceDir } from "../../../../bot/lib/paths.js";
 
 export const ELEVENLABS_APP_ID = "elevenlabs";
 
@@ -189,7 +189,6 @@ export function applyRecordingDisclosureToGreeting(
 }
 
 function memberElevenLabsConfigPath(memberId: string): string {
-  ensureMemberLayout(memberId);
   return join(dirname(memberWorkspaceDir(memberId)), "elevenlabs.json");
 }
 

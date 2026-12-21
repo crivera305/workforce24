@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, it } from "node:test";
-import { deleteCatalogSkill, getCatalogSkill, listCatalogSkills } from "../bot/lib/catalog.js";
+import { getCatalogSkill, listCatalogSkills } from "../bot/lib/catalog.js";
 import { catalogSkillsRoot } from "../bot/lib/paths.js";
 import {
   GUIDANCE_MAX_CHARS,

@@ -13,6 +13,7 @@ import { basename, dirname, join, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { githubCloneUrl, requireMemberGitHubToken, resolveMemberGitHubRepo } from "./github-app.js";
 import { ensureMemberWorkspace, memberWorkspaceDir } from "../../../../bot/lib/paths.js";
+import { errorMessage } from "../../../../bot/lib/safe-json.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -1070,6 +1071,7 @@ export async function createWorkspaceWorktree(args: {
 
     mkdirSync(worktreesRoot, { recursive: true });
 
+    // `git show-ref --verify --quiet` exits non-zero when the ref is absent; that is a normal "false".
     const hasLocal = await gitInRepo(mainPath, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`])
       .then(() => true)
       .catch(() => false);
@@ -1141,6 +1143,20 @@ async function gitInRepo(
       .trim()
       .split("\n")[0];
     throw new Error(detail || "git command failed");
+  }
+}
+
+/** Run a display-only git probe for workspace metadata; log and return empty output on failure. */
+async function gitInRepoOrEmpty(
+  dest: string,
+  gitArgs: string[],
+  what: string,
+): Promise<{ stdout: string; stderr: string }> {
+  try {
+    return await gitInRepo(dest, gitArgs, { timeout: 10_000 });
+  } catch (err) {
+    console.warn(`[github] workspace git ${what} failed for ${dest}: ${errorMessage(err)}`);
+    return { stdout: "", stderr: "" };
   }
 }
 
@@ -1518,11 +1534,11 @@ export async function inspectMemberWorkspaceGitRepos(
 
     try {
       const [branchRes, logRes, statusRes, remoteRes, worktreeRes] = await Promise.all([
-        gitInRepo(repoDir, ["rev-parse", "--abbrev-ref", "HEAD"], { timeout: 10_000 }).catch(() => ({ stdout: "", stderr: "" })),
-        gitInRepo(repoDir, ["log", "-1", "--format=%H%x1f%s%x1f%cI"], { timeout: 10_000 }).catch(() => ({ stdout: "", stderr: "" })),
-        gitInRepo(repoDir, ["status", "--porcelain=v1", "-b"], { timeout: 10_000 }).catch(() => ({ stdout: "", stderr: "" })),
-        gitInRepo(repoDir, ["remote", "get-url", "origin"], { timeout: 10_000 }).catch(() => ({ stdout: "", stderr: "" })),
-        gitInRepo(repoDir, ["worktree", "list", "--porcelain"], { timeout: 10_000 }).catch(() => ({ stdout: "", stderr: "" })),
+        gitInRepoOrEmpty(repoDir, ["rev-parse", "--abbrev-ref", "HEAD"], "branch"),
+        gitInRepoOrEmpty(repoDir, ["log", "-1", "--format=%H%x1f%s%x1f%cI"], "latest commit"),
+        gitInRepoOrEmpty(repoDir, ["status", "--porcelain=v1", "-b"], "status"),
+        gitInRepoOrEmpty(repoDir, ["remote", "get-url", "origin"], "remote"),
+        gitInRepoOrEmpty(repoDir, ["worktree", "list", "--porcelain"], "worktree list"),
       ]);
 
       const [headSha = "", headSubject = "", headDate = ""] = logRes.stdout.trim().split("\x1f");
@@ -1564,8 +1580,9 @@ export async function inspectMemberWorkspaceGitRepos(
         remote_repo: sanitizeGitHubRemoteRepo(remoteRes.stdout),
         worktrees: parsedWorktrees,
       });
-    } catch {
-      // Skip unreadable directories gracefully.
+    } catch (err) {
+      // Skip unreadable directories gracefully, but leave a trace for diagnosis.
+      console.warn(`[github] could not inspect workspace repo ${repoDir}: ${errorMessage(err)}`);
     }
   }
 

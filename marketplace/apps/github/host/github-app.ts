@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { isAppEnabled, resolveSecret } from "../../../../bot/lib/team-settings.js";
-import { ensureMemberLayout, memberWorkspaceDir } from "../../../../bot/lib/paths.js";
+import { memberWorkspaceDir } from "../../../../bot/lib/paths.js";
 
 export const GITHUB_APP_ID = "github";
 
@@ -18,7 +18,6 @@ export type MemberGitHubPublicSettings = {
 };
 
 function memberGitHubConfigPath(memberId: string): string {
-  ensureMemberLayout(memberId);
   return join(dirname(memberWorkspaceDir(memberId)), "github.json");
 }
 

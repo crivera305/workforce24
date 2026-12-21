@@ -150,7 +150,10 @@ export function getMarketplaceAsset(id: string): MarketplaceAsset | null {
     if (directoryPackage(id)) return inspectDirectory(id);
     const zipPath = zipPackage(id);
     if (zipPath) return inspectZip(id, readFileSync(zipPath));
-  } catch {
+  } catch (err) {
+    console.warn(
+      `[marketplace] could not inspect app package ${id}: ${err instanceof Error ? err.message : String(err)}`,
+    );
     return null;
   }
   return null;
@@ -239,7 +242,10 @@ export function getMarketplaceMember(id: string): MarketplaceMember | null {
       if (!yamlBuf) return null;
       return inspectMemberYaml(id, parseYamlBuffer(yamlBuf), Boolean(entries[`${id}/instructions.md`]));
     }
-  } catch {
+  } catch (err) {
+    console.warn(
+      `[marketplace] could not inspect member package ${id}: ${err instanceof Error ? err.message : String(err)}`,
+    );
     return null;
   }
   return null;
@@ -260,7 +266,10 @@ export function getMarketplaceWorkflow(id: string): MarketplaceWorkflow | null {
       if (!yamlBuf) return null;
       return inspectWorkflowYaml(id, parseYamlBuffer(yamlBuf));
     }
-  } catch {
+  } catch (err) {
+    console.warn(
+      `[marketplace] could not inspect workflow package ${id}: ${err instanceof Error ? err.message : String(err)}`,
+    );
     return null;
   }
   return null;

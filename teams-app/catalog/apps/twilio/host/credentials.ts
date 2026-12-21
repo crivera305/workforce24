@@ -1,3 +1,4 @@
+import { readJsonSafe } from "../../../../bot/lib/safe-json.js";
 import { resolveSecret } from "../../../../bot/lib/team-settings.js";
 
 export type TwilioValidation = {
@@ -64,11 +65,11 @@ export async function validateTwilioCredentials(
       `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}.json`,
       { method: "GET", headers },
     );
-    const accountData = (await accountRes.json().catch(() => ({}))) as {
+    const accountData = await readJsonSafe<{
       friendly_name?: string;
       status?: string;
       message?: string;
-    };
+    }>(accountRes, "Twilio account");
     if (!accountRes.ok) {
       return {
         ok: false,
@@ -86,9 +87,9 @@ export async function validateTwilioCredentials(
       `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(accountSid)}/IncomingPhoneNumbers.json?PageSize=20`,
       { method: "GET", headers },
     );
-    const numsData = (await numsRes.json().catch(() => ({}))) as {
+    const numsData = await readJsonSafe<{
       incoming_phone_numbers?: Array<{ phone_number?: string }>;
-    };
+    }>(numsRes, "Twilio incoming phone numbers");
     const ownedNumbers = (numsData.incoming_phone_numbers ?? [])
       .map((n) => String(n.phone_number || "").trim())
       .filter(Boolean);

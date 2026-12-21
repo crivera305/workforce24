@@ -24,6 +24,7 @@ import {
 } from "../host/elevenlabs-webhook.js";
 import { getMemberDetail, listMembers } from "../../../../bot/lib/team.js";
 import { withTeam } from "../../../../bot/lib/paths.js";
+import { errorMessage } from "../../../../bot/lib/safe-json.js";
 import { resolveSecret, updateTeamSecrets } from "../../../../bot/lib/team-settings.js";
 import { validateElevenLabsCredentials } from "../host/credentials.js";
 import { readBody, sendJson } from "../../../../ui/http.js";
@@ -354,8 +355,14 @@ const elevenlabsPlugin: IntegrationRoutePlugin = {
       try {
         const [agents, phoneNumbers, subscription] = await Promise.all([
           listElevenLabsAgents(),
-          listElevenLabsPhoneNumbers().catch(() => []),
-          getElevenLabsSubscription().catch(() => null),
+          listElevenLabsPhoneNumbers().catch((err) => {
+            console.warn(`[elevenlabs] phone number list failed: ${errorMessage(err)}`);
+            return [];
+          }),
+          getElevenLabsSubscription().catch((err) => {
+            console.warn(`[elevenlabs] subscription lookup failed: ${errorMessage(err)}`);
+            return null;
+          }),
         ]);
         const memberMap = buildAgentMemberMap();
         const phonesByAgent = new Map<string, typeof phoneNumbers>();

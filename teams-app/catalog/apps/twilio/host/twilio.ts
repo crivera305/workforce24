@@ -1,5 +1,6 @@
 import { isAppEnabled, requireSecret, resolveSecret } from "../../../../bot/lib/team-settings.js";
 import { assertTeamPresent } from "../../../../bot/lib/paths.js";
+import { errorMessage, readJsonSafe } from "../../../../bot/lib/safe-json.js";
 
 export const TWILIO_APP_ID = "twilio";
 const TWILIO_API_ROOT = "https://api.twilio.com/2010-04-01";
@@ -163,10 +164,12 @@ async function twilioFetchUrl<T>(
     body: params ? params.toString() : undefined,
   });
 
-  const data = (await res.json().catch(() => ({}))) as T & {
-    message?: string;
-    code?: number;
-  };
+  const data = await readJsonSafe<
+    T & {
+      message?: string;
+      code?: number;
+    }
+  >(res, `Twilio ${method} ${label}`);
   if (!res.ok) {
     throw new Error(
       `Twilio ${method} ${label} failed: ${data.message || `HTTP ${res.status}`}${
@@ -206,10 +209,10 @@ export async function getTwilioAccountOverview(): Promise<TwilioAccountOverview>
       type?: string;
       date_created?: string;
     }>(`${TWILIO_API_ROOT}/Accounts/${encodeURIComponent(accountSid)}.json`, "Account"),
-    twilioRequest<{ balance?: string; currency?: string }>("Balance.json").catch(() => ({
-      balance: undefined,
-      currency: undefined,
-    })),
+    twilioRequest<{ balance?: string; currency?: string }>("Balance.json").catch((err) => {
+      console.warn(`[twilio] balance lookup failed; continuing without balance: ${errorMessage(err)}`);
+      return { balance: undefined, currency: undefined };
+    }),
     twilioFetchUrl<{
       results?: Array<{
         sid?: string;
@@ -219,7 +222,12 @@ export async function getTwilioAccountOverview(): Promise<TwilioAccountOverview>
       }>;
     }>(`${TWILIO_TRUSTHUB_ROOT}/CustomerProfiles`, "TrustHub/CustomerProfiles", {
       query: { PageSize: "20" },
-    }).catch(() => ({ results: [] })),
+    }).catch((err) => {
+      console.warn(
+        `[twilio] TrustHub customer profiles lookup failed; continuing without profiles: ${errorMessage(err)}`,
+      );
+      return { results: [] };
+    }),
   ]);
 
   const rawDefault = (resolveSecret("TWILIO_PHONE_NUMBER") || "").trim();
@@ -416,7 +424,7 @@ export const TWILIO_TTS_VOICES: TwilioTtsVoiceOption[] = [
   { id: "Polly.Stephen-Neural", label: "Stephen (US Male · Polly Neural)", provider: "Polly", tier: "Neural", gender: "Male", language: "en-US" },
   { id: "Google.en-US-Neural2-F", label: "Neural2-F (US Female · Google Neural2)", provider: "Google", tier: "Neural", gender: "Female", language: "en-US" },
   { id: "Google.en-US-Neural2-D", label: "Neural2-D (US Male · Google Neural2)", provider: "Google", tier: "Neural", gender: "Male", language: "en-US" },
-  // Basic (free legacy)
+  // Basic (free, robotic)
   { id: "woman", label: "Twilio Basic — Woman (Free, robotic)", provider: "Basic", tier: "Basic", gender: "Female", language: "en-US" },
   { id: "man", label: "Twilio Basic — Man (Free, robotic)", provider: "Basic", tier: "Basic", gender: "Male", language: "en-US" },
 ];

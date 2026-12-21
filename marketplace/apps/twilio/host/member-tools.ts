@@ -17,7 +17,11 @@ import {
 
 export function buildTwilioMemberTools(ctx: MemberToolBuildContext): MemberAppTool[] {
   const tools: MemberAppTool[] = [];
-  const secrets = ctx.secrets as Record<string, any>;
+  const secrets = ctx.secrets;
+  const defaultPhoneNumber =
+    typeof secrets.TWILIO_PHONE_NUMBER_VALUE === "string" && secrets.TWILIO_PHONE_NUMBER_VALUE
+      ? secrets.TWILIO_PHONE_NUMBER_VALUE
+      : null;
   const memberId = ctx.memberId;
   const twilioPerms = getAppPerms(ctx.apps, "twilio");
   if (
@@ -49,7 +53,7 @@ export function buildTwilioMemberTools(ctx: MemberToolBuildContext): MemberAppTo
           return {
             ok: true,
             count: numbers.length,
-            default_phone_number: secrets.TWILIO_PHONE_NUMBER_VALUE || null,
+            default_phone_number: defaultPhoneNumber,
             numbers,
           };
         },

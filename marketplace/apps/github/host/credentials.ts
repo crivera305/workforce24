@@ -1,3 +1,4 @@
+import { readJsonSafe } from "../../../../bot/lib/safe-json.js";
 import { resolveSecret } from "../../../../bot/lib/team-settings.js";
 
 export type GitHubTokenValidation = {
@@ -38,11 +39,11 @@ export async function validateGitHubToken(
   };
 
   const userRes = await fetch("https://api.github.com/user", { headers });
-  const userData = (await userRes.json().catch(() => ({}))) as {
+  const userData = await readJsonSafe<{
     login?: string;
     name?: string;
     message?: string;
-  };
+  }>(userRes, "GitHub user");
   if (!userRes.ok) {
     return {
       ok: false,
@@ -74,7 +75,7 @@ export async function validateGitHubToken(
     }
     const repoRes = await fetch(`https://api.github.com/repos/${repoTrimmed}`, { headers });
     if (!repoRes.ok) {
-      const repoErr = (await repoRes.json().catch(() => ({}))) as { message?: string };
+      const repoErr = await readJsonSafe<{ message?: string }>(repoRes, "GitHub repository");
       return {
         ok: false,
         error: `Token is valid for @${userData.login}, but repo "${repoTrimmed}" returned ${repoErr.message || `HTTP ${repoRes.status}`}.`,

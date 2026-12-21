@@ -15,7 +15,8 @@ import {
   type FtpSecure,
 } from "./ftp.js";
 import { isAppEnabled, resolveSecret } from "../../../../bot/lib/team-settings.js";
-import { ensureMemberLayout, ensureMemberWorkspace, memberWorkspaceDir } from "../../../../bot/lib/paths.js";
+import { ensureMemberWorkspace, memberWorkspaceDir } from "../../../../bot/lib/paths.js";
+import { errorMessage } from "../../../../bot/lib/safe-json.js";
 
 export const FTP_APP_ID = "ftp";
 
@@ -58,7 +59,6 @@ export type MemberFtpPublicSettings = {
 };
 
 function memberFtpConfigPath(memberId: string): string {
-  ensureMemberLayout(memberId);
   return join(dirname(memberWorkspaceDir(memberId)), "ftp.json");
 }
 
@@ -351,7 +351,12 @@ export async function uploadFromWorkspace(
   const remotePath = ftpRemotePath(remoteRelPath, memberId);
   if (!opts.overwrite) {
     const dir = dirname(remotePath);
-    const existing = await ftpList(cfg, dir === "/" ? "/" : dir).catch(() => [] as FtpEntry[]);
+    const existing = await ftpList(cfg, dir === "/" ? "/" : dir).catch((err) => {
+      console.warn(
+        `[ftp] could not list ${dir} before overwrite check; assuming no existing file: ${errorMessage(err)}`,
+      );
+      return [] as FtpEntry[];
+    });
     if (existing.some((entry) => entry.type === "file" && `${dir === "/" ? "" : dir}/${entry.name}` === remotePath)) {
       throw new Error(`Remote file already exists: ${remotePath}. Re-run with overwrite to replace it.`);
     }

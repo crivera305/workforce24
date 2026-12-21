@@ -133,6 +133,7 @@ const githubPlugin: IntegrationRoutePlugin = {
         let account_error: string | null = null;
         let repository = null;
         let repo_error: string | null = null;
+        let branch_error: string | null = null;
         let branches: Array<{ name: string; sha: string; short_sha: string; protected: boolean }> =
           [];
 
@@ -154,7 +155,11 @@ const githubPlugin: IntegrationRoutePlugin = {
                   repo: selectedRepo,
                   limit: 50,
                   memberId: selectedMemberId ?? undefined,
-                }).catch(() => ({ repo: selectedRepo, branches: [] }))
+                }).catch((err) => ({
+                  repo: selectedRepo,
+                  branches: [],
+                  __error: err instanceof Error ? err.message : String(err),
+                }))
               : Promise.resolve({ repo: "", branches: [] }),
           ]);
 
@@ -164,6 +169,12 @@ const githubPlugin: IntegrationRoutePlugin = {
           if (repoRes && "__error" in repoRes) repo_error = repoRes.__error;
           else repository = repoRes;
 
+          if ("__error" in branchRes) {
+            branch_error = branchRes.__error;
+            console.warn(
+              `[github] branch list failed for ${selectedRepo}: ${branchRes.__error}`,
+            );
+          }
           branches = branchRes.branches || [];
         }
 
@@ -194,6 +205,7 @@ const githubPlugin: IntegrationRoutePlugin = {
           account_error,
           repository,
           repo_error,
+          branch_error,
           branches,
           github_workflows: githubWorkflows,
         });

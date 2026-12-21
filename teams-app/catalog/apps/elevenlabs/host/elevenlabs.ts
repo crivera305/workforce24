@@ -12,6 +12,7 @@ import {
 } from "./elevenlabs-app.js";
 import { isAppEnabled, requireSecret, resolveSecret } from "../../../../bot/lib/team-settings.js";
 import { assertTeamPresent, ensureMemberWorkspace } from "../../../../bot/lib/paths.js";
+import { errorMessage, readJsonSafe } from "../../../../bot/lib/safe-json.js";
 
 export { ELEVENLABS_APP_ID };
 const ELEVENLABS_BASE_URL = "https://api.elevenlabs.io";
@@ -168,10 +169,12 @@ async function elevenLabsJson<T>(
     },
     body: init?.body ? JSON.stringify(init.body) : undefined,
   });
-  const data = (await res.json().catch(() => ({}))) as T & {
-    detail?: { message?: string; status?: string } | string;
-    message?: string;
-  };
+  const data = await readJsonSafe<
+    T & {
+      detail?: { message?: string; status?: string } | string;
+      message?: string;
+    }
+  >(res, `ElevenLabs ${method} ${path}`);
   if (!res.ok) {
     const detail =
       typeof data.detail === "string"
@@ -406,14 +409,23 @@ export async function startElevenLabsTwilioOutboundCall(args: {
     clientData.dynamic_variables = args.dynamicVariables;
   }
   if (explicitFirstMessage) {
-    const subscription = await getElevenLabsSubscription().catch(() => null);
+    const subscription = await getElevenLabsSubscription().catch((err) => {
+      console.warn(
+        `[elevenlabs] subscription lookup failed; skipping first_message plan check: ${errorMessage(err)}`,
+      );
+      return null;
+    });
     if (subscription && !subscription.supports_first_message_override) {
       throw new Error(
         `ElevenLabs ${subscription.tier} plan does not allow per-call opening greeting (first_message) overrides — ElevenLabs drops those calls with Error 1008. Leave the opening greeting blank to use the agent's default greeting, update the agent's default greeting in Voice Settings, or upgrade your ElevenLabs plan.`,
       );
     }
     // Ensure the agent permits first_message overrides before placing the call.
-    await ensureElevenLabsAgentOverridesAllowed(agentId).catch(() => {});
+    await ensureElevenLabsAgentOverridesAllowed(agentId).catch((err) => {
+      console.warn(
+        `[elevenlabs] could not enable first_message overrides on agent ${agentId}: ${errorMessage(err)}`,
+      );
+    });
     clientData.conversation_config_override = {
       agent: { first_message: explicitFirstMessage },
     };
@@ -708,9 +720,9 @@ export async function synthesizeElevenLabsSpeech(args: {
     },
   );
   if (!res.ok) {
-    const errPayload = (await res.json().catch(() => ({}))) as {
+    const errPayload = await readJsonSafe<{
       detail?: { message?: string } | string;
-    };
+    }>(res, "ElevenLabs TTS error");
     const msg =
       typeof errPayload.detail === "string"
         ? errPayload.detail

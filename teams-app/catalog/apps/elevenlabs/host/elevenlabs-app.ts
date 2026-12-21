@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { isAppEnabled, resolveSecret } from "../../../../bot/lib/team-settings.js";
-import { ensureMemberLayout, memberWorkspaceDir } from "../../../../bot/lib/paths.js";
+import { resolveSecret } from "../../../../bot/lib/team-settings.js";
+import { memberWorkspaceDir } from "../../../../bot/lib/paths.js";
+import { readSecretJson, writeSecretJson } from "../../../../bot/lib/secrets-store.js";
 
 export const ELEVENLABS_APP_ID = "elevenlabs";
 
@@ -189,7 +190,6 @@ export function applyRecordingDisclosureToGreeting(
 }
 
 function memberElevenLabsConfigPath(memberId: string): string {
-  ensureMemberLayout(memberId);
   return join(dirname(memberWorkspaceDir(memberId)), "elevenlabs.json");
 }
 
@@ -197,18 +197,12 @@ function readMemberElevenLabsRecord(memberId?: string): StoredMemberElevenLabs |
   if (!memberId) return null;
   const path = memberElevenLabsConfigPath(memberId);
   if (!existsSync(path)) return null;
-  try {
-    const parsed = JSON.parse(readFileSync(path, "utf8")) as StoredMemberElevenLabs;
-    return parsed && typeof parsed === "object" ? parsed : null;
-  } catch {
-    return null;
-  }
+  const parsed = readSecretJson<StoredMemberElevenLabs>(path);
+  return parsed && typeof parsed === "object" ? parsed : null;
 }
 
 function writeMemberElevenLabsRecord(memberId: string, rec: StoredMemberElevenLabs): void {
-  const path = memberElevenLabsConfigPath(memberId);
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify(rec, null, 2) + "\n", { mode: 0o600 });
+  writeSecretJson(memberElevenLabsConfigPath(memberId), { ...rec });
 }
 
 export function readMemberElevenLabsPublicSettings(
@@ -307,11 +301,3 @@ export function resolveMemberElevenLabsVoiceSettings(
   return normalizeElevenLabsAgentSettings(rec?.settings);
 }
 
-export function isElevenLabsReady(memberId?: string): boolean {
-  const apiKey = Boolean((resolveSecret("ELEVENLABS_API_KEY") ?? "").trim());
-  if (!isAppEnabled(ELEVENLABS_APP_ID) || !apiKey) return false;
-  if (!memberId) return true;
-  return Boolean(
-    resolveMemberElevenLabsAgentId(memberId) || resolveMemberElevenLabsVoiceId(memberId),
-  );
-}

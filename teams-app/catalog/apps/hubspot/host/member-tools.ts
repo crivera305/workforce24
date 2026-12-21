@@ -18,8 +18,7 @@ import {
 
 export function buildHubspotMemberTools(ctx: MemberToolBuildContext): MemberAppTool[] {
   const tools: MemberAppTool[] = [];
-  const secrets = ctx.secrets as Record<string, any>;
-  const memberId = ctx.memberId;
+  const secrets = ctx.secrets;
   const hubspotPerms = getAppPerms(ctx.apps, "hubspot");
   if (hubspotPerms && isAppEnabled("hubspot") && secrets.HUBSPOT_ACCESS_TOKEN) {
     if (hasAnyPerm(hubspotPerms, ["hubspot.tickets"])) {
