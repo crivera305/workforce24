@@ -13,6 +13,32 @@ const TICKET_PROPERTIES = [
   "hubspot_owner_id",
 ] as const;
 
+const CONTACT_PROPERTIES = [
+  "email",
+  "firstname",
+  "lastname",
+  "phone",
+  "company",
+  "jobtitle",
+  "lifecyclestage",
+  "createdate",
+  "hs_lastmodifieddate",
+] as const;
+
+const DEAL_PROPERTIES = [
+  "dealname",
+  "dealstage",
+  "pipeline",
+  "amount",
+  "closedate",
+  "dealtype",
+  "description",
+  "hs_next_step",
+  "hubspot_owner_id",
+  "createdate",
+  "hs_lastmodifieddate",
+] as const;
+
 export type HubSpotTicket = {
   id: string;
   properties: Record<(typeof TICKET_PROPERTIES)[number] | string, string | null>;
@@ -25,11 +51,37 @@ export type HubSpotTicketSearchResult = {
   tickets: HubSpotTicket[];
 };
 
+export type HubSpotContact = {
+  id: string;
+  properties: Record<string, string | null>;
+  createdAt: string | null;
+  updatedAt: string | null;
+};
+
+export type HubSpotContactSearchResult = {
+  count: number;
+  contacts: HubSpotContact[];
+};
+
+export type HubSpotDeal = {
+  id: string;
+  properties: Record<string, string | null>;
+  createdAt: string | null;
+  updatedAt: string | null;
+};
+
+export type HubSpotDealSearchResult = {
+  count: number;
+  deals: HubSpotDeal[];
+};
+
 export type HubSpotPipelineStage = {
   id: string;
   label: string;
   displayOrder: number;
   ticketState: string | null;
+  /** Deal pipelines only: stage win probability from HubSpot metadata. */
+  probability?: string | null;
 };
 
 export type HubSpotTicketPipeline = {
@@ -64,7 +116,7 @@ type HubSpotPipelineStageResponse = {
   id?: string;
   label?: string;
   displayOrder?: number;
-  metadata?: { ticketState?: string };
+  metadata?: { ticketState?: string; probability?: string | number };
 };
 
 type HubSpotPipelineResponse = {
@@ -135,9 +187,17 @@ async function hubSpotPatch(path: string, body: unknown): Promise<Response> {
   });
 }
 
-function mapTicket(row: HubSpotObjectResponse): HubSpotTicket {
-  const properties: HubSpotTicket["properties"] = {};
-  for (const key of TICKET_PROPERTIES) {
+function mapCrmObject(
+  row: HubSpotObjectResponse,
+  keys: readonly string[],
+): {
+  id: string;
+  properties: Record<string, string | null>;
+  createdAt: string | null;
+  updatedAt: string | null;
+} {
+  const properties: Record<string, string | null> = {};
+  for (const key of keys) {
     properties[key] = row.properties?.[key] ?? null;
   }
   for (const [key, value] of Object.entries(row.properties || {})) {
@@ -149,6 +209,18 @@ function mapTicket(row: HubSpotObjectResponse): HubSpotTicket {
     createdAt: row.createdAt ?? null,
     updatedAt: row.updatedAt ?? null,
   };
+}
+
+function mapTicket(row: HubSpotObjectResponse): HubSpotTicket {
+  return mapCrmObject(row, TICKET_PROPERTIES);
+}
+
+function mapContact(row: HubSpotObjectResponse): HubSpotContact {
+  return mapCrmObject(row, CONTACT_PROPERTIES);
+}
+
+function mapDeal(row: HubSpotObjectResponse): HubSpotDeal {
+  return mapCrmObject(row, DEAL_PROPERTIES);
 }
 
 export async function getHubSpotTicket(ticketId: string): Promise<HubSpotTicket> {
@@ -179,7 +251,7 @@ export type ResolvedHubSpotTicketStage = {
   pipelineLabel: string;
 };
 
-export function matchHubSpotTicketStage(
+export function matchHubSpotPipelineStage(
   allPipelines: HubSpotTicketPipeline[],
   stageHint: string,
   pipelineHint?: string | null,
@@ -238,6 +310,14 @@ export function matchHubSpotTicketStage(
   return null;
 }
 
+export function matchHubSpotTicketStage(
+  allPipelines: HubSpotTicketPipeline[],
+  stageHint: string,
+  pipelineHint?: string | null,
+): ResolvedHubSpotTicketStage | null {
+  return matchHubSpotPipelineStage(allPipelines, stageHint, pipelineHint);
+}
+
 export async function resolveHubSpotTicketStageId(
   stageHint: string,
   pipelineHint?: string | null,
@@ -245,6 +325,15 @@ export async function resolveHubSpotTicketStageId(
   if (!stageHint.trim()) return null;
   const allPipelines = await listHubSpotTicketPipelines();
   return matchHubSpotTicketStage(allPipelines, stageHint, pipelineHint);
+}
+
+export async function resolveHubSpotDealStageId(
+  stageHint: string,
+  pipelineHint?: string | null,
+): Promise<ResolvedHubSpotTicketStage | null> {
+  if (!stageHint.trim()) return null;
+  const allPipelines = await listHubSpotDealPipelines();
+  return matchHubSpotPipelineStage(allPipelines, stageHint, pipelineHint);
 }
 
 export async function searchHubSpotTickets(args: {
@@ -297,14 +386,11 @@ export async function searchHubSpotTickets(args: {
   return { count: data.total ?? tickets.length, tickets };
 }
 
-export async function listHubSpotTicketPipelines(): Promise<HubSpotTicketPipeline[]> {
-  assertTeamPresent();
-  const res = await hubSpotGet("/crm/v3/pipelines/tickets");
-  const data = (await res.json()) as HubSpotPipelinesResponse;
-  if (!res.ok) {
-    throw new Error(hubSpotErrorMessage(data, res.status));
-  }
-  return (data.results || [])
+function mapPipelines(
+  results: HubSpotPipelineResponse[] | undefined,
+  stageMeta: (metadata: HubSpotPipelineStageResponse["metadata"]) => Partial<HubSpotPipelineStage>,
+): HubSpotTicketPipeline[] {
+  return (results || [])
     .map((pipeline) => ({
       id: String(pipeline.id ?? ""),
       label: String(pipeline.label ?? "(unnamed pipeline)"),
@@ -315,11 +401,35 @@ export async function listHubSpotTicketPipelines(): Promise<HubSpotTicketPipelin
           label: String(stage.label ?? "(unnamed stage)"),
           displayOrder: Number(stage.displayOrder ?? 0),
           ticketState: stage.metadata?.ticketState ?? null,
+          ...stageMeta(stage.metadata),
         }))
         .sort((a, b) => a.displayOrder - b.displayOrder),
     }))
     .filter((pipeline) => pipeline.id)
     .sort((a, b) => a.displayOrder - b.displayOrder);
+}
+
+async function fetchHubSpotPipelines(
+  objectType: "tickets" | "deals",
+  stageMeta: (metadata: HubSpotPipelineStageResponse["metadata"]) => Partial<HubSpotPipelineStage>,
+): Promise<HubSpotTicketPipeline[]> {
+  assertTeamPresent();
+  const res = await hubSpotGet(`/crm/v3/pipelines/${objectType}`);
+  const data = (await res.json()) as HubSpotPipelinesResponse;
+  if (!res.ok) {
+    throw new Error(hubSpotErrorMessage(data, res.status));
+  }
+  return mapPipelines(data.results, stageMeta);
+}
+
+export async function listHubSpotTicketPipelines(): Promise<HubSpotTicketPipeline[]> {
+  return fetchHubSpotPipelines("tickets", () => ({}));
+}
+
+export async function listHubSpotDealPipelines(): Promise<HubSpotTicketPipeline[]> {
+  return fetchHubSpotPipelines("deals", (metadata) =>
+    metadata?.probability != null ? { probability: String(metadata.probability) } : {},
+  );
 }
 
 /** Prefer a named pipeline (e.g. Support); otherwise return every ticket pipeline. */
@@ -335,24 +445,38 @@ export function pickHubSpotTicketPipelines(
   return matched.length ? matched : pipelines;
 }
 
-export function formatHubSpotTicketPipelines(
+function formatHubSpotPipelines(
   pipelines: HubSpotTicketPipeline[],
+  objectLabel: "ticket" | "deal",
 ): string {
-  if (!pipelines.length) return "No HubSpot ticket pipelines found.";
+  if (!pipelines.length) return `No HubSpot ${objectLabel} pipelines found.`;
   const blocks = pipelines.map((pipeline) => {
     const stages = pipeline.stages.length
       ? pipeline.stages
           .map((stage) => {
             const state = stage.ticketState ? ` (${stage.ticketState})` : "";
-            return `  - ${stage.label} · id ${stage.id}${state}`;
+            const probability = stage.probability != null ? ` (probability ${stage.probability})` : "";
+            return `  - ${stage.label} · id ${stage.id}${state}${probability}`;
           })
           .join("\n")
       : "  - (no stages)";
     return `Pipeline: ${pipeline.label} (id ${pipeline.id})\nStages:\n${stages}`;
   });
-  return [`HubSpot ticket pipelines (${pipelines.length}):`, ...blocks].join(
+  return [`HubSpot ${objectLabel} pipelines (${pipelines.length}):`, ...blocks].join(
     "\n\n",
   );
+}
+
+export function formatHubSpotTicketPipelines(
+  pipelines: HubSpotTicketPipeline[],
+): string {
+  return formatHubSpotPipelines(pipelines, "ticket");
+}
+
+export function formatHubSpotDealPipelines(
+  pipelines: HubSpotTicketPipeline[],
+): string {
+  return formatHubSpotPipelines(pipelines, "deal");
 }
 
 export function formatHubSpotTicketSummary(
@@ -594,4 +718,296 @@ export async function createHubSpotTicketNote(args: {
     ticketId,
     createdAt: data.createdAt ?? null,
   };
+}
+export function hubSpotDealUrl(portalId: string, dealId: string): string {
+  return `https://app.hubspot.com/contacts/${portalId}/record/0-3/${dealId}`;
+}
+
+export function hubSpotContactUrl(portalId: string, contactId: string): string {
+  return `https://app.hubspot.com/contacts/${portalId}/record/0-1/${contactId}`;
+}
+
+export async function searchHubSpotContacts(args: {
+  query?: string;
+  limit?: number;
+}): Promise<HubSpotContactSearchResult> {
+  assertTeamPresent();
+  const limit = Math.min(Math.max(args.limit ?? 20, 1), 100);
+  const query = args.query?.trim();
+  const filterGroups = query
+    ? ["email", "firstname", "lastname", "company"].map((propertyName) => ({
+        filters: [
+          {
+            propertyName,
+            operator: "CONTAINS_TOKEN",
+            value: query,
+          },
+        ],
+      }))
+    : [];
+  const res = await hubSpotPost("/crm/v3/objects/contacts/search", {
+    limit,
+    properties: [...CONTACT_PROPERTIES],
+    sorts: [{ propertyName: "createdate", direction: "DESCENDING" }],
+    filterGroups,
+  });
+  const data = (await res.json()) as HubSpotSearchResponse;
+  if (!res.ok) {
+    throw new Error(hubSpotErrorMessage(data, res.status));
+  }
+  const contacts = (data.results || []).map(mapContact);
+  return { count: data.total ?? contacts.length, contacts };
+}
+
+export async function createHubSpotContact(args: {
+  email: string;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
+  company?: string;
+  jobTitle?: string;
+  properties?: Record<string, string | number | null | undefined>;
+}): Promise<HubSpotContact> {
+  assertTeamPresent();
+  const email = args.email.trim();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error("A valid contact email is required.");
+  }
+  const properties: Record<string, string> = { email };
+  if (args.firstName?.trim()) properties.firstname = args.firstName.trim();
+  if (args.lastName?.trim()) properties.lastname = args.lastName.trim();
+  if (args.phone?.trim()) properties.phone = args.phone.trim();
+  if (args.company?.trim()) properties.company = args.company.trim();
+  if (args.jobTitle?.trim()) properties.jobtitle = args.jobTitle.trim();
+  for (const [key, value] of Object.entries(args.properties || {})) {
+    if (value === null || value === undefined) continue;
+    const text = String(value).trim();
+    if (text) properties[key] = text;
+  }
+  const res = await hubSpotPost("/crm/v3/objects/contacts", { properties });
+  const data = (await res.json()) as HubSpotObjectResponse;
+  if (!res.ok) {
+    throw new Error(hubSpotErrorMessage(data, res.status));
+  }
+  if (!data.id) {
+    throw new Error("HubSpot returned an unexpected contact payload.");
+  }
+  return mapContact(data);
+}
+
+export function formatHubSpotContactSummary(
+  contact: HubSpotContact,
+  opts?: { url?: string | null },
+): string {
+  const p = contact.properties;
+  const name = [p.firstname, p.lastname].map((part) => part?.trim()).filter(Boolean).join(" ");
+  const lines = [
+    `HubSpot contact ${contact.id}`,
+    `Name: ${name || "—"}`,
+    `Email: ${p.email ?? "—"}`,
+    `Phone: ${p.phone ?? "—"}`,
+    `Company: ${p.company ?? "—"}`,
+    `Job title: ${p.jobtitle ?? "—"}`,
+    `Lifecycle stage: ${p.lifecyclestage ?? "—"}`,
+    `Created: ${p.createdate ?? contact.createdAt ?? "—"} · Updated: ${
+      p.hs_lastmodifieddate ?? contact.updatedAt ?? "—"
+    }`,
+  ];
+  if (opts?.url) lines.push(`Link: ${opts.url}`);
+  return lines.join("\n");
+}
+
+export function formatHubSpotContactList(
+  result: HubSpotContactSearchResult,
+  opts?: { portalId?: string | null },
+): string {
+  if (!result.contacts.length) return "No HubSpot contacts matched.";
+  const header =
+    result.count > result.contacts.length
+      ? `HubSpot contacts: ${result.count} total (showing ${result.contacts.length}):`
+      : `HubSpot contacts: ${result.count} total:`;
+  const rows = result.contacts.map((contact) => {
+    const name = [contact.properties.firstname, contact.properties.lastname]
+      .map((part) => part?.trim())
+      .filter(Boolean)
+      .join(" ") || "(no name)";
+    const email = contact.properties.email ?? "—";
+    const link = opts?.portalId ? ` · ${hubSpotContactUrl(opts.portalId, contact.id)}` : "";
+    return `- ${contact.id} · ${name} · ${email}${link}`;
+  });
+  return [header, ...rows].join("\n");
+}
+
+export async function listHubSpotDeals(args: {
+  query?: string;
+  limit?: number;
+  stageId?: string;
+  pipelineId?: string;
+  sort?: "newest" | "oldest";
+}): Promise<HubSpotDealSearchResult> {
+  assertTeamPresent();
+  const limit = Math.min(Math.max(args.limit ?? 20, 1), 100);
+  const query = args.query?.trim();
+  const filters: Array<Record<string, string>> = [];
+  const sortDirection = args.sort === "oldest" ? "ASCENDING" : "DESCENDING";
+  if (query) {
+    filters.push({
+      propertyName: "dealname",
+      operator: "CONTAINS_TOKEN",
+      value: query,
+    });
+  }
+  if (args.stageId) {
+    filters.push({
+      propertyName: "dealstage",
+      operator: "EQ",
+      value: args.stageId,
+    });
+  }
+  if (args.pipelineId) {
+    filters.push({
+      propertyName: "pipeline",
+      operator: "EQ",
+      value: args.pipelineId,
+    });
+  }
+  const res = await hubSpotPost("/crm/v3/objects/deals/search", {
+    limit,
+    properties: [...DEAL_PROPERTIES],
+    sorts: [{ propertyName: "createdate", direction: sortDirection }],
+    filterGroups: filters.length ? [{ filters }] : [],
+  });
+  const data = (await res.json()) as HubSpotSearchResponse;
+  if (!res.ok) {
+    throw new Error(hubSpotErrorMessage(data, res.status));
+  }
+  const deals = (data.results || []).map(mapDeal);
+  return { count: data.total ?? deals.length, deals };
+}
+
+async function getHubSpotDeal(dealId: string): Promise<HubSpotDeal> {
+  const id = dealId.trim();
+  if (!/^\d+$/.test(id)) {
+    throw new Error("HubSpot deal id must be numeric.");
+  }
+  const params = new URLSearchParams({
+    properties: DEAL_PROPERTIES.join(","),
+  });
+  const res = await hubSpotGet(`/crm/v3/objects/deals/${encodeURIComponent(id)}?${params}`);
+  const data = (await res.json()) as HubSpotObjectResponse;
+  if (!res.ok) {
+    throw new Error(hubSpotErrorMessage(data, res.status));
+  }
+  if (!data.id) {
+    throw new Error("HubSpot returned an unexpected deal payload.");
+  }
+  return mapDeal(data);
+}
+
+export async function updateHubSpotDeal(args: {
+  dealId: string;
+  name?: string;
+  stageId?: string;
+  pipelineId?: string;
+  amount?: string | number;
+  closeDate?: string;
+  description?: string;
+  properties?: Record<string, string | number | null | undefined>;
+}): Promise<HubSpotDeal> {
+  assertTeamPresent();
+  const id = args.dealId.trim();
+  if (!/^\d+$/.test(id)) {
+    throw new Error("HubSpot deal id must be numeric.");
+  }
+  const properties: Record<string, string> = {};
+  if (args.name?.trim()) properties.dealname = args.name.trim();
+  if (args.stageId?.trim()) properties.dealstage = args.stageId.trim();
+  if (args.pipelineId?.trim()) properties.pipeline = args.pipelineId.trim();
+  if (args.amount !== undefined && String(args.amount).trim() !== "") {
+    properties.amount = String(args.amount).trim();
+  }
+  if (args.closeDate?.trim()) properties.closedate = args.closeDate.trim();
+  if (args.description?.trim()) properties.description = args.description.trim();
+  for (const [key, value] of Object.entries(args.properties || {})) {
+    if (value === null || value === undefined) continue;
+    const text = String(value).trim();
+    if (text) properties[key] = text;
+  }
+  if (!Object.keys(properties).length) {
+    throw new Error(
+      "Nothing to update — provide name, stage, amount, close_date, description, or properties.",
+    );
+  }
+  const res = await hubSpotPatch(`/crm/v3/objects/deals/${encodeURIComponent(id)}`, {
+    properties,
+  });
+  const data = (await res.json()) as HubSpotObjectResponse;
+  if (!res.ok) {
+    throw new Error(hubSpotErrorMessage(data, res.status));
+  }
+  if (!data.id) {
+    return getHubSpotDeal(id);
+  }
+  return mapDeal(data);
+}
+
+export function formatHubSpotDealSummary(
+  deal: HubSpotDeal,
+  opts?: { maxContentLength?: number | null; url?: string | null },
+): string {
+  const p = deal.properties;
+  const name = p.dealname?.trim() || "(no name)";
+  const content = p.description?.trim() || "";
+  const maxLen = opts?.maxContentLength;
+  const contentOut =
+    !content
+      ? null
+      : maxLen == null || maxLen <= 0 || content.length <= maxLen
+        ? content
+        : `${content.slice(0, maxLen)}…`;
+  const lines = [
+    `HubSpot deal ${deal.id}`,
+    `Name: ${name}`,
+    `Pipeline: ${p.pipeline ?? "—"} · Stage: ${p.dealstage ?? "—"}`,
+    `Amount: ${p.amount ?? "—"} · Close date: ${p.closedate ?? "—"}`,
+    `Type: ${p.dealtype ?? "—"} · Owner id: ${p.hubspot_owner_id ?? "—"}`,
+    `Created: ${p.createdate ?? deal.createdAt ?? "—"} · Updated: ${
+      p.hs_lastmodifieddate ?? deal.updatedAt ?? "—"
+    }`,
+  ];
+  if (opts?.url) lines.push(`Link: ${opts.url}`);
+  if (contentOut) lines.push(`Description:\n${contentOut}`);
+  return lines.join("\n");
+}
+
+export function formatHubSpotDealList(
+  result: HubSpotDealSearchResult,
+  opts?: { portalId?: string | null; detailed?: boolean; maxContentLength?: number | null },
+): string {
+  if (!result.deals.length) return "No HubSpot deals matched.";
+  const header =
+    result.count > result.deals.length
+      ? `HubSpot deals: ${result.count} total (showing ${result.deals.length}):`
+      : `HubSpot deals: ${result.count} total:`;
+  if (opts?.detailed) {
+    const blocks = result.deals.map((deal, index) => {
+      const url = opts.portalId ? hubSpotDealUrl(opts.portalId, deal.id) : null;
+      return [
+        `--- Deal ${index + 1} of ${result.deals.length} ---`,
+        formatHubSpotDealSummary(deal, {
+          maxContentLength: opts.maxContentLength ?? null,
+          url,
+        }),
+      ].join("\n");
+    });
+    return [header, "", ...blocks].join("\n\n");
+  }
+  const rows = result.deals.map((deal) => {
+    const name = deal.properties.dealname?.trim() || "(no name)";
+    const stage = deal.properties.dealstage ?? "—";
+    const amount = deal.properties.amount ? ` · ${deal.properties.amount}` : "";
+    const link = opts?.portalId ? ` · ${hubSpotDealUrl(opts.portalId, deal.id)}` : "";
+    return `- ${deal.id} · ${name} · stage ${stage}${amount}${link}`;
+  });
+  return [header, ...rows].join("\n");
 }
