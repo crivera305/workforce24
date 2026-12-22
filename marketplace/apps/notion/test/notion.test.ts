@@ -159,6 +159,7 @@ let createdCounter = 0;
 let createdDbCounter = 0;
 let reflectionReply = "";
 let reflectionRequests: Array<Record<string, unknown>> = [];
+let reflectionPaths: string[] = [];
 const OTHER_AGENT = "other-agent";
 const PLAIN_AGENT = "plain-agent";
 
@@ -180,6 +181,7 @@ function nextCreatedDatabaseId(dataset: Dataset): string {
   return `eeeeeeee-eeee-eeee-eeee-${suffix}`;
 }
 const originalBaseUrl = process.env.NOTION_API_BASE_URL;
+const originalRewriteLocalhost = process.env.TEAMS_DOCKER_REWRITE_LOCALHOST;
 
 function idKey(value: string): string {
   return String(value).replace(/-/g, "").toLowerCase();
@@ -395,8 +397,41 @@ async function handleMockNotion(req: IncomingMessage, res: ServerResponse): Prom
   const body = method === "POST" || method === "PATCH" ? await readReqBody(req) : null;
   requests.push({ method, url: `${pathname}${url.search}`, authorization, body });
 
-  if (method === "POST" && pathname === "/local/chat/completions") {
+  if (method === "POST" && pathname === "/local-fail/chat/completions") {
     reflectionRequests.push(body ?? {});
+    reflectionPaths.push(pathname);
+    sendJson(res, 500, { error: { message: "Model failed to load." } });
+    return;
+  }
+
+  if (
+    method === "POST" &&
+    (pathname === "/local/chat/completions" || pathname === "/deepseek/chat/completions")
+  ) {
+    reflectionRequests.push(body ?? {});
+    reflectionPaths.push(pathname);
+    if (body?.stream === true) {
+      const chunk = {
+        id: "chatcmpl-reflection",
+        object: "chat.completion.chunk",
+        created: 1700000000,
+        model: String(body.model || "mock-model"),
+        choices: [
+          { index: 0, delta: { role: "assistant", content: reflectionReply }, finish_reason: null },
+        ],
+      };
+      const done = {
+        ...chunk,
+        choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+        usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
+      };
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+      res.write(`data: ${JSON.stringify(chunk)}\n\n`);
+      res.write(`data: ${JSON.stringify(done)}\n\n`);
+      res.write("data: [DONE]\n\n");
+      res.end();
+      return;
+    }
     sendJson(res, 200, {
       id: "chatcmpl-reflection",
       object: "chat.completion",
@@ -704,6 +739,7 @@ const MEMORY_MEMBER = "memory-agent";
 
 before(async () => {
   process.env.NOTION_API_BASE_URL = await startMockNotionServer();
+  process.env.TEAMS_DOCKER_REWRITE_LOCALHOST = "0";
   withTeam(TEAM_A, () => {
     updateTeam({ settings: { enabled_apps: ["notion"], installed_apps: ["notion"] } });
     updateTeamSecrets({ NOTION_API_TOKEN: ALPHA_TOKEN, NOTION_DATABASE_ID: DB_A });
@@ -790,6 +826,8 @@ after(async () => {
   await stopMockServer();
   if (originalBaseUrl === undefined) delete process.env.NOTION_API_BASE_URL;
   else process.env.NOTION_API_BASE_URL = originalBaseUrl;
+  if (originalRewriteLocalhost === undefined) delete process.env.TEAMS_DOCKER_REWRITE_LOCALHOST;
+  else process.env.TEAMS_DOCKER_REWRITE_LOCALHOST = originalRewriteLocalhost;
   removeTempTeam(TEAM_A);
   removeTempTeam(TEAM_B);
   removeTempTeam(TEAM_C);
@@ -801,6 +839,7 @@ after(async () => {
 beforeEach(() => {
   requests = [];
   reflectionRequests = [];
+  reflectionPaths = [];
   createdPageOwner = new Map();
   createdPages = new Map();
   createdDatabaseOwner = new Map();
@@ -1435,6 +1474,59 @@ describe("Notion memory-notion skill", () => {
     }
   });
 
+  it("falls back to the next configured provider when the first fails", async () => {
+    const previousSettings = withTeam(TEAM_A, () => structuredClone(readTeam().settings));
+    const previousDeepSeek = withTeam(TEAM_A, () => resolveSecret("DEEPSEEK_API_KEY"));
+    reflectionReply = JSON.stringify({
+      memories: [
+        {
+          scope: "member",
+          kind: "learning",
+          title: "Fallback lesson",
+          content: "Reflection fell back to DeepSeek after the local model failed.",
+          tags: [],
+        },
+      ],
+    });
+    withTeam(TEAM_A, () => {
+      updateTeam({
+        settings: {
+          enabled_providers: ["local", "deepseek"],
+          provider_priority: ["local", "deepseek"],
+          local: { base_url: `${mockOrigin}/local-fail` },
+          deepseek: { base_url: `${mockOrigin}/deepseek` },
+        },
+      });
+      updateTeamSecrets({ DEEPSEEK_API_KEY: "sk-reflection-fallback" });
+    });
+    try {
+      await withTeam(TEAM_A, async () => {
+        await captureMemberTurnInNotion({
+          memberId: MEMORY_MEMBER,
+          chatId: "chat-reflect-fallback",
+          userMessage: "Remember the fallback lesson for future turns.",
+          reply: "Noted: I will keep the fallback lesson in mind.",
+          at: new Date().toISOString(),
+          toolCalls: [],
+          source: "chat",
+        });
+        await flushMemoryReflections();
+      });
+      assert.equal(reflectionPaths[0], "/local-fail/chat/completions");
+      assert.equal(reflectionPaths[1], "/deepseek/chat/completions");
+      assert.equal(reflectionRequests.at(-1)?.model, "deepseek-flash");
+      const recall = await withTeam(TEAM_A, () =>
+        recallMemory(MEMORY_MEMBER, { query: "DeepSeek fallback", limit: 10 }),
+      );
+      assert.match(recall.text, /Reflection fell back to DeepSeek/);
+    } finally {
+      withTeam(TEAM_A, () => {
+        updateTeam({ settings: previousSettings });
+        updateTeamSecrets({ DEEPSEEK_API_KEY: previousDeepSeek || "-" });
+      });
+    }
+  });
+
   it("guards memory pages from generic Notion tools and other members", async () => {
     await withTeam(TEAM_A, async () => {
       await saveNotionMemory(MEMORY_MEMBER, {
@@ -1754,7 +1846,7 @@ describe("Notion auto-provisioning", () => {
   });
 
   it("auto-provisions in the background when team secrets are saved", async () => {
-    const { default: notionPlugin } = await import("../ui/routes.js");
+    const { default: notionPlugin } = await import("../plugin.js");
     notionPlugin.onTeamSecretsUpdated?.(TEAM_C);
     await flushNotionProvisioning();
     await withTeam(TEAM_C, async () => {

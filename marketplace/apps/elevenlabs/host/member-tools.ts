@@ -21,7 +21,6 @@ import { readMemberElevenLabsPublicSettings } from "./elevenlabs-app.js";
 
 export function buildElevenlabsMemberTools(ctx: MemberToolBuildContext): MemberAppTool[] {
   const tools: MemberAppTool[] = [];
-  const memberId = ctx.memberId;
   const elevenPerms = getAppPerms(ctx.apps, "elevenlabs");
   const elevenCfg = elevenPerms ? readMemberElevenLabsPublicSettings(ctx.memberId) : null;
   if (elevenPerms && isAppEnabled("elevenlabs") && elevenCfg?.apiKeyConfigured) {

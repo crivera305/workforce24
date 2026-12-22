@@ -1,8 +1,8 @@
 id: software-engineer
-category: Engineering
 name: Software Engineer
 description: >-
   Builds, debugs, and reviews software changes to keep product delivery moving.
+category: Engineering
 provider: cursor
 model: auto
 delegation:

@@ -12,7 +12,15 @@ HTTP UI, built on [`@grok/agent-sdk`](https://www.npmjs.com/package/@grok/agent-
 
 ## Quick start
 
-Requires Docker Desktop and Node 22.13+ for local runs (never Bun).
+Requires Docker Desktop and Node 22.13+ for local runs (never Bun). The
+`teams-app` container runs as non-root (`${TEAMS_UID:-1000}:${TEAMS_GID:-1000}`)
+and mounts only the code/config paths it needs; `.env.local` is passed through
+`env_file`, not bind-mounted. Set `TEAMS_UID`/`TEAMS_GID` on Linux hosts whose
+user id is not 1000.
+
+Agent stack: Pi is the core member harness, `@cursor/sdk` is the Cursor adapter,
+and `@grok/agent-sdk` is the outer Teams agent/evals scaffold — see
+[`teams-app/README.md`](teams-app/README.md#agent-stack).
 
 First, initialize the secrets encryption key (required — the server refuses to
 start without it, and credentials are never stored in plaintext). See

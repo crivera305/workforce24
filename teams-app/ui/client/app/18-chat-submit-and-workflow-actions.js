@@ -476,6 +476,8 @@ document.getElementById("new-chat-btn").addEventListener("click", () => {
   setMemberChatViewMode("home");
   if (activeMemberSection !== "chat") {
     navigate(teamHash(`${memberBasePath()}/${activeMemberId}/chat`));
+  } else {
+    syncMemberChatUrl(null);
   }
   closeMemberSidebarDrawer();
   setTimeout(() => document.getElementById("mw-hero-input")?.focus(), 40);
@@ -515,10 +517,13 @@ async function submitMemberChatText(rawMessage) {
       (ev) => {
         if (ev.type === "tool_call" && ev.tool_call) {
           upsertLiveChatTool(ev.tool_call);
+        } else if (ev.type === "text_delta" && ev.delta) {
+          appendLiveChatTextDelta(ev.delta);
         }
       },
     );
     memberChatLiveTools = [];
+    memberChatLiveText = "";
     memberChatLastError = null;
     renderChatMessages(result.chat.messages || []);
     memberVoiceMaybeAutoSpeakReply(activeMemberId, result.chat.messages || []);
@@ -528,6 +533,7 @@ async function submitMemberChatText(rawMessage) {
   } catch (err) {
     clearChatThinking();
     memberChatLiveTools = [];
+    memberChatLiveText = "";
     const msg = err?.message || "Member chat request failed";
     memberChatLastError = { message: msg, retryText: message };
     if (activeMemberId && activeChatId) {
@@ -638,7 +644,7 @@ function workspaceHashFor(rest = "") {
 
 document.getElementById("hs-nav-home")?.addEventListener("click", (e) => {
   e.preventDefault();
-  navigate(workspaceHashFor(""));
+  navigate(workspaceHashFor("/home"));
 });
 
 document.getElementById("hs-nav-builder")?.addEventListener("click", (e) => {

@@ -44,6 +44,30 @@ function setMemberChatViewMode(mode) {
   renderChatList();
 }
 
+/** `/members/:memberId/chat` — the member chat home view. */
+function memberChatBasePath(memberId = activeMemberId) {
+  return `${memberBasePath()}/${encodeURIComponent(memberId)}/chat`;
+}
+
+/** `/members/:memberId/chat/:chatId` — shareable URL for one chat thread. */
+function memberChatThreadPath(memberId, chatId) {
+  return `${memberChatBasePath(memberId)}/${encodeURIComponent(chatId)}`;
+}
+
+/**
+ * Keep the address bar in sync with the open chat so each thread has its own
+ * shareable URL. Pass `chatId = null` for the chat home view.
+ */
+function syncMemberChatUrl(chatId = null, { replace = false } = {}) {
+  if (!activeMemberId || !activeTeamId) return;
+  const targetUrl = teamHash(
+    chatId ? memberChatThreadPath(activeMemberId, chatId) : memberChatBasePath(activeMemberId),
+  );
+  if (window.location.pathname === targetUrl) return;
+  if (replace) history.replaceState(null, "", targetUrl);
+  else history.pushState(null, "", targetUrl);
+}
+
 function syncMemberWorkspaceChrome(detail) {
   const e = detail?.member;
   if (!e) return;
@@ -78,15 +102,6 @@ function syncMemberWorkspaceChrome(detail) {
 
   setText("mw-hero-apps-label", apps.length ? `${apps.length} connected ${apps.length === 1 ? "app" : "apps"}` : "Workspace tools");
   setText("mw-hero-model-label", model);
-
-  const noticeText = document.getElementById("mw-notice-text");
-  if (noticeText) {
-    const modelClause = showsModelInfo() ? `<strong>${escapeHtml(provider)}/${escapeHtml(model)}</strong> and ` : "";
-    const appClause = apps.length
-      ? `${apps.length} connected ${apps.length === 1 ? "app" : "apps"}`
-      : "its workspace tools";
-    noticeText.innerHTML = `${escapeHtml(name)} runs with ${modelClause}${appClause}. Track usage in <button type="button" class="mw-inline-link" id="mw-notice-analytics-btn">analytics</button>.`;
-  }
 
   setText(
     "mw-callout-title",
@@ -204,6 +219,7 @@ async function deleteMemberChat(chatId, chatTitle) {
       memberChatExpandedTool = null;
       setMemberChatViewMode("home");
       renderChatMessages([]);
+      syncMemberChatUrl(null, { replace: true });
     }
     renderChatList();
     toast("Chat deleted");
@@ -341,12 +357,9 @@ async function openMemberChatThread(chatId, highlightAt = null) {
 
   if (activeMemberSection !== "chat") {
     setActiveMemberSection("chat");
-    const targetUrl = teamHash(`${memberBasePath()}/${activeMemberId}/chat`);
-    if (window.location.pathname !== targetUrl) {
-      history.pushState(null, "", targetUrl);
-    }
   }
   setMemberChatViewMode("thread");
+  syncMemberChatUrl(chatId);
   const full = await api(
     `/api/members/${encodeURIComponent(activeMemberId)}/chats/${encodeURIComponent(activeChatId)}`,
   );
@@ -385,6 +398,7 @@ async function startChatFromHome(rawPrompt) {
       ...memberChatsCache.filter((c) => c.id !== created.chat.id),
     ];
     setMemberChatViewMode("thread");
+    syncMemberChatUrl(created.chat.id);
     renderChatMessages([]);
     await submitMemberChatText(prompt);
   } catch (err) {
@@ -795,6 +809,17 @@ function renderChatLiveTools() {
   if (box) box.scrollTop = box.scrollHeight;
 }
 
+function appendLiveChatTextDelta(delta) {
+  if (!delta) return;
+  memberChatLiveText += delta;
+  const host = document.getElementById("chat-live-text");
+  if (!host) return;
+  host.innerHTML = renderMarkdown(memberChatLiveText);
+  host.hidden = false;
+  const box = document.getElementById("chat-messages");
+  if (box) box.scrollTop = box.scrollHeight;
+}
+
 function upsertLiveChatTool(toolCall) {
   if (!toolCall || !toolCall.name) return;
   const key = toolCall.id || null;
@@ -808,6 +833,25 @@ function upsertLiveChatTool(toolCall) {
     memberChatLiveTools.push({ ...toolCall });
   }
   renderChatLiveTools();
+}
+
+/**
+ * Rewrite Markdown image embeds that point at a workspace-relative image path
+ * (for example `browser/screenshots/shot.png`) into same-origin raw file URLs
+ * so member screenshots display inline in chat.
+ */
+function resolveChatWorkspaceImages(markdown, teamId, memberId) {
+  const raw = String(markdown ?? "");
+  if (!teamId || !memberId) return raw;
+  return raw.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (whole, alt, target) => {
+    if (/^(?:https?:\/\/|\/|data:|#)/i.test(target)) return whole;
+    const rel = target.replace(/^\.\//, "").replace(/^workspace\//, "");
+    if (rel.includes("..") || !/^[A-Za-z0-9._/-]+\.(?:png|jpe?g|gif|webp)$/i.test(rel)) {
+      return whole;
+    }
+    const url = `/api/team/${encodeURIComponent(teamId)}/members/${encodeURIComponent(memberId)}/workspace/file?path=${encodeURIComponent(rel)}&raw=1`;
+    return `![${alt}](${url})`;
+  });
 }
 
 function renderChatMessages(messages, highlightAt = null) {
@@ -841,7 +885,7 @@ function renderChatMessages(messages, highlightAt = null) {
         <span class="meta" title="${escapeHtml(m.at || "")}">${escapeHtml(displayTime)}</span>
       </div>
       ${tldrHtml}
-      <div class="chat-msg-body">${renderMarkdown(displayBody)}</div>
+      <div class="chat-msg-body">${renderMarkdown(resolveChatWorkspaceImages(displayBody, activeTeamId, activeMemberId))}</div>
       ${toolHtml}
     </div>`;
     })
@@ -865,6 +909,7 @@ function appendOptimisticChatTurn(message) {
   const box = document.getElementById("chat-messages");
   if (!box) return;
   memberChatLiveTools = [];
+  memberChatLiveText = "";
   memberChatLastError = null;
   box.querySelector(".empty")?.remove();
   box.querySelector(".builder-msg-error")?.remove();
@@ -879,13 +924,14 @@ function appendOptimisticChatTurn(message) {
         <strong>${escapeHtml(chatSpeakerLabel("user"))}</strong>
         <span class="meta" title="${escapeHtml(now)}">${escapeHtml(formatChatTime(now))}</span>
       </div>
-      <div class="chat-msg-body">${renderMarkdown(message)}</div>
+      <div class="chat-msg-body">${renderMarkdown(resolveChatWorkspaceImages(message, activeTeamId, activeMemberId))}</div>
     </div>
     <div class="bubble assistant thinking" data-thinking="1" aria-live="polite" aria-busy="true">
       <div class="chat-thinking-header">
         <span class="builder-thinking-dot" aria-hidden="true"></span>
         <span>${escapeHtml(memberLabel)} is thinking &amp; running tools<span class="builder-thinking-dots" aria-hidden="true"></span></span>
       </div>
+      <div id="chat-live-text" class="chat-msg-body md" hidden></div>
       <div id="chat-live-tools"></div>
     </div>`,
   );
@@ -920,54 +966,33 @@ async function streamMemberChatMessage(memberId, chatId, message, onEvent) {
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
-  let buffer = "";
+  const parser = createChatSseParser();
   let finalResult = null;
   let streamError = null;
 
-  const processBlock = (block) => {
-    const lines = block.split(/\r?\n/);
-    let eventName = "message";
-    const dataLines = [];
-    for (const line of lines) {
-      if (!line || line.startsWith(":")) continue;
-      if (line.startsWith("event:")) {
-        eventName = line.slice("event:".length).trim();
-      } else if (line.startsWith("data:")) {
-        dataLines.push(line.slice("data:".length).trimStart());
+  const handleEvents = (events) => {
+    for (const event of events) {
+      if (event.type === "tool_call") {
+        onEvent?.({ type: "tool_call", tool_call: event.tool_call });
+      } else if (event.type === "text_delta") {
+        onEvent?.({ type: "text_delta", delta: event.delta });
+      } else if (event.type === "status") {
+        onEvent?.({ type: "status", status: event.status });
+      } else if (event.type === "done") {
+        finalResult = event.payload;
+      } else if (event.type === "error") {
+        streamError = new Error(event.message);
       }
-    }
-    if (!dataLines.length) return;
-    let payload;
-    try {
-      payload = JSON.parse(dataLines.join("\n"));
-    } catch {
-      return;
-    }
-    if (eventName === "tool_call" && payload?.tool_call) {
-      onEvent?.({ type: "tool_call", tool_call: payload.tool_call });
-    } else if (eventName === "status") {
-      onEvent?.({ type: "status", status: payload?.status });
-    } else if (eventName === "done") {
-      finalResult = payload;
-    } else if (eventName === "error") {
-      streamError = new Error(payload?.error || "Member chat failed");
     }
   };
 
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let sepIndex;
-    while ((sepIndex = buffer.indexOf("\n\n")) !== -1) {
-      const block = buffer.slice(0, sepIndex);
-      buffer = buffer.slice(sepIndex + 2);
-      processBlock(block);
-    }
+    handleEvents(parser.push(decoder.decode(value, { stream: true })));
   }
-  if (buffer.trim()) {
-    processBlock(buffer);
-  }
+  handleEvents(parser.push(decoder.decode()));
+  handleEvents(parser.finish());
   if (streamError) throw streamError;
   if (!finalResult) throw new Error("Member chat stream ended without a reply.");
   return finalResult;
@@ -990,15 +1015,18 @@ function setActiveMemberSection(section) {
   ]);
   activeMemberSection = allowed.has(section) ? section : "chat";
 
+  // Instructions now live inside Settings (Settings → Instructions).
+  const pageSection = activeMemberSection === "instructions" ? "settings" : activeMemberSection;
   document.querySelectorAll("[data-section-page]").forEach((el) => {
-    el.classList.toggle("hidden", el.dataset.sectionPage !== activeMemberSection);
+    el.classList.toggle("hidden", el.dataset.sectionPage !== pageSection);
   });
+  syncMemberSettingsTab(activeMemberSection === "instructions" ? "instructions" : "general");
   syncMemberLogsPolling();
   document.querySelectorAll("[data-section-link]").forEach((el) => {
     const isChatLink = el.dataset.sectionLink === "chat";
     const isActive = isChatLink
       ? activeMemberSection === "chat" && memberChatViewMode === "home"
-      : el.dataset.sectionLink === activeMemberSection;
+      : el.dataset.sectionLink === pageSection;
     el.classList.toggle("active", isActive);
   });
   if (MEMBER_MORE_SECTIONS.has(activeMemberSection)) {
@@ -1008,7 +1036,11 @@ function setActiveMemberSection(section) {
     moreToggle?.setAttribute("aria-expanded", "true");
   }
   const sectionSelect = document.getElementById("detail-section-select");
-  if (sectionSelect) sectionSelect.value = activeMemberSection;
+  if (sectionSelect) {
+    sectionSelect.value = [...sectionSelect.options].some((o) => o.value === pageSection)
+      ? pageSection
+      : "chat";
+  }
   syncMemberWorkspaceTopbar();
   renderChatList();
 
@@ -1033,7 +1065,7 @@ function setActiveMemberSection(section) {
   if (activeMemberSection === "scheduler" && activeMemberId) {
     loadMemberSchedules(activeMemberId).catch((err) => toast(err.message, true));
   }
-  if (activeMemberSection === "settings" && activeMemberId) {
+  if (pageSection === "settings" && activeMemberId) {
     const settingsProvider = document.getElementById("settings-provider");
     const settingsModel = document.getElementById("settings-model");
     const provider = settingsProvider?.value || "cursor";

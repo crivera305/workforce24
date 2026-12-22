@@ -6,7 +6,7 @@
  */
 
 /** Agent harness runtimes. `default` selects the provider's `defaultHarness`. */
-const HARNESS_IDS = ["cursor", "claude-code", "codex", "pi"] as const;
+const HARNESS_IDS = ["cursor", "pi"] as const;
 export type HarnessId = (typeof HARNESS_IDS)[number];
 export type HarnessSelection = "default" | HarnessId;
 
@@ -21,7 +21,7 @@ export const PROVIDER_REGISTRY = [
     defaultEnabled: true,
     requiresSecret: true,
     defaultHarness: "cursor",
-    harnessOptions: ["default"],
+    harnessOptions: ["default", "cursor"],
   },
   {
     id: "openai",
@@ -34,7 +34,7 @@ export const PROVIDER_REGISTRY = [
     hint: "OpenAI chat uses OPENAI_API_KEY (optional OPENAI_BASE_URL).",
     defaultEnabled: true,
     requiresSecret: true,
-    defaultHarness: "codex",
+    defaultHarness: "pi",
     harnessOptions: ["default", "pi"],
   },
   {
@@ -48,7 +48,7 @@ export const PROVIDER_REGISTRY = [
     hint: "Anthropic chat uses ANTHROPIC_API_KEY (optional ANTHROPIC_BASE_URL).",
     defaultEnabled: true,
     requiresSecret: true,
-    defaultHarness: "claude-code",
+    defaultHarness: "pi",
     harnessOptions: ["default", "pi"],
   },
   {

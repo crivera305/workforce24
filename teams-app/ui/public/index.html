@@ -46,7 +46,13 @@
         </button>
         <div class="hs-sidebar-navs" id="hs-sidebar-navs">
         <nav class="hs-sidebar-nav" id="hs-workspace-nav">
-          <a href="#" class="hs-nav-item active" id="hs-nav-home">
+          <a href="#" class="hs-nav-item active" id="hs-nav-onboarding" data-team-settings-page="onboarding">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
+              <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+            </svg>
+            <span>Onboarding</span>
+          </a>
+          <a href="#" class="hs-nav-item" id="hs-nav-home">
             <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
               <path d="M10.707 2.293a1 1 0 00-1.414 0l-7 7a1 1 0 001.414 1.414L4 10.414V17a1 1 0 001 1h2a1 1 0 001-1v-2a1 1 0 011-1h2a1 1 0 011 1v2a1 1 0 001 1h2a1 1 0 001-1v-6.586l.293.293a1 1 0 001.414-1.414l-7-7z"/>
             </svg>
@@ -97,12 +103,6 @@
           <div class="hs-nav-divider" role="separator" aria-hidden="true"></div>
           <span class="hs-nav-section-label">Team</span>
 
-          <a href="#" class="hs-nav-item" id="hs-nav-onboarding" data-team-settings-page="onboarding">
-            <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
-              <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-            </svg>
-            <span>Onboarding</span>
-          </a>
           <a href="#" class="hs-nav-item" id="hs-nav-users" data-team-settings-page="users">
             <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
               <path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z"/>
@@ -242,7 +242,7 @@
             <label>Id<input name="id" id="workflow-template-id" required pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="ticket-triage" /></label>
             <label>Name<input name="name" required placeholder="HubSpot: Create Ticket" /></label>
           </div>
-          <p class="meta">Name format: <code>&lt;App&gt;: &lt;Action&gt;</code> — e.g. HubSpot: Create Ticket or GitHub: Vulnerability Check.</p>
+          <p class="meta">Name format: <code>&lt;App&gt;: &lt;Action&gt;</code> — e.g. HubSpot: Create Ticket or GitHub: Vulnerability Check — or <code>Team: &lt;Action&gt;</code> for workflows that use only core steps.</p>
           <label>Description<textarea name="description" rows="2" placeholder="What this workflow does"></textarea></label>
           <label>Steps <span class="meta">(JSON array of workflow steps, optional)</span>
             <textarea name="steps" id="workflow-template-steps" rows="6" placeholder='[{"id":"step-1","name":"List tickets","type":"hubspot.list_tickets","config":{}}]'></textarea>
@@ -459,7 +459,6 @@
 
           <section class="onboarding-section" aria-labelledby="onboarding-ready-title">
             <header class="onboarding-section-head">
-              <span class="onboarding-section-num" aria-hidden="true">1</span>
               <div>
                 <h3 id="onboarding-ready-title">Team Settings</h3>
                 <p class="meta">The three basics every new team needs first.</p>
@@ -470,7 +469,6 @@
 
           <section class="onboarding-section" aria-labelledby="onboarding-try-title">
             <header class="onboarding-section-head">
-              <span class="onboarding-section-num" aria-hidden="true">2</span>
               <div>
                 <h3 id="onboarding-try-title">Member Settings</h3>
                 <p class="meta">Pick a teammate, connect their AI and an app, then click a prompt.</p>
@@ -642,30 +640,37 @@
     </main>
 
     <main id="members-view" class="dash-view hidden">
-      <section class="panel members-panel" aria-labelledby="members-title">
-        <div class="panel-head">
-          <h2 id="members-title">Members</h2>
-          <button type="button" class="primary admin-only" id="toggle-member-form">New member</button>
-        </div>
-        <p class="meta" id="members-intro">AI members for this team — enable with the guided wizard, then open a profile to refine apps and workflows.</p>
-        <div class="emp-toolbar" role="search">
-          <input type="search" id="members-search" placeholder="Search name, id, or description" aria-label="Search members" />
-          <select id="members-filter-provider" class="admin-only" aria-label="Filter by provider">
-            <option value="">All providers</option>
-          </select>
-          <select id="members-filter-app" aria-label="Filter by app">
-            <option value="">All apps</option>
-          </select>
-          <select id="members-filter-delegation" aria-label="Filter by delegation">
-            <option value="">Any delegation</option>
-            <option value="on">Autonomous</option>
-            <option value="off">Not autonomous</option>
-          </select>
-          <button type="button" class="ghost" id="members-filter-clear">Clear</button>
-        </div>
-        <p class="meta" id="members-count"></p>
-        <div id="members" class="stack members-list"></div>
-      </section>
+      <div class="members-split" id="members-split">
+        <section class="panel members-panel" aria-labelledby="members-title">
+          <div class="panel-head">
+            <h2 id="members-title">Members</h2>
+            <button type="button" class="primary admin-only" id="toggle-member-form">New member</button>
+          </div>
+          <div class="members-mobile-picker" id="members-mobile-picker">
+            <label class="sr-only" for="members-mobile-select">Choose a member</label>
+            <select id="members-mobile-select" aria-label="Choose a member"></select>
+          </div>
+          <p class="meta" id="members-intro">AI members for this team — click a member to preview quick links, actions, and recent executions.</p>
+          <div class="emp-toolbar" role="search">
+            <input type="search" id="members-search" placeholder="Search name, id, or description" aria-label="Search members" />
+            <select id="members-filter-provider" class="admin-only" aria-label="Filter by provider">
+              <option value="">All providers</option>
+            </select>
+            <select id="members-filter-app" aria-label="Filter by app">
+              <option value="">All apps</option>
+            </select>
+            <select id="members-filter-delegation" aria-label="Filter by delegation">
+              <option value="">Any delegation</option>
+              <option value="on">Autonomous</option>
+              <option value="off">Not autonomous</option>
+            </select>
+            <button type="button" class="ghost" id="members-filter-clear">Clear</button>
+          </div>
+          <p class="meta" id="members-count"></p>
+          <div id="members" class="stack members-list"></div>
+        </section>
+        <aside id="members-quick-panel" class="panel members-quick-panel hidden" aria-label="Member quick view" aria-live="polite"></aside>
+      </div>
     </main>
 
     <main id="workflows-view" class="dash-view hidden">
@@ -962,7 +967,7 @@
           </div>
           <label>Name<input name="name" required placeholder="HubSpot: Create Ticket" autofocus /></label>
           <label>Description<input name="description" placeholder="List open HubSpot tickets and DM Chris" /></label>
-          <p class="meta">Start the name with an app: <code>&lt;App&gt;: &lt;Action&gt;</code> — e.g. HubSpot: Create Ticket or GitHub: Vulnerability Check. The workflow ID is generated automatically and cannot be changed.</p>
+          <p class="meta">Start the name with an app: <code>&lt;App&gt;: &lt;Action&gt;</code> — e.g. HubSpot: Create Ticket or GitHub: Vulnerability Check. Use <code>Team: &lt;Action&gt;</code> for workflows that use only core steps. The workflow ID is generated automatically and cannot be changed.</p>
           <div class="form-actions">
             <button type="submit" class="primary">Create and edit</button>
             <button type="button" class="ghost" id="cancel-new-workflow">Cancel</button>
@@ -1054,25 +1059,6 @@
       <div class="detail-nav hs-record-nav">
         <button type="button" class="ghost hs-back-link" id="back-home">‹ All members</button>
       </div>
-      <div class="mw-mobile-section-bar">
-        <label class="hs-section-select-wrap" aria-label="Member section">
-          <select id="detail-section-select" class="hs-section-select">
-            <option value="chat">✦ Home / Chat</option>
-            <option value="workspace">📁 Workspace</option>
-            <option value="apps">🧩 Apps &amp; Tools</option>
-            <option value="workflows">⚡ Workflows</option>
-            <option value="executions">▶ Executions</option>
-            <option value="instructions">📝 Instructions</option>
-            <option value="skills">🧠 Skills</option>
-            <option value="logs">📋 Logs</option>
-            <option value="analytics">📊 Analytics</option>
-            <option value="scheduler">⏰ Scheduler</option>
-            <option value="settings">⚙️ Member settings</option>
-            <option value="webhook">🔗 Webhook &amp; API</option>
-          </select>
-        </label>
-      </div>
-
       <div class="detail-shell mw-shell" id="mw-shell">
         <aside class="mw-sidebar" id="mw-sidebar" aria-label="Member navigation">
           <div class="mw-sidebar-inner">
@@ -1143,13 +1129,6 @@
                   <span class="mw-nav-item-left">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
                     <span>Executions</span>
-                  </span>
-                </button>
-
-                <button type="button" class="section-link mw-nav-item admin-only" data-section-link="instructions">
-                  <span class="mw-nav-item-left">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
-                    <span>Instructions</span>
                   </span>
                 </button>
 
@@ -1267,17 +1246,30 @@
             </div>
           </div>
 
+          <div class="mw-mobile-section-bar">
+            <label class="hs-section-select-wrap" aria-label="Member section">
+              <select id="detail-section-select" class="hs-section-select">
+                <option value="chat">✦ Home / Chat</option>
+                <option value="workspace">📁 Workspace</option>
+                <option value="apps">🧩 Apps &amp; Tools</option>
+                <option value="workflows">⚡ Workflows</option>
+                <option value="executions">▶ Executions</option>
+                <option value="skills">🧠 Skills</option>
+                <option value="logs">📋 Logs</option>
+                <option value="analytics">📊 Analytics</option>
+                <option value="scheduler">⏰ Scheduler</option>
+                <option value="settings">⚙️ Member settings</option>
+                <option value="webhook">🔗 Webhook &amp; API</option>
+              </select>
+            </label>
+          </div>
+
           <div class="detail-pages mw-canvas-pages">
             <section class="panel detail-page mw-chat-page" id="member-chat-page" data-section-page="chat" data-chat-mode="home" aria-labelledby="chat-title">
               <h2 id="chat-title" class="sr-only">Chat</h2>
 
               <!-- HOME / NEW CHAT HERO VIEW -->
               <div class="mw-chat-home" id="mw-chat-home">
-                <div class="mw-notice-bar" id="mw-notice-bar">
-                  <span id="mw-notice-text">Member runs with live app tools. Track usage in <button type="button" class="mw-inline-link" id="mw-notice-analytics-btn">analytics</button>.</span>
-                  <button type="button" class="mw-notice-dismiss" id="mw-notice-dismiss" aria-label="Dismiss notice">×</button>
-                </div>
-
                 <div class="mw-hero-scroll">
                   <div class="mw-hero-inner">
                     <h2 class="mw-hero-title" id="mw-hero-title">What can this member help you with?</h2>
@@ -1438,6 +1430,11 @@
 
           <section class="panel detail-page hidden" data-section-page="settings" aria-labelledby="settings-title">
             <div class="panel-head"><h2 id="settings-title">Settings</h2></div>
+            <div class="member-settings-tabs" role="tablist" aria-label="Member settings">
+              <button type="button" class="mw-instr-tab active" data-member-settings-tab="general" role="tab" aria-selected="true">General</button>
+              <button type="button" class="mw-instr-tab" data-member-settings-tab="instructions" role="tab" aria-selected="false">Instructions</button>
+            </div>
+            <div class="member-settings-pane" data-member-settings-panel="general">
             <form id="member-settings-form" class="settings-form" autocomplete="off">
               <div class="grid-2">
                 <label>Provider
@@ -1512,6 +1509,29 @@
                 <button type="button" class="danger" id="member-delete-btn">Delete member</button>
               </div>
             </div>
+            </div>
+            <div class="member-settings-pane hidden" data-member-settings-panel="instructions">
+              <div class="mw-instr-head member-settings-instructions-head">
+                <div>
+                  <h3 id="instructions-title">Instructions &amp; AGENTS.md</h3>
+                  <p class="meta" style="margin:4px 0 0;">Standard <code>AGENTS.md</code> entrypoint referencing <code>instructions.md</code> and modular <code>policies/</code> &amp; <code>rules/</code> files.</p>
+                </div>
+                <div class="mw-instr-tabs" role="tablist" aria-label="Instruction file">
+                  <button type="button" class="mw-instr-tab active" data-instr-file="agents_md" role="tab" aria-selected="true">AGENTS.md</button>
+                  <button type="button" class="mw-instr-tab" data-instr-file="instructions" role="tab" aria-selected="false">instructions.md</button>
+                </div>
+              </div>
+              <div class="mw-instr-path-bar">
+                <code id="detail-instructions-path">AGENTS.md</code>
+                <span class="meta" id="detail-instructions-guidance-summary"></span>
+              </div>
+              <form id="member-instructions-form" class="stack">
+                <textarea id="detail-instructions" name="instructions" class="instructions" rows="18" spellcheck="true" aria-labelledby="instructions-title"></textarea>
+                <div class="form-actions">
+                  <button type="submit" class="primary" id="instructions-save">Save AGENTS.md</button>
+                </div>
+              </form>
+            </div>
           </section>
 
           <section class="panel detail-page hidden" data-section-page="apps" aria-labelledby="skills-title">
@@ -1564,31 +1584,6 @@
             </form>
             <div id="detail-workflows" class="stack"></div>
           </section>
-
-          <section class="panel detail-page hidden" data-section-page="instructions" aria-labelledby="instructions-title">
-            <div class="panel-head mw-instr-head">
-              <div>
-                <h2 id="instructions-title">Instructions &amp; AGENTS.md</h2>
-                <p class="meta" style="margin:4px 0 0;">Standard <code>AGENTS.md</code> entrypoint referencing <code>instructions.md</code> and modular <code>policies/</code> &amp; <code>rules/</code> files.</p>
-              </div>
-              <div class="mw-instr-tabs" role="tablist" aria-label="Instruction file">
-                <button type="button" class="mw-instr-tab active" data-instr-file="agents_md" role="tab" aria-selected="true">AGENTS.md</button>
-                <button type="button" class="mw-instr-tab" data-instr-file="instructions" role="tab" aria-selected="false">instructions.md</button>
-              </div>
-            </div>
-            <div class="mw-instr-path-bar">
-              <code id="detail-instructions-path">AGENTS.md</code>
-              <span class="meta" id="detail-instructions-guidance-summary"></span>
-            </div>
-            <form id="member-instructions-form" class="stack">
-              <textarea id="detail-instructions" name="instructions" class="instructions" rows="18" spellcheck="true" aria-labelledby="instructions-title"></textarea>
-              <div class="form-actions">
-                <button type="submit" class="primary" id="instructions-save">Save AGENTS.md</button>
-              </div>
-            </form>
-          </section>
-
-
 
           <section class="panel detail-page hidden" data-section-page="executions" aria-labelledby="detail-executions-title">
             <div class="panel-head">

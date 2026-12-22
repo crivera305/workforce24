@@ -14,9 +14,10 @@ import {
   withTeam,
 } from "./paths.js";
 import {
-  listCatalogPluginSecretMetaSync,
+  listCatalogPluginCredentialFiles,
+  listCatalogPluginSecretMeta,
   PLATFORM_SECRET_KEYS,
-} from "./catalog-plugin-scan.js";
+} from "./app-metadata.js";
 import { closeTeamRuntimeDb } from "./runtime-db.js";
 import {
   DEFAULT_ENABLED_PROVIDER_IDS,
@@ -557,7 +558,7 @@ function secretOrEnv(secrets: TeamSecrets, name: string): string {
 
 function getSecretStatusFrom(secrets: TeamSecrets): TeamSecretStatus {
   const status: TeamSecretStatus = {};
-  const pluginMeta = listCatalogPluginSecretMetaSync();
+  const pluginMeta = listCatalogPluginSecretMeta();
   const keys = new Set<string>([...PLATFORM_SECRET_KEYS, ...pluginMeta.secretKeys]);
   for (const key of keys) {
     status[key] = Boolean(secretOrEnv(secrets, key));
@@ -735,21 +736,14 @@ export function removeTeamUser(userId: string): TeamUser[] {
 
 /**
  * Secret-bearing files that may appear in the tree but cannot be previewed.
- * Covers team secrets and every per-member app credential file:
- * - member-level JSON such as github.json, ftp.json, elevenlabs.json
- * - member-scoped app credentials under `apps/<appId>.json`
+ * Covers core team secrets, app-declared member credential files (for example
+ * `github.json` from the GitHub plugin), and generic per-member credential paths.
  */
 function isBlockedTeamPreviewPath(relPath: string): boolean {
   const normalized = relPath.replace(/\\/g, "/").replace(/^\.\/+/, "");
-  const base = basename(normalized);
-  if (
-    base === "secrets.json" ||
-    base === "ftp.json" ||
-    base === "github.json" ||
-    base === "elevenlabs.json"
-  ) {
-    return true;
-  }
+  const base = basename(normalized).toLowerCase();
+  if (base === "secrets.json") return true;
+  if (listCatalogPluginCredentialFiles().includes(base)) return true;
   // Any credential JSON directly under a member's runtime dir.
   if (/^runtime\/member\/[^/]+\/[^/]+\.json$/i.test(normalized)) return true;
   // Member-scoped app credentials: runtime/member/<memberId>/apps/<appId>.json

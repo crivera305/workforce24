@@ -813,6 +813,17 @@ body:has(#hs-workspace-nav:not(.hidden)) .hs-canvas-header {
   text-decoration: underline;
 }
 
+.bubble.md img.md-image,
+.wf-inspector-markdown img.md-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.6em 0;
+  border: 1px solid var(--hs-border, #e2e8f0);
+  border-radius: 8px;
+  background: #ffffff;
+}
+
 .bubble.user.md blockquote {
   border-left-color: #b4cde0;
   color: #425b76;

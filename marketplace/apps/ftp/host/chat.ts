@@ -8,12 +8,7 @@ import {
 } from "./ftp-app.js";
 import { parseFtpIntent } from "./ftp-intent.js";
 import { appendMemberLog } from "../../../../bot/lib/member-logs.js";
-import {
-  formatDelegationPrefix,
-  logDelegation,
-  memberAssignedApp,
-  resolveCapabilityActor,
-} from "../../../../bot/lib/member-chat-support.js";
+import { memberAssignedApp } from "../../../../bot/lib/member-chat-support.js";
 import type { HostChatArgs, HostChatResult } from "../../../../bot/lib/app-plugin.js";
 
 const FTP_TOOLS = {

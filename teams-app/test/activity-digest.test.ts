@@ -11,7 +11,7 @@ import {
 } from "../bot/lib/runtime.js";
 import { createSchedule, updateSchedule } from "../bot/lib/schedules.js";
 import { createMember, createWorkflow } from "../bot/lib/team.js";
-import { runWorkflowSteps } from "../bot/lib/workflow-steps.js";
+import { runWorkflowSteps, summarizeStepOutput } from "../bot/lib/workflow-steps.js";
 import { createTeam, deleteTeam } from "../bot/lib/team-settings.js";
 
 describe("activity digest", () => {
@@ -81,7 +81,6 @@ describe("activity digest", () => {
           "",
           "--- Ticket 1 of 2 ---",
           "HubSpot ticket 53070794903",
-          "Subject: Billing invoice copies requested — Brickell 1600",
           "--- Ticket 2 of 2 ---",
           "HubSpot ticket 53084066222",
           "Subject: Login loop redirects back to Welcome",
@@ -103,6 +102,10 @@ describe("activity digest", () => {
               step_id: "step-1",
               step_type: "hubspot.list_tickets",
               ticket_ids: ["53070794903", "53084066222"],
+              ticket_subjects: {
+                "53070794903": "Billing invoice copies requested — Brickell 1600",
+                "53084066222": "Login loop redirects back to Welcome",
+              },
               summary: backlogSummary,
             },
           });
@@ -251,6 +254,18 @@ describe("activity digest", () => {
         // Already cleaned up.
       }
     }
+  });
+
+  it("records structured ticket subjects in step summaries for app-agnostic digests", () => {
+    const summary = summarizeStepOutput({
+      tickets: [
+        { id: "101", subject: "First issue" },
+        { id: "102", subject: "  " },
+        { id: "103" },
+      ],
+    });
+    assert.deepEqual(summary.ticket_ids, ["101", "102", "103"]);
+    assert.deepEqual(summary.ticket_subjects, { "101": "First issue" });
   });
 
   it("runs the activity digest workflow step with template inputs", async () => {

@@ -104,8 +104,6 @@ function syncProviderRegistry(payload) {
 function harnessDisplayLabel(harnessId) {
   const labels = {
     cursor: "Cursor Agent",
-    "claude-code": "Claude Code",
-    codex: "Codex",
     pi: "Pi",
   };
   return labels[harnessId] || String(harnessId || "Pi");
@@ -138,9 +136,9 @@ function teamProviderRuntimeHtml(provider, settings = teamSettingsSnapshot) {
   } else if (provider.id === "cursor") {
     note = "Cursor chat runs through the native Cursor Agent harness.";
   } else if (harnessEnabled) {
-    note = `Harness runs on ${harnessDisplayLabel(effectiveHarness)} with workspace tools, sessions, and member apps.`;
+    note = `Member chat runs on ${harnessDisplayLabel(effectiveHarness)} with workspace tools, sessions, and member apps.`;
   } else {
-    note = "Harness is off — member chat uses direct API calls.";
+    note = "Harness is off — this provider cannot run member chat.";
   }
   const runtimeState = `${apiEnabled ? "API on" : "API off"} · ${
     harnessEnabled ? `${harnessDisplayLabel(effectiveHarness)} on` : "Harness off"
@@ -155,7 +153,7 @@ function teamProviderRuntimeHtml(provider, settings = teamSettingsSnapshot) {
         <div class="provider-runtime-row">
           <div class="provider-runtime-copy">
             <strong>API</strong>
-            <p class="meta">Direct model completions for lightweight tasks like workflow assist.</p>
+            <p class="meta">Direct model completions for host tasks like workflow assist, memory reflection, and the Builder.</p>
           </div>
           <label class="skill-toggle" title="${apiEnabled ? "Turn API off" : "Turn API on"}">
             <input type="checkbox" data-toggle-team-provider-api="${escapeHtml(provider.id)}" ${apiEnabled ? "checked" : ""} aria-label="${escapeHtml(provider.label)} API" />
@@ -165,7 +163,7 @@ function teamProviderRuntimeHtml(provider, settings = teamSettingsSnapshot) {
         <div class="provider-runtime-row">
           <div class="provider-runtime-copy">
             <strong>Harness</strong>
-            <p class="meta">Agent runtime with tools, workspace confinement, and sessions.</p>
+            <p class="meta">Member chat agent runtime with tools, workspace confinement, and sessions.</p>
           </div>
           <label class="skill-toggle" title="${harnessEnabled ? "Turn Harness off" : "Turn Harness on"}">
             <input type="checkbox" data-toggle-team-provider-harness="${escapeHtml(provider.id)}" ${harnessEnabled ? "checked" : ""} aria-label="${escapeHtml(provider.label)} Harness" />
@@ -1178,7 +1176,7 @@ function finishOnboardingAndContinue() {
   const hideAgain = Boolean(document.getElementById("onboarding-dont-show")?.checked);
   if (hideAgain) setOnboardingDismissed(true);
   updateTeamSettingsNav();
-  navigate(teamHash(""));
+  navigate(teamHash("/home"));
   if (hideAgain) toast("Onboarding hidden — open it again from the sidebar anytime");
 }
 
@@ -1203,8 +1201,8 @@ async function renderTeamOnboardingPanel(payload) {
       return `
         <article class="onboarding-step ${step.done ? "is-complete" : ""}">
           <header class="onboarding-step-head">
-            <span class="onboarding-step-num" aria-hidden="true">${step.done ? "✓" : index + 1}</span>
-            <h3>${escapeHtml(step.title)}</h3>
+            <span class="onboarding-step-num" aria-hidden="true">${index + 1}</span>
+            <h3>${escapeHtml(step.title)}${step.done ? `<span class="step-done-mark" aria-label="Done">✓</span>` : ""}</h3>
           </header>
           <p class="meta onboarding-step-summary">${escapeHtml(step.summary)}</p>
           <ul class="onboarding-checks">${checks}</ul>
@@ -1590,7 +1588,7 @@ async function showTeamSettings(page = "settings", options = {}) {
 
 let memberDetailLoadToken = 0;
 
-async function showMember(id, section = "chat") {
+async function showMember(id, section = "chat", chatId = null) {
   if (typeof closeMemberSidebarDrawer === "function") closeMemberSidebarDrawer();
   const sameMemberOpen =
     activeMemberId === id && !memberView.classList.contains("hidden");
@@ -1608,12 +1606,19 @@ async function showMember(id, section = "chat") {
     activeChatId = null;
     const searchEl = document.getElementById("mw-sidebar-search");
     if (searchEl) searchEl.value = "";
-    const noticeBar = document.getElementById("mw-notice-bar");
-    if (noticeBar) noticeBar.classList.remove("hidden");
   } else if (!activeMemberId) {
     memberChatViewMode = "home";
   }
   activeMemberSection = section || "chat";
+  if (activeMemberSection === "chat") {
+    if (chatId) {
+      activeChatId = chatId;
+      memberChatViewMode = "thread";
+    } else {
+      activeChatId = null;
+      memberChatViewMode = "home";
+    }
+  }
   const chatPage = document.getElementById("member-chat-page");
   if (chatPage) chatPage.dataset.chatMode = memberChatViewMode;
   if (sameMemberOpen) {

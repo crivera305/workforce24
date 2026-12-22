@@ -1,8 +1,18 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assertNoSecretsInConfig, redactSecrets } from "./app-credentials.js";
-import { runToolLoop, type RunnerMessage, type ToolCallTrace, type ToolSchema } from "./llm-runner.js";
+import { runCursorToolChat } from "./cursor-chat.js";
+import {
+  buildPiPrompt,
+  createPiSession,
+  promptPiSession,
+  readPiSessionReply,
+  resolvePiModel,
+  type PiToolSpec,
+} from "./harness/pi-runtime.js";
+import { resolveLocalChatTarget } from "./local-backends.js";
 import { defaultModelForProvider, normalizeProvider } from "./models.js";
 import { PROVIDER_IDS } from "./providers.js";
 import {
@@ -24,6 +34,7 @@ import {
 } from "./team.js";
 import {
   getDefaultProvider,
+  getProviderRuntimeSettings,
   listConfiguredEnabledProviders,
   listEnabledApps,
   listEnabledProviders,
@@ -32,7 +43,7 @@ import {
 } from "./team-settings.js";
 import { teamPaths } from "./paths.js";
 import type { ModelProvider } from "./types.js";
-import { runWorkflowSteps, testWorkflowStep, WORKFLOW_STEP_TYPES } from "./workflow-steps.js";
+import { runWorkflowSteps, testWorkflowStep, workflowStepTypes } from "./workflow-steps.js";
 
 const SESSION_ID_RE = /^[a-z0-9-]+$/i;
 
@@ -60,6 +71,13 @@ export type BuilderTestResult = {
   ok: boolean;
   summary: string;
   at: string;
+};
+
+export type ToolCallTrace = {
+  name: string;
+  input: Record<string, unknown>;
+  ok: boolean;
+  output: unknown;
 };
 
 export type BuilderMessage = {
@@ -196,7 +214,7 @@ function addUnique(list: string[], id: string): void {
 
 function buildSystemPrompt(): string {
   const team = readTeam();
-  const stepTypes = WORKFLOW_STEP_TYPES.map((s) => `${s.type} (${s.label})`).join(", ");
+  const stepTypes = workflowStepTypes().map((s) => `${s.type} (${s.label})`).join(", ");
 
   return [
     `You are the in-app Teams Builder for team "${team.name}" (${team.id}).`,
@@ -213,14 +231,18 @@ function buildSystemPrompt(): string {
     "5. **Create complete, valid artifacts**:",
     "   - Use `create_or_update_member` with clear, actionable `instructions` tailored to the user's answers and assign the relevant enabled apps.",
     "   - Use `create_or_update_workflow` using ONLY registered step types: " + stepTypes + ".",
-    '   - Workflow names MUST follow "<App>: <Action>" using a real app display name (for example "HubSpot: Create Ticket" or "GitHub: Vulnerability Check").',
+    '   - Workflow names MUST follow "<App>: <Action>" using a real app display name (for example "HubSpot: Create Ticket" or "GitHub: Vulnerability Check"), or "Team: <Action>" for workflows that use only core steps and are not tied to an app.',
     "6. **Verify and self-heal**: Call `test_workflow_step` or `run_workflow`. If a test fails, read the error, fix the config, and retest.",
     "",
     "Keep replies concise, structured, and action-oriented.",
   ].join("\n");
 }
 
-const BUILDER_TOOLS: ToolSchema[] = [
+const BUILDER_TOOLS: Array<{
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}> = [
   {
     name: "get_team_overview",
     description:
@@ -286,12 +308,12 @@ const BUILDER_TOOLS: ToolSchema[] = [
   {
     name: "create_or_update_workflow",
     description:
-      "Create a new workflow or update an existing workflow under team/<id>/workflows/<id>/workflow.yaml. Validates all step types, rejects any literal secrets, and requires names in the format \"<App>: <Action>\" (for example \"HubSpot: Create Ticket\").",
+      "Create a new workflow or update an existing workflow under team/<id>/workflows/<id>/workflow.yaml. Validates all step types, rejects any literal secrets, and requires names in the format \"<App>: <Action>\" using an app display name, or \"Team: <Action>\" for app-less workflows (for example \"HubSpot: Create Ticket\").",
     parameters: {
       type: "object",
       properties: {
         id: { type: "string", description: "Existing workflow id to update; omit to create a new workflow." },
-        name: { type: "string", description: "Workflow display name as \"<App>: <Action>\" using an app display name, e.g. \"HubSpot: Create Ticket\"." },
+        name: { type: "string", description: "Workflow display name as \"<App>: <Action>\" using an app display name, or \"Team: <Action>\" for app-less workflows, e.g. \"HubSpot: Create Ticket\"." },
         description: { type: "string" },
         members: { type: "array", items: { type: "string" } },
         inputs: {
@@ -390,7 +412,7 @@ async function executeBuilderTool(
           })),
           skills: listSkills().map((s) => ({ id: s.id, name: s.name })),
           member_templates: listMemberTemplates().map((t) => ({ id: t.id, name: t.name })),
-          workflow_step_types: WORKFLOW_STEP_TYPES.map((s) => ({
+          workflow_step_types: workflowStepTypes().map((s) => ({
             type: s.type,
             label: s.label,
             fields: s.fields.map((f) => ({ key: f.key, required: Boolean(f.required) })),
@@ -651,6 +673,115 @@ async function executeBuilderTool(
   }
 }
 
+const BUILDER_RUN_TIMEOUT_MS = Number(process.env.AGENT_BUILDER_RUN_TIMEOUT_MS) || 180_000;
+
+/**
+ * Run one Builder turn through the unified agent runtime: Pi for non-Cursor
+ * providers, the native Cursor Agent adapter for Cursor.
+ */
+async function runBuilderTurn(args: {
+  provider: ModelProvider;
+  model: string;
+  system: string;
+  history: Array<{ role: "user" | "assistant"; content: string }>;
+  userMessage: string;
+  executeTool: (
+    name: string,
+    input: Record<string, unknown>,
+  ) => Promise<{ ok: boolean; output: unknown; pauseTurn?: boolean; assistantMessage?: string }>;
+}): Promise<{ reply: string; tool_calls: ToolCallTrace[] }> {
+  if (args.provider === "cursor") {
+    const result = await runCursorToolChat({
+      model: args.model,
+      system: args.system,
+      history: args.history,
+      userMessage: args.userMessage,
+      label: "AI Builder",
+      tools: BUILDER_TOOLS.map((tool) => ({
+        name: tool.name,
+        description: tool.description,
+        parameters: tool.parameters,
+        execute: async (input) => {
+          const res = await args.executeTool(tool.name, input);
+          return {
+            ok: res.ok,
+            output: res.output,
+            ...(res.pauseTurn
+              ? {
+                  modelContent:
+                    "Questions have been presented to the user. End your turn now with a brief message; wait for the user's answers.",
+                }
+              : {}),
+          };
+        },
+      })),
+    });
+    return { reply: result.reply, tool_calls: result.toolCalls };
+  }
+
+  const traces: ToolCallTrace[] = [];
+  let resolvedModel = args.model;
+  let baseUrl: string | undefined;
+  if (args.provider === "local") {
+    const target = await resolveLocalChatTarget({ model: args.model });
+    resolvedModel = target.model;
+    baseUrl = target.baseUrl;
+  }
+
+  const resolved = await resolvePiModel({
+    provider: args.provider,
+    model: resolvedModel,
+    baseUrl,
+  });
+  const workspaceDir = mkdtempSync(join(tmpdir(), "teams-builder-"));
+  let sessionHandle: Awaited<ReturnType<typeof createPiSession>> | null = null;
+  try {
+    const tools: PiToolSpec[] = BUILDER_TOOLS.map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      parameters: tool.parameters,
+      execute: async (input) => {
+        const res = await args.executeTool(tool.name, input);
+        traces.push({ name: tool.name, input, ok: res.ok, output: res.output });
+        return {
+          text: JSON.stringify(res.output ?? { ok: res.ok }),
+          isError: !res.ok,
+          ...(res.pauseTurn ? { terminate: true } : {}),
+        };
+      },
+    }));
+    sessionHandle = await createPiSession(resolved, {
+      workspaceDir,
+      systemPrompt: args.system,
+      includeWorkspaceTools: false,
+      tools,
+    });
+    const prompt = buildPiPrompt({
+      history: args.history,
+      userMessage: args.userMessage,
+      memberName: "Assistant",
+    });
+    await promptPiSession(sessionHandle.session, prompt, {
+      timeoutMs: BUILDER_RUN_TIMEOUT_MS,
+      label: "AI Builder",
+    });
+    const { reply } = readPiSessionReply(sessionHandle.session);
+    return { reply, tool_calls: traces };
+  } finally {
+    try {
+      sessionHandle?.dispose();
+    } catch {
+      // ignore
+    }
+    try {
+      rmSync(workspaceDir, { recursive: true, force: true });
+    } catch {
+      // ignore
+    }
+    resolved.cleanup();
+  }
+}
+
 export async function sendBuilderMessage(args: {
   sessionId: string;
   message: string;
@@ -690,21 +821,33 @@ export async function sendBuilderMessage(args: {
   session.updated_at = new Date().toISOString();
   writeSession(session);
 
-  const history: RunnerMessage[] = session.messages.slice(-20).map((m) => ({
+  if (getProviderRuntimeSettings(session.provider).api_enabled === false) {
+    throw new Error(
+      `API mode is disabled for provider "${session.provider}" in Team Settings. Enable API for host-side Builder tasks or switch this session to another provider.`,
+    );
+  }
+
+  const history = session.messages.slice(-21, -1).map((m) => ({
     role: m.role,
     content: m.content,
   }));
 
-  const loop = await runToolLoop({
+  const loop = await runBuilderTurn({
     provider: session.provider,
+    model: defaultModelForProvider(session.provider),
     system: buildSystemPrompt(),
-    messages: history,
-    tools: BUILDER_TOOLS,
-    maxRounds: 10,
+    history,
+    userMessage: text,
     executeTool: (toolName, toolInput) => executeBuilderTool(session, toolName, toolInput),
   });
 
-  const safeReply = redactSecrets(loop.reply);
+  const pendingQuestions = session.pending_questions as BuilderPendingQuestions | null;
+  const replyText = pendingQuestions
+    ? `I have ${pendingQuestions.questions.length} quick question${
+        pendingQuestions.questions.length === 1 ? "" : "s"
+      } before I generate your member and workflows:`
+    : loop.reply;
+  const safeReply = redactSecrets(replyText);
   session.messages.push({
     role: "assistant",
     content: safeReply,

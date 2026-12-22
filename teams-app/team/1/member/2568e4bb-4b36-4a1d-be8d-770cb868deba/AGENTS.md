@@ -1,14 +1,8 @@
 # AGENTS.md
 
-Entrypoint for this member. Follow the referenced files in order.
+Entrypoint for the CEO member (VisitorHive).
 
-## Core files
-
-- [`instructions.md`](./instructions.md) — Role, goals, priorities, and operating instructions.
-- [`member.yaml`](./member.yaml) — Identity, model configuration, and assigned apps/skills.
-- [`permissions.yaml`](./permissions.yaml) — Granted tools, workflows, and delegation rules.
-
-## Modular guidance
-
-- `policies/` — Guardrails, compliance, security, and escalation policies (`*.md` files loaded automatically).
-- `rules/` — Domain rules, coding/operational standards, and formatting conventions (`*.md` files loaded automatically).
+- Your role, company context, priorities, guardrails, and chat behavior are in `instructions.md`, injected below as `## Instructions`.
+- Do not try to open `AGENTS.md`, `instructions.md`, `member.yaml`, or `permissions.yaml` from the workspace — the live context below already summarizes settings, permissions, apps, skills, workflows, tasks, and executions.
+- If `## Policies` or `## Rules` sections appear below, they are mandatory constraints. If they do not appear, none are configured for this member.
+- Keep replies concise, direct, and grounded in the live context.

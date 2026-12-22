@@ -367,6 +367,10 @@ body:has(#admin-view:not(.hidden)) .hs-canvas-header {
   word-break: break-word;
 }
 
+.chat-live-text {
+  color: var(--ink);
+}
+
 .chat-msg-body > :first-child {
   margin-top: 0;
 }

@@ -284,6 +284,17 @@ async function ensureActiveChat(memberId, chats) {
     renderChatList();
     return;
   }
+  // A deep link may target an execution chat while the scope still defaults to chats.
+  const targetChat = activeChatId
+    ? (memberChatsCache || []).find((c) => c.id === activeChatId)
+    : null;
+  if (targetChat) {
+    const wantedScope = isExecutionChat(targetChat) ? "executions" : "chat";
+    if (memberChatScope !== wantedScope) {
+      memberChatScope = wantedScope;
+      syncMemberChatScopeToggle();
+    }
+  }
   const visible = filteredMemberChats();
   if (activeChatId && visible.some((c) => c.id === activeChatId)) {
     const full = await api(`/api/members/${encodeURIComponent(memberId)}/chats/${encodeURIComponent(activeChatId)}`);
@@ -291,8 +302,17 @@ async function ensureActiveChat(memberId, chats) {
     renderChatMessages(full.chat.messages || []);
     return;
   }
+  if (activeChatId) {
+    // The chat in the URL no longer exists for this member.
+    activeChatId = null;
+    setMemberChatViewMode("home");
+    syncMemberChatUrl(null, { replace: true });
+    renderChatList();
+    return;
+  }
   if (visible.length) {
     activeChatId = visible[0].id;
+    syncMemberChatUrl(activeChatId, { replace: true });
     const full = await api(`/api/members/${encodeURIComponent(memberId)}/chats/${encodeURIComponent(activeChatId)}`);
     renderChatList();
     renderChatMessages(full.chat.messages || []);
@@ -300,6 +320,7 @@ async function ensureActiveChat(memberId, chats) {
   }
   activeChatId = null;
   setMemberChatViewMode("home");
+  syncMemberChatUrl(null, { replace: true });
 }
 
 async function setMemberChatScope(scope) {

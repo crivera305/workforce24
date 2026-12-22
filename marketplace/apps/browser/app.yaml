@@ -1,0 +1,29 @@
+id: browser
+name: Browser
+version: 1.0.0
+description: Browse websites with a headless browser — open pages, read content, click and type, search the web, and capture screenshots.
+software:
+  - Chromium
+  - Chrome DevTools Protocol
+tools:
+  - browser.navigate
+  - browser.read
+  - browser.interact
+  - browser.search
+  - browser.screenshot
+procedures:
+  - browser.open-page
+  - browser.read-page
+  - browser.interact-page
+  - browser.web-search
+  - browser.capture-screenshot
+ui:
+  mark: B
+  color: "#2563eb"
+  step_color: "#0f766e"
+  chat_suggestions:
+    primary:
+      - Browse a web page and summarize it
+      - Search the web for current information
+    secondary:
+      - Take a screenshot of a website

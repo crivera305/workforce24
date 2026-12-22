@@ -59,15 +59,16 @@ describe("Provider runtime modes (API / Harness)", () => {
       harness: "default",
     });
     assert.equal(normalizeHarnessSelection("cursor", "deepseek"), "default");
+    assert.equal(normalizeHarnessSelection("cursor", "cursor"), "cursor");
     assert.equal(normalizeHarnessSelection("pi", "anthropic"), "pi");
   });
 
   it("exposes harness metadata on the provider catalog", () => {
     const byId = new Map(listProviderRegistry().map((entry) => [entry.id, entry]));
     assert.equal(byId.get("cursor")?.default_harness, "cursor");
-    assert.deepEqual(byId.get("cursor")?.harness_options, ["default"]);
-    assert.equal(byId.get("anthropic")?.default_harness, "claude-code");
-    assert.equal(byId.get("openai")?.default_harness, "codex");
+    assert.deepEqual(byId.get("cursor")?.harness_options, ["default", "cursor"]);
+    assert.equal(byId.get("anthropic")?.default_harness, "pi");
+    assert.equal(byId.get("openai")?.default_harness, "pi");
     assert.equal(byId.get("deepseek")?.default_harness, "pi");
     assert.equal(byId.get("local")?.default_harness, "pi");
     assert.deepEqual(byId.get("openai")?.harness_options, ["default", "pi"]);
@@ -121,37 +122,34 @@ describe("Provider runtime modes (API / Harness)", () => {
     });
   });
 
-  it("resolves provider harness defaults with Pi fallback until native adapters exist", () => {
+  it("resolves provider harness defaults to Cursor or Pi", () => {
     assert.deepEqual(resolveHarnessForProvider("cursor", "default"), {
       requested: "cursor",
       id: "cursor",
       fellBack: false,
     });
-    assert.deepEqual(resolveHarnessForProvider("deepseek", "default"), {
-      requested: "pi",
-      id: "pi",
+    assert.deepEqual(resolveHarnessForProvider("cursor", "cursor"), {
+      requested: "cursor",
+      id: "cursor",
       fellBack: false,
     });
-    assert.deepEqual(resolveHarnessForProvider("local", "default"), {
-      requested: "pi",
-      id: "pi",
-      fellBack: false,
-    });
-    assert.deepEqual(resolveHarnessForProvider("anthropic", "default"), {
-      requested: "claude-code",
+    assert.deepEqual(resolveHarnessForProvider("deepseek", "cursor"), {
+      requested: "cursor",
       id: "pi",
       fellBack: true,
     });
-    assert.deepEqual(resolveHarnessForProvider("openai", "default"), {
-      requested: "codex",
-      id: "pi",
-      fellBack: true,
-    });
-    assert.deepEqual(resolveHarnessForProvider("openai", "pi"), {
-      requested: "pi",
-      id: "pi",
-      fellBack: false,
-    });
+    for (const provider of ["deepseek", "local", "anthropic", "openai"] as const) {
+      assert.deepEqual(resolveHarnessForProvider(provider, "default"), {
+        requested: "pi",
+        id: "pi",
+        fellBack: false,
+      });
+      assert.deepEqual(resolveHarnessForProvider(provider, "pi"), {
+        requested: "pi",
+        id: "pi",
+        fellBack: false,
+      });
+    }
   });
 });
 

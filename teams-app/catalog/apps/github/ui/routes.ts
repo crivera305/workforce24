@@ -1,3 +1,4 @@
+import type { AppRouteContext } from "../../../../bot/lib/app-plugin.js";
 import {
   readMemberGitHubPublicSettings,
   resolveMemberGitHubRepo,
@@ -22,12 +23,8 @@ import { getMemberDetail, listMembers, listWorkflows } from "../../../../bot/lib
 import { resolveSecret } from "../../../../bot/lib/team-settings.js";
 import { validateGitHubToken } from "../host/credentials.js";
 import { readBody, sendJson } from "../../../../ui/http.js";
-import type { IntegrationRoutePlugin } from "../../../../ui/routes/integrations/registry.js";
 
-const githubPlugin: IntegrationRoutePlugin = {
-  id: "github",
-
-  async handleTeamRoute({ req, res, url, pathname }) {
+export async function handleTeamRoute({ req, res, url, pathname }: AppRouteContext): Promise<boolean> {
     if (req.method === "POST" && pathname === "/api/team-settings/secrets/github/validate") {
       const body = (await readBody(req)) as { GITHUB_TOKEN?: string; GITHUB_REPO?: string };
       const result = await validateGitHubToken(body.GITHUB_TOKEN, body.GITHUB_REPO);
@@ -374,7 +371,4 @@ const githubPlugin: IntegrationRoutePlugin = {
     }
 
     return false;
-  },
-};
-
-export default githubPlugin;
+}

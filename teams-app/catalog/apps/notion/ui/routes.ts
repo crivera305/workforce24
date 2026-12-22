@@ -1,3 +1,4 @@
+import type { AppRouteContext } from "../../../../bot/lib/app-plugin.js";
 import {
   appendNotionContent,
   createNotionPage,
@@ -22,12 +23,8 @@ import {
 import { withTeam } from "../../../../bot/lib/paths.js";
 import { isAppEnabled, resolveSecret } from "../../../../bot/lib/team-settings.js";
 import { readBody, safeErrorMessage, sendJson } from "../../../../ui/http.js";
-import type { IntegrationRoutePlugin } from "../../../../ui/routes/integrations/registry.js";
 
-const notionPlugin: IntegrationRoutePlugin = {
-  id: "notion",
-
-  onTeamSecretsUpdated(teamId: string) {
+export function onTeamSecretsUpdated(teamId: string) {
     // Auto-provision the Notion workspace, knowledge database, and memory pages
     // whenever the team connects or updates its Notion token (in the background
     // so saving settings stays fast).
@@ -36,9 +33,9 @@ const notionPlugin: IntegrationRoutePlugin = {
       await ensureNotionMemoryProvisioned({ includeMembers: true });
     }).catch(() => undefined);
     trackNotionProvisioning(task);
-  },
+}
 
-  async handleTeamRoute({ req, res, pathname, url }) {
+export async function handleTeamRoute({ req, res, pathname, url }: AppRouteContext): Promise<boolean> {
     if (req.method === "POST" && pathname === "/api/team-settings/secrets/notion/validate") {
       const body = (await readBody(req)) as { NOTION_API_TOKEN?: string };
       const result = await validateNotionToken(body.NOTION_API_TOKEN);
@@ -188,7 +185,4 @@ const notionPlugin: IntegrationRoutePlugin = {
     }
 
     return false;
-  },
-};
-
-export default notionPlugin;
+}

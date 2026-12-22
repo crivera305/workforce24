@@ -3,7 +3,7 @@ import { runProviderOneShot } from "./provider-routing.js";
 import { getDefaultProvider } from "./team-settings.js";
 import { getCatalogWorkflow, updateCatalogWorkflow } from "./catalog.js";
 import { normalizeWorkflowStepsInput, readWorkflow, updateWorkflow } from "./team.js";
-import { WORKFLOW_STEP_TYPES } from "./workflow-steps.js";
+import { workflowStepTypes } from "./workflow-steps.js";
 import type { WorkflowDef } from "./types.js";
 
 export type WorkflowAssistTurn = { role: "user" | "assistant"; content: string };
@@ -16,7 +16,7 @@ export type WorkflowAssistResult = {
 };
 
 function stepCatalogText(): string {
-  return WORKFLOW_STEP_TYPES.map((t) => {
+  return workflowStepTypes().map((t) => {
     const fields = t.fields
       .map((f) => `    - ${f.key} (${f.label}${f.required ? ", required" : ""})`)
       .join("\n");

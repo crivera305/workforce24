@@ -410,6 +410,28 @@ async function handleMockNotion(req: IncomingMessage, res: ServerResponse): Prom
   ) {
     reflectionRequests.push(body ?? {});
     reflectionPaths.push(pathname);
+    if (body?.stream === true) {
+      const chunk = {
+        id: "chatcmpl-reflection",
+        object: "chat.completion.chunk",
+        created: 1700000000,
+        model: String(body.model || "mock-model"),
+        choices: [
+          { index: 0, delta: { role: "assistant", content: reflectionReply }, finish_reason: null },
+        ],
+      };
+      const done = {
+        ...chunk,
+        choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+        usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 },
+      };
+      res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+      res.write(`data: ${JSON.stringify(chunk)}\n\n`);
+      res.write(`data: ${JSON.stringify(done)}\n\n`);
+      res.write("data: [DONE]\n\n");
+      res.end();
+      return;
+    }
     sendJson(res, 200, {
       id: "chatcmpl-reflection",
       object: "chat.completion",
@@ -1824,7 +1846,7 @@ describe("Notion auto-provisioning", () => {
   });
 
   it("auto-provisions in the background when team secrets are saved", async () => {
-    const { default: notionPlugin } = await import("../ui/routes.js");
+    const { default: notionPlugin } = await import("../plugin.js");
     notionPlugin.onTeamSecretsUpdated?.(TEAM_C);
     await flushNotionProvisioning();
     await withTeam(TEAM_C, async () => {

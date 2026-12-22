@@ -1,4 +1,5 @@
 import type { CatalogAppPlugin } from "../../../bot/lib/app-plugin.js";
+import { handleTeamRoute } from "./ui/routes.js";
 import { buildTwilioMemberTools } from "./host/member-tools.js";
 import { executeAppWorkflowStep, workflowSteps } from "./host/workflow.js";
 import { memberContextLines, tryHostChat } from "./host/chat.js";
@@ -13,6 +14,7 @@ const plugin: CatalogAppPlugin = {
   buildMemberTools: buildTwilioMemberTools,
   tryHostChat,
   memberContextLines,
+  handleTeamRoute,
 };
 
 export default plugin;

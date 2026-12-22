@@ -46,7 +46,7 @@ describe("member prompt context", () => {
   });
 
   it("wires available prompts and the member category into the chat context", () => {
-    const source = readFileSync(join(projectRoot, "bot/lib/member-chat.ts"), "utf8");
+    const source = readFileSync(join(projectRoot, "bot/lib/member-prompt.ts"), "utf8");
     assert.equal(source.includes('import { proactivityPromptContextLines } from "./proactivity-prompts.js"'), true);
     assert.equal(source.includes("proactivityPromptContextLines({"), true);
     assert.equal(source.includes("connectedAppIds,"), true);

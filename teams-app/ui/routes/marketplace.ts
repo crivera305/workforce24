@@ -33,11 +33,9 @@ import {
 } from "../../bot/lib/marketplace-store.js";
 import { reloadCatalogAppPlugins } from "../../bot/lib/app-registry.js";
 import { readRawBuffer, sendJson, type Json, type RouteContext } from "../http.js";
-import { reloadIntegrationRoutePlugins } from "./integrations/registry.js";
 
 async function activateInstalledApp(action: "installed" | "updated"): Promise<boolean> {
   await reloadCatalogAppPlugins();
-  await reloadIntegrationRoutePlugins();
   if (action === "updated" && process.env.TEAMS_MARKETPLACE_RESTART !== "0") {
     setTimeout(() => process.kill(process.pid, "SIGTERM"), 250);
     return true;
@@ -280,7 +278,6 @@ export async function handleMarketplaceRoutes({ req, res, pathname }: RouteConte
             ? enableMarketplaceApp(id)
             : uninstallMarketplaceApp(id);
       await reloadCatalogAppPlugins();
-      await reloadIntegrationRoutePlugins();
       sendJson(res, 200, { ...result, apps: listMarketplaceApps() });
     } catch (err) {
       sendMarketplaceError(res, err);

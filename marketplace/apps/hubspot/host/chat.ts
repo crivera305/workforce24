@@ -9,11 +9,7 @@ import {
   searchHubSpotTickets,
 } from "./hubspot.js";
 import { appendMemberLog } from "../../../../bot/lib/member-logs.js";
-import { getSecretStatus } from "../../../../bot/lib/team-settings.js";
-import {
-  memberAssignedApp,
-  resolveCapabilityActor,
-} from "../../../../bot/lib/member-chat-support.js";
+import { memberAssignedApp } from "../../../../bot/lib/member-chat-support.js";
 import type { HostChatArgs, HostChatResult } from "../../../../bot/lib/app-plugin.js";
 
 const HUBSPOT_TICKETS_TOOL = "hubspot.tickets";
@@ -141,47 +137,6 @@ export function parseHubSpotStageHint(message: string): string | null {
     return hint;
   }
   return null;
-}
-
-export async function fetchHubSpotListText(
-  memberId: string,
-  stageHint: string | null,
-): Promise<{ text: string } | { error: string }> {
-  if (!memberCanReadHubSpotTickets(memberId)) {
-    return {
-      error:
-        "No HubSpot ticket content to share, and HubSpot ticket read is not enabled for this member.",
-    };
-  }
-  try {
-    let stageMeta: {
-      stageId: string;
-      stageLabel: string;
-      pipelineLabel: string;
-    } | null = null;
-    if (stageHint) {
-      stageMeta = await resolveHubSpotTicketStageId(stageHint);
-      if (!stageMeta) {
-        return { error: `No HubSpot ticket stage matched "${stageHint}".` };
-      }
-    }
-    const result = await searchHubSpotTickets({
-      limit: 20,
-      stageId: stageMeta?.stageId,
-    });
-    return {
-      text: formatHubSpotTicketList(result, {
-        stageLabel: stageMeta?.stageLabel,
-        pipelineLabel: stageMeta?.pipelineLabel,
-      }),
-    };
-  } catch (err) {
-    return {
-      error: `Could not load HubSpot tickets to share: ${
-        err instanceof Error ? err.message : String(err)
-      }`,
-    };
-  }
 }
 
 export async function tryHostHubSpotFetch(

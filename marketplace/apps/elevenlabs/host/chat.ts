@@ -7,7 +7,6 @@ import {
 } from "./elevenlabs.js";
 import { readMemberElevenLabsPublicSettings } from "./elevenlabs-app.js";
 import { appendMemberLog } from "../../../../bot/lib/member-logs.js";
-import { getSecretStatus } from "../../../../bot/lib/team-settings.js";
 import {
   appSkillPermissions,
   formatDelegationPrefix,

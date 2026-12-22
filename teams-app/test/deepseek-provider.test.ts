@@ -7,8 +7,12 @@ import {
 } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
-import { runDeepSeekChat, verifyDeepSeekCredentials } from "../bot/lib/external-chat.js";
-import { runToolLoop } from "../bot/lib/llm-runner.js";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createBuilderSession, deleteBuilderSession, sendBuilderMessage } from "../bot/lib/builder-agent.js";
+import { piHarnessAdapter } from "../bot/lib/harness/pi-adapter.js";
+import { verifyDeepSeekCredentials } from "../bot/lib/provider-verify.js";
 import {
   assertSupportedModel,
   defaultModelForProvider,
@@ -50,6 +54,20 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
   const chunks: Buffer[] = [];
   for await (const chunk of req) chunks.push(chunk as Buffer);
   return JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
+}
+
+function sseChunk(payload: unknown): string {
+  return `data: ${JSON.stringify(payload)}\n\n`;
+}
+
+function chatChunk(delta: Record<string, unknown>, finishReason: string | null, model: string) {
+  return {
+    id: "chatcmpl-deepseek-mock",
+    object: "chat.completion.chunk",
+    created: 1700000000,
+    model,
+    choices: [{ index: 0, delta, finish_reason: finishReason }],
+  };
 }
 
 describe("DeepSeek provider", () => {
@@ -190,7 +208,7 @@ describe("DeepSeek provider", () => {
     });
   });
 
-  it("runs DeepSeek chat with tool calls, reasoning_content echo, and cache usage", async () => {
+  it("runs a DeepSeek chat tool turn through the Pi harness", async () => {
     const requests: Array<{
       url?: string;
       auth?: string;
@@ -201,26 +219,34 @@ describe("DeepSeek provider", () => {
       const body = await readJsonBody(req);
       requests.push({ url: req.url, auth: req.headers.authorization, body });
       callCount += 1;
-      res.setHeader("content-type", "application/json");
-      if (callCount === 1) {
-        res.end(
-          JSON.stringify({
-            choices: [
+      const hasToolResult = Array.isArray(body.messages)
+        ? (body.messages as Array<{ role?: string }>).some((m) => m.role === "tool")
+        : false;
+      res.setHeader("content-type", "text/event-stream");
+      res.setHeader("cache-control", "no-cache");
+      if (!hasToolResult) {
+        res.write(
+          sseChunk(
+            chatChunk(
               {
-                message: {
-                  role: "assistant",
-                  content: null,
-                  reasoning_content: "I should look up the order first.",
-                  tool_calls: [
-                    {
-                      id: "call_1",
-                      type: "function",
-                      function: { name: "lookup_order", arguments: '{"id":"A1"}' },
-                    },
-                  ],
-                },
+                role: "assistant",
+                tool_calls: [
+                  {
+                    index: 0,
+                    id: "call_1",
+                    type: "function",
+                    function: { name: "lookup_order", arguments: '{"id":"A1"}' },
+                  },
+                ],
               },
-            ],
+              null,
+              "deepseek-v4-pro",
+            ),
+          ),
+        );
+        res.write(
+          sseChunk({
+            ...chatChunk({}, "tool_calls", "deepseek-v4-pro"),
             usage: {
               prompt_tokens: 100,
               completion_tokens: 10,
@@ -230,34 +256,47 @@ describe("DeepSeek provider", () => {
             },
           }),
         );
-        return;
+      } else {
+        res.write(
+          sseChunk(
+            chatChunk({ role: "assistant", content: "Order A1 is shipped." }, null, "deepseek-v4-pro"),
+          ),
+        );
+        res.write(
+          sseChunk({
+            ...chatChunk({}, "stop", "deepseek-v4-pro"),
+            usage: {
+              prompt_tokens: 200,
+              completion_tokens: 20,
+              total_tokens: 220,
+              prompt_cache_hit_tokens: 50,
+              prompt_cache_miss_tokens: 150,
+            },
+          }),
+        );
       }
-      res.end(
-        JSON.stringify({
-          choices: [{ message: { role: "assistant", content: "Order A1 is shipped." } }],
-          usage: {
-            prompt_tokens: 200,
-            completion_tokens: 20,
-            total_tokens: 220,
-            prompt_cache_hit_tokens: 50,
-            prompt_cache_miss_tokens: 150,
-          },
-        }),
-      );
+      res.write("data: [DONE]\n\n");
+      res.end();
     });
 
+    const workspace = mkdtempSync(join(tmpdir(), "deepseek-pi-ws-"));
     try {
       await withTeam(teamId, async () => {
         updateTeam({ settings: { deepseek: { base_url: `${baseUrl}/v1` } } });
         updateTeamSecrets({ DEEPSEEK_API_KEY: "sk-deepseek-test-key" });
 
-        const toolCalls: unknown[] = [];
-        const execution = await runDeepSeekChat({
+        const result = await piHarnessAdapter.run({
+          provider: "deepseek",
           model: "deepseek-v4-pro",
-          system: "You are a support agent.",
+          memberId: "deepseek-member",
+          memberName: "Support agent",
+          systemPrompt: "You are a support agent.",
           history: [{ role: "user", content: "Where is order A1?" }],
           userMessage: "Check it now.",
-          extraTools: [
+          workspaceDir: workspace,
+          connection: { baseUrl: `${baseUrl}/v1` },
+          timeoutMs: 20_000,
+          tools: [
             {
               name: "lookup_order",
               description: "Look up an order by id.",
@@ -265,69 +304,164 @@ describe("DeepSeek provider", () => {
               execute: async (input) => ({ id: input.id, status: "shipped" }),
             },
           ],
-          onToolCall: (tc) => toolCalls.push(tc),
         });
 
-        assert.equal(execution.reply, "Order A1 is shipped.");
-        assert.equal(execution.usage.input_tokens, 210);
-        assert.equal(execution.usage.cache_read_tokens, 90);
-        assert.equal(execution.usage.output_tokens, 30);
-        assert.equal(execution.usage.total_tokens, 330);
-        assert.equal(execution.toolCalls?.length, 1);
-        assert.equal(execution.toolCalls?.[0].name, "lookup_order");
-        assert.equal(execution.toolCalls?.[0].ok, true);
-        assert.equal(toolCalls.length, 2);
+        assert.equal(callCount, 2);
+        assert.equal(result.reply, "Order A1 is shipped.");
+        assert.equal(result.harness, "pi");
+        assert.equal(result.toolCalls.length, 1);
+        assert.equal(result.toolCalls[0].name, "lookup_order");
+        assert.equal(result.toolCalls[0].ok, true);
+        assert.equal(result.analytics.provider, "deepseek");
+        assert.ok(result.analytics.usage.total_tokens > 0);
 
         assert.equal(requests.length, 2);
         assert.equal(requests[0].url, "/v1/chat/completions");
         assert.equal(requests[0].auth, "Bearer sk-deepseek-test-key");
         assert.equal(requests[0].body.model, "deepseek-v4-pro");
+        assert.equal(requests[1].auth, "Bearer sk-deepseek-test-key");
 
         const secondMessages = requests[1].body.messages as Array<Record<string, unknown>>;
-        const assistantMsg = secondMessages.find((m) => m.role === "assistant");
-        assert.equal(assistantMsg?.reasoning_content, "I should look up the order first.");
-        assert.equal(Array.isArray(assistantMsg?.tool_calls), true);
         const toolMsg = secondMessages.find((m) => m.role === "tool");
         assert.equal(toolMsg?.tool_call_id, "call_1");
         assert.equal(toolMsg?.content, '{"id":"A1","status":"shipped"}');
+      });
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+      await closeServer(server);
+    }
+  });
+
+  it("pauses a Pi builder turn when ask_questions runs", async () => {
+    let requests = 0;
+    const { server, baseUrl } = await listen(async (req, res) => {
+      requests += 1;
+      await readJsonBody(req);
+      res.setHeader("content-type", "text/event-stream");
+      res.setHeader("cache-control", "no-cache");
+      res.write(
+        sseChunk(
+          chatChunk(
+            {
+              role: "assistant",
+              tool_calls: [
+                {
+                  index: 0,
+                  id: "call_questions",
+                  type: "function",
+                  function: {
+                    name: "ask_questions",
+                    arguments: JSON.stringify({
+                      title: "Quick questions",
+                      questions: [
+                        { id: "q1", prompt: "Which app?", type: "single" },
+                      ],
+                    }),
+                  },
+                },
+              ],
+            },
+            null,
+            "deepseek-flash",
+          ),
+        ),
+      );
+      res.write(
+        sseChunk({
+          ...chatChunk({}, "tool_calls", "deepseek-flash"),
+          usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+        }),
+      );
+      res.write("data: [DONE]\n\n");
+      res.end();
+    });
+
+    try {
+      await withTeam(teamId, async () => {
+        updateTeam({
+          settings: {
+            enabled_providers: ["cursor", "deepseek"],
+            default_provider: "deepseek",
+            deepseek: { base_url: `${baseUrl}/v1` },
+          },
+        });
+        updateTeamSecrets({ DEEPSEEK_API_KEY: "sk-deepseek-builder-key" });
+        const session = createBuilderSession({ title: "DeepSeek Pause Builder" });
+        try {
+          const result = await sendBuilderMessage({
+            sessionId: session.id,
+            message: "Help me build a support agent.",
+            provider: "deepseek",
+          });
+          assert.equal(result.reply, "I have 1 quick question before I generate your member and workflows:");
+          assert.equal(result.session.pending_questions?.questions.length, 1);
+          assert.deepEqual(
+            result.tool_calls.map((call) => [call.name, call.ok]),
+            [["ask_questions", true]],
+          );
+          assert.equal(requests, 1);
+        } finally {
+          deleteBuilderSession(session.id);
+        }
       });
     } finally {
       await closeServer(server);
     }
   });
 
-  it("routes the builder tool loop through DeepSeek", async () => {
-    let receivedAuth = "";
-    let receivedModel = "";
+  it("routes the builder tool loop through DeepSeek via Pi", async () => {
+    const seen: Array<{ url?: string; auth?: string; model?: string }> = [];
     const { server, baseUrl } = await listen(async (req, res) => {
       const body = await readJsonBody(req);
-      receivedAuth = String(req.headers.authorization || "");
-      receivedModel = String(body.model || "");
-      res.setHeader("content-type", "application/json");
-      res.end(
-        JSON.stringify({
-          choices: [{ message: { role: "assistant", content: "Builder reply from DeepSeek." } }],
+      seen.push({
+        url: req.url,
+        auth: String(req.headers.authorization || ""),
+        model: String(body.model || ""),
+      });
+      res.setHeader("content-type", "text/event-stream");
+      res.setHeader("cache-control", "no-cache");
+      res.write(
+        sseChunk(
+          chatChunk({ role: "assistant", content: "Builder reply from DeepSeek." }, null, "deepseek-flash"),
+        ),
+      );
+      res.write(
+        sseChunk({
+          ...chatChunk({}, "stop", "deepseek-flash"),
+          usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
         }),
       );
+      res.write("data: [DONE]\n\n");
+      res.end();
     });
 
     try {
       await withTeam(teamId, async () => {
-        updateTeam({ settings: { deepseek: { base_url: baseUrl } } });
-        updateTeamSecrets({ DEEPSEEK_API_KEY: "sk-deepseek-builder-key" });
-        const result = await runToolLoop({
-          provider: "deepseek" as ModelProvider,
-          system: "Builder system prompt",
-          messages: [{ role: "user", content: "Build a workflow." }],
-          tools: [],
-          maxRounds: 2,
-          executeTool: async () => ({ ok: true, output: {} }),
+        updateTeam({
+          settings: {
+            enabled_providers: ["cursor", "deepseek"],
+            default_provider: "deepseek",
+            deepseek: { base_url: `${baseUrl}/v1` },
+          },
         });
-        assert.equal(result.reply, "Builder reply from DeepSeek.");
-        assert.equal(result.tool_calls.length, 0);
+        updateTeamSecrets({ DEEPSEEK_API_KEY: "sk-deepseek-builder-key" });
+        const session = createBuilderSession({ title: "DeepSeek Builder" });
+        try {
+          const result = await sendBuilderMessage({
+            sessionId: session.id,
+            message: "Build a workflow.",
+            provider: "deepseek",
+          });
+          assert.equal(result.reply, "Builder reply from DeepSeek.");
+          assert.equal(result.tool_calls.length, 0);
+        } finally {
+          deleteBuilderSession(session.id);
+        }
       });
-      assert.equal(receivedAuth, "Bearer sk-deepseek-builder-key");
-      assert.equal(receivedModel, "deepseek-flash");
+      assert.equal(seen.length, 1);
+      assert.equal(seen[0].url, "/v1/chat/completions");
+      assert.equal(seen[0].auth, "Bearer sk-deepseek-builder-key");
+      assert.equal(seen[0].model, "deepseek-flash");
     } finally {
       await closeServer(server);
     }

@@ -1,3 +1,6 @@
+import type { IncomingMessage, ServerResponse } from "node:http";
+import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
+import type { KvStore } from "./runtime.js";
 import type {
   StepRunContext,
   TeamSecretStatus,
@@ -57,6 +60,62 @@ export type MemberToolBuildContext = {
   secrets: TeamSecretStatus;
 };
 
+export type AppRouteContext = {
+  req: IncomingMessage;
+  res: ServerResponse;
+  url: URL;
+  pathname: string;
+  kv: KvStore;
+  port: number;
+  publicDir: string;
+};
+
+export type WebhookAuthContext = {
+  req: IncomingMessage;
+  rawBody: string;
+  body: Record<string, unknown>;
+  teamId: string;
+  bearerValid: boolean;
+  configuredBearerSecret: string;
+};
+
+export type WebhookAuthResult =
+  | { ok: true }
+  | { ok: false; status: number; error: string };
+
+export type WebhookWorkflowPrepareContext = {
+  req: IncomingMessage;
+  body: Record<string, unknown>;
+  url: URL;
+  teamId: string;
+  workflowId: string;
+  stageOverride?: string;
+};
+
+export type WebhookWorkflowPrepareResult =
+  | {
+      kind: "respond";
+      status: number;
+      body: Record<string, unknown>;
+    }
+  | {
+      kind: "run";
+      input: Record<string, unknown>;
+      asyncAck: boolean;
+      responseMeta?: Record<string, unknown>;
+      isDuplicate?: () => Record<string, unknown> | null;
+    };
+
+export type AppWebhookAdapter = {
+  matches: (
+    req: IncomingMessage,
+    body: Record<string, unknown>,
+    isWorkflowWebhook: boolean,
+  ) => boolean;
+  authorize: (ctx: WebhookAuthContext) => WebhookAuthResult;
+  prepareWorkflow: (ctx: WebhookWorkflowPrepareContext) => WebhookWorkflowPrepareResult;
+};
+
 export type MemberTurnRecord = {
   memberId: string;
   chatId: string;
@@ -70,6 +129,15 @@ export type MemberTurnRecord = {
   source?: string | null;
 };
 
+/**
+ * A literal credential shape owned by an app (for example a GitHub PAT).
+ * Core uses these to refuse saving secrets into shareable team/catalog config.
+ */
+export type CredentialPattern = {
+  label: string;
+  re: RegExp;
+};
+
 export type CatalogAppPlugin = {
   id: string;
   /** Lower runs first for host chat shortcuts. */
@@ -77,6 +145,10 @@ export type CatalogAppPlugin = {
   secretKeys?: string[];
   /** Non-secret values exposed on getSecretStatus as `${key}_VALUE`. */
   publicSecretKeys?: string[];
+  /** Literal credential formats this app recognises (secret guard + redaction). */
+  credentialPatterns?: CredentialPattern[];
+  /** Per-member credential JSON basenames (for example `github.json`) hidden from file preview. */
+  credentialFiles?: string[];
   workflowSteps?: WorkflowStepTypeDef[];
   executeWorkflowStep?: (
     step: WorkflowStep,
@@ -84,10 +156,24 @@ export type CatalogAppPlugin = {
     helpers: WorkflowExecuteHelpers,
   ) => Promise<unknown | undefined>;
   buildMemberTools?: (ctx: MemberToolBuildContext) => MemberAppTool[];
+  /**
+   * Pi extensions shipped by this app. They load into the member's Pi session
+   * alongside Teams' sandbox extension, so apps can register Pi tools,
+   * commands, and lifecycle handlers directly.
+   */
+  buildPiExtensions?: (ctx: MemberToolBuildContext) => ExtensionFactory[];
   tryHostChat?: (args: HostChatArgs) => Promise<HostChatResult | null>;
   memberContextLines?: (memberId: string, message?: string) => string[] | Promise<string[]>;
   /** Best-effort hook after a member finishes a chat or workflow turn. */
   afterMemberTurn?: (turn: MemberTurnRecord) => void | Promise<void>;
+  /** Team-scoped HTTP routes owned by this app (validators, status, widgets). */
+  handleTeamRoute?: (ctx: AppRouteContext) => Promise<boolean>;
+  /** Optional webhook authentication and payload adapter. */
+  webhookAdapter?: AppWebhookAdapter;
+  /** Runs once when the UI server boots. */
+  onBoot?: () => void | Promise<void>;
+  /** Runs after team credentials are saved. */
+  onTeamSecretsUpdated?: (teamId: string) => void | Promise<void>;
 };
 
 /**

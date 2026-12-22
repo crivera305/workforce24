@@ -22,7 +22,6 @@ export function buildTwilioMemberTools(ctx: MemberToolBuildContext): MemberAppTo
     typeof secrets.TWILIO_PHONE_NUMBER_VALUE === "string" && secrets.TWILIO_PHONE_NUMBER_VALUE
       ? secrets.TWILIO_PHONE_NUMBER_VALUE
       : null;
-  const memberId = ctx.memberId;
   const twilioPerms = getAppPerms(ctx.apps, "twilio");
   if (
     twilioPerms &&

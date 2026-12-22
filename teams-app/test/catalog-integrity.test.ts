@@ -251,7 +251,7 @@ describe("catalog integrity", () => {
   });
 
   it("tells chat members to invoke assigned tools directly", () => {
-    const raw = readFileSync(join(projectRoot, "bot", "lib", "member-chat.ts"), "utf8");
+    const raw = readFileSync(join(projectRoot, "bot", "lib", "member-prompt.ts"), "utf8");
     assert.match(raw, /INVOKE the matching tool directly/);
     assert.doesNotMatch(raw, /twilio_list_phone_numbers/);
     assert.doesNotMatch(raw, /placing an outbound Twilio call/);

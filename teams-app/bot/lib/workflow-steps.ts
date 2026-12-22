@@ -284,14 +284,16 @@ function withWhenField<T extends { fields: WorkflowStepField[] }>(def: T): T {
 }
 
 /** Every step type gets an optional “Only run when” gate at the end of its field list. */
-export const WORKFLOW_STEP_TYPES = [
-  ...WORKFLOW_STEP_TYPES_BASE,
-  ...listPluginWorkflowStepTypes(),
-].map(withWhenField);
+export function workflowStepTypes(): WorkflowStepTypeDef[] {
+  return [...WORKFLOW_STEP_TYPES_BASE, ...listPluginWorkflowStepTypes()].map(withWhenField);
+}
+
+/** Snapshot kept for callers that import a constant; dynamic consumers call workflowStepTypes(). */
+export const WORKFLOW_STEP_TYPES = workflowStepTypes();
 
 /** A value a workflow needs before it can run. */
 export function stepTypeDefinition(type: string) {
-  return WORKFLOW_STEP_TYPES.find((t) => t.type === type) ?? null;
+  return workflowStepTypes().find((t) => t.type === type) ?? null;
 }
 
 export type WorkflowRequirementIssue = {
@@ -401,10 +403,20 @@ export function summarizeStepOutput(
     summary.summary = eventDetailText(o.text);
   }
   if (Array.isArray(o.tickets) && o.tickets.length) {
-    summary.ticket_ids = o.tickets
-      .slice(0, 5)
+    const recent = o.tickets.slice(0, 5);
+    summary.ticket_ids = recent
       .map((t) => (t && typeof t === "object" ? (t as { id?: unknown }).id : null))
       .filter((id) => id != null && id !== "");
+    // Structured id → subject map so activity digests never parse app-specific text.
+    const subjects: Record<string, string> = {};
+    for (const ticket of recent) {
+      if (!ticket || typeof ticket !== "object") continue;
+      const { id, subject } = ticket as { id?: unknown; subject?: unknown };
+      if (id == null || id === "" || typeof subject !== "string") continue;
+      const trimmed = subject.trim();
+      if (trimmed) subjects[String(id)] = trimmed;
+    }
+    if (Object.keys(subjects).length) summary.ticket_subjects = subjects;
   }
   if (Array.isArray(o.alerts)) {
     summary.alert_count = o.alerts.length;
@@ -476,13 +488,198 @@ function isTruthyWhen(value: string): boolean {
   return workflowIsTruthyWhen(value);
 }
 
+type StepLogger = (message: string, level?: "info" | "error") => void;
+
+type StepRunnerResult = {
+  output: unknown;
+  analytics?: AiStepAnalytics;
+};
+
+type StepRunnerArgs = {
+  step: WorkflowStep;
+  ctx: StepRunContext;
+  log: StepLogger;
+};
+
+type StepRunner = (args: StepRunnerArgs) => Promise<StepRunnerResult> | StepRunnerResult;
+
+/**
+ * Built-in workflow step runners keyed by step type. Plugin step types are
+ * resolved through app-registry when the type is not present here.
+ */
+const BUILTIN_STEP_RUNNERS: Record<string, StepRunner> = {
+  set_value: ({ step, ctx, log }) => {
+    const value = configString(step, "value", ctx);
+    log(`Rendered template value (${value.length} chars)`);
+    return { output: { value, text: value } };
+  },
+  "workflow.exit": ({ step, ctx, log }) => {
+    const message = configString(step, "message", ctx).trim() || "Exited workflow early.";
+    log(message);
+    return { output: { exited: true, text: message } };
+  },
+  "team.activity_digest": ({ step, ctx, log }) => {
+    const scopeRaw = configString(step, "scope", ctx).trim().toLowerCase();
+    const scope = scopeRaw === "team" ? "team" : "member";
+    const windowRaw = Number(configString(step, "window_hours", ctx) || "");
+    const digest = buildActivityDigest({
+      scope,
+      memberId: scope === "member" ? ctx.defaultMemberId || null : null,
+      windowHours: Number.isFinite(windowRaw) && windowRaw > 0 ? windowRaw : undefined,
+      excludeExecutionId: ctx.executionId ?? null,
+    });
+    log(
+      `Built activity digest: ${digest.execution_count} execution(s), ${digest.failed_step_count} failed step(s), ${digest.skipped_step_count} skipped step(s), ${digest.repeated_ticket_count} repeated ticket(s)`,
+    );
+    return { output: digest };
+  },
+  "team.member_roster": ({ step, ctx, log }) => {
+    const memberId = configString(step, "member_id", ctx).trim();
+    const roster = buildMemberRoster({ memberId: memberId || null });
+    log(`Built member roster: ${roster.count} member(s)`);
+    return { output: roster };
+  },
+  "team.usage_report": ({ step, ctx, log }) => {
+    const scopeRaw = configString(step, "scope", ctx).trim().toLowerCase();
+    const scope = scopeRaw === "team" ? "team" : "member";
+    const windowRaw = Number(configString(step, "window_hours", ctx) || "");
+    const report = buildTeamUsageReport({
+      scope,
+      memberId: scope === "member" ? ctx.defaultMemberId || null : null,
+      windowHours: Number.isFinite(windowRaw) && windowRaw > 0 ? windowRaw : undefined,
+    });
+    log(
+      `Built usage report: ${report.turn_count} AI turn(s), ${report.total_tokens} token(s), cost=${report.total_cost_usd != null ? `$${report.total_cost_usd.toFixed(4)}` : "unavailable"}`,
+    );
+    return { output: report };
+  },
+  "team.execution_lookup": ({ step, ctx, log }) => {
+    const lookup = buildExecutionLookup({
+      executionId: configString(step, "execution_id", ctx),
+      workflowId: configString(step, "workflow_id", ctx),
+      memberId: configString(step, "member_id", ctx),
+      status: configString(step, "status", ctx),
+      excludeExecutionId: ctx.executionId ?? null,
+    });
+    log(
+      lookup.found
+        ? `Found execution ${lookup.execution_id} (${lookup.status}, ${lookup.failed_steps.length} failed step(s))`
+        : "No matching execution found.",
+    );
+    return { output: lookup };
+  },
+  "team.schedule_health": ({ step, ctx, log }) => {
+    const scopeRaw = configString(step, "scope", ctx).trim().toLowerCase();
+    const scope = scopeRaw === "team" ? "team" : "member";
+    const health = buildScheduleHealth({
+      scope,
+      memberId: scope === "member" ? ctx.defaultMemberId || null : null,
+      status: configString(step, "status", ctx),
+    });
+    log(
+      `Built schedule health: ${health.schedule_count} shown of ${health.total_count}, ${health.failing_count} failing, ${health.paused_count} paused`,
+    );
+    return { output: health };
+  },
+  "ai.run": async ({ step, ctx, log }) => {
+    const memberId = configString(step, "member_id", ctx) || ctx.defaultMemberId || "";
+    const prompt = configString(step, "prompt", ctx);
+    const providerOverride = configString(step, "provider", ctx) || "";
+    const modelOverride = configString(step, "model", ctx) || "";
+    const workingDirectory = configString(step, "working_directory", ctx) || "";
+    if (!memberId) throw new Error("No member is assigned to this workflow.");
+    if (!prompt) throw new Error("Prompt is required.");
+    const explicitChatId = configString(step, "chat_id", ctx);
+    let chatId = explicitChatId || ctx.memberChats?.[memberId];
+    const attribution = {
+      execution_id: ctx.executionId || null,
+      workflow_id: ctx.workflowId || null,
+      step_id: step.id,
+      source: "workflow" as const,
+    };
+    if (!chatId) {
+      chatId = createChat(memberId, attribution).id;
+      if (ctx.memberChats) {
+        ctx.memberChats[memberId] = chatId;
+      }
+      log(`Created chat session ${chatId} for ${memberId}`);
+    } else {
+      log(`Reusing chat session ${chatId} for ${memberId}`);
+    }
+    const preview = prompt.replace(/\s+/g, " ").slice(0, 140);
+    const overrideNote = [
+      providerOverride && `provider=${providerOverride}`,
+      modelOverride && `model=${modelOverride}`,
+      workingDirectory && `cwd=${workingDirectory}`,
+    ]
+      .filter(Boolean)
+      .join(", ");
+    log(
+      `Sending prompt to ${memberId}${overrideNote ? ` (${overrideNote})` : ""}: "${preview}${prompt.length > 140 ? "…" : ""}"`,
+    );
+    const chat = await sendChatMessage(memberId, chatId, prompt, {
+      skipHostShortcuts: true,
+      ...(providerOverride ? { provider: providerOverride } : {}),
+      ...(modelOverride ? { model: modelOverride } : {}),
+      ...(workingDirectory ? { workingDirectory } : {}),
+      ...attribution,
+    });
+    const lastAssistant = [...chat.messages]
+      .reverse()
+      .find((m) => m.role === "assistant");
+    const reply = lastAssistant?.content ?? "";
+    const analytics = lastAssistant?.analytics;
+    log(`Received reply from ${memberId} (${reply.length} chars)`);
+    if (analytics) {
+      log(formatAnalyticsLogLine(analytics));
+    }
+    const structured = extractStructuredOutput(reply);
+    if (Object.keys(structured).length) {
+      log(`Parsed structured fields: ${Object.keys(structured).join(", ")}`);
+    }
+    return {
+      output: {
+        ...ctx.input,
+        member_id: memberId,
+        chat_id: chat.id,
+        execution_id: attribution.execution_id,
+        workflow_id: attribution.workflow_id,
+        step_id: step.id,
+        reply,
+        text: reply,
+        ...structured,
+        ...(analytics ? { analytics } : {}),
+      },
+      analytics,
+    };
+  },
+};
+
+async function runStepHandler(
+  step: WorkflowStep,
+  ctx: StepRunContext,
+  log: StepLogger,
+): Promise<StepRunnerResult> {
+  const builtin = BUILTIN_STEP_RUNNERS[step.type];
+  if (builtin) return builtin({ step, ctx, log });
+  const pluginOutput = await executePluginWorkflowStep(step, ctx, {
+    configString,
+    isTruthyWhen,
+    log,
+  });
+  if (pluginOutput === undefined) {
+    throw new Error(`Unknown step type "${(step as WorkflowStep).type}".`);
+  }
+  return { output: pluginOutput };
+}
+
 export async function executeWorkflowStep(
   step: WorkflowStep,
   ctx: StepRunContext,
 ): Promise<StepRunResult> {
   const started = Date.now();
   const logs: StepLogEntry[] = [];
-  const log = (message: string, level: "info" | "error" = "info") => {
+  const log: StepLogger = (message, level = "info") => {
     logs.push({
       at: new Date().toISOString(),
       elapsed_ms: Date.now() - started,
@@ -517,171 +714,10 @@ export async function executeWorkflowStep(
       }
     }
 
-    switch (step.type) {
-      case "set_value": {
-        const value = configString(step, "value", ctx);
-        log(`Rendered template value (${value.length} chars)`);
-        output = { value, text: value };
-        break;
-      }
-      case "workflow.exit": {
-        const message =
-          configString(step, "message", ctx).trim() || "Exited workflow early.";
-        log(message);
-        output = { exited: true, text: message };
-        break;
-      }
-      case "team.activity_digest": {
-        const scopeRaw = configString(step, "scope", ctx).trim().toLowerCase();
-        const scope = scopeRaw === "team" ? "team" : "member";
-        const windowRaw = Number(configString(step, "window_hours", ctx) || "");
-        const digest = buildActivityDigest({
-          scope,
-          memberId: scope === "member" ? ctx.defaultMemberId || null : null,
-          windowHours: Number.isFinite(windowRaw) && windowRaw > 0 ? windowRaw : undefined,
-          excludeExecutionId: ctx.executionId ?? null,
-        });
-        log(
-          `Built activity digest: ${digest.execution_count} execution(s), ${digest.failed_step_count} failed step(s), ${digest.skipped_step_count} skipped step(s), ${digest.repeated_ticket_count} repeated ticket(s)`,
-        );
-        output = digest;
-        break;
-      }
-      case "team.member_roster": {
-        const memberId = configString(step, "member_id", ctx).trim();
-        const roster = buildMemberRoster({ memberId: memberId || null });
-        log(`Built member roster: ${roster.count} member(s)`);
-        output = roster;
-        break;
-      }
-      case "team.usage_report": {
-        const scopeRaw = configString(step, "scope", ctx).trim().toLowerCase();
-        const scope = scopeRaw === "team" ? "team" : "member";
-        const windowRaw = Number(configString(step, "window_hours", ctx) || "");
-        const report = buildTeamUsageReport({
-          scope,
-          memberId: scope === "member" ? ctx.defaultMemberId || null : null,
-          windowHours: Number.isFinite(windowRaw) && windowRaw > 0 ? windowRaw : undefined,
-        });
-        log(
-          `Built usage report: ${report.turn_count} AI turn(s), ${report.total_tokens} token(s), cost=${report.total_cost_usd != null ? `$${report.total_cost_usd.toFixed(4)}` : "unavailable"}`,
-        );
-        output = report;
-        break;
-      }
-      case "team.execution_lookup": {
-        const lookup = buildExecutionLookup({
-          executionId: configString(step, "execution_id", ctx),
-          workflowId: configString(step, "workflow_id", ctx),
-          memberId: configString(step, "member_id", ctx),
-          status: configString(step, "status", ctx),
-          excludeExecutionId: ctx.executionId ?? null,
-        });
-        log(
-          lookup.found
-            ? `Found execution ${lookup.execution_id} (${lookup.status}, ${lookup.failed_steps.length} failed step(s))`
-            : "No matching execution found.",
-        );
-        output = lookup;
-        break;
-      }
-      case "team.schedule_health": {
-        const scopeRaw = configString(step, "scope", ctx).trim().toLowerCase();
-        const scope = scopeRaw === "team" ? "team" : "member";
-        const health = buildScheduleHealth({
-          scope,
-          memberId: scope === "member" ? ctx.defaultMemberId || null : null,
-          status: configString(step, "status", ctx),
-        });
-        log(
-          `Built schedule health: ${health.schedule_count} shown of ${health.total_count}, ${health.failing_count} failing, ${health.paused_count} paused`,
-        );
-        output = health;
-        break;
-      }
-      case "ai.run": {
-        const memberId = configString(step, "member_id", ctx) || ctx.defaultMemberId || "";
-        const prompt = configString(step, "prompt", ctx);
-        const providerOverride = configString(step, "provider", ctx) || "";
-        const modelOverride = configString(step, "model", ctx) || "";
-        const workingDirectory = configString(step, "working_directory", ctx) || "";
-        if (!memberId) throw new Error("No member is assigned to this workflow.");
-        if (!prompt) throw new Error("Prompt is required.");
-        const explicitChatId = configString(step, "chat_id", ctx);
-        let chatId = explicitChatId || ctx.memberChats?.[memberId];
-        const attribution = {
-          execution_id: ctx.executionId || null,
-          workflow_id: ctx.workflowId || null,
-          step_id: step.id,
-          source: "workflow" as const,
-        };
-        if (!chatId) {
-          chatId = createChat(memberId, attribution).id;
-          if (ctx.memberChats) {
-            ctx.memberChats[memberId] = chatId;
-          }
-          log(`Created chat session ${chatId} for ${memberId}`);
-        } else {
-          log(`Reusing chat session ${chatId} for ${memberId}`);
-        }
-        const preview = prompt.replace(/\s+/g, " ").slice(0, 140);
-        const overrideNote = [
-          providerOverride && `provider=${providerOverride}`,
-          modelOverride && `model=${modelOverride}`,
-          workingDirectory && `cwd=${workingDirectory}`,
-        ]
-          .filter(Boolean)
-          .join(", ");
-        log(
-          `Sending prompt to ${memberId}${overrideNote ? ` (${overrideNote})` : ""}: "${preview}${prompt.length > 140 ? "…" : ""}"`,
-        );
-        const chat = await sendChatMessage(memberId, chatId, prompt, {
-          skipHostShortcuts: true,
-          ...(providerOverride ? { provider: providerOverride } : {}),
-          ...(modelOverride ? { model: modelOverride } : {}),
-          ...(workingDirectory ? { workingDirectory } : {}),
-          ...attribution,
-        });
-        const lastAssistant = [...chat.messages]
-          .reverse()
-          .find((m) => m.role === "assistant");
-        const reply = lastAssistant?.content ?? "";
-        analytics = lastAssistant?.analytics;
-        log(`Received reply from ${memberId} (${reply.length} chars)`);
-        if (analytics) {
-          log(formatAnalyticsLogLine(analytics));
-        }
-        const structured = extractStructuredOutput(reply);
-        if (Object.keys(structured).length) {
-          log(`Parsed structured fields: ${Object.keys(structured).join(", ")}`);
-        }
-        output = {
-          ...ctx.input,
-          member_id: memberId,
-          chat_id: chat.id,
-          execution_id: attribution.execution_id,
-          workflow_id: attribution.workflow_id,
-          step_id: step.id,
-          reply,
-          text: reply,
-          ...structured,
-          ...(analytics ? { analytics } : {}),
-        };
-        break;
-      }
-      default: {
-        const pluginOutput = await executePluginWorkflowStep(step, ctx, {
-          configString,
-          isTruthyWhen,
-          log,
-        });
-        if (pluginOutput === undefined) {
-          throw new Error(`Unknown step type "${(step as WorkflowStep).type}".`);
-        }
-        output = pluginOutput;
-        break;
-      }
-    }
+    const result = await runStepHandler(step, ctx, log);
+    output = result.output;
+    analytics = result.analytics;
+
     const duration_ms = Date.now() - started;
     log(`Completed in ${duration_ms}ms`);
     return {

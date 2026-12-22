@@ -1,15 +1,10 @@
 import { runCursorChat } from "./cursor-chat.js";
-import {
-  runAnthropicChat,
-  runDeepSeekChat,
-  runLocalChat,
-  runOpenAiChat,
-} from "./external-chat.js";
+import { runPiCompletion } from "./harness/pi-runtime.js";
 import { defaultModelForProvider } from "./models.js";
 import { isModelProvider, type ModelProvider } from "./providers.js";
 import { memberExists, readMember } from "./team.js";
 import {
-  getProviderBaseUrl,
+  getProviderRuntimeSettings,
   listConfiguredEnabledProviders,
   listProviderPriority,
 } from "./team-settings.js";
@@ -22,8 +17,8 @@ export type ProviderTarget = { provider: ModelProvider; model: string };
  * Central provider routing: preferred provider (explicit or the member's own),
  * then the team's Provider Priority order, then any remaining configured
  * providers. Only enabled providers with credentials (or a base URL for local)
- * are included, so an unreachable optional provider cannot shadow a working
- * fallback.
+ * and API mode enabled are included, so an unreachable optional provider cannot
+ * shadow a working fallback.
  */
 export function resolveProviderTargets(options?: {
   preferredProvider?: ModelProvider | string | null;
@@ -35,6 +30,7 @@ export function resolveProviderTargets(options?: {
   const targets: ProviderTarget[] = [];
   const add = (provider: ModelProvider, requestedModel?: string | null) => {
     if (!configuredSet.has(provider)) return;
+    if (getProviderRuntimeSettings(provider).api_enabled === false) return;
     if (targets.some((t) => t.provider === provider)) return;
     const model = String(requestedModel || "").trim() || defaultModelForProvider(provider);
     targets.push({ provider, model });
@@ -76,14 +72,18 @@ async function runTargetOneShot(
     history: args.history,
     userMessage: args.userMessage,
   };
-  if (target.provider === "local") {
-    const result = await runLocalChat({ ...base, baseUrl: getProviderBaseUrl("local") });
+  if (target.provider === "cursor") {
+    const result = await runCursorChat({ ...base, label: args.label || "AI assistant" });
     return result.reply;
   }
-  if (target.provider === "openai") return (await runOpenAiChat(base)).reply;
-  if (target.provider === "deepseek") return (await runDeepSeekChat(base)).reply;
-  if (target.provider === "anthropic") return (await runAnthropicChat(base)).reply;
-  const result = await runCursorChat({ ...base, label: args.label || "AI assistant" });
+  // Every non-Cursor provider runs through Pi's model runtime.
+  const result = await runPiCompletion({
+    provider: target.provider,
+    model: target.model,
+    systemPrompt: args.system,
+    history: args.history,
+    userMessage: args.userMessage,
+  });
   return result.reply;
 }
 
@@ -101,7 +101,7 @@ export async function runProviderOneShot(
   });
   if (!targets.length) {
     throw new Error(
-      "No enabled AI provider with credentials is available. Configure one in Team Settings → AI.",
+      "No enabled AI provider with credentials is available (check provider API toggles, credentials, and enabled providers in Team Settings → AI).",
     );
   }
   const history = args.history || [];

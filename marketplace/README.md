@@ -1,10 +1,22 @@
 # Marketplace
 
 Installable templates for Teams. This directory is the local stand-in for a
-future remote marketplace webservice, and it is the source of truth for shipped
-packages. Installed copies under `teams-app/catalog/` are working state for
-teams and can diverge from these templates after updates, local edits, or
-uninstall.
+future remote marketplace webservice, and it is the single source of truth for
+shipped packages. Installed copies under `teams-app/catalog/` are generated from
+these templates: uninstalling removes a catalog copy while the template remains
+available here. Team-specific edits belong in `teams-app/team/<teamId>/`
+overrides, not in an installed catalog copy.
+
+Run the drift check after changing a template or an installed package:
+
+```bash
+cd teams-app
+npm run marketplace:check   # compares installed catalog copies with templates
+npm run marketplace:sync    # republishes templates into installed catalog copies
+```
+
+`npm test` also runs the drift check, so a changed template or installed copy
+cannot land out of sync.
 
 People browse Marketplace sets — Apps, Members, and Workflows. Packages
 install with one click, then can be disabled or deleted, like WordPress

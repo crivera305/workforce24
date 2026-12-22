@@ -340,7 +340,7 @@ describe("member voice spoken TL;DR", () => {
       /const speechText =\s*storedTldr \|\| memberVoiceSpeechText\(rawText, \{ summarizeLong: opts\.summarizeLong \}\);/,
     );
 
-    const chatSource = readFileSync(join(ROOT, "bot/lib/member-chat.ts"), "utf8");
+    const chatSource = readFileSync(join(ROOT, "bot/lib/member-prompt.ts"), "utf8");
     assert.match(chatSource, /start with a spoken TL;DR/);
     assert.match(chatSource, /\*\*TL;DR:\*\*/);
     assert.match(chatSource, /reads only the TL;DR aloud for long replies/);

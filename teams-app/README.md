@@ -10,7 +10,23 @@ workflows, and a HTTP UI. Built on [`@grok/agent-sdk`](https://www.npmjs.com/pac
 | **Teams** | One local team = members + skills + workflows under `team/<id>/` |
 | **Marketplace** | Browse and install Apps, Members, and Workflows from repo-root `marketplace/` via `/marketplace/v1` |
 
-**Apps are connections to external products** (HubSpot, Slack, FTP, …). Each first-class app is one drop-in package under `catalog/apps/<id>/` (`app.yaml`, `instructions.md`, `plugin.ts`, `host/`, `tools/`, `ui/`, `test/`, optional `workflows/`). A team enables app ids in `settings.enabled_apps`, then assigns them to members. Only ship catalog apps that have a real integration — no stub apps for products we have not connected. App-specific workflows ship in that package and show up as catalog templates after install. Enabling the app copies those starters onto the team so they can be run immediately.
+**Apps are connections to external products** (HubSpot, Slack, FTP, Browser, …). Each first-class app is one drop-in package under `catalog/apps/<id>/` (`app.yaml`, `instructions.md`, `plugin.ts`, `host/`, `ui/`, `test/`, optional `workflows/`). A team enables app ids in `settings.enabled_apps`, then assigns them to members. Only ship catalog apps that have a real integration — no stub apps for products we have not connected. App-specific workflows ship in that package and show up as catalog templates after install. Enabling the app copies those starters onto the team so they can be run immediately. The **Browser** app gives assigned members a headless Chromium over Chrome DevTools Protocol (navigate, read, click/type, web search, screenshots); Docker Compose bundles that browser as the `browser` sidecar.
+
+**Plugin trust boundary.** Each app's `plugin.ts` runs in the Teams control-plane Node process with full filesystem and network privileges. Installing an app from the catalog or Marketplace is equivalent to executing trusted local code — only install packages you trust, and keep Marketplace limited to trusted operators until plugins are isolated in a separate process. Plugin loading isolates per-app import and hook failures (a broken app is skipped with a warning instead of taking down startup), and the registry is invalidated and reloaded after Marketplace install, update, and uninstall.
+
+**Member sandbox and trust boundary.** Members are untrusted prompts running in a trusted control plane. Pi's workspace tools are replaced with confined equivalents: `read`, `write`, `edit`, `grep`, `find`, and `ls` enforce symlink-resolved path containment inside the member's workspace (assigned skill directories are the only read-only exception), and `bash` runs each command inside an OS sandbox — `bubblewrap` on Linux (installed in the Docker image) binds only system paths read-only, the member workspace writable, a private `/tmp`, and read-only skill roots; `sandbox-exec` on macOS denies the state root, checkout, home directory, and workspace parent, then re-allows the workspace and read-only skill roots. The shell environment is cleared to `PATH`, `HOME` (the workspace), `TMPDIR`, `LANG`, and `TERM`; state files (`secrets.json`, chats, logs, other members), the git checkout (`.env.local`), and `TEAMS_*` / provider API keys are unreachable. Network access remains available to the sandboxed shell. When no sandbox backend is available, `bash` fails closed; set `TEAMS_MEMBER_SANDBOX=unsafe` only on a trusted local machine, or `off` to disable the shell. This boundary covers Pi's built-in tools only — app plugins and their host tools still run in-process with full privileges (see the plugin trust boundary above), and the control plane itself is meant for local, trusted operators.
+
+## Agent stack
+
+Three SDKs are present, each with one job:
+
+| Package | Role | Used by |
+| --- | --- | --- |
+| `@earendil-works/pi-coding-agent` | **Core member harness.** Pi session loop, confined workspace tools, native skills/extensions, sessions, compaction, streaming. | Every non-Cursor provider in member chat (`bot/lib/harness/pi-*`). |
+| `@cursor/sdk` | **Cursor adapter.** Native Cursor Agent runtime where Cursor models are required. | Cursor-provider member chat, Builder Studio, and the workflow assistant (`bot/lib/cursor-chat.ts`, `member-cursor-runtime.ts`). |
+| `@grok/agent-sdk` | **Outer Teams agent scaffold.** `defineAgent`/`defineTool` surface, hooks, evals, and Cursor credential resolution. | `bot/agent.ts`, `bot/tools/`, `bot/hooks/`, `evals/`, and credential lookup in `models.ts`/`cursor-*.ts`. |
+
+Teams UI code calls `bot/lib` directly; it does not route member chat through the Agent SDK loop. Adding provider support should target Pi first and use the Cursor adapter only for Cursor-native behavior.
 
 ## Layout
 
@@ -51,7 +67,9 @@ make docker-test    # run tests inside the container
 make docker-down    # stop and remove the container
 ```
 
-`team/` and `catalog/` are bind-mounted from your host, while container `node_modules` stays isolated inside Docker. Runtime state (secrets, kv, executions, per-member workspaces, chats, logs) lives outside the checkout at `~/.local/state/teams-app` (mode `700`), mounted at `/state` in the container; override the host path with `TEAMS_STATE_HOST_DIR`. The UI port is published on `127.0.0.1` only. Local LLM URLs on `127.0.0.1` / `localhost` automatically route to `host.docker.internal` inside the container.
+Docker mounts only the code/config paths the app needs (`bot/`, `ui/`, `catalog/`, `team/`, `test/`, `evals/`, `scripts/`, `package.json`, `package-lock.json`, `tsconfig.json`, `.env.example`) plus `../marketplace` and your state directory; `.env.local` is passed as environment variables through `env_file`, not bind-mounted. The container runs as non-root (`${TEAMS_UID:-1000}:${TEAMS_GID:-1000}`); on Linux hosts with another uid/gid, set `TEAMS_UID`/`TEAMS_GID` so bind-mounted files stay writable. Runtime state (secrets, kv, executions, per-member workspaces, chats, logs) lives outside the checkout at `~/.local/state/teams-app` (mode `700`), mounted at `/state` in the container; override the host path with `TEAMS_STATE_HOST_DIR`. The UI port is published on `127.0.0.1` only. Local LLM URLs on `127.0.0.1` / `localhost` automatically route to `host.docker.internal` inside the container.
+
+Docker Compose also starts a `browser` headless Chromium sidecar (container `teams-app-browser`, CDP on the compose network only, not published to the host) and sets `BROWSER_CDP_URL=http://browser:9222` on the `teams-app` service. That makes the Browser app work out of the box for every team. For non-Docker runs, start Chrome with `--remote-debugging-port=9222` and set `BROWSER_CDP_URL`, or override the endpoint per team in **Team Settings → Apps → Browser** (any hosted CDP provider works).
 
 ## Run locally (two processes)
 
@@ -134,8 +152,9 @@ Follow [`docs/adding-skills-apps-workflows.md`](docs/adding-skills-apps-workflow
 
 Workflow display names follow the `<App>: <Action>` convention using a real app
 display name (for example `HubSpot: Create Ticket` or `GitHub: Vulnerability
-Check`). It is enforced on create and update by `bot/lib/workflow-naming.ts`;
-see the contributor guide for details.
+Check`), or `Team: <Action>` for workflows that use only core steps. It is
+enforced on create and update by `bot/lib/workflow-naming.ts`; see the
+contributor guide for details.
 
 Schemas: [`bot/skills/teams/reference-layout.md`](bot/skills/teams/reference-layout.md).
 

@@ -1,5 +1,6 @@
 // 01-core.js — Imports, DOM refs, shared state, routing/api, model selects, toast, small shared helpers. (source lines 1-787; concatenated in filename order into /app.js)
 import { createBuilderStudio } from "./builder.js";
+import { createChatSseParser } from "./client-modules/chat-sse.js";
 import {
   initIntegrationRegistry,
   getIntegration,
@@ -157,6 +158,7 @@ function memberBasePath() {
 let chatBusy = false;
 let memberChatMessagesCache = [];
 let memberChatLiveTools = [];
+let memberChatLiveText = "";
 let memberChatExpandedTool = null;
 let memberChatLastError = null;
 let memberLogsPollTimer = null;
@@ -506,7 +508,8 @@ let activeTeamAiSubtab = "providers";
 function teamRouteFromHash() {
   const match = currentPath().match(/^\/team\/([a-z0-9]+(?:-[a-z0-9]+)*)(\/.*)?$/);
   if (!match) return null;
-  return { teamId: match[1], rest: match[2] || "" };
+  const rest = match[2] || "";
+  return { teamId: match[1], rest: rest === "/" ? "" : rest };
 }
 
 /** Hash for a route inside the active team, e.g. teamHash("/team/1/settings"). */
@@ -687,9 +690,11 @@ function memberCardHtml(e) {
       return escapeHtml(app ? skillDisplayName(app) : id);
     })
     .join(", ") || "none";
+  const selected =
+    typeof isMembersQuickViewSelected === "function" && isMembersQuickViewSelected(e.id);
   return `
-      <article class="item member-card">
-        <button type="button" class="member-card-main" data-open-member="${escapeHtml(e.id)}">
+      <article class="item member-card${selected ? " is-selected" : ""}">
+        <button type="button" class="member-card-main" data-open-member="${escapeHtml(e.id)}" aria-controls="members-quick-panel" aria-expanded="${selected ? "true" : "false"}">
           <span class="member-avatar" aria-hidden="true">${escapeHtml((e.name || "E").slice(0, 1).toUpperCase())}</span>
           <span class="member-card-body">
             <span class="item-title">
@@ -701,7 +706,7 @@ function memberCardHtml(e) {
             <span class="meta">workflows: ${e.workflows_count ?? 0}</span>
             <span class="meta">last: ${escapeHtml(memberActivityText(e))}</span>
           </span>
-          <span class="open-hint">Open →</span>
+          <span class="open-hint">Quick view →</span>
         </button>
       </article>`;
 }
@@ -726,6 +731,7 @@ function memberMatchesFilters(e) {
 function renderMembers() {
   const all = state.members || [];
   const list = all.filter(memberMatchesFilters);
+  if (typeof syncMembersMobilePicker === "function") syncMembersMobilePicker();
   const countEl = document.getElementById("members-count");
   if (countEl) countEl.textContent = all.length ? `Showing ${list.length} of ${all.length} members` : "";
   if (!all.length) {

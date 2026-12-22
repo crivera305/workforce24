@@ -84,6 +84,10 @@ function renderWorkflowApps(steps) {
 function formatInlineMarkdown(escaped) {
   return escaped
     .replace(/`([^`\n]+)`/g, "<code>$1</code>")
+    .replace(
+      /!\[([^\]]*)\]\(((?:https?:\/\/|\/(?!\/))[^)\s]+)\)/g,
+      '<img src="$2" alt="$1" class="md-image" loading="lazy" />',
+    )
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
     .replace(

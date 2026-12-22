@@ -193,15 +193,15 @@ document.getElementById("toggle-workflow-form")?.addEventListener("click", () =>
     : null;
   workflowReturnHash = activeMemberId
     ? teamHash(`/members/${encodeURIComponent(activeMemberId)}/workflows`)
-    : teamHash("");
+    : teamHash("/home");
   navigate(teamHash("/workflows/new"));
 });
 
 document.getElementById("back-from-new-workflow")?.addEventListener("click", () => {
-  navigate(workflowReturnHash || teamHash(""));
+  navigate(workflowReturnHash || teamHash("/home"));
 });
 document.getElementById("cancel-new-workflow")?.addEventListener("click", () => {
-  navigate(workflowReturnHash || teamHash(""));
+  navigate(workflowReturnHash || teamHash("/home"));
 });
 
 document.getElementById("new-workflow-template-btn")?.addEventListener("click", () => {

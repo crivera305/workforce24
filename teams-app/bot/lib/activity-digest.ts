@@ -134,13 +134,24 @@ function escapeRegExp(value: string): string {
 }
 
 function subjectForTicket(payload: Record<string, unknown>, ticketId: string): string | null {
+  // Preferred: structured id → subject map recorded by summarizeStepOutput.
+  const map = payload.ticket_subjects;
+  if (map && typeof map === "object" && !Array.isArray(map)) {
+    const subject = (map as Record<string, unknown>)[ticketId];
+    if (typeof subject === "string" && subject.trim()) return subject.trim();
+  }
   if (String(payload.id ?? "") === ticketId && typeof payload.subject === "string") {
     const subject = payload.subject.trim();
     if (subject) return subject;
   }
+  // Fallback for app step summaries that print a "ticket <id>" heading followed
+  // by a "Subject:" line; app-agnostic so core does not name any app here.
   if (typeof payload.summary === "string") {
     const match = payload.summary.match(
-      new RegExp(`HubSpot ticket ${escapeRegExp(ticketId)}(?:[^\\n]*)\\nSubject:\\s*([^\\n]+)`, "i"),
+      new RegExp(
+        `(?:^|\\n)[^\\n]*\\bticket\\s+${escapeRegExp(ticketId)}\\b[^\\n]*\\nSubject:\\s*([^\\n]+)`,
+        "i",
+      ),
     );
     const subject = match?.[1]?.trim();
     if (subject) return subject;

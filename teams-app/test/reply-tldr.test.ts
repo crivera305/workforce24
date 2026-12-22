@@ -80,7 +80,15 @@ describe("reply TL;DR derivation", () => {
   });
 
   it("persists TL;DR on assistant messages, backfills older chats, and renders the card", () => {
-    const chatSource = readFileSync(join(ROOT, "bot/lib/member-chat.ts"), "utf8");
+    const chatSource = [
+      "member-chat.ts",
+      "member-chat-types.ts",
+      "member-chat-store.ts",
+      "member-chat-runtime.ts",
+      "member-prompt.ts",
+    ]
+      .map((file) => readFileSync(join(ROOT, "bot/lib", file), "utf8"))
+      .join("\n");
     assert.match(chatSource, /import \{ buildReplyTldr \} from "\.\/reply-tldr\.js";/);
     assert.match(chatSource, /tldr\?: string;/);
     assert.match(chatSource, /const replyTldr = buildReplyTldr\(reply\);/);

@@ -1,4 +1,5 @@
 import { escapeHtml } from "../../core/format.js";
+import { GRAPH_KINDS, graphKindLabel, searchGraphNodes } from "./graph-search.js";
 
 let ctx = null;
 let mountEl = null;
@@ -42,6 +43,8 @@ const state = {
   graphLayout: null,
   graphSelectedId: null,
   graphZoom: 1,
+  graphQuery: "",
+  graphFocusId: null,
 };
 
 function resetState(teamId) {
@@ -81,6 +84,8 @@ function resetState(teamId) {
   state.graphLayout = null;
   state.graphSelectedId = null;
   state.graphZoom = 1;
+  state.graphQuery = "";
+  state.graphFocusId = null;
 }
 
 function safeHref(url) {
@@ -166,16 +171,6 @@ async function loadInitial() {
 
 const GRAPH_WIDTH = 920;
 const GRAPH_HEIGHT = 560;
-const GRAPH_KINDS = [
-  ["workspace", "Workspace"],
-  ["database", "Knowledge DB"],
-  ["team_memory", "Team memory"],
-  ["member_memory", "Member memory"],
-  ["knowledge_page", "Knowledge pages"],
-  ["team_entry", "Team entries"],
-  ["member_entry", "Member entries"],
-  ["tag", "Tags"],
-];
 
 function graphNodeRadius(kind) {
   if (kind === "workspace") return 19;
@@ -186,11 +181,6 @@ function graphNodeRadius(kind) {
   if (kind === "team_entry" || kind === "member_entry") return 8;
   if (kind === "tag") return 5;
   return 9;
-}
-
-function graphKindLabel(kind) {
-  const found = GRAPH_KINDS.find(([key]) => key === kind);
-  return found ? found[1] : String(kind || "Node");
 }
 
 function clipText(value, max) {
@@ -324,6 +314,9 @@ async function loadGraph() {
     if (state.graphSelectedId && !data?.nodes?.some((node) => node.id === state.graphSelectedId)) {
       state.graphSelectedId = null;
     }
+    if (state.graphFocusId && !data?.nodes?.some((node) => node.id === state.graphFocusId)) {
+      state.graphFocusId = null;
+    }
   } catch (err) {
     state.graph = null;
     state.graphLayout = null;
@@ -397,6 +390,38 @@ function renderGraphDetails(node, graph) {
   </aside>`;
 }
 
+function renderGraphSearchResults(matches, query, selectedId) {
+  if (!query) return "";
+  if (!matches.length) {
+    return `<p class="meta ws-notion-graph-search-empty" data-ws-notion-graph-search-empty>No nodes match “${escapeHtml(query)}”. Try a tag, member name, or memory content.</p>`;
+  }
+  const max = 40;
+  const shown = matches.slice(0, max);
+  const rows = shown
+    .map((node) => {
+      const active = selectedId === node.id;
+      const metaBits = [graphKindLabel(node.kind)];
+      if (node.member_id) metaBits.push(node.member_id);
+      if (node.superseded) metaBits.push("superseded");
+      const snippet =
+        node.detail && node.detail !== node.label ? clipText(node.detail, 120) : "";
+      return `<button type="button" class="ws-notion-graph-search-result${active ? " is-active" : ""}" data-ws-notion-graph-result="${escapeHtml(node.id)}" aria-pressed="${active ? "true" : "false"}">
+        <i class="ws-notion-graph-dot ws-notion-graph-kind-${escapeHtml(node.kind)}"></i>
+        <span class="ws-notion-graph-search-result-text">
+          <span class="ws-notion-graph-search-result-label">${escapeHtml(clipText(node.label || node.id, 80))}</span>
+          ${snippet ? `<span class="ws-notion-graph-search-result-snippet">${escapeHtml(snippet)}</span>` : ""}
+        </span>
+        <span class="ws-notion-graph-search-result-meta">${escapeHtml(metaBits.join(" · "))}</span>
+      </button>`;
+    })
+    .join("");
+  const hidden = matches.length - shown.length;
+  const more = hidden > 0
+    ? `<p class="meta ws-notion-graph-search-more">${hidden} more match${hidden === 1 ? "" : "es"} — refine your search.</p>`
+    : "";
+  return `<div class="ws-notion-graph-search-results" data-ws-notion-graph-search-results>${rows}${more}</div>`;
+}
+
 function renderGraphView() {
   if (state.graphLoading) {
     return `<section class="ws-notion-graph-panel panel" data-ws-notion-graph-root><p class="meta ws-notion-empty">Building knowledge graph…</p></section>`;
@@ -419,6 +444,10 @@ function renderGraphView() {
   const zoom = Number(state.graphZoom) || 1;
   const selectedId = state.graphSelectedId;
   const selectedNode = selectedId ? nodes.find((node) => node.id === selectedId) || null : null;
+  const query = String(state.graphQuery || "").trim();
+  const searching = Boolean(query);
+  const matches = searching ? searchGraphNodes(nodes, query) : [];
+  const matchIds = new Set(matches.map((node) => node.id));
   const showEntryLabels = nodes.length <= 42 || zoom >= 1.35;
   const nodeById = new Map(nodes.map((node) => [node.id, node]));
   const edgeSvg = (graph.edges || [])
@@ -436,7 +465,11 @@ function renderGraphView() {
       const source = nodeById.get(edge.source);
       const target = nodeById.get(edge.target);
       const title = `${source?.label || edge.source} → ${target?.label || edge.target}${edge.label ? ` (${edge.label})` : ""}`;
-      return `<path class="ws-notion-graph-edge ws-notion-graph-edge-${escapeHtml(edge.kind)}" d="${d}"${marker}><title>${escapeHtml(title)}</title></path>`;
+      const edgeMatch = searching && matchIds.has(edge.source) && matchIds.has(edge.target);
+      const edgeClass = `ws-notion-graph-edge ws-notion-graph-edge-${escapeHtml(edge.kind)}${
+        searching && !edgeMatch ? " is-dimmed" : ""
+      }${edgeMatch ? " is-match" : ""}`;
+      return `<path class="${edgeClass}" data-ws-notion-edge-source="${escapeHtml(edge.source)}" data-ws-notion-edge-target="${escapeHtml(edge.target)}" d="${d}"${marker}><title>${escapeHtml(title)}</title></path>`;
     })
     .join("");
   const nodeSvg = nodes
@@ -445,15 +478,25 @@ function renderGraphView() {
       if (!point) return "";
       const radius = graphNodeRadius(node.kind);
       const selected = selectedId === node.id;
+      const isMatch = searching && matchIds.has(node.id);
+      const classes = [
+        "ws-notion-graph-node",
+        `ws-notion-graph-kind-${escapeHtml(node.kind)}`,
+        selected ? "is-selected" : "",
+        isMatch ? "is-match" : "",
+        searching && !isMatch ? "is-dimmed" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
       const showLabel =
         node.kind !== "team_entry" && node.kind !== "member_entry" && node.kind !== "tag"
           ? true
-          : showEntryLabels || selected;
-      const label = clipText(node.label || node.id, showEntryLabels ? 30 : 24);
-      return `<g class="ws-notion-graph-node ws-notion-graph-kind-${escapeHtml(node.kind)}${selected ? " is-selected" : ""}" data-ws-notion-graph-node="${escapeHtml(node.id)}" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})" role="button" tabindex="0" aria-label="${escapeHtml(`${node.label} (${graphKindLabel(node.kind)})`)}">
+          : showEntryLabels || selected || isMatch;
+      const label = clipText(node.label || node.id, 30);
+      return `<g class="${classes}" data-ws-notion-graph-node="${escapeHtml(node.id)}" data-ws-notion-label-visible="${showLabel ? "true" : "false"}" transform="translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})" role="button" tabindex="0" aria-label="${escapeHtml(`${node.label} (${graphKindLabel(node.kind)})`)}">
         <title>${escapeHtml(node.label || node.id)}</title>
         <circle r="${radius}"></circle>
-        ${showLabel ? `<text y="${radius + 12}" text-anchor="middle">${escapeHtml(label)}</text>` : ""}
+        <text class="ws-notion-graph-node-label${showLabel ? "" : " is-hidden"}" y="${radius + 12}" text-anchor="middle">${escapeHtml(label)}</text>
       </g>`;
     })
     .join("");
@@ -462,6 +505,10 @@ function renderGraphView() {
     ([kind, label]) =>
       `<span class="ws-notion-graph-legend-item"><i class="ws-notion-graph-dot ws-notion-graph-kind-${kind}"></i>${label}</span>`,
   ).join("");
+  const focusPoint = state.graphFocusId ? layout.positions[state.graphFocusId] : null;
+  const viewCenterX = focusPoint ? focusPoint.x : layout.width / 2;
+  const viewCenterY = focusPoint ? focusPoint.y : layout.height / 2;
+  const searchCount = `<span class="ws-notion-graph-search-count" data-ws-notion-graph-search-count${searching ? "" : " hidden"}>${matches.length} match${matches.length === 1 ? "" : "es"}</span>`;
   return `<section class="ws-notion-graph-panel panel" data-ws-notion-graph-root>
     <div class="ws-notion-graph-toolbar">
       <div class="ws-notion-graph-legend">${legend}</div>
@@ -473,6 +520,21 @@ function renderGraphView() {
         <button type="button" class="ghost small" data-ws-notion-graph-zoom="reset">Reset</button>
       </div>
     </div>
+    <form class="ws-notion-graph-search" data-ws-notion-graph-search-form role="search">
+      <input
+        id="ws-notion-graph-search-input"
+        type="search"
+        name="graph_q"
+        value="${escapeHtml(state.graphQuery)}"
+        placeholder="Search the knowledge graph — labels, memory content, tags, members…"
+        aria-label="Search knowledge graph"
+        autocomplete="off"
+        data-ws-notion-graph-search-input
+      />
+      ${searchCount}
+      <button type="button" class="ghost small" data-ws-notion-graph-clear aria-label="Clear graph search"${state.graphQuery ? "" : " hidden"}>Clear</button>
+    </form>
+    <div data-ws-notion-graph-search-panel>${renderGraphSearchResults(matches, query, selectedId)}</div>
     <p class="meta ws-notion-graph-stats" data-ws-notion-graph-stats>${Number(stats.nodes || nodes.length)} nodes · ${Number(stats.edges || 0)} links · ${Number(stats.team_entries || 0)} team entries · ${Number(stats.member_entries || 0)} member entries · ${Number(stats.knowledge_pages || 0)} knowledge pages · ${Number(stats.tags || 0)} tags</p>
     <div class="ws-notion-graph-wrap">
       <div class="ws-notion-graph-canvas">
@@ -482,7 +544,7 @@ function renderGraphView() {
               <path d="M 0 0 L 10 5 L 0 10 z"></path>
             </marker>
           </defs>
-          <g transform="translate(${layout.width / 2} ${layout.height / 2}) scale(${zoom}) translate(${-layout.width / 2} ${-layout.height / 2})">
+          <g data-ws-notion-graph-view transform="translate(${layout.width / 2} ${layout.height / 2}) scale(${zoom}) translate(${(-viewCenterX).toFixed(1)} ${(-viewCenterY).toFixed(1)})">
             ${edgeSvg}
             ${nodeSvg}
           </g>
@@ -491,6 +553,61 @@ function renderGraphView() {
       ${renderGraphDetails(selectedNode, graph)}
     </div>
   </section>`;
+}
+
+/** Update search highlighting/results in place so the search input keeps focus while typing. */
+function syncGraphSearchDom() {
+  const root = mountEl?.querySelector("[data-ws-notion-graph-root]");
+  const graph = state.graph;
+  if (!root || !graph) return;
+  const nodes = Array.isArray(graph.nodes) ? graph.nodes : [];
+  const query = String(state.graphQuery || "").trim();
+  const searching = Boolean(query);
+  const matches = searching ? searchGraphNodes(nodes, query) : [];
+  const matchIds = new Set(matches.map((node) => node.id));
+
+  root.querySelectorAll("[data-ws-notion-graph-node]").forEach((el) => {
+    const nodeId = el.getAttribute("data-ws-notion-graph-node");
+    const isMatch = searching && matchIds.has(nodeId);
+    el.classList.toggle("is-match", isMatch);
+    el.classList.toggle("is-dimmed", searching && !isMatch);
+    const labelEl = el.querySelector(".ws-notion-graph-node-label");
+    if (labelEl) {
+      const baseVisible = el.getAttribute("data-ws-notion-label-visible") === "true";
+      labelEl.classList.toggle("is-hidden", !(baseVisible || isMatch));
+    }
+  });
+  root.querySelectorAll("[data-ws-notion-edge-source]").forEach((el) => {
+    const source = el.getAttribute("data-ws-notion-edge-source");
+    const target = el.getAttribute("data-ws-notion-edge-target");
+    const edgeMatch = searching && matchIds.has(source) && matchIds.has(target);
+    el.classList.toggle("is-match", edgeMatch);
+    el.classList.toggle("is-dimmed", searching && !edgeMatch);
+  });
+
+  const input = root.querySelector("[data-ws-notion-graph-search-input]");
+  if (input instanceof HTMLInputElement && input.value !== state.graphQuery) {
+    input.value = state.graphQuery;
+  }
+  const countEl = root.querySelector("[data-ws-notion-graph-search-count]");
+  if (countEl instanceof HTMLElement) {
+    countEl.textContent = `${matches.length} match${matches.length === 1 ? "" : "es"}`;
+    countEl.hidden = !searching;
+  }
+  const clearBtn = root.querySelector("[data-ws-notion-graph-clear]");
+  if (clearBtn instanceof HTMLElement) clearBtn.hidden = !state.graphQuery;
+  const panel = root.querySelector("[data-ws-notion-graph-search-panel]");
+  if (panel) panel.innerHTML = renderGraphSearchResults(matches, query, state.graphSelectedId);
+
+  const layout = state.graphLayout;
+  const viewGroup = root.querySelector("[data-ws-notion-graph-view]");
+  if (layout && viewGroup && !state.graphFocusId) {
+    const zoom = Number(state.graphZoom) || 1;
+    viewGroup.setAttribute(
+      "transform",
+      `translate(${layout.width / 2} ${layout.height / 2}) scale(${zoom}) translate(${(-layout.width / 2).toFixed(1)} ${(-layout.height / 2).toFixed(1)})`,
+    );
+  }
 }
 
 async function runProvision() {
@@ -910,12 +1027,34 @@ function onClick(event) {
     return;
   }
 
+  if (target.closest("[data-ws-notion-graph-clear]")) {
+    state.graphQuery = "";
+    state.graphFocusId = null;
+    syncGraphSearchDom();
+    mountEl?.querySelector("[data-ws-notion-graph-search-input]")?.focus();
+    return;
+  }
+
+  const graphResultBtn = target.closest("[data-ws-notion-graph-result]");
+  if (graphResultBtn) {
+    const nodeId = graphResultBtn.getAttribute("data-ws-notion-graph-result");
+    if (nodeId) {
+      state.graphSelectedId = nodeId;
+      state.graphFocusId = nodeId;
+      render();
+    }
+    return;
+  }
+
   const graphZoomBtn = target.closest("[data-ws-notion-graph-zoom]");
   if (graphZoomBtn) {
     const action = graphZoomBtn.getAttribute("data-ws-notion-graph-zoom");
     if (action === "in") state.graphZoom = Math.min(2.4, (Number(state.graphZoom) || 1) * 1.2);
     else if (action === "out") state.graphZoom = Math.max(0.5, (Number(state.graphZoom) || 1) / 1.2);
-    else state.graphZoom = 1;
+    else {
+      state.graphZoom = 1;
+      state.graphFocusId = null;
+    }
     render();
     return;
   }
@@ -925,6 +1064,7 @@ function onClick(event) {
     const nodeId = graphNodeBtn.getAttribute("data-ws-notion-graph-node");
     if (nodeId) {
       state.graphSelectedId = state.graphSelectedId === nodeId ? null : nodeId;
+      state.graphFocusId = null;
       render();
     }
     return;
@@ -984,6 +1124,15 @@ function onClick(event) {
 function onInput(event) {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return;
+  if (
+    target instanceof HTMLInputElement &&
+    target.matches("[data-ws-notion-graph-search-input]")
+  ) {
+    state.graphQuery = target.value;
+    state.graphFocusId = null;
+    syncGraphSearchDom();
+    return;
+  }
   const composeForm = target.closest("[data-ws-notion-compose-form]");
   if (composeForm) {
     const title = composeForm.querySelector('input[name="title"]');
@@ -1013,6 +1162,19 @@ function onSubmit(event) {
     return;
   }
 
+  if (form.matches("[data-ws-notion-graph-search-form]")) {
+    event.preventDefault();
+    const input = form.querySelector("[data-ws-notion-graph-search-input]");
+    state.graphQuery = input instanceof HTMLInputElement ? input.value : state.graphQuery;
+    const first = searchGraphNodes(state.graph?.nodes || [], state.graphQuery)[0];
+    if (first) {
+      state.graphSelectedId = first.id;
+      state.graphFocusId = first.id;
+    }
+    render();
+    return;
+  }
+
   if (form.matches("[data-ws-notion-compose-form]")) {
     event.preventDefault();
     if (!state.composeSaving) void handleComposeSubmit(form);
@@ -1026,15 +1188,44 @@ function onSubmit(event) {
 }
 
 function onKeydown(event) {
-  if (event.key !== "Enter" && event.key !== " ") return;
   const target = event.target;
   if (!(target instanceof Element)) return;
+  if (
+    event.key === "Escape" &&
+    target.matches("[data-ws-notion-graph-search-input]")
+  ) {
+    if (state.graphQuery) {
+      event.preventDefault();
+      state.graphQuery = "";
+      state.graphFocusId = null;
+      syncGraphSearchDom();
+      mountEl?.querySelector("[data-ws-notion-graph-search-input]")?.focus();
+    }
+    return;
+  }
+  if (
+    event.key === "Enter" &&
+    target instanceof HTMLInputElement &&
+    target.matches("[data-ws-notion-graph-search-input]")
+  ) {
+    event.preventDefault();
+    state.graphQuery = target.value;
+    const first = searchGraphNodes(state.graph?.nodes || [], state.graphQuery)[0];
+    if (first) {
+      state.graphSelectedId = first.id;
+      state.graphFocusId = first.id;
+    }
+    render();
+    return;
+  }
+  if (event.key !== "Enter" && event.key !== " ") return;
   const nodeEl = target.closest("[data-ws-notion-graph-node]");
   if (!nodeEl) return;
   event.preventDefault();
   const nodeId = nodeEl.getAttribute("data-ws-notion-graph-node");
   if (nodeId) {
     state.graphSelectedId = state.graphSelectedId === nodeId ? null : nodeId;
+    state.graphFocusId = null;
     render();
   }
 }

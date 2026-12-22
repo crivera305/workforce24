@@ -48,6 +48,26 @@ before(async () => {
         sendJson(res, 500, { error: { message: "Model failed to load." } });
         return;
       }
+      if (url.pathname.endsWith("/chat/completions")) {
+        const chunk = {
+          id: "chatcmpl-routing",
+          object: "chat.completion.chunk",
+          created: 1700000000,
+          model: "mock-model",
+          choices: [{ index: 0, delta: { role: "assistant", content: "routed reply" }, finish_reason: null }],
+        };
+        const done = {
+          ...chunk,
+          choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+          usage: { prompt_tokens: 5, completion_tokens: 5, total_tokens: 10 },
+        };
+        res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+        res.write(`data: ${JSON.stringify(chunk)}\n\n`);
+        res.write(`data: ${JSON.stringify(done)}\n\n`);
+        res.write("data: [DONE]\n\n");
+        res.end();
+        return;
+      }
       sendJson(res, 200, {
         id: "chatcmpl-routing",
         object: "chat.completion",
@@ -144,6 +164,33 @@ describe("Provider routing", () => {
         "/fail/chat/completions",
         "/deepseek/chat/completions",
       ]);
+    });
+  });
+
+  it("excludes providers whose API mode is disabled", async () => {
+    await withTeam(TEAM, async () => {
+      updateTeam({
+        settings: {
+          enabled_providers: ["local", "deepseek"],
+          provider_priority: ["local", "deepseek"],
+          local: { base_url: `${mockOrigin}/local` },
+          deepseek: { base_url: `${mockOrigin}/deepseek` },
+          providers: {
+            local: { api_enabled: true },
+            deepseek: { api_enabled: false },
+          },
+        },
+      });
+      updateTeamSecrets({ DEEPSEEK_API_KEY: "sk-routing-deepseek" });
+      assert.deepEqual(
+        resolveProviderTargets().map((t) => t.provider),
+        ["local"],
+      );
+      updateTeam({ settings: { providers: { deepseek: { api_enabled: true } } } });
+      assert.deepEqual(
+        resolveProviderTargets().map((t) => t.provider),
+        ["local", "deepseek"],
+      );
     });
   });
 

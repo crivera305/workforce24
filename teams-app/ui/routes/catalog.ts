@@ -35,7 +35,7 @@ import {
   updateTeamRecord,
 } from "../../bot/lib/team-settings.js";
 import { assistWorkflow } from "../../bot/lib/workflow-assist.js";
-import { WORKFLOW_STEP_TYPES } from "../../bot/lib/workflow-steps.js";
+import { workflowStepTypes } from "../../bot/lib/workflow-steps.js";
 import { readBody, sendJson, type RouteContext } from "../http.js";
 
 export async function handleCatalogAndTeamRoutes({ req, res, url, pathname }: RouteContext): Promise<boolean> {
@@ -211,7 +211,7 @@ export async function handleCatalogAndTeamRoutes({ req, res, url, pathname }: Ro
         sendJson(res, 404, { error: `Unknown workflow template "${workflowId}".` });
         return true;
       }
-      sendJson(res, 200, { workflow, step_types: WORKFLOW_STEP_TYPES });
+      sendJson(res, 200, { workflow, step_types: workflowStepTypes() });
       return true;
     }
     if (req.method === "PATCH") {

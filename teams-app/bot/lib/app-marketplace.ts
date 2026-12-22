@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { invalidateCatalogAppPlugins } from "./app-registry.js";
 import { deleteCatalogApp, getCatalogApp, listCatalogApps } from "./catalog.js";
 import { listMarketplaceAssets, packMarketplaceApp } from "./marketplace-store.js";
 import { catalogAppsRoot } from "./paths.js";
@@ -176,6 +177,7 @@ export function installAppZip(zip: Buffer, options: { update?: boolean } = {}): 
   const installed = new Set(listInstalledApps());
   installed.add(meta.id);
   setInstalledApps([...installed]);
+  invalidateCatalogAppPlugins();
   return {
     id: meta.id,
     action: already ? "updated" : "installed",
@@ -266,6 +268,9 @@ export function uninstallMarketplaceApp(id: string): UninstallAppResult {
   requireInstalledApp(id);
   disableMarketplaceApp(id);
   setInstalledApps(listInstalledApps().filter((appId) => appId !== id));
-  if (!teamHasInstalledApp(id)) deleteCatalogApp(id);
+  if (!teamHasInstalledApp(id)) {
+    deleteCatalogApp(id);
+    invalidateCatalogAppPlugins();
+  }
   return { id, deleted: true };
 }

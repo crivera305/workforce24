@@ -1,3 +1,4 @@
+import type { AppRouteContext } from "../../../../bot/lib/app-plugin.js";
 import { currentTeamId } from "../../../../bot/lib/paths.js";
 import { listSlackChannels } from "../host/slack.js";
 import {
@@ -7,21 +8,17 @@ import {
 } from "../host/slack-inbound.js";
 import { validateSlackBotToken } from "../host/credentials.js";
 import { readBody, sendJson } from "../../../../ui/http.js";
-import type { IntegrationRoutePlugin } from "../../../../ui/routes/integrations/registry.js";
 
-const slackPlugin: IntegrationRoutePlugin = {
-  id: "slack",
+export function onBoot(): void {
+  startSlackInboundForConfiguredTeams();
+}
 
-  onBoot() {
-    startSlackInboundForConfiguredTeams();
-  },
+export function onTeamSecretsUpdated(teamId: string): void {
+  // Start Socket Mode once both Slack tokens exist (idempotent).
+  startSlackInbound(teamId);
+}
 
-  onTeamSecretsUpdated(teamId: string) {
-    // Start Socket Mode once both Slack tokens exist (idempotent).
-    startSlackInbound(teamId);
-  },
-
-  async handleTeamRoute({ req, res, pathname }) {
+export async function handleTeamRoute({ req, res, pathname }: AppRouteContext): Promise<boolean> {
     if (req.method === "POST" && pathname === "/api/team-settings/secrets/slack/validate") {
       const body = (await readBody(req)) as { SLACK_BOT_TOKEN?: string };
       const result = await validateSlackBotToken(body.SLACK_BOT_TOKEN);
@@ -76,7 +73,4 @@ const slackPlugin: IntegrationRoutePlugin = {
     }
 
     return false;
-  },
-};
-
-export default slackPlugin;
+}

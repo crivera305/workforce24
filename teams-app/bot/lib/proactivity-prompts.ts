@@ -87,6 +87,11 @@ function formatPromptLine(item: ProactivityPrompt): string {
   return `- ${recommended}${item.title} — "${item.prompt}"${apps}${tags}`;
 }
 
+function formatCompactPromptLine(item: ProactivityPrompt): string {
+  const recommended = item.recommended ? "[Recommended] " : "";
+  return `- ${recommended}${item.title}`;
+}
+
 /**
  * Context lines that make the member aware of the prompt cards available to
  * the operator in chat, already filtered to the member's category and apps.
@@ -122,10 +127,15 @@ export function proactivityPromptContextLines(args: {
   }
 
   if (otherCategories.length) {
-    lines.push("### Other proactivity prompts available to you");
+    lines.push(
+      "### Other proactivity prompts available to you (compact titles; full prompt text arrives when the operator selects or quotes one in chat)",
+    );
     for (const category of otherCategories) {
       const items = sortPrompts(rest.filter((item) => item.category === category));
-      lines.push(`#### ${category} (${items.length})`, ...items.map(formatPromptLine));
+      lines.push(
+        `#### ${category} (${items.length})`,
+        ...items.map(formatCompactPromptLine),
+      );
     }
     lines.push("");
   }

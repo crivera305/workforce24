@@ -15,7 +15,7 @@ import {
   stepEventType,
 } from "../../bot/lib/workflow-steps.js";
 import { readRawBody, sendJson, type RouteContext } from "../http.js";
-import { findIntegrationWebhookAdapter } from "./integrations/registry.js";
+import { findIntegrationWebhookAdapter } from "../../bot/lib/app-registry.js";
 
 export async function handleWebhookRoutes({ req, res, url, pathname, kv }: RouteContext): Promise<boolean> {
   const workflowMatch = pathname.match(
@@ -60,7 +60,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
     : "";
   const bearerValid = Boolean(configuredBearerSecret && bearer === configuredBearerSecret);
 
-  const adapter = findIntegrationWebhookAdapter(req, body, Boolean(workflowMatch));
+  const adapter = await findIntegrationWebhookAdapter(req, body, Boolean(workflowMatch));
   if (adapter) {
     const auth = adapter.authorize({
       req,

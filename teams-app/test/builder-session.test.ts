@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { assertNoSecretsInConfig, redactSecrets } from "../bot/lib/app-credentials.js";
+import { loadCatalogAppPlugins } from "../bot/lib/app-registry.js";
 import {
   createBuilderSession,
   deleteBuilderSession,
@@ -22,7 +23,9 @@ import { withTeam } from "../bot/lib/paths.js";
 const TEST_TEAM_ID = `test-builder-${Date.now()}`;
 const TEAM_SECRET = "super_secret_team_token_987654321";
 
-before(() => {
+before(async () => {
+  // App plugins declare their own credential patterns (for example GitHub PATs).
+  await loadCatalogAppPlugins();
   createTeam({
     id: TEST_TEAM_ID,
     name: "Test Builder Team",

@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { invalidateCatalogAppPlugins } from "./app-registry.js";
 import { listCatalogWorkflowSources, resolveCatalogWorkflowSource } from "./catalog-workflow-paths.js";
 import {
   catalogAppsRoot,
@@ -305,6 +306,7 @@ export function updateCatalogApp(
 export function deleteCatalogApp(id: string): { deleted: true; id: string } {
   if (!getCatalogApp(id)) throw new Error(`Unknown app "${id}".`);
   rmSync(join(catalogAppsRoot, id), { recursive: true, force: true });
+  invalidateCatalogAppPlugins();
   const defaults = readCatalogDefaults();
   if (defaults.default_apps.includes(id)) {
     updateCatalogDefaults({

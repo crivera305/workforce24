@@ -1,0 +1,22 @@
+id: browser-capture-page
+name: 'Browser: Capture Page'
+description: >-
+  Opens a web page in the team's headless browser, reads its visible content, and saves a PNG
+  screenshot to the member workspace.
+members: []
+inputs:
+  - key: url
+    label: Page URL
+    required: true
+    placeholder: https://example.com
+steps:
+  - name: Open page
+    type: browser.navigate
+    config:
+      url: '{{input.url}}'
+  - name: Read page
+    type: browser.read
+    config: {}
+  - name: Capture screenshot
+    type: browser.screenshot
+    config: {}

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { assertNoSecretsInConfig } from "../app-credentials.js";
 import { resolveCatalogWorkflowSource } from "../catalog-workflow-paths.js";
-import { isKnownWorkflowStepType } from "../catalog-plugin-scan.js";
+import { isKnownWorkflowStepType } from "../app-metadata.js";
 import { teamPaths } from "../paths.js";
 import { assertWorkflowName } from "../workflow-naming.js";
 import type { WorkflowDef, WorkflowInput, WorkflowStep, WorkflowStepType } from "../types.js";

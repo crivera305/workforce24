@@ -1,3 +1,4 @@
+import type { AppRouteContext } from "../../../../bot/lib/app-plugin.js";
 import { validateTwilioCredentials } from "../host/credentials.js";
 import {
   DEFAULT_TWILIO_TTS_VOICE,
@@ -13,12 +14,8 @@ import {
 } from "../host/twilio.js";
 import { errorMessage } from "../../../../bot/lib/safe-json.js";
 import { readBody, sendJson } from "../../../../ui/http.js";
-import type { IntegrationRoutePlugin } from "../../../../ui/routes/integrations/registry.js";
 
-const twilioPlugin: IntegrationRoutePlugin = {
-  id: "twilio",
-
-  async handleTeamRoute({ req, res, url, pathname }) {
+export async function handleTeamRoute({ req, res, url, pathname }: AppRouteContext): Promise<boolean> {
     if (req.method === "POST" && pathname === "/api/team-settings/secrets/twilio/validate") {
       const body = (await readBody(req)) as {
         TWILIO_ACCOUNT_SID?: string;
@@ -225,7 +222,4 @@ const twilioPlugin: IntegrationRoutePlugin = {
     }
 
     return false;
-  },
-};
-
-export default twilioPlugin;
+}

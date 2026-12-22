@@ -12,7 +12,7 @@ async function duplicateMemberById(sourceId) {
 membersEl.addEventListener("click", (event) => {
   const btn = event.target.closest("[data-open-member]");
   if (!btn) return;
-  navigate(teamHash(`${memberBasePath()}/${btn.dataset.openMember}/${activeMemberSection || "chat"}`));
+  openMembersQuickView(btn.dataset.openMember);
 });
 
 document.getElementById("duplicate-member-btn").addEventListener("click", () => {
@@ -99,19 +99,8 @@ document.getElementById("detail-logs")?.addEventListener("click", async (event) 
   if (chatBtn && activeMemberId) {
     const chatId = chatBtn.getAttribute("data-open-log-chat");
     if (!chatId) return;
-    activeChatId = chatId;
     try {
-      setActiveMemberSection("chat");
-      const targetUrl = window.location.pathname.replace(/\/logs\/?$/, "/chat");
-      if (window.location.pathname !== targetUrl) {
-        history.pushState(null, "", targetUrl);
-      }
-      const [detail, full] = await Promise.all([
-        api(`/api/members/${encodeURIComponent(activeMemberId)}`),
-        api(`/api/members/${encodeURIComponent(activeMemberId)}/chats/${encodeURIComponent(chatId)}`),
-      ]);
-      renderChatList(detail.chats || []);
-      renderChatMessages(full.chat.messages || []);
+      await openMemberChatThread(chatId);
     } catch (err) {
       toast(err.message, true);
     }
@@ -260,6 +249,8 @@ document.getElementById("mw-topbar-new-chat-btn")?.addEventListener("click", () 
   setMemberChatViewMode("home");
   if (activeMemberSection !== "chat") {
     navigate(teamHash(`${memberBasePath()}/${activeMemberId}/chat`));
+  } else {
+    syncMemberChatUrl(null);
   }
   setTimeout(() => document.getElementById("mw-hero-input")?.focus(), 40);
 });
@@ -269,6 +260,8 @@ document.getElementById("mw-topbar-history-btn")?.addEventListener("click", () =
   setMemberChatViewMode("home");
   if (activeMemberSection !== "chat") {
     navigate(teamHash(`${memberBasePath()}/${activeMemberId}/chat`));
+  } else {
+    syncMemberChatUrl(null);
   }
   setTimeout(() => {
     document.getElementById("mw-home-recent-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -300,15 +293,6 @@ document.getElementById("mw-hero-model-chip")?.addEventListener("click", () => {
 document.getElementById("mw-callout-manage-apps")?.addEventListener("click", () => {
   if (!activeMemberId) return;
   navigate(teamHash(`${memberBasePath()}/${activeMemberId}/apps`));
-});
-
-document.getElementById("mw-notice-bar")?.addEventListener("click", (event) => {
-  if (event.target.closest("#mw-notice-analytics-btn") && activeMemberId) {
-    navigate(teamHash(`${memberBasePath()}/${activeMemberId}/analytics`));
-  }
-  if (event.target.closest("#mw-notice-dismiss")) {
-    document.getElementById("mw-notice-bar")?.classList.add("hidden");
-  }
 });
 
 document.getElementById("mw-hero-input")?.addEventListener("input", () => {
@@ -404,6 +388,27 @@ document.getElementById("member-settings-form").addEventListener("submit", async
     saveBtn.disabled = false;
     saveBtn.textContent = "Save settings";
   }
+});
+
+function syncMemberSettingsTab(tab) {
+  const active = tab === "instructions" ? "instructions" : "general";
+  document.querySelectorAll("[data-member-settings-tab]").forEach((btn) => {
+    const on = btn.getAttribute("data-member-settings-tab") === active;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  document.querySelectorAll("[data-member-settings-panel]").forEach((el) => {
+    el.classList.toggle("hidden", el.getAttribute("data-member-settings-panel") !== active);
+  });
+}
+
+document.querySelectorAll("[data-member-settings-tab]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    if (!activeMemberId) return;
+    const target =
+      btn.getAttribute("data-member-settings-tab") === "instructions" ? "instructions" : "settings";
+    navigate(teamHash(`${memberBasePath()}/${activeMemberId}/${target}`));
+  });
 });
 
 function syncMemberInstructionEditor() {

@@ -5,6 +5,9 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    # Run as the non-root `node` user by default. On Linux hosts whose user id
+    # is not 1000, set TEAMS_UID/TEAMS_GID so bind-mounted files stay writable.
+    user: "${TEAMS_UID:-1000}:${TEAMS_GID:-1000}"
     ports:
       # Loopback only: the API has no auth and exposes team config/runtime files.
       - "127.0.0.1:${TEAMS_UI_PORT:-3924}:3924"
@@ -19,6 +22,9 @@ services:
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
       DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
+      BROWSER_CDP_URL: "${BROWSER_CDP_URL:-http://browser:9222}"
+    depends_on:
+      - browser
     env_file:
       - path: .env
         required: false
@@ -27,8 +33,32 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
-      - .:/app
+      # Mount only the code/config files the app needs. `.env.local` is
+      # supplied through env_file, never bind-mounted into the container.
+      - ./bot:/app/bot
+      - ./ui:/app/ui
+      - ./catalog:/app/catalog
+      - ./team:/app/team
+      - ./test:/app/test
+      - ./evals:/app/evals
+      - ./scripts:/app/scripts
+      - ./package.json:/app/package.json:ro
+      - ./package-lock.json:/app/package-lock.json:ro
+      - ./tsconfig.json:/app/tsconfig.json:ro
+      - ./.env.example:/app/.env.example:ro
       - /app/node_modules
       - "${TEAMS_STATE_HOST_DIR:-${HOME}/.local/state/teams-app}:/state"
       - ../marketplace:/marketplace
+    restart: unless-stopped
+
+  browser:
+    # Headless Chromium sidecar for the Browser app (CDP on the compose network only).
+    image: chromedp/headless-shell:stable
+    container_name: teams-app-browser
+    # The image entrypoint starts headless-shell on 9223 and forwards 9222 via socat;
+    # only add Chromium flags that do not override its debugging port.
+    command:
+      - --disable-dev-shm-usage
+      - --window-size=1280,800
+    shm_size: "1gb"
     restart: unless-stopped

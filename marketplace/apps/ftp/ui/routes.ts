@@ -1,3 +1,4 @@
+import type { AppRouteContext } from "../../../../bot/lib/app-plugin.js";
 import {
   readMemberFtpPublicSettings,
   saveMemberFtpSettings,
@@ -5,12 +6,8 @@ import {
 } from "../host/ftp-app.js";
 import { getMemberDetail } from "../../../../bot/lib/team.js";
 import { readBody, sendJson } from "../../../../ui/http.js";
-import type { IntegrationRoutePlugin } from "../../../../ui/routes/integrations/registry.js";
 
-const ftpPlugin: IntegrationRoutePlugin = {
-  id: "ftp",
-
-  async handleTeamRoute({ req, res, pathname }) {
+export async function handleTeamRoute({ req, res, pathname }: AppRouteContext): Promise<boolean> {
     if (req.method === "POST" && pathname === "/api/team-settings/secrets/ftp/validate") {
       const body = (await readBody(req)) as {
         FTP_HOST?: string;
@@ -87,7 +84,4 @@ const ftpPlugin: IntegrationRoutePlugin = {
     }
 
     return false;
-  },
-};
-
-export default ftpPlugin;
+}

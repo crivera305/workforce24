@@ -801,51 +801,6 @@
   min-height: 0;
 }
 
-/* Home Hero Notice Strip */
-.mw-notice-bar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 10px 20px 0;
-  font-size: 12.5px;
-  color: #6b7280;
-  flex-shrink: 0;
-}
-
-#member-view .mw-inline-link {
-  background: none;
-  border: none;
-  padding: 0;
-  min-height: 0;
-  color: #4b5563;
-  font-size: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-  box-shadow: none;
-}
-
-#member-view .mw-inline-link:hover {
-  color: #111827;
-}
-
-#member-view .mw-notice-dismiss {
-  background: none;
-  border: none;
-  color: #9ca3af;
-  cursor: pointer;
-  font-size: 15px;
-  padding: 2px 5px;
-  min-height: 0;
-  line-height: 1;
-  box-shadow: none;
-}
-
-#member-view .mw-notice-dismiss:hover {
-  color: #374151;
-}
-
 /* Hero Scroll Area */
 .mw-hero-scroll {
   flex: 1 1 0;
@@ -1285,6 +1240,36 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
+/* Member Settings sub-tabs (General / Instructions) */
+.member-settings-tabs {
+  display: inline-flex;
+  gap: 4px;
+  margin: 0 0 1rem;
+  padding: 3px;
+  border-radius: 9px;
+  background: #f3f4f6;
+}
+
+#member-view .member-settings-tabs .mw-instr-tab {
+  font-family: var(--font);
+  font-size: 13px;
+  padding: 6px 14px;
+}
+
+.member-settings-pane.hidden {
+  display: none !important;
+}
+
+.member-settings-instructions-head {
+  margin-bottom: 0.25rem;
+}
+
+.member-settings-instructions-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--hs-text-dark);
+}
+
 .mw-instr-path-bar {
   display: flex;
   align-items: center;
@@ -1340,6 +1325,12 @@
 /* Responsive adjustments */
 @media (max-width: 900px) {
   .mw-mobile-section-bar {
+    display: block;
+    flex-shrink: 0;
+    padding: 10px 12px 0;
+  }
+
+  .mw-mobile-section-bar .hs-section-select-wrap {
     display: block;
   }
 

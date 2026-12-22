@@ -193,4 +193,46 @@ describe("happy path: connect AI + App then run proactivity prompts", () => {
     const dashNav = nav.slice(nav.indexOf('dash-open-onboarding'));
     assert.equal(dashNav.includes('navigate(workspaceHashFor("/onboarding"))'), true);
   });
+
+  it("puts onboarding before Home in the sidebar and lands on it first", () => {
+    const page = read("ui/public/index.html");
+    const navStart = page.indexOf('id="hs-workspace-nav"');
+    const sidebarNav = page.slice(navStart, page.indexOf("</nav>", navStart));
+    const onboardingPos = sidebarNav.indexOf('id="hs-nav-onboarding"');
+    const homePos = sidebarNav.indexOf('id="hs-nav-home"');
+    assert.equal(onboardingPos >= 0, true);
+    assert.equal(homePos > onboardingPos, true);
+
+    const admin = read("ui/client/app/14-admin.js");
+    assert.equal(admin.includes('history.replaceState(null, "", teamHash("/onboarding"))'), true);
+    assert.equal(admin.includes('if (rest === "/home")'), true);
+    assert.equal(admin.includes("isOnboardingDismissed()"), true);
+
+    const nav = read("ui/client/app/18-chat-submit-and-workflow-actions.js");
+    assert.equal(nav.includes('navigate(workspaceHashFor("/home"))'), true);
+
+    const team = read("ui/client/app/13-providers-and-team-settings.js");
+    assert.equal(team.includes('navigate(teamHash("/home"))'), true);
+  });
+
+  it("numbers onboarding steps 1 through 7 continuously and keeps numbers when done", () => {
+    const page = read("ui/public/index.html");
+    assert.equal(page.includes("onboarding-section-num"), false);
+
+    const team = read("ui/client/app/13-providers-and-team-settings.js");
+    assert.equal(team.includes('aria-hidden="true">${index + 1}</span>'), true);
+    assert.equal(team.includes('<span class="step-done-mark" aria-label="Done">✓</span>'), true);
+
+    const flow = read("ui/client/app/13b-happy-path.js");
+    assert.equal(flow.includes("const HAPPY_PATH_STEP_START = 4;"), true);
+    assert.equal(flow.includes("happyPathStepNum(0)"), true);
+    assert.equal(flow.includes("happyPathStepNum(1)"), true);
+    assert.equal(flow.includes("happyPathStepNum(2)"), true);
+    assert.equal(flow.includes('happyPathStepNum(3, "hp-step-star")'), true);
+    assert.equal(flow.includes("happyPathDoneMark("), true);
+    assert.equal(flow.includes('"✓" : "1"'), false);
+    assert.equal(flow.includes('"✓" : "2"'), false);
+    assert.equal(flow.includes('"✓" : "3"'), false);
+    assert.equal(flow.includes('"✓" : "4"'), false);
+  });
 });

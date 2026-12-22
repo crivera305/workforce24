@@ -19,10 +19,12 @@ settings:
     - elevenlabs
     - twilio
     - notion
+    - browser
   enabled_skills: []
   disabled_workflows: []
   disabled_members: []
   installed_apps:
+    - browser
     - elevenlabs
     - ftp
     - github
@@ -56,20 +58,20 @@ settings:
     cursor:
       api_enabled: true
       harness_enabled: true
-      harness: default
+      harness: cursor
     openai:
       api_enabled: true
       harness_enabled: true
-      harness: default
+      harness: pi
     anthropic:
       api_enabled: true
       harness_enabled: true
-      harness: default
+      harness: pi
     deepseek:
       api_enabled: true
       harness_enabled: true
-      harness: default
+      harness: pi
     local:
       api_enabled: true
       harness_enabled: true
-      harness: default
+      harness: pi

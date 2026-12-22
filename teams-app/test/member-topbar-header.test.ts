@@ -36,6 +36,25 @@ describe("member header in canvas top bar", () => {
     assert.equal(topbar.includes("mw-breadcrumb"), false, "breadcrumb text should not appear above the topbar actions");
   });
 
+  it("places the mobile page dropdown under the CEO header inside the canvas", () => {
+    const page = html();
+    const topbarStart = page.indexOf('class="mw-canvas-topbar"');
+    const barStart = page.indexOf('class="mw-mobile-section-bar"');
+    const pagesStart = page.indexOf('class="detail-pages mw-canvas-pages"');
+    const shellStart = page.indexOf('id="mw-shell"');
+    assert.ok(barStart > shellStart, "section bar should live inside the member shell");
+    assert.ok(barStart > topbarStart, "section bar should come after the member top bar");
+    assert.ok(pagesStart > barStart, "section bar should come before the content pages");
+
+    const styles = css();
+    const mobileRules = styles.slice(
+      styles.indexOf("@media (max-width: 900px) {\n  .mw-mobile-section-bar"),
+    );
+    assert.ok(mobileRules.length > 0, "member mobile section bar breakpoint should exist");
+    assert.match(mobileRules, /^@media \(max-width: 900px\) \{\s*\.mw-mobile-section-bar\s*\{[^}]*flex-shrink: 0;/);
+    assert.match(mobileRules, /\.mw-mobile-section-bar \.hs-section-select-wrap\s*\{[^}]*display: block;/);
+  });
+
   it("removes the separate member hero block above the shell", () => {
     const page = html();
     assert.equal(page.includes("hs-record-hero"), false);

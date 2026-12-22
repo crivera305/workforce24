@@ -1,8 +1,15 @@
 import { existsSync, readdirSync } from "node:fs";
+import type { IncomingMessage } from "node:http";
+import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { catalogAppsRoot } from "./paths.js";
+import {
+  resetCatalogAppMetadata,
+  setCatalogAppMetadata,
+} from "./app-metadata.js";
 import type {
+  AppRouteContext,
+  AppWebhookAdapter,
   CatalogAppPlugin,
   HostChatArgs,
   HostChatResult,
@@ -13,10 +20,13 @@ import type {
   WorkflowExecuteHelpers,
   WorkflowStepTypeDef,
 } from "./app-plugin.js";
+import { catalogAppsRoot } from "./paths.js";
 import type { WorkflowStep } from "./types.js";
 
 let plugins: CatalogAppPlugin[] | null = null;
 let loading: Promise<CatalogAppPlugin[]> | null = null;
+let loadGeneration = 0;
+let invalidationEpoch = 0;
 
 function pluginFile(appId: string): string | null {
   const tsPath = join(catalogAppsRoot, appId, "plugin.ts");
@@ -24,6 +34,39 @@ function pluginFile(appId: string): string | null {
   if (existsSync(tsPath)) return tsPath;
   if (existsSync(jsPath)) return jsPath;
   return null;
+}
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+function isValidPlugin(value: unknown, appId: string): value is CatalogAppPlugin {
+  if (!value || typeof value !== "object") return false;
+  const plugin = value as Partial<CatalogAppPlugin>;
+  return typeof plugin.id === "string" && plugin.id === appId;
+}
+
+async function importCatalogAppPlugin(
+  appId: string,
+  file: string,
+  generation: number,
+): Promise<CatalogAppPlugin | null> {
+  try {
+    const url = pathToFileURL(file);
+    // A fresh URL per load bypasses Node's ESM cache after reinstall/update.
+    url.searchParams.set("generation", String(generation));
+    const mod = (await import(url.href)) as { default?: unknown };
+    if (!isValidPlugin(mod?.default, appId)) {
+      console.warn(
+        `[app-registry] skipping catalog app "${appId}": plugin must default-export an object with id "${appId}".`,
+      );
+      return null;
+    }
+    return mod.default;
+  } catch (err) {
+    console.warn(`[app-registry] skipping catalog app "${appId}": ${errorMessage(err)}`);
+    return null;
+  }
 }
 
 export function listCatalogAppIds(): string[] {
@@ -37,30 +80,49 @@ export function listCatalogAppIds(): string[] {
 export async function loadCatalogAppPlugins(): Promise<CatalogAppPlugin[]> {
   if (plugins) return plugins;
   if (loading) return loading;
-  loading = (async () => {
+  const generation = ++loadGeneration;
+  const epoch = invalidationEpoch;
+  const current = (async () => {
     const loaded: CatalogAppPlugin[] = [];
     for (const appId of listCatalogAppIds()) {
       const file = pluginFile(appId);
       if (!file) continue;
-      const mod = (await import(pathToFileURL(file).href)) as { default?: CatalogAppPlugin };
-      if (mod?.default && typeof mod.default === "object" && mod.default.id) {
-        loaded.push(mod.default);
-      }
+      const plugin = await importCatalogAppPlugin(appId, file, generation);
+      if (plugin) loaded.push(plugin);
     }
     loaded.sort((a, b) => (a.chatOrder ?? 100) - (b.chatOrder ?? 100) || a.id.localeCompare(b.id));
-    plugins = loaded;
+    if (epoch === invalidationEpoch) {
+      plugins = loaded;
+      setCatalogAppMetadata(loaded);
+    }
     return loaded;
   })();
-  return loading;
+  loading = current;
+  try {
+    return await current;
+  } finally {
+    if (loading === current) loading = null;
+  }
 }
 
 export function loadedCatalogAppPlugins(): CatalogAppPlugin[] {
   return plugins ?? [];
 }
 
-export async function reloadCatalogAppPlugins(): Promise<CatalogAppPlugin[]> {
+/**
+ * Mark the cached plugin registry stale without awaiting a reload.
+ * File-changing mutators (marketplace install/update/uninstall, catalog delete)
+ * call this so the next async registry access sees the new package set.
+ */
+export function invalidateCatalogAppPlugins(): void {
+  invalidationEpoch += 1;
   plugins = null;
   loading = null;
+  resetCatalogAppMetadata();
+}
+
+export async function reloadCatalogAppPlugins(): Promise<CatalogAppPlugin[]> {
+  invalidateCatalogAppPlugins();
   return loadCatalogAppPlugins();
 }
 
@@ -90,6 +152,18 @@ export async function buildPluginMemberTools(ctx: MemberToolBuildContext): Promi
     tools.push(...plugin.buildMemberTools(ctx));
   }
   return tools;
+}
+
+export async function buildPluginPiExtensions(
+  ctx: MemberToolBuildContext,
+): Promise<ExtensionFactory[]> {
+  await loadCatalogAppPlugins();
+  const extensions: ExtensionFactory[] = [];
+  for (const plugin of loadedCatalogAppPlugins()) {
+    if (!plugin.buildPiExtensions) continue;
+    extensions.push(...plugin.buildPiExtensions(ctx));
+  }
+  return extensions;
 }
 
 export async function tryPluginHostChat(args: HostChatArgs): Promise<HostChatResult | null> {
@@ -123,10 +197,57 @@ export async function runPluginAfterMemberTurn(turn: MemberTurnRecord): Promise<
       await plugin.afterMemberTurn(turn);
     } catch (err) {
       console.warn(
-        `[app-registry] ${plugin.id} afterMemberTurn failed: ${err instanceof Error ? err.message : String(err)}`,
+        `[app-registry] ${plugin.id} afterMemberTurn failed: ${errorMessage(err)}`,
       );
     }
   }
 }
 
-await loadCatalogAppPlugins();
+export async function dispatchIntegrationTeamRoutes(ctx: AppRouteContext): Promise<boolean> {
+  await loadCatalogAppPlugins();
+  for (const plugin of loadedCatalogAppPlugins()) {
+    if (!plugin.handleTeamRoute) continue;
+    if (await plugin.handleTeamRoute(ctx)) return true;
+  }
+  return false;
+}
+
+export async function findIntegrationWebhookAdapter(
+  req: IncomingMessage,
+  body: Record<string, unknown>,
+  isWorkflowWebhook: boolean,
+): Promise<AppWebhookAdapter | null> {
+  await loadCatalogAppPlugins();
+  for (const plugin of loadedCatalogAppPlugins()) {
+    if (plugin.webhookAdapter?.matches(req, body, isWorkflowWebhook)) {
+      return plugin.webhookAdapter;
+    }
+  }
+  return null;
+}
+
+export async function runIntegrationBootHooks(): Promise<void> {
+  await loadCatalogAppPlugins();
+  for (const plugin of loadedCatalogAppPlugins()) {
+    if (!plugin.onBoot) continue;
+    try {
+      await plugin.onBoot();
+    } catch (err) {
+      console.warn(`[app-registry] ${plugin.id} onBoot failed: ${errorMessage(err)}`);
+    }
+  }
+}
+
+export async function notifyIntegrationTeamSecretsUpdated(teamId: string): Promise<void> {
+  await loadCatalogAppPlugins();
+  for (const plugin of loadedCatalogAppPlugins()) {
+    if (!plugin.onTeamSecretsUpdated) continue;
+    try {
+      await plugin.onTeamSecretsUpdated(teamId);
+    } catch (err) {
+      console.warn(
+        `[app-registry] ${plugin.id} onTeamSecretsUpdated failed: ${errorMessage(err)}`,
+      );
+    }
+  }
+}

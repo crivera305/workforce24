@@ -27,7 +27,7 @@ import {
 import { ensureEnabledAppWorkflows } from "../../bot/lib/app-workflow-starters.js";
 import { readJsonSafe } from "../../bot/lib/safe-json.js";
 import { readBody, sendJson, type RouteContext } from "../http.js";
-import { notifyIntegrationTeamSecretsUpdated } from "./integrations/registry.js";
+import { notifyIntegrationTeamSecretsUpdated } from "../../bot/lib/app-registry.js";
 
 function sanitizeProviderRuntimePatch(raw: unknown): ProviderRuntimeOverrides | undefined {
   if (!raw || typeof raw !== "object") return undefined;
@@ -281,7 +281,7 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
       base_url?: string;
       api_key?: string;
     };
-    const { verifyDeepSeekCredentials } = await import("../../bot/lib/external-chat.js");
+    const { verifyDeepSeekCredentials } = await import("../../bot/lib/provider-verify.js");
     const rawKey = typeof body.api_key === "string" ? body.api_key.trim() : "";
     const result = await verifyDeepSeekCredentials({
       apiKey: rawKey === "-" ? "" : rawKey,

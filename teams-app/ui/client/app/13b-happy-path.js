@@ -26,6 +26,19 @@ function happyPathResetForTeam() {
   happyPathState.promptStarted = false;
 }
 
+// The onboarding page numbers all seven steps continuously: the three Team
+// Settings steps come first, so the four Member Settings steps start at 4.
+const HAPPY_PATH_STEP_START = 4;
+
+function happyPathStepNum(offset, extraClass = "") {
+  const cls = ["hp-step-num", extraClass].filter(Boolean).join(" ");
+  return `<span class="${cls}" aria-hidden="true">${HAPPY_PATH_STEP_START + offset}</span>`;
+}
+
+function happyPathDoneMark(done) {
+  return done ? `<span class="step-done-mark" aria-label="Done">✓</span>` : "";
+}
+
 function happyPathMember() {
   const members = state.members || [];
   return members.find((m) => m.id === happyPathState.memberId) || members[0] || null;
@@ -276,7 +289,7 @@ function happyPathRenderMemberStep(member) {
   if (!members.length) {
     return `<article class="hp-step">
       <header class="hp-step-head">
-        <span class="hp-step-num">1</span>
+        ${happyPathStepNum(0)}
         <div><h4>Pick a teammate</h4><p class="meta">Who should do the work?</p></div>
       </header>
       <div class="hp-step-body">
@@ -296,8 +309,8 @@ function happyPathRenderMemberStep(member) {
   const ready = Boolean(member);
   return `<article class="hp-step ${ready ? "is-done" : ""}">
     <header class="hp-step-head">
-      <span class="hp-step-num">${ready ? "✓" : "1"}</span>
-      <div><h4>Pick a teammate</h4><p class="meta">Who is doing the work?</p></div>
+      ${happyPathStepNum(0)}
+      <div><h4>Pick a teammate${happyPathDoneMark(ready)}</h4><p class="meta">Who is doing the work?</p></div>
     </header>
     <div class="hp-step-body">
       <label class="hp-field"><span>Teammate</span>
@@ -381,8 +394,8 @@ function happyPathRenderProviderStep(member) {
 
   return `<article class="hp-step ${memberReady ? "is-done" : ""}">
     <header class="hp-step-head">
-      <span class="hp-step-num">${memberReady ? "✓" : "2"}</span>
-      <div><h4>Connect AI</h4><p class="meta">${memberReady ? `Ready — uses ${escapeHtml(happyPathAppLabel(memberProvider))} (${escapeHtml(member?.model || "auto")})` : "Pick a provider and connect it."}</p></div>
+      ${happyPathStepNum(1)}
+      <div><h4>Connect AI${happyPathDoneMark(memberReady)}</h4><p class="meta">${memberReady ? `Ready — uses ${escapeHtml(happyPathAppLabel(memberProvider))} (${escapeHtml(member?.model || "auto")})` : "Pick a provider and connect it."}</p></div>
     </header>
     <div class="hp-step-body">
       ${anyReady ? "" : `<p class="meta">No AI provider is connected yet. Add a key below to get started.</p>`}
@@ -455,8 +468,8 @@ function happyPathRenderAppStep(member) {
 
   return `<article class="hp-step ${effectiveState?.connected ? "is-done" : ""}">
     <header class="hp-step-head">
-      <span class="hp-step-num">${effectiveState?.connected ? "✓" : "3"}</span>
-      <div><h4>Connect an app</h4><p class="meta">${effectiveState?.connected ? `${escapeHtml(skillDisplayName(effectiveSelected))} connected` : "Where should they work?"}</p></div>
+      ${happyPathStepNum(2)}
+      <div><h4>Connect an app${happyPathDoneMark(Boolean(effectiveState?.connected))}</h4><p class="meta">${effectiveState?.connected ? `${escapeHtml(skillDisplayName(effectiveSelected))} connected` : "Where should they work?"}</p></div>
     </header>
     <div class="hp-step-body">
       <div class="hp-chips hp-app-chips" role="group" aria-label="Apps">${chips}</div>
@@ -513,9 +526,9 @@ function happyPathRenderValueStep(member, memberAiReady, appReady, promptRan) {
       : "Available once AI and an app are connected.";
   return `<article class="hp-step hp-value-step ${ready ? "is-ready" : ""}">
     <header class="hp-step-head">
-      <span class="hp-step-num hp-step-star">${completed ? "✓" : "4"}</span>
+      ${happyPathStepNum(3, "hp-step-star")}
       <div>
-        <h4>Run a proactive prompt</h4>
+        <h4>Run a proactive prompt${happyPathDoneMark(completed)}</h4>
         <p class="meta">${valueMeta}</p>
       </div>
       ${

@@ -10,6 +10,7 @@ settings:
     - cursor
     - local
   enabled_apps:
+    - browser
     - ftp
     - github
     - hubspot
@@ -19,6 +20,7 @@ settings:
   disabled_members:
     - ceo
   installed_apps:
+    - browser
     - elevenlabs
     - ftp
     - github

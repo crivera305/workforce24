@@ -484,6 +484,7 @@ function setWorkspaceNavActive(id, activeAppId = null) {
 
 function showMembersPage() {
   hideAllViews();
+  if (typeof closeMembersQuickView === "function") closeMembersQuickView();
   membersViewEl.classList.remove("hidden");
   delete membersViewEl.dataset.mode;
   stopMemberLogsPolling();
@@ -494,7 +495,7 @@ function showMembersPage() {
   const intro = document.getElementById("members-intro");
   if (intro) {
     intro.textContent =
-      "AI members for this team — open a member to chat, run workflows, or refine settings, apps, and skills.";
+      "AI members for this team — click a member to preview quick links, actions, and recent executions.";
   }
   setChromeMode("team");
   setWorkspaceNavActive("hs-nav-members");

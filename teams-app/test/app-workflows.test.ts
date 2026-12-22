@@ -18,7 +18,7 @@ import { deleteWorkflow, listWorkflowIds, readWorkflow, workflowConfigRef } from
 import { catalogAppsRoot, catalogWorkflowsRoot, teamPaths, withTeam } from "../bot/lib/paths.js";
 import { createZip, readZip } from "../bot/lib/zip-archive.js";
 import { loadCatalogAppPlugins } from "../bot/lib/app-registry.js";
-import { isKnownWorkflowStepType } from "../bot/lib/catalog-plugin-scan.js";
+import { isKnownWorkflowStepType } from "../bot/lib/app-metadata.js";
 import { createMaterializedTempTeam, removeTempTeam } from "./temp-team.js";
 
 const FIXTURE_ID = "zipflow-fixture";

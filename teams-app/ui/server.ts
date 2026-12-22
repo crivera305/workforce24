@@ -22,12 +22,11 @@ import { handleBuilderRoutes } from "./routes/builder.js";
 import { handleCatalogAndTeamRoutes } from "./routes/catalog.js";
 import { handleMarketplaceRoutes, handleMarketplaceServiceRoutes } from "./routes/marketplace.js";
 import { handleExecutionRoutes } from "./routes/executions.js";
-import { loadCatalogAppPlugins } from "../bot/lib/app-registry.js";
 import {
   dispatchIntegrationTeamRoutes,
-  loadIntegrationRoutePlugins,
+  loadCatalogAppPlugins,
   runIntegrationBootHooks,
-} from "./routes/integrations/registry.js";
+} from "../bot/lib/app-registry.js";
 import { handleMemberRoutes } from "./routes/members.js";
 import { handleTeamRoutes } from "./routes/team.js";
 import { handleTtsRoutes } from "./routes/tts.js";
@@ -162,7 +161,6 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
 }
 
 await loadCatalogAppPlugins();
-await loadIntegrationRoutePlugins();
 
 const server = createServer(async (req, res) => {
   markResponseGzipSupport(req, res);

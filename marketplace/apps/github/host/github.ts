@@ -507,59 +507,6 @@ export async function createGitHubBranch(args: {
   };
 }
 
-export async function upsertGitHubFile(args: {
-  repo?: string | null;
-  path: string;
-  content: string;
-  message: string;
-  branch: string;
-  memberId?: string;
-}): Promise<{ repo: string; path: string; branch: string; commit_sha: string | null; url: string | null }> {
-  const repo = resolveGitHubRepo(args.repo, args.memberId);
-  const cleanPath = args.path.trim().replace(/^\/+/, "");
-  if (!cleanPath) throw new Error("File path is required.");
-  const message = args.message.trim();
-  if (!message) throw new Error("Commit message is required.");
-  const branch = args.branch.trim();
-  if (!branch) throw new Error("Branch is required.");
-
-  let existingSha: string | undefined;
-  try {
-    const existing = await getGitHubFile(cleanPath, { repo, ref: branch, memberId: args.memberId });
-    if (existing.type === "file" && existing.sha) existingSha = existing.sha;
-  } catch {
-    // New file — no existing sha.
-  }
-
-  const encodedPath = cleanPath
-    .split("/")
-    .filter(Boolean)
-    .map(encodeURIComponent)
-    .join("/");
-
-  const res = await githubFetch<{
-    commit?: { sha?: string; html_url?: string };
-    content?: { html_url?: string };
-  }>(`/repos/${repo}/contents/${encodedPath}`, {
-    method: "PUT",
-    body: {
-      message,
-      content: Buffer.from(args.content, "utf8").toString("base64"),
-      branch,
-      ...(existingSha ? { sha: existingSha } : {}),
-    },
-    memberId: args.memberId,
-  });
-
-  return {
-    repo,
-    path: cleanPath,
-    branch,
-    commit_sha: res.commit?.sha ?? null,
-    url: res.content?.html_url ?? res.commit?.html_url ?? null,
-  };
-}
-
 export async function createGitHubPullRequest(args: {
   repo?: string | null;
   title: string;

@@ -1,4 +1,7 @@
-import { listCatalogPluginSecretMetaSync } from "./catalog-plugin-scan.js";
+import {
+  listCatalogPluginCredentialPatterns,
+  listCatalogPluginSecretMeta,
+} from "./app-metadata.js";
 import { teamPaths } from "./paths.js";
 import { readSecretJson } from "./secrets-store.js";
 
@@ -6,7 +9,7 @@ import { readSecretJson } from "./secrets-store.js";
 function collectRuntimeSecretValues(): string[] {
   const raw = readSecretJson<Record<string, unknown>>(teamPaths().secretsPath);
   const out: string[] = [];
-  const NON_SECRET_TOP_KEYS = new Set(listCatalogPluginSecretMetaSync().publicSecretKeys);
+  const NON_SECRET_TOP_KEYS = new Set(listCatalogPluginSecretMeta().publicSecretKeys);
 
   for (const [k, v] of Object.entries(raw)) {
     if (!NON_SECRET_TOP_KEYS.has(k) && typeof v === "string" && v.trim().length >= 8) {
@@ -16,20 +19,19 @@ function collectRuntimeSecretValues(): string[] {
   return out;
 }
 
-const SECRET_LITERAL_PATTERNS: Array<{ label: string; re: RegExp }> = [
+/** Provider/platform credential shapes owned by core (not tied to a catalog app). */
+const CORE_SECRET_LITERAL_PATTERNS: Array<{ label: string; re: RegExp }> = [
   { label: "OpenAI/Anthropic API key", re: /\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{16,}\b/ },
-  { label: "GitHub token", re: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b/ },
-  { label: "GitHub fine-grained PAT", re: /\bgithub_pat_[A-Za-z0-9_]{20,}\b/ },
-  { label: "Slack token", re: /\bxox[baprs]-[A-Za-z0-9-]{16,}\b/ },
-  { label: "Slack app token", re: /\bxapp-\d-[A-Za-z0-9-]{16,}\b/ },
   { label: "Linear API key", re: /\blin_api_[A-Za-z0-9]{16,}\b/ },
-  { label: "HubSpot PAT", re: /\bpat-(?:na1|eu1)-[0-9a-f-]{20,}\b/i },
   { label: "New Relic API key", re: /\bNRAK-[A-Z0-9]{16,}\b/ },
-  { label: "ElevenLabs webhook secret", re: /\bwsec_[A-Za-z0-9]{16,}\b/ },
   { label: "Google API key", re: /\bAIza[0-9A-Za-z_-]{25,}\b/ },
-  { label: "Notion integration token", re: /\b(?:ntn|secret)_[A-Za-z0-9]{24,}\b/ },
   { label: "PEM private key", re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
 ];
+
+/** Core patterns plus literal credential shapes declared by loaded app plugins. */
+function secretLiteralPatterns(): Array<{ label: string; re: RegExp }> {
+  return [...CORE_SECRET_LITERAL_PATTERNS, ...listCatalogPluginCredentialPatterns()];
+}
 
 const SENSITIVE_HEADER_RE = /^(authorization|x-api-key|api-key|apikey|x-auth-token|x-secret-key|xi-api-key)$/i;
 
@@ -62,7 +64,7 @@ export function assertNoSecretsInConfig(value: unknown, context = "config"): voi
         }
       }
 
-      for (const { label, re } of SECRET_LITERAL_PATTERNS) {
+      for (const { label, re } of secretLiteralPatterns()) {
         if (re.test(str)) {
           throw new Error(
             `Refusing to save ${label} inside shareable ${context} (${path}). Store credentials in runtime instead.`,

@@ -541,20 +541,6 @@
   margin-bottom: 0.9rem;
 }
 
-.onboarding-section-num {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--hs-text-dark, #33475b);
-  color: #fff;
-  font-size: 0.78rem;
-  font-weight: 700;
-}
-
 .onboarding-section-head h3 {
   margin: 0;
   font-size: 1.05rem;
@@ -632,6 +618,22 @@
   border-color: #bfe5df;
   background: #eaf7f5;
   color: #00756a;
+}
+
+/* Completed steps keep their sequence number and show a separate check. */
+.step-done-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: rgba(0, 163, 141, 0.12);
+  color: #00756a;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.45;
+  vertical-align: middle;
 }
 
 .onboarding-step-head h3,

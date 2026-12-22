@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { readSecretJson, writeSecretJson } from "../../../../bot/lib/secrets-store.js";
 import { basename, dirname, join, resolve } from "node:path";
 import {
   FTP_DEFAULT_MAX_BYTES,
@@ -66,12 +67,8 @@ function readMemberFtpRecord(memberId?: string): StoredMemberFtp | null {
   if (!memberId) return null;
   const path = memberFtpConfigPath(memberId);
   if (!existsSync(path)) return null;
-  try {
-    const parsed = JSON.parse(readFileSync(path, "utf8")) as StoredMemberFtp;
-    return parsed && typeof parsed === "object" ? parsed : null;
-  } catch {
-    return null;
-  }
+  const parsed = readSecretJson<StoredMemberFtp>(path);
+  return parsed && typeof parsed === "object" ? parsed : null;
 }
 
 export function readMemberFtpPublicSettings(memberId: string): MemberFtpPublicSettings {
@@ -125,8 +122,7 @@ export function saveMemberFtpSettings(
     secure,
   };
   const path = memberFtpConfigPath(memberId);
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify(next, null, 2) + "\n", { mode: 0o600 });
+  writeSecretJson(path, { ...next });
   return readMemberFtpPublicSettings(memberId);
 }
 

@@ -1,9 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { isAppEnabled, resolveSecret } from "../../../../bot/lib/team-settings.js";
+import { resolveSecret } from "../../../../bot/lib/team-settings.js";
 import { memberWorkspaceDir } from "../../../../bot/lib/paths.js";
-
-export const GITHUB_APP_ID = "github";
+import { readSecretJson, writeSecretJson } from "../../../../bot/lib/secrets-store.js";
 
 type StoredMemberGitHub = {
   token?: string;
@@ -25,18 +24,12 @@ function readMemberGitHubRecord(memberId?: string): StoredMemberGitHub | null {
   if (!memberId) return null;
   const path = memberGitHubConfigPath(memberId);
   if (!existsSync(path)) return null;
-  try {
-    const parsed = JSON.parse(readFileSync(path, "utf8")) as StoredMemberGitHub;
-    return parsed && typeof parsed === "object" ? parsed : null;
-  } catch {
-    return null;
-  }
+  const parsed = readSecretJson<StoredMemberGitHub>(path);
+  return parsed && typeof parsed === "object" ? parsed : null;
 }
 
 function writeMemberGitHubRecord(memberId: string, rec: StoredMemberGitHub): void {
-  const path = memberGitHubConfigPath(memberId);
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify(rec, null, 2) + "\n", { mode: 0o600 });
+  writeSecretJson(memberGitHubConfigPath(memberId), { ...rec });
 }
 
 /** Copy team GitHub secrets onto this member once, so each member can diverge. */
@@ -107,13 +100,6 @@ export function requireMemberGitHubToken(memberId?: string): string {
   return token;
 }
 
-export function isGitHubConfigured(memberId?: string): boolean {
-  return Boolean(resolveMemberGitHubToken(memberId));
-}
-
-export function isGitHubReady(memberId?: string): boolean {
-  return isAppEnabled(GITHUB_APP_ID) && isGitHubConfigured(memberId);
-}
 
 /** Clone URL using the member's PAT when one is stored (private repos). */
 export function githubCloneUrl(ownerRepo: string, memberId?: string): string {

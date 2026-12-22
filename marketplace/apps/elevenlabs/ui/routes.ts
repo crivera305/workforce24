@@ -1,3 +1,4 @@
+import type { AppRouteContext, AppWebhookAdapter } from "../../../../bot/lib/app-plugin.js";
 import {
   fetchElevenLabsConversationAudio,
   getElevenLabsConversation,
@@ -28,7 +29,6 @@ import { errorMessage } from "../../../../bot/lib/safe-json.js";
 import { resolveSecret, updateTeamSecrets } from "../../../../bot/lib/team-settings.js";
 import { validateElevenLabsCredentials } from "../host/credentials.js";
 import { readBody, sendJson } from "../../../../ui/http.js";
-import type { IntegrationRoutePlugin } from "../../../../ui/routes/integrations/registry.js";
 
 const recentDeliveries = new Map<string, number>();
 const DEDUPE_MS = 10 * 60 * 1000;
@@ -55,10 +55,7 @@ function buildAgentMemberMap(): Map<string, Array<{ id: string; name: string }>>
   return map;
 }
 
-const elevenlabsPlugin: IntegrationRoutePlugin = {
-  id: "elevenlabs",
-
-  webhookAdapter: {
+export const webhookAdapter: AppWebhookAdapter = {
     matches(req, body, isWorkflowWebhook) {
       if (!isWorkflowWebhook) return false;
       const sig =
@@ -167,9 +164,9 @@ const elevenlabsPlugin: IntegrationRoutePlugin = {
           : undefined,
       };
     },
-  },
+};
 
-  async handleTeamRoute({ req, res, url, pathname }) {
+export async function handleTeamRoute({ req, res, url, pathname }: AppRouteContext): Promise<boolean> {
     if (req.method === "GET" && pathname === "/api/team-settings/elevenlabs-webhook-secret") {
       const secret = resolveSecret("ELEVENLABS_WEBHOOK_SECRET");
       const preview = secret ? `${secret.slice(0, 8)}…${secret.slice(-4)}` : null;
@@ -531,7 +528,4 @@ const elevenlabsPlugin: IntegrationRoutePlugin = {
     }
 
     return false;
-  },
-};
-
-export default elevenlabsPlugin;
+}

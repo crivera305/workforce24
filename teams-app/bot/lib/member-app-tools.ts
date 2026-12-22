@@ -1,7 +1,8 @@
+import type { ExtensionFactory } from "@earendil-works/pi-coding-agent";
 import { getMemberDetail } from "./team.js";
 import { redactSecrets } from "./app-credentials.js";
 import { getSecretStatus } from "./team-settings.js";
-import { buildPluginMemberTools } from "./app-registry.js";
+import { buildPluginMemberTools, buildPluginPiExtensions } from "./app-registry.js";
 import {
   coerceE164PhoneNumber,
   type MemberAppTool,
@@ -47,4 +48,14 @@ export async function buildMemberAppTools(memberId: string): Promise<MemberAppTo
     secrets,
   });
   return tools.map(withRedactedErrors);
+}
+
+export async function buildMemberPiExtensions(memberId: string): Promise<ExtensionFactory[]> {
+  const detail = getMemberDetail(memberId);
+  const secrets = getSecretStatus();
+  return buildPluginPiExtensions({
+    memberId,
+    apps: detail.apps,
+    secrets,
+  });
 }

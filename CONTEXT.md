@@ -10,7 +10,10 @@ the files a task needs. Deeper docs are listed at the bottom.
   and the installed catalog (`catalog/`). Runs as Docker service `teams-app`
   (`teams-app/docker-compose.yml`, container `teams-app`, image
   `teams-app:latest`, source bind-mounted at `/app`); UI at
-  `http://teams.localhost:3924`. Node 22.13+, never Bun.
+  `http://teams.localhost:3924`. The compose stack also runs a `browser`
+  headless Chromium sidecar (`chromedp/headless-shell`, CDP on the compose
+  network at `http://browser:9222`) so the **Browser** app works out of the box.
+  Node 22.13+, never Bun.
 - `marketplace/` — installable package templates (local stand-in for a future
   remote Marketplace webservice), served read-only at `GET /marketplace/v1`.
 
@@ -20,7 +23,7 @@ the files a task needs. Deeper docs are listed at the bottom.
 | --- | --- | --- |
 | **Team** | One AI team: config + runtime. Default id `1` (`TEAMS_TEAM_ID`). | config `team/<teamId>/`, runtime `<state root>/team/<teamId>/` |
 | **Member** | A worker with a role, model, apps, skills, and permissions | `team/<teamId>/member/<memberId>/`, runtime `<state root>/team/<teamId>/member/<memberId>/` |
-| **App** | Connection to an external product (GitHub, Slack, HubSpot, FTP, …) | `catalog/apps/<appId>/`, enabled per team in `team.yaml` `settings.enabled_apps` |
+| **App** | Connection to an external product (GitHub, Slack, HubSpot, FTP, Browser, …) | `catalog/apps/<appId>/`, enabled per team in `team.yaml` `settings.enabled_apps` |
 | **Skill** | Procedure / SkillMD pack | `catalog/skills/<skillId>/`, team toggle `settings.enabled_skills` |
 | **Workflow** | Ordered steps members run (templates under catalog / app packages; team runs use the team copy) | `team/<teamId>/workflows/<workflowId>/workflow.yaml`; templates in `catalog/workflows/`, `catalog/apps/<appId>/workflows/` |
 | **Execution** | One run of a workflow (steps, events, tasks) | `<state root>/team/<teamId>/executions/<executionId>/` |
@@ -30,9 +33,12 @@ the files a task needs. Deeper docs are listed at the bottom.
 | **Builder** | Conversational in-app studio that creates members and workflows | `bot/lib/builder-agent.ts`, `ui/routes/builder.ts`, `ui/public/builder.js` |
 
 Resolution order for apps/skills/workflows: **team override first, then catalog**.
-`marketplace/` and `catalog/` are not the same thing: edit templates under
-`marketplace/`, install/update into `catalog/`; local edits and uninstalls
-legitimately make them diverge.
+`marketplace/` is the source of truth for shipped packages; installed copies
+under `catalog/` must match their marketplace template while present. Edit the
+template under `marketplace/`, then run `npm run marketplace:sync`; `npm run
+marketplace:check` (and `npm test`) fails on drift. Uninstalling removes the
+catalog copy while the marketplace template stays available. Put team-specific
+customizations in `team/<teamId>/` overrides.
 
 ## Code map
 
@@ -51,12 +57,14 @@ teams-app/
       runtime.ts          # executions, events, tasks on disk
       runtime-db.ts -> runtime-db/   # SQLite index + KV (barrel re-export)
         store.ts schema.ts metrics.ts kv.ts executions.ts chat-summaries.ts types.ts
-      member-chat.ts      # member chats, streaming turns, tool calls, chat summaries
-      llm-runner.ts       # model turn execution (Cursor SDK / local backends / external chat)
+      member-chat.ts      # chat entry point + re-exports
+      member-chat-runtime.ts member-prompt.ts member-chat-store.ts member-analytics.ts
+      member-cursor-runtime.ts  # Cursor Agent SDK adapter + dependency seam
+      harness/            # Pi harness adapter/runtime/skills, sandbox, runtime registry
       workflow-steps.ts   # step type definitions + per-step runners
       workflow-naming.ts  # workflow display-name validation (<App>: <Action>)
-      app-registry.ts app-plugin.ts app-credentials.ts
-      catalog.ts catalog-plugin-scan.ts catalog-workflow-paths.ts app-workflow-starters.ts
+      app-registry.ts app-plugin.ts app-metadata.ts app-credentials.ts
+      catalog.ts catalog-workflow-paths.ts app-workflow-starters.ts
       marketplace-store.ts marketplace-catalog.ts app-marketplace.ts
       team-settings.ts    # team.yaml/settings, users, providers, secret storage
       models.ts providers.ts local-backends.ts ai-analytics.ts
@@ -67,10 +75,10 @@ teams-app/
     client-source.ts      # concatenates ui/client/app + ui/client/styles into /app.js + /styles.css
     scheduler.ts          # background schedule loop
     routes/               # /api handlers: team, members, workflows, executions, catalog,
-                          # marketplace, builder, webhooks, integrations/registry
+                          # marketplace, builder, webhooks (app routes dispatch via app-registry)
     public/               # index.html shell, builder.js, core/integration-registry.js, docs pages
-    client/app/*.js       # 21 ordered client source parts (shared module scope) -> /app.js
-    client/styles/*.css   # 13 ordered CSS parts (cascade order) -> /styles.css
+    client/app/*.js       # 27 ordered client source parts (shared module scope) -> /app.js
+    client/styles/*.css   # 18 ordered CSS parts (cascade order) -> /styles.css
   catalog/                # installed apps/members/skills/workflows + defaults.yaml
   team/<teamId>/          # committed team config (team.yaml, member/, workflows/, users.yaml, overrides)
   test/                   # platform Node tests (catalog/apps/<id>/test/ run too)
@@ -98,7 +106,7 @@ checkout; Docker mounts it at `/state`; per-team under `team/<teamId>/`):
 2. **HTTP server** (`ui/server.ts`):
    - `/api/team/<teamId>/<route>` runs `withTeam(teamId, …)` then the team route
      handlers (`ui/routes/{marketplace,team,members,workflows,builder,executions}.ts`
-     plus app route plugins registered in `ui/routes/integrations/registry.ts`).
+     plus app route handlers declared on each app's `plugin.ts`).
    - Global routes: `ui/routes/webhooks.ts`, `ui/routes/catalog.ts`;
      plus `/api/health`, `/api/integrations/manifest`.
    - `/marketplace/v1/*` serves `marketplace/` templates
@@ -113,10 +121,10 @@ checkout; Docker mounts it at `/state`; per-team under `team/<teamId>/`):
 | Task | Primary files |
 | --- | --- |
 | Team/member/workflow CRUD | `bot/lib/team/*.ts` (update `bot/lib/team.ts` re-exports), `ui/routes/{team,members,workflows}.ts`, client `ui/client/app/{03,11,12,14,16}-*.js` |
-| App integration package | `catalog/apps/<id>/` (or template `marketplace/apps/<id>/`), `bot/lib/app-registry.ts`, `ui/routes/integrations/registry.ts` |
+| App integration package | `catalog/apps/<id>/` (or template `marketplace/apps/<id>/`), `bot/lib/app-registry.ts`, `bot/lib/app-plugin.ts` |
 | Marketplace install/zip | `bot/lib/marketplace-store.ts`, `marketplace-catalog.ts`, `app-marketplace.ts`, `ui/routes/marketplace.ts` |
 | Executions / events / tasks | `bot/lib/runtime.ts`, `bot/lib/runtime-db/executions.ts`, `ui/routes/executions.ts`, client `21-execution-detail-and-scheduler.js` |
-| Member chat / models | `bot/lib/member-chat.ts`, `llm-runner.ts`, `external-chat.ts`, `ui/routes/members.ts`, client `09-member-chat-and-logs.js` |
+| Member chat / models | `bot/lib/member-chat.ts`, `member-chat-runtime.ts`, `member-cursor-runtime.ts`, `member-prompt.ts`, `harness/`, `ui/routes/members.ts`, client `09-member-chat-and-logs.js` |
 | Workflow builder / steps | `bot/lib/workflow-steps.ts`, `bot/lib/team/workflows.ts`, client `07-workflow-builder.js` + `08-workflow-run-and-legacy.js` |
 | Schedules | `bot/lib/schedules.ts`, `ui/scheduler.ts`, client `21-execution-detail-and-scheduler.js` |
 | Team settings / secrets / providers | `bot/lib/team-settings.ts`, `app-credentials.ts`, `models.ts`, `providers.ts`, `ui/routes/team.ts`, client `13-providers-and-team-settings.js` |
@@ -126,14 +134,16 @@ checkout; Docker mounts it at `/state`; per-team under `team/<teamId>/`):
 
 Client parts at a glance: `01-core` (state/routing/api/toast), `02-dashboard`,
 `03-workspace-workflows`, `04-workspace-executions`, `05-workspace-schedules`,
-`06-workspace-apps-marketplace`, `07-workflow-builder`,
-`08-workflow-run-and-legacy`, `09-member-chat-and-logs`,
-`10-member-executions-analytics`, `11-member-catalog-and-detail`,
-`12-navigation-and-member-wizard`, `13-providers-and-team-settings`, `14-admin`,
+`06-workspace-apps-marketplace`, `07-workflow-builder`, `08-workflow-run`,
+`09-member-chat-and-logs`, `10-member-executions-analytics`,
+`11-member-catalog-and-detail`, `12-navigation-and-member-wizard`,
+`13-providers-and-team-settings`, `13b-happy-path`, `14-admin`,
 `15-refresh-and-admin-bindings`, `16-member-actions-and-workspace-files`,
-`17-workspace-bindings-and-webhooks`, `18-chat-submit-and-workflow-actions`,
-`19-workspace-event-bindings`, `20-filters-and-misc-bindings`,
-`21-execution-detail-and-scheduler`.
+`16b-members-quick-view`, `17-workspace-bindings-and-webhooks`,
+`18-chat-submit-and-workflow-actions`, `19-member-voice`,
+`19-workspace-event-bindings`, `19a-slash-action-catalog`,
+`19c-member-prompt-picker`, `20-filters-and-misc-bindings`,
+`21-execution-detail-and-scheduler`, `22-chat-slash-actions`.
 
 ## Commands
 
@@ -142,6 +152,8 @@ Client parts at a glance: `01-core` (state/routing/api/toast), `02-dashboard`,
 npm run ui          # start UI server on :3924 (TEAMS_UI_PORT; open http://teams.localhost:3924)
 npm run verify      # tsc --noEmit then npm test — the required pre-done check
 npm run check       # tsc --noEmit only (tsx does not typecheck)
+npm run marketplace:check  # compare installed catalog packages with marketplace templates
+npm run marketplace:sync   # update installed catalog copies from marketplace templates
 npm test            # node --test: test/*.test.ts + catalog/apps/*/test/*.test.ts
 npx agent-sdk validate --dir .
 npx agent-sdk eval --dir .   # model turns need a Cursor credential
@@ -189,6 +201,11 @@ make docker-verify  # tsc + tests inside the container
   (`ui/routes/team.ts`, `/api/team-settings/*`, `/api/webhooks/team/:teamId/...`,
   `readTeam`, `activeTeamId`, `teamId`; team user role is `team_admin`). Never
   introduce org/employee naming.
+- **Agent stack**: Pi (`@earendil-works/pi-coding-agent`) is the core member
+  harness for all non-Cursor providers; `@cursor/sdk` is the Cursor adapter
+  (Cursor-provider chat, Builder, workflow assistant); `@grok/agent-sdk` is the
+  outer Teams agent scaffold, evals, and credential resolution. Do not add a
+  fourth agent loop — extend the Pi harness or the Cursor adapter seam.
 - **Agent SDK**: Node only (never Bun); tools created via `@grok/agent-sdk`
   return JSON-shaped values; follow `teams-app/AGENTS.md` for the CLI loop.
 

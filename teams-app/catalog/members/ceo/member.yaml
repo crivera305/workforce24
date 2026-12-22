@@ -1,7 +1,7 @@
 id: ceo
-category: Operations
 name: 'CEO'
 description: 'Sets organizational direction, establishes priorities, makes strategic decisions, and ensures the team works toward its overall objectives.'
+category: Operations
 delegation:
   autonomous: false
 skills: []

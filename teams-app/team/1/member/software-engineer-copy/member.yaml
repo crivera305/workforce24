@@ -10,4 +10,5 @@ apps:
   - github
   - hubspot
   - slack
+  - browser
 skills: []

@@ -24,7 +24,7 @@ import {
 import type { JsonObject } from "../../bot/lib/types.js";
 import { assistWorkflow } from "../../bot/lib/workflow-assist.js";
 import {
-  WORKFLOW_STEP_TYPES,
+  workflowStepTypes,
   buildStepEventPayload,
   runWorkflowSteps,
   stepEventType,
@@ -58,7 +58,7 @@ export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteCont
   }
 
   if (req.method === "GET" && pathname === "/api/workflow-step-types") {
-    sendJson(res, 200, { types: WORKFLOW_STEP_TYPES });
+    sendJson(res, 200, { types: workflowStepTypes() });
     return true;
   }
 
@@ -221,7 +221,7 @@ export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteCont
       const executionCount = countExecutionsByWorkflow()[workflowId] || 0;
       sendJson(res, 200, {
         workflow: { ...workflow, execution_count: executionCount },
-        step_types: WORKFLOW_STEP_TYPES,
+        step_types: workflowStepTypes(),
       });
       return true;
     }

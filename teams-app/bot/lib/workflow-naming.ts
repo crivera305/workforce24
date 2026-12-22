@@ -6,6 +6,12 @@ import { readYamlFile } from "./yaml.js";
 /** Canonical workflow display-name shape: `<App display name>: <Action>`. */
 export const WORKFLOW_NAME_EXAMPLE = "HubSpot: Create Ticket";
 
+/**
+ * Reserved prefix for workflows that are not tied to an app (core steps only),
+ * for example `Team: Daily Activity Review`.
+ */
+export const WORKFLOW_CORE_PREFIX = "Team";
+
 const WORKFLOW_NAME_PATTERN = /^([^:]+): (\S[\s\S]*)$/;
 
 function appDisplayNamesIn(root: string): string[] {
@@ -27,7 +33,7 @@ function appDisplayNamesIn(root: string): string[] {
  * apps, marketplace app templates, and apps installed on the current team.
  */
 export function listWorkflowAppNames(): string[] {
-  const names = new Set<string>();
+  const names = new Set<string>([WORKFLOW_CORE_PREFIX]);
   for (const root of [catalogAppsRoot, marketplaceAppsRoot, teamPaths().appsRoot]) {
     for (const name of appDisplayNamesIn(root)) names.add(name);
   }
@@ -67,7 +73,7 @@ export function validateWorkflowName(
   if (allowedApps.length && !allowedApps.includes(app)) {
     return {
       ok: false,
-      error: `Workflow name "${name}" must start with a known app name (${allowedApps.join(", ")}) — for example ${example}.`,
+      error: `Workflow name "${name}" must start with a known app name or "${WORKFLOW_CORE_PREFIX}" for app-less workflows (${allowedApps.join(", ")}) — for example ${example}.`,
     };
   }
   return { ok: true, app, action };

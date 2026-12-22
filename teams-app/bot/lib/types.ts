@@ -3,8 +3,10 @@ export type { HarnessId, HarnessSelection, ModelProvider } from "./providers.js"
 
 /**
  * Per-provider runtime modes.
- * - `api_enabled`: direct model completions (workflow assist, builder JSON, lightweight loops).
- * - `harness_enabled`: agent harness runs (member chat with tools, workspace, sessions).
+ * - `api_enabled`: host-side model calls (Pi model runtime for workflow assist,
+ *   memory reflection, and the Builder). Not used for member chat.
+ * - `harness_enabled`: member chat agent runtime (Pi for non-Cursor providers,
+ *   native Cursor Agent for Cursor).
  * - `harness`: `default` picks the provider's default harness; `pi` forces the universal Pi harness.
  */
 export type ProviderRuntimeSettings = {

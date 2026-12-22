@@ -19,7 +19,7 @@ export function getHarnessAdapter(id: HarnessId): HarnessAdapter | undefined {
   return adapters.get(id);
 }
 
-/** Harness ids with a runnable adapter (Cursor is handled on its native SDK path). */
+/** Harness ids with a runnable adapter. Cursor runs on its native Cursor Agent harness path. */
 export function listAvailableHarnessIds(): HarnessId[] {
   return ["cursor", ...adapters.keys()];
 }
@@ -39,7 +39,8 @@ export type HarnessResolution = {
 
 /**
  * Resolve a provider's configured harness selection to a runnable harness.
- * Falls back to Pi when the requested native harness is not available yet.
+ * Pi is the default harness for every non-Cursor provider; Cursor resolves to
+ * its native harness. Unknown/unsupported selections normalize to the default.
  */
 export function resolveHarnessForProvider(
   provider: ModelProvider,

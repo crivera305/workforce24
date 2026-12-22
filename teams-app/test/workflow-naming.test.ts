@@ -49,6 +49,16 @@ describe("workflow naming convention", () => {
     });
   });
 
+  it("accepts 'Team: <Action>' for app-less workflows via the default app list", () => {
+    const allowed = listWorkflowAppNames();
+    assert.equal(allowed.includes("Team"), true);
+    assert.deepEqual(validateWorkflowName("Team: Daily Activity Review", allowed), {
+      ok: true,
+      app: "Team",
+      action: "Daily Activity Review",
+    });
+  });
+
   it("rejects names that do not start with a known app and colon", () => {
     for (const bad of [
       "",

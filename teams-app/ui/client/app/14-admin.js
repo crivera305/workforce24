@@ -467,16 +467,33 @@ async function routeFromHash() {
     return;
   }
 
-  const rest = route.rest;
-
   // Unified team settings pages: /settings, /users, /files, /onboarding
+  const rest = route.rest;
+  if (!rest) {
+    if (isOnboardingDismissed()) {
+      history.replaceState(null, "", teamHash("/home"));
+      showHome();
+    } else {
+      history.replaceState(null, "", teamHash("/onboarding"));
+      await showTeamSettings("onboarding").catch((err) => {
+        toast(err.message, true);
+        history.replaceState(null, "", teamHash("/home"));
+        showHome();
+      });
+    }
+    return;
+  }
+  if (rest === "/home") {
+    showHome();
+    return;
+  }
   const teamSettingsMatch = rest.match(/^\/(settings|users|files|onboarding)$/);
   if (teamSettingsMatch) {
     const scrollTo = pendingSettingsScrollTo;
     pendingSettingsScrollTo = null;
     await showTeamSettings(teamSettingsMatch[1], { scrollTo }).catch((err) => {
       toast(err.message, true);
-      navigate(teamHash(""));
+      navigate(teamHash("/home"));
       showHome();
     });
     return;
@@ -573,12 +590,13 @@ async function routeFromHash() {
   }
 
   const memberMatch = rest.match(
-    /^\/members\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/(chat|workspace|settings|skills|apps|workflows|executions|instructions|logs|analytics|webhook|scheduler))?$/,
+    /^\/members\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/(?:chat(?:\/([A-Za-z0-9][A-Za-z0-9_-]*))?|(workspace|settings|skills|apps|workflows|executions|instructions|logs|analytics|webhook|scheduler)))?$/,
   );
   if (memberMatch) {
     const memberId = memberMatch[1];
-    const section = memberMatch[2] || "chat";
-    await showMember(memberId, section).catch((err) => {
+    const chatId = memberMatch[2] || null;
+    const section = memberMatch[3] || "chat";
+    await showMember(memberId, section, chatId).catch((err) => {
       console.error("showMember failed", err);
       toast(err.message, true);
       navigate(teamHash("/members"));
@@ -595,7 +613,7 @@ async function routeFromHash() {
   if (workflowMatch) {
     await showWorkflow(workflowMatch[1]).catch((err) => {
       toast(err.message, true);
-      navigate(teamHash(""));
+      navigate(teamHash("/home"));
       showHome();
     });
     return;
@@ -618,7 +636,11 @@ async function refreshTeam() {
   }
   const route = teamRouteFromHash();
   const rest = route?.rest || "";
-  const isHomeRoute = !rest || rest === "/admin" || rest === "/admin/dashboard";
+  const isHomeRoute =
+    rest === "/home" ||
+    rest === "/admin" ||
+    rest === "/admin/dashboard" ||
+    (!rest && isOnboardingDismissed());
   const needsCatalogUpfront =
     rest === "/members/new" ||
     rest === "/apps" ||
@@ -731,10 +753,6 @@ async function refreshTeam() {
     }
   });
 
-  if (rest) {
-    await routeFromHash();
-  } else {
-    showHome();
-  }
+  await routeFromHash();
 }
 

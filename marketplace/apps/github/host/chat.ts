@@ -15,20 +15,13 @@ import {
   searchGitHubCode,
 } from "./github.js";
 import { resolveMemberGitHubRepo } from "./github-app.js";
-import { appendMemberLog } from "../../../../bot/lib/member-logs.js";
-import {
-  ensureMemberWorkspace,
-  memberWorkspaceDir,
-} from "../../../../bot/lib/paths.js";
 import {
   formatDelegationPrefix,
   logDelegation,
   memberAssignedApp,
   resolveCapabilityActor,
 } from "../../../../bot/lib/member-chat-support.js";
-import type { HostChatArgs, HostChatHistoryMessage, HostChatResult } from "../../../../bot/lib/app-plugin.js";
-import { existsSync, mkdirSync } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import type { HostChatArgs, HostChatResult } from "../../../../bot/lib/app-plugin.js";
 
 function githubSkillTools(memberId: string): Set<string> | null {
   const app = memberAssignedApp(memberId, "github");

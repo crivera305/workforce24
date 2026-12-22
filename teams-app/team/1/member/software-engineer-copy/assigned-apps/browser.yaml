@@ -1,0 +1,12 @@
+app_id: browser
+permissions:
+  tools:
+    - browser.navigate
+    - browser.read
+    - browser.interact
+    - browser.screenshot
+  procedures:
+    - browser.open-page
+    - browser.read-page
+    - browser.interact-page
+    - browser.capture-screenshot
