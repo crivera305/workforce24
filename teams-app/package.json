@@ -17,9 +17,9 @@
     "ui:open": "node --import ./scripts/load-env.mjs ui/open.mjs"
   },
   "dependencies": {
-    "@cursor/sdk": "^1.5.5",
+    "@cursor/sdk": "^1.6.1",
     "@earendil-works/pi-coding-agent": "^1.10.0",
-    "@grok/agent-sdk": "^0.7.8",
+    "@grok/agent-sdk": "^0.8.5",
     "js-yaml": "^5.5.1",
     "ws": "^8.23.4",
     "zod": "^4.6.5"
