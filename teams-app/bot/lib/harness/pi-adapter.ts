@@ -1,42 +1,24 @@
 import { resolve } from "node:path";
 import { buildAiAnalytics } from "../ai-analytics.js";
+import type { MemberAppTool } from "../app-plugin.js";
 import type { ModelProvider } from "../providers.js";
-import { checkBashCommand, checkToolPathAccess, expandReadOnlyRoots } from "./sandbox.js";
+import { resolvePiModel } from "./pi-model.js";
 import {
   createPiSession,
   diffPiSessionStats,
   promptPiSession,
   readPiSessionReply,
-  resolvePiModel,
   type PiSessionStats,
   type PiToolSpec,
-} from "./pi-runtime.js";
+} from "./pi-session.js";
+import { expandReadOnlyRoots } from "./sandbox.js";
+import { truncateToolValue } from "./tool-output.js";
 import type {
   HarnessAdapter,
   HarnessRunArgs,
   HarnessRunResult,
   HarnessToolCall,
 } from "./types.js";
-
-export {
-  buildPiModelsConfig,
-  buildPiProviderConfig,
-  type PiProviderConfig,
-} from "./pi-runtime.js";
-
-function truncateValue(value: unknown, max = 4000): unknown {
-  if (value === undefined || value === null) return value;
-  if (typeof value === "string") {
-    return value.length > max ? `${value.slice(0, max)}…` : value;
-  }
-  try {
-    const json = JSON.stringify(value);
-    if (typeof json !== "string") return value;
-    return json.length > max ? `${json.slice(0, max)}…` : json;
-  } catch {
-    return String(value);
-  }
-}
 
 function extractToolResultText(result: unknown): string {
   if (!result || typeof result !== "object") return "";
@@ -57,7 +39,8 @@ function extractToolResultText(result: unknown): string {
   return "";
 }
 
-function buildPiCustomTools(tools: HarnessRunArgs["tools"]): PiToolSpec[] {
+/** Expose member app tools to Pi as custom tools with serialized JSON results. */
+function toPiTools(tools: MemberAppTool[] | undefined): PiToolSpec[] {
   return (tools || [])
     .filter((tool) => tool?.name)
     .map((tool) => ({
@@ -70,36 +53,9 @@ function buildPiCustomTools(tools: HarnessRunArgs["tools"]): PiToolSpec[] {
       execute: async (input: Record<string, unknown>) => {
         const output = await tool.execute(input);
         const text = typeof output === "string" ? output : JSON.stringify(output ?? null);
-        return { text: String(text).slice(0, 20_000) || "{}" };
+        return { text: String(text) || "{}" };
       },
     }));
-}
-
-function buildPiExtension(workspaceDir: string, readOnlyPaths: string[] = []) {
-  return (pi: {
-    on: (
-      event: "tool_call",
-      handler: (event: { toolName?: string; input?: Record<string, unknown> }) =>
-        | { block: boolean; reason: string }
-        | undefined,
-    ) => () => void;
-  }) => {
-    pi.on("tool_call", (event) => {
-      const toolName = String(event?.toolName || "");
-      const input = event?.input;
-      const pathDecision = checkToolPathAccess(workspaceDir, toolName, input, {
-        // Assigned skill directories live in the catalog (or a temp wrapper)
-        // outside the member workspace, so allow read-only access to them.
-        readOnlyPaths,
-      });
-      if (pathDecision?.block) return pathDecision;
-      if (toolName === "bash") {
-        const bashDecision = checkBashCommand(workspaceDir, input?.command);
-        if (bashDecision?.block) return bashDecision;
-      }
-      return undefined;
-    });
-  };
 }
 
 async function run(args: HarnessRunArgs): Promise<HarnessRunResult> {
@@ -121,11 +77,8 @@ async function run(args: HarnessRunArgs): Promise<HarnessRunResult> {
       systemPrompt: args.systemPrompt,
       includeWorkspaceTools: args.includeWorkspaceTools,
       readOnlyPaths,
-      tools: buildPiCustomTools(args.tools || []),
-      extensionFactories: [
-        buildPiExtension(workspaceDir, readOnlyPaths),
-        ...(args.extensionFactories ?? []),
-      ],
+      tools: toPiTools(args.tools),
+      extensionFactories: args.extensionFactories ?? [],
       extensionPaths: args.extensionPaths,
       skillPaths: args.skillPaths,
       sessionFile: args.sessionFile,
@@ -160,7 +113,7 @@ async function run(args: HarnessRunArgs): Promise<HarnessRunResult> {
           name: String(event.toolName || "tool"),
           ok: true,
           status: "running",
-          input: truncateValue(event.args),
+          input: truncateToolValue(event.args, 4_000),
         };
         if (id) byId.set(id, call);
         toolCalls.push(call);
@@ -175,8 +128,11 @@ async function run(args: HarnessRunArgs): Promise<HarnessRunResult> {
           name: String(event.toolName || existing?.name || "tool"),
           ok: !event.isError,
           status: event.isError ? "error" : "completed",
-          input: existing?.input ?? truncateValue(event.args),
-          output: truncateValue(extractToolResultText(event.result) || event.result),
+          input: existing?.input ?? truncateToolValue(event.args, 4_000),
+          output: truncateToolValue(
+            extractToolResultText(event.result) || event.result,
+            4_000,
+          ),
         };
         if (existing) Object.assign(existing, call);
         else {
@@ -255,6 +211,10 @@ export const piHarnessAdapter: HarnessAdapter = {
     streaming: true,
     resume: true,
     usage: true,
+    skills: true,
+    extensions: true,
+    sessionFile: true,
   },
+  defaultTimeoutMs: 120_000,
   run,
 };

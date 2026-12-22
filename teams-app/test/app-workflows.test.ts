@@ -76,10 +76,10 @@ after(() => {
 });
 
 describe("app-packaged workflows", { concurrency: 1 }, () => {
-  it("lists workflows from catalog/apps/<id>/workflows as catalog templates", () => {
+  it("lists workflows from catalog/apps/<id>/workflows as catalog templates", async () => {
     cleanupFixture();
     try {
-      withTeam(TEAM_ID, () => installAppZip(createZip(fixtureFiles())));
+      await withTeam(TEAM_ID, () => installAppZip(createZip(fixtureFiles())));
       const listed = listCatalogWorkflows().find((workflow) => workflow.id === FIXTURE_WORKFLOW_ID);
       assert.equal(listed?.name, "Zipdrop Fixture: Ping");
       assert.equal(listed?.app, FIXTURE_ID);
@@ -95,10 +95,10 @@ describe("app-packaged workflows", { concurrency: 1 }, () => {
     assert.equal(shared?.app, undefined);
   });
 
-  it("resolves an app-packaged workflow from the catalog fallback", () => {
+  it("resolves an app-packaged workflow from the catalog fallback", async () => {
     cleanupFixture();
     try {
-      withTeam(TEAM_ID, () => installAppZip(createZip(fixtureFiles())));
+      await withTeam(TEAM_ID, () => installAppZip(createZip(fixtureFiles())));
       withTeam("1", () => {
         const workflow = readWorkflow(FIXTURE_WORKFLOW_ID);
         assert.equal(workflow.name, "Zipdrop Fixture: Ping");
@@ -112,10 +112,10 @@ describe("app-packaged workflows", { concurrency: 1 }, () => {
     }
   });
 
-  it("packs app workflows into the marketplace zip", () => {
+  it("packs app workflows into the marketplace zip", async () => {
     cleanupFixture();
     try {
-      withTeam(TEAM_ID, () => installAppZip(createZip(fixtureFiles())));
+      await withTeam(TEAM_ID, () => installAppZip(createZip(fixtureFiles())));
       const packed = packCatalogApp(FIXTURE_ID);
       const entries = readZip(packed);
       assert.equal(
@@ -127,10 +127,10 @@ describe("app-packaged workflows", { concurrency: 1 }, () => {
     }
   });
 
-  it("updates and deletes an app-packaged workflow in the app folder", () => {
+  it("updates and deletes an app-packaged workflow in the app folder", async () => {
     cleanupFixture();
     try {
-      withTeam(TEAM_ID, () => installAppZip(createZip(fixtureFiles())));
+      await withTeam(TEAM_ID, () => installAppZip(createZip(fixtureFiles())));
       const updated = updateCatalogWorkflow(FIXTURE_WORKFLOW_ID, {
         name: "Zipdrop Fixture: Ping Updated",
       });
@@ -154,11 +154,11 @@ describe("app-packaged workflows", { concurrency: 1 }, () => {
     }
   });
 
-  it("rejects a shared catalog workflow id that an app already ships", () => {
+  it("rejects a shared catalog workflow id that an app already ships", async () => {
     cleanupFixture();
     const sharedDir = join(catalogWorkflowsRoot, FIXTURE_WORKFLOW_ID);
     try {
-      withTeam(TEAM_ID, () => installAppZip(createZip(fixtureFiles())));
+      await withTeam(TEAM_ID, () => installAppZip(createZip(fixtureFiles())));
       assert.throws(
         () =>
           createCatalogWorkflow({

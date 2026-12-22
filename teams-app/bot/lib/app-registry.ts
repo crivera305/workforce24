@@ -7,18 +7,19 @@ import {
   resetCatalogAppMetadata,
   setCatalogAppMetadata,
 } from "./app-metadata.js";
-import type {
-  AppRouteContext,
-  AppWebhookAdapter,
-  CatalogAppPlugin,
-  HostChatArgs,
-  HostChatResult,
-  MemberAppTool,
-  MemberToolBuildContext,
-  MemberTurnRecord,
-  StepRunContext,
-  WorkflowExecuteHelpers,
-  WorkflowStepTypeDef,
+import {
+  validateAppPlugin,
+  type AppRouteContext,
+  type AppWebhookAdapter,
+  type CatalogAppPlugin,
+  type HostChatArgs,
+  type HostChatResult,
+  type MemberAppTool,
+  type MemberToolBuildContext,
+  type MemberTurnRecord,
+  type StepRunContext,
+  type WorkflowExecuteHelpers,
+  type WorkflowStepTypeDef,
 } from "./app-plugin.js";
 import { catalogAppsRoot } from "./paths.js";
 import type { WorkflowStep } from "./types.js";
@@ -40,12 +41,6 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-function isValidPlugin(value: unknown, appId: string): value is CatalogAppPlugin {
-  if (!value || typeof value !== "object") return false;
-  const plugin = value as Partial<CatalogAppPlugin>;
-  return typeof plugin.id === "string" && plugin.id === appId;
-}
-
 async function importCatalogAppPlugin(
   appId: string,
   file: string,
@@ -56,13 +51,9 @@ async function importCatalogAppPlugin(
     // A fresh URL per load bypasses Node's ESM cache after reinstall/update.
     url.searchParams.set("generation", String(generation));
     const mod = (await import(url.href)) as { default?: unknown };
-    if (!isValidPlugin(mod?.default, appId)) {
-      console.warn(
-        `[app-registry] skipping catalog app "${appId}": plugin must default-export an object with id "${appId}".`,
-      );
-      return null;
-    }
-    return mod.default;
+    // Enforce the explicit extension contract: a plugin that does not match
+    // its folder id or declares malformed hooks is skipped with a warning.
+    return validateAppPlugin(mod?.default, appId);
   } catch (err) {
     console.warn(`[app-registry] skipping catalog app "${appId}": ${errorMessage(err)}`);
     return null;

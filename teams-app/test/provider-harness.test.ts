@@ -10,8 +10,8 @@ import {
   updateTeam,
 } from "../bot/lib/team-settings.js";
 import { listProviderRegistry, normalizeHarnessSelection } from "../bot/lib/providers.js";
-import { resolveHarnessForProvider } from "../bot/lib/harness/registry.js";
-import { buildPiModelsConfig, buildPiProviderConfig } from "../bot/lib/harness/pi-adapter.js";
+import { getHarnessAdapter, resolveHarnessForProvider } from "../bot/lib/harness/registry.js";
+import { buildPiModelsConfig, buildPiProviderConfig } from "../bot/lib/harness/pi-model.js";
 import {
   checkBashCommand,
   checkToolPathAccess,
@@ -120,6 +120,17 @@ describe("Provider runtime modes (API / Harness)", () => {
         harness: "default",
       });
     });
+  });
+
+  it("registers Cursor and Pi behind one harness adapter seam", () => {
+    const cursor = getHarnessAdapter("cursor");
+    const pi = getHarnessAdapter("pi");
+    assert.equal(cursor?.supports("cursor"), true);
+    assert.equal(cursor?.supports("deepseek"), false);
+    assert.equal(pi?.supports("cursor"), false);
+    assert.equal(pi?.supports("deepseek"), true);
+    assert.equal(cursor?.capabilities.skills, false);
+    assert.equal(pi?.capabilities.skills, true);
   });
 
   it("resolves provider harness defaults to Cursor or Pi", () => {

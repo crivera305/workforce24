@@ -1,5 +1,5 @@
 import { runCursorChat } from "./cursor-chat.js";
-import { runPiCompletion } from "./harness/pi-runtime.js";
+import { runPiCompletion } from "./harness/pi-session.js";
 import { defaultModelForProvider } from "./models.js";
 import { isModelProvider, type ModelProvider } from "./providers.js";
 import { memberExists, readMember } from "./team.js";

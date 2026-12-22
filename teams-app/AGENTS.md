@@ -67,7 +67,9 @@ with an existing app display name, and quote names containing a colon in YAML.
 Before adding or changing a skill, app, or workflow, follow
 [`docs/adding-skills-apps-workflows.md`](docs/adding-skills-apps-workflows.md).
 Apps are external product connections under `catalog/apps/<id>/` (`app.yaml`, `plugin.ts`, `host/`, `ui/`, `tools/`), enabled
-via team `settings.enabled_apps` and assigned on members as `apps: []`. Skills
+via team `settings.enabled_apps` and assigned on members as `apps: []`. App
+plugins declare their contributions through the validated `defineAppPlugin(...)`
+contract in `bot/lib/app-plugin.ts`; do not invent new host hooks for one app. Skills
 (procedures / SkillMD) live under `catalog/skills/` and use `skills: []` /
 `enabled_skills`. Only add catalog apps when the integration exists. Do not
 invent files off the schemas in `bot/skills/teams/reference-layout.md`.

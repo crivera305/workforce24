@@ -211,3 +211,164 @@ export function hasAnyPerm(
   if (!perms) return false;
   return tools.some((t) => perms.tools.has(t)) || procedures.some((p) => perms.procedures.has(p));
 }
+
+/**
+ * The explicit app plugin contract.
+ *
+ * An app package folder named after its id under the installed catalog (or the
+ * marketplace template tree) contributes capabilities to Teams only through
+ * the fields below. Author with
+ * `defineAppPlugin(...)` so the shape is type-checked and validated at load
+ * time; a plugin that violates the contract is skipped with a warning instead
+ * of failing startup.
+ */
+
+const APP_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+const PLUGIN_FUNCTION_KEYS = [
+  "executeWorkflowStep",
+  "buildMemberTools",
+  "buildPiExtensions",
+  "tryHostChat",
+  "memberContextLines",
+  "afterMemberTurn",
+  "handleTeamRoute",
+  "onBoot",
+  "onTeamSecretsUpdated",
+] as const;
+
+const PLUGIN_KEYS = new Set<string>([
+  "id",
+  "chatOrder",
+  "secretKeys",
+  "publicSecretKeys",
+  "credentialPatterns",
+  "credentialFiles",
+  "workflowSteps",
+  "webhookAdapter",
+  ...PLUGIN_FUNCTION_KEYS,
+]);
+
+function validateStringList(value: unknown, field: string, label: string): void {
+  if (value === undefined) return;
+  if (!Array.isArray(value)) {
+    throw new Error(`${label} field "${field}" must be an array of strings.`);
+  }
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (typeof item !== "string" || !item.trim()) {
+      throw new Error(`${label} field "${field}" must contain non-empty strings.`);
+    }
+    if (seen.has(item)) {
+      throw new Error(`${label} field "${field}" contains duplicate "${item}".`);
+    }
+    seen.add(item);
+  }
+}
+
+/**
+ * Validate an app plugin against the explicit extension contract.
+ * `expectedId` is the package folder id when loading an installed app package.
+ */
+export function validateAppPlugin(value: unknown, expectedId?: string): CatalogAppPlugin {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(
+      `App plugin${expectedId ? ` "${expectedId}"` : ""} must export a plugin object.`,
+    );
+  }
+  const plugin = value as Record<string, unknown>;
+  const id = typeof plugin.id === "string" ? plugin.id.trim() : "";
+  if (!APP_ID_PATTERN.test(id)) {
+    throw new Error(
+      `App plugin id "${String(plugin.id ?? "")}" must be lowercase kebab-case.`,
+    );
+  }
+  if (expectedId !== undefined && id !== expectedId) {
+    throw new Error(`App plugin id "${id}" must match folder id "${expectedId}".`);
+  }
+  const label = `App plugin "${id}"`;
+  for (const key of Object.keys(plugin)) {
+    if (!PLUGIN_KEYS.has(key)) {
+      throw new Error(`${label} declares unknown field "${key}".`);
+    }
+  }
+  if (
+    plugin.chatOrder !== undefined &&
+    (typeof plugin.chatOrder !== "number" || !Number.isFinite(plugin.chatOrder))
+  ) {
+    throw new Error(`${label} field "chatOrder" must be a finite number.`);
+  }
+  for (const field of ["secretKeys", "publicSecretKeys", "credentialFiles"]) {
+    validateStringList(plugin[field], field, label);
+  }
+  if (plugin.credentialPatterns !== undefined) {
+    if (!Array.isArray(plugin.credentialPatterns)) {
+      throw new Error(`${label} field "credentialPatterns" must be an array.`);
+    }
+    for (const entry of plugin.credentialPatterns) {
+      const pattern = entry as { label?: unknown; re?: unknown } | null;
+      if (
+        !pattern ||
+        typeof pattern.label !== "string" ||
+        !pattern.label.trim() ||
+        !(pattern.re instanceof RegExp)
+      ) {
+        throw new Error(
+          `${label} credentialPatterns entries must be { label: string, re: RegExp }.`,
+        );
+      }
+    }
+  }
+  for (const key of PLUGIN_FUNCTION_KEYS) {
+    if (plugin[key] !== undefined && typeof plugin[key] !== "function") {
+      throw new Error(`${label} field "${key}" must be a function.`);
+    }
+  }
+  if (plugin.workflowSteps !== undefined) {
+    if (!Array.isArray(plugin.workflowSteps)) {
+      throw new Error(`${label} field "workflowSteps" must be an array.`);
+    }
+    const seen = new Set<string>();
+    for (const entry of plugin.workflowSteps) {
+      const step = entry as { type?: unknown } | null;
+      const type = step && typeof step.type === "string" ? step.type.trim() : "";
+      if (!type) {
+        throw new Error(`${label} workflowSteps entries must declare a string "type".`);
+      }
+      if (!type.startsWith(`${id}.`)) {
+        throw new Error(
+          `${label} workflow step type "${type}" must be namespaced as "${id}.<name>".`,
+        );
+      }
+      if (seen.has(type)) {
+        throw new Error(`${label} declares workflow step type "${type}" more than once.`);
+      }
+      seen.add(type);
+    }
+  }
+  if (plugin.executeWorkflowStep !== undefined && plugin.workflowSteps === undefined) {
+    throw new Error(`${label} declares executeWorkflowStep without workflowSteps.`);
+  }
+  if (plugin.webhookAdapter !== undefined) {
+    const adapter = plugin.webhookAdapter as Record<string, unknown> | null;
+    if (
+      !adapter ||
+      typeof adapter.matches !== "function" ||
+      typeof adapter.authorize !== "function" ||
+      typeof adapter.prepareWorkflow !== "function"
+    ) {
+      throw new Error(
+        `${label} webhookAdapter must provide matches, authorize, and prepareWorkflow functions.`,
+      );
+    }
+  }
+  return plugin as unknown as CatalogAppPlugin;
+}
+
+/**
+ * Authoring helper for an app plugin. Identical to `validateAppPlugin` and
+ * enforces the contract when the package is defined and again when it loads.
+ */
+export function defineAppPlugin(plugin: CatalogAppPlugin): CatalogAppPlugin {
+  return validateAppPlugin(plugin);
+}

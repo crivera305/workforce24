@@ -1,11 +1,11 @@
-import type { CatalogAppPlugin } from "../../../bot/lib/app-plugin.js";
+import { defineAppPlugin } from "../../../bot/lib/app-plugin.js";
 import { handleTeamRoute, onTeamSecretsUpdated } from "./ui/routes.js";
 import { buildNotionMemberTools } from "./host/member-tools.js";
 import { executeAppWorkflowStep, workflowSteps } from "./host/workflow.js";
 import { memberContextLines, tryHostChat } from "./host/chat.js";
 import { captureMemberTurnInNotion } from "./host/memory.js";
 
-const plugin: CatalogAppPlugin = {
+export default defineAppPlugin({
   id: "notion",
   chatOrder: 25,
   secretKeys: ["NOTION_API_TOKEN"],
@@ -25,6 +25,4 @@ const plugin: CatalogAppPlugin = {
   afterMemberTurn: captureMemberTurnInNotion,
   handleTeamRoute,
   onTeamSecretsUpdated,
-};
-
-export default plugin;
+});

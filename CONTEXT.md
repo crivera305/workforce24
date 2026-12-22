@@ -53,20 +53,22 @@ teams-app/
     lib/                  # import-only platform code (never auto-discovered)
       paths.ts            # project roots, teamPaths(), currentTeamId(), withTeam() AsyncLocalStorage
       team.ts -> team/      # team/member/workflow/catalog/workspace CRUD (barrel re-export)
-        members.ts workflows.ts catalog.ts assignments.ts member-detail.ts member-workspace.ts shared.ts types.ts
+        members.ts workflows.ts catalog.ts assignments.ts member-detail.ts member-summary.ts
+        member-workspace.ts execution-scope.ts shared.ts
       runtime.ts          # executions, events, tasks on disk
-      runtime-db.ts -> runtime-db/   # SQLite index + KV (barrel re-export)
-        store.ts schema.ts metrics.ts kv.ts executions.ts chat-summaries.ts types.ts
+      runtime-db.ts -> runtime-db/   # SQLite index + KV (barrel re-export; shared types in bot/lib/types.ts)
+        store.ts schema.ts metrics.ts kv.ts executions.ts chat-summaries.ts
       member-chat.ts      # chat entry point + re-exports
       member-chat-runtime.ts member-prompt.ts member-chat-store.ts member-analytics.ts
-      member-cursor-runtime.ts  # Cursor Agent SDK adapter + dependency seam
-      harness/            # Pi harness adapter/runtime/skills, sandbox, runtime registry
+      harness/            # HarnessAdapter seam: registry.ts, pi-{model,session,adapter,skills}.ts,
+                          # cursor-adapter.ts, confined-tools.ts, sandbox.ts, tool-output.ts, types.ts
       workflow-steps.ts   # step type definitions + per-step runners
       workflow-naming.ts  # workflow display-name validation (<App>: <Action>)
       app-registry.ts app-plugin.ts app-metadata.ts app-credentials.ts
+      team-export.ts      # team config zip export/import (no runtime secrets); zip-archive.ts
       catalog.ts catalog-workflow-paths.ts app-workflow-starters.ts
       marketplace-store.ts marketplace-catalog.ts app-marketplace.ts
-      team-settings.ts    # team.yaml/settings, users, providers, secret storage
+      team-settings.ts    # team.yaml/settings, users, providers; secrets-store.ts encrypts credentials
       models.ts providers.ts local-backends.ts ai-analytics.ts
       schedules.ts member-logs.ts builder-agent.ts
   ui/
@@ -75,11 +77,12 @@ teams-app/
     client-source.ts      # concatenates ui/client/app + ui/client/styles into /app.js + /styles.css
     scheduler.ts          # background schedule loop
     routes/               # /api handlers: team, members, workflows, executions, catalog,
-                          # marketplace, builder, webhooks (app routes dispatch via app-registry)
-    public/               # index.html shell, builder.js, core/integration-registry.js, docs pages
+                          # marketplace, builder, tts, webhooks (app routes dispatch via app-registry)
+    public/               # index.html shell, builder.js, core/integration-registry.js,
+                          # webhook-docs.html (served at /docs/webhooks)
     client/app/*.js       # 27 ordered client source parts (shared module scope) -> /app.js
     client/styles/*.css   # 18 ordered CSS parts (cascade order) -> /styles.css
-  catalog/                # installed apps/members/skills/workflows + defaults.yaml
+  catalog/                # installed apps/members/skills/workflows + defaults.yaml, proactivity-prompts.json
   team/<teamId>/          # committed team config (team.yaml, member/, workflows/, users.yaml, overrides)
   test/                   # platform Node tests (catalog/apps/<id>/test/ run too)
   evals/                  # Agent SDK evals
@@ -104,13 +107,13 @@ checkout; Docker mounts it at `/state`; per-team under `team/<teamId>/`):
    - App UIs load `/api/integrations/manifest` and mount package bundles from
      `/integrations/<appId>/index.js` + `styles.css`.
 2. **HTTP server** (`ui/server.ts`):
-   - `/api/team/<teamId>/<route>` runs `withTeam(teamId, …)` then the team route
-     handlers (`ui/routes/{marketplace,team,members,workflows,builder,executions}.ts`
-     plus app route handlers declared on each app's `plugin.ts`).
-   - Global routes: `ui/routes/webhooks.ts`, `ui/routes/catalog.ts`;
-     plus `/api/health`, `/api/integrations/manifest`.
-   - `/marketplace/v1/*` serves `marketplace/` templates
-     (`ui/routes/marketplace.ts`).
+  - `/api/team/<teamId>/<route>` runs `withTeam(teamId, …)` then the team route
+    handlers (`ui/routes/{marketplace,team,members,tts,workflows,builder,executions}.ts`
+    plus app route handlers declared on each app's `plugin.ts`).
+  - Global routes: `ui/routes/webhooks.ts`, `ui/routes/catalog.ts`;
+    plus `/api/health`, `/api/integrations/manifest`.
+  - `/marketplace/v1/*` serves `marketplace/` templates
+    (`ui/routes/marketplace.ts`, via its service-route handler).
    - Slack Socket Mode attaches here; `ui/scheduler.ts` starts alongside.
 3. **Domain layer** `bot/lib/`: all filesystem/SQLite/model work. Routes stay thin.
 4. **Agent SDK agent** (`bot/agent.ts` + `bot/instructions.md` + `bot/tools/*.ts`)
@@ -121,10 +124,11 @@ checkout; Docker mounts it at `/state`; per-team under `team/<teamId>/`):
 | Task | Primary files |
 | --- | --- |
 | Team/member/workflow CRUD | `bot/lib/team/*.ts` (update `bot/lib/team.ts` re-exports), `ui/routes/{team,members,workflows}.ts`, client `ui/client/app/{03,11,12,14,16}-*.js` |
-| App integration package | `catalog/apps/<id>/` (or template `marketplace/apps/<id>/`), `bot/lib/app-registry.ts`, `bot/lib/app-plugin.ts` |
-| Marketplace install/zip | `bot/lib/marketplace-store.ts`, `marketplace-catalog.ts`, `app-marketplace.ts`, `ui/routes/marketplace.ts` |
+| Team config zip export/import | `bot/lib/team-export.ts`, `ui/routes/team.ts`, `ui/client/app/{13-providers-and-team-settings,17-workspace-bindings-and-webhooks}.js` |
+| App integration package | `catalog/apps/<id>/` (or template `marketplace/apps/<id>/`), `bot/lib/app-registry.ts`, contract `bot/lib/app-plugin.ts` (`defineAppPlugin`) |
+| Marketplace install/zip | `bot/lib/marketplace-store.ts`, `marketplace-catalog.ts`, `app-marketplace.ts` (staged app plugins are validated against the `app-plugin.ts` contract before install), `ui/routes/marketplace.ts` |
 | Executions / events / tasks | `bot/lib/runtime.ts`, `bot/lib/runtime-db/executions.ts`, `ui/routes/executions.ts`, client `21-execution-detail-and-scheduler.js` |
-| Member chat / models | `bot/lib/member-chat.ts`, `member-chat-runtime.ts`, `member-cursor-runtime.ts`, `member-prompt.ts`, `harness/`, `ui/routes/members.ts`, client `09-member-chat-and-logs.js` |
+| Member chat / models | `bot/lib/member-chat.ts`, `member-chat-runtime.ts`, `member-prompt.ts`, `harness/`, `ui/routes/members.ts`, client `09-member-chat-and-logs.js` |
 | Workflow builder / steps | `bot/lib/workflow-steps.ts`, `bot/lib/team/workflows.ts`, client `07-workflow-builder.js` + `08-workflow-run-and-legacy.js` |
 | Schedules | `bot/lib/schedules.ts`, `ui/scheduler.ts`, client `21-execution-detail-and-scheduler.js` |
 | Team settings / secrets / providers | `bot/lib/team-settings.ts`, `app-credentials.ts`, `models.ts`, `providers.ts`, `ui/routes/team.ts`, client `13-providers-and-team-settings.js` |
@@ -193,7 +197,10 @@ make docker-verify  # tsc + tests inside the container
   validated by `bot/lib/workflow-naming.ts`. Full table in `teams-app/AGENTS.md`.
 - **Apps are real integrations only.** One product per app; app code, tools,
   workflows, and tests stay inside `catalog/apps/<id>/`. Apps must not import
-  another app. Use `docs/adding-skills-apps-workflows.md` for schemas.
+  another app (rejected at install time). The plugin extension contract
+  (`app-plugin.ts`) is enforced both when a package is installed (staged load
+  before it enters `catalog/`) and when the runtime registry loads it. Use
+  `docs/adding-skills-apps-workflows.md` for schemas.
 - **IDs**: lowercase kebab-case (`^[a-z0-9]+(?:-[a-z0-9]+)*$`); folder name must
   match the yaml `id`. Workflow ids are server-generated UUIDs and never read
   from request bodies.
@@ -203,9 +210,11 @@ make docker-verify  # tsc + tests inside the container
   introduce org/employee naming.
 - **Agent stack**: Pi (`@earendil-works/pi-coding-agent`) is the core member
   harness for all non-Cursor providers; `@cursor/sdk` is the Cursor adapter
-  (Cursor-provider chat, Builder, workflow assistant); `@grok/agent-sdk` is the
-  outer Teams agent scaffold, evals, and credential resolution. Do not add a
-  fourth agent loop — extend the Pi harness or the Cursor adapter seam.
+  behind the same `HarnessAdapter` seam (`harness/cursor-adapter.ts`) and also
+  powers Builder Studio and the workflow assistant; `@grok/agent-sdk` is the
+  outer Teams agent scaffold, evals, and credential resolution. `member-chat-runtime.ts`
+  has one adapter-driven run path; do not add a fourth agent loop — add or extend
+  a `HarnessAdapter` under `bot/lib/harness/`.
 - **Agent SDK**: Node only (never Bun); tools created via `@grok/agent-sdk`
   return JSON-shaped values; follow `teams-app/AGENTS.md` for the CLI loop.
 

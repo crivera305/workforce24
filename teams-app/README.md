@@ -22,8 +22,8 @@ Three SDKs are present, each with one job:
 
 | Package | Role | Used by |
 | --- | --- | --- |
-| `@earendil-works/pi-coding-agent` | **Core member harness.** Pi session loop, confined workspace tools, native skills/extensions, sessions, compaction, streaming. | Every non-Cursor provider in member chat (`bot/lib/harness/pi-*`). |
-| `@cursor/sdk` | **Cursor adapter.** Native Cursor Agent runtime where Cursor models are required. | Cursor-provider member chat, Builder Studio, and the workflow assistant (`bot/lib/cursor-chat.ts`, `member-cursor-runtime.ts`). |
+| `@earendil-works/pi-coding-agent` | **Core member harness.** Pi session loop, confined workspace tools, native skills/extensions, sessions, compaction, streaming. | Every non-Cursor provider in member chat (`bot/lib/harness/pi-*.ts`). |
+| `@cursor/sdk` | **Cursor adapter.** Native Cursor Agent runtime where Cursor models are required, registered behind the same `HarnessAdapter` seam. | Cursor-provider member chat (`bot/lib/harness/cursor-adapter.ts`), Builder Studio, and the workflow assistant (`bot/lib/cursor-chat.ts`). |
 | `@grok/agent-sdk` | **Outer Teams agent scaffold.** `defineAgent`/`defineTool` surface, hooks, evals, and Cursor credential resolution. | `bot/agent.ts`, `bot/tools/`, `bot/hooks/`, `evals/`, and credential lookup in `models.ts`/`cursor-*.ts`. |
 
 Teams UI code calls `bot/lib` directly; it does not route member chat through the Agent SDK loop. Adding provider support should target Pi first and use the Cursor adapter only for Cursor-native behavior.
@@ -145,6 +145,23 @@ agent-sdk validate --dir .
 agent-sdk eval --dir . # needs Cursor credential for model turns
 # from the repo root: make docker-verify (runs npm run verify in the container)
 ```
+
+## Team export & import
+
+From **Team → File system → Export & import team** (or the team-scoped API
+below), download a team's committed configuration (`team/<id>/`) as a portable
+zip and restore it on another instance.
+
+- `GET /api/team/<teamId>/team-settings/export` — download `team-<id>.zip`
+- `POST /api/team/<teamId>/team-settings/import/inspect` — inspect a zip without writing
+- `POST /api/team/<teamId>/team-settings/import?team_id=<id>&overwrite=1` — import as a new team or replace an existing team's config
+
+The zip contains `manifest.json` plus the config tree (`team.yaml`,
+`users.yaml`, `member/`, `workflows/`, and optional `apps/`/`skills/`
+overrides). Runtime state under the state root (`secrets.json`, chats, logs,
+executions) is never exported or overwritten; re-enter credentials after
+importing on a fresh instance. Export and import fail closed if any config
+file contains a literal credential.
 
 ## Extending the catalog
 

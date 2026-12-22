@@ -941,6 +941,141 @@ async function installMarketplaceApp(id) {
   await finishMarketplaceInstall(payload, id);
 }
 
+const teamImportState = {
+  zip: null,
+  summary: null,
+};
+
+function renderTeamImportPreview(summary) {
+  const box = document.getElementById("team-import-preview");
+  const nameEl = document.getElementById("team-import-preview-name");
+  const metaEl = document.getElementById("team-import-preview-meta");
+  const detailEl = document.getElementById("team-import-preview-detail");
+  const idInput = document.getElementById("team-import-team-id");
+  const overwriteEl = document.getElementById("team-import-overwrite");
+  if (!box || !nameEl || !metaEl || !detailEl || !idInput || !overwriteEl) return;
+  if (!summary) {
+    box.classList.add("hidden");
+    return;
+  }
+  nameEl.textContent = summary.name ? `· ${summary.name}` : "";
+  metaEl.textContent = `${summary.file_count} file${summary.file_count === 1 ? "" : "s"}`;
+  const memberCount = (summary.members || []).length;
+  const workflowCount = (summary.workflows || []).length;
+  detailEl.textContent = `Team id "${summary.team_id}" · ${memberCount} member${memberCount === 1 ? "" : "s"} · ${workflowCount} workflow${workflowCount === 1 ? "" : "s"}${summary.exists ? " · this team id already exists" : ""}.`;
+  idInput.value = summary.team_id || "";
+  overwriteEl.checked = false;
+  box.classList.remove("hidden");
+}
+
+async function inspectTeamImportFile(file) {
+  if (!file) return;
+  const statusEl = document.getElementById("team-export-status");
+  if (statusEl) statusEl.textContent = "Inspecting zip…";
+  const res = await fetch(
+    `/api/team/${encodeURIComponent(activeTeamId)}/team-settings/import/inspect`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/zip" },
+      body: file,
+    },
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    teamImportState.zip = null;
+    teamImportState.summary = null;
+    renderTeamImportPreview(null);
+    if (statusEl) statusEl.textContent = "";
+    throw new Error(data.error || `Could not inspect zip (${res.status})`);
+  }
+  teamImportState.zip = file;
+  teamImportState.summary = data;
+  renderTeamImportPreview(data);
+  if (statusEl) statusEl.textContent = `Ready to import "${file.name}".`;
+}
+
+async function exportCurrentTeamZip() {
+  const statusEl = document.getElementById("team-export-status");
+  const btn = document.getElementById("team-export-btn");
+  if (btn) btn.disabled = true;
+  if (statusEl) statusEl.textContent = "Building export…";
+  try {
+    const res = await fetch(
+      `/api/team/${encodeURIComponent(activeTeamId)}/team-settings/export`,
+    );
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `Export failed (${res.status})`);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `team-${activeTeamId}.zip`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (statusEl) statusEl.textContent = "Export downloaded.";
+    toast("Team exported");
+  } catch (err) {
+    if (statusEl) statusEl.textContent = "";
+    toast(err.message, true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function confirmTeamImport() {
+  if (!teamImportState.zip) {
+    toast("Choose a team zip first", true);
+    return;
+  }
+  const idInput = document.getElementById("team-import-team-id");
+  const overwriteEl = document.getElementById("team-import-overwrite");
+  const btn = document.getElementById("team-import-confirm-btn");
+  const statusEl = document.getElementById("team-export-status");
+  const teamId = (idInput?.value || "").trim();
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(teamId)) {
+    toast("Team id must be lowercase letters, numbers, and hyphens", true);
+    return;
+  }
+  if (btn) btn.disabled = true;
+  try {
+    const params = new URLSearchParams({ team_id: teamId });
+    if (overwriteEl?.checked) params.set("overwrite", "1");
+    const res = await fetch(
+      `/api/team/${encodeURIComponent(activeTeamId)}/team-settings/import?${params.toString()}`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/zip" },
+        body: teamImportState.zip,
+      },
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Import failed (${res.status})`);
+    const result = data.result || {};
+    teamImportState.zip = null;
+    teamImportState.summary = null;
+    renderTeamImportPreview(null);
+    if (statusEl) statusEl.textContent = "";
+    toast(
+      result.action === "replaced"
+        ? `Replaced team "${result.team_id}"`
+        : `Imported team "${result.team_id}"`,
+    );
+    if (result.team_id === activeTeamId) {
+      window.location.reload();
+      return;
+    }
+    window.location.href = `/team/${encodeURIComponent(result.team_id)}/files`;
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function uploadMarketplaceZip(file) {
   if (!file) return;
   const res = await fetch(`/api/team/${encodeURIComponent(activeTeamId)}/marketplace/upload`, {
@@ -1040,7 +1175,7 @@ const TEAM_ADMIN_PAGES = {
     title: "Settings",
     navId: "hs-nav-settings",
   },
-  files: { panels: ["team-files-panel"], title: "File system", navId: "hs-nav-files" },
+  files: { panels: ["team-files-panel", "team-export-panel"], title: "File system", navId: "hs-nav-files" },
   marketplace: { panels: ["team-marketplace-panel"], title: "Marketplace", navId: "hs-nav-apps" },
 };
 const TEAM_ADMIN_ALIASES = { profile: "settings", providers: "settings", apps: "settings" };

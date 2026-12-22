@@ -1,10 +1,10 @@
-import type { CatalogAppPlugin } from "../../../bot/lib/app-plugin.js";
+import { defineAppPlugin } from "../../../bot/lib/app-plugin.js";
 import { handleTeamRoute, webhookAdapter } from "./ui/routes.js";
 import { buildElevenlabsMemberTools } from "./host/member-tools.js";
 import { executeAppWorkflowStep, workflowSteps } from "./host/workflow.js";
 import { memberContextLines, tryHostChat } from "./host/chat.js";
 
-const plugin: CatalogAppPlugin = {
+export default defineAppPlugin({
   id: "elevenlabs",
   chatOrder: 40,
   secretKeys: ["ELEVENLABS_API_KEY", "ELEVENLABS_WEBHOOK_SECRET"],
@@ -19,6 +19,4 @@ const plugin: CatalogAppPlugin = {
   memberContextLines,
   handleTeamRoute,
   webhookAdapter,
-};
-
-export default plugin;
+});

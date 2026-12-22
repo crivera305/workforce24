@@ -1,10 +1,10 @@
-import type { CatalogAppPlugin } from "../../../bot/lib/app-plugin.js";
+import { defineAppPlugin } from "../../../bot/lib/app-plugin.js";
 import { handleTeamRoute } from "./ui/routes.js";
 import { buildHubspotMemberTools } from "./host/member-tools.js";
 import { executeAppWorkflowStep, workflowSteps } from "./host/workflow.js";
 import { memberContextLines, tryHostChat } from "./host/chat.js";
 
-const plugin: CatalogAppPlugin = {
+export default defineAppPlugin({
   id: "hubspot",
   chatOrder: 20,
   secretKeys: ["HUBSPOT_ACCESS_TOKEN"],
@@ -17,6 +17,4 @@ const plugin: CatalogAppPlugin = {
   tryHostChat,
   memberContextLines,
   handleTeamRoute,
-};
-
-export default plugin;
+});

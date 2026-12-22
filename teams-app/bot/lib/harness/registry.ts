@@ -4,6 +4,7 @@ import {
   type HarnessSelection,
   type ModelProvider,
 } from "../providers.js";
+import { cursorHarnessAdapter } from "./cursor-adapter.js";
 import { piHarnessAdapter } from "./pi-adapter.js";
 import type { HarnessAdapter } from "./types.js";
 
@@ -13,19 +14,19 @@ export function registerHarnessAdapter(adapter: HarnessAdapter): void {
   adapters.set(adapter.id, adapter);
 }
 
+registerHarnessAdapter(cursorHarnessAdapter);
 registerHarnessAdapter(piHarnessAdapter);
 
 export function getHarnessAdapter(id: HarnessId): HarnessAdapter | undefined {
   return adapters.get(id);
 }
 
-/** Harness ids with a runnable adapter. Cursor runs on its native Cursor Agent harness path. */
+/** Harness ids with a runnable adapter. */
 export function listAvailableHarnessIds(): HarnessId[] {
-  return ["cursor", ...adapters.keys()];
+  return [...adapters.keys()];
 }
 
 function harnessSupportsProvider(id: HarnessId, provider: ModelProvider): boolean {
-  if (id === "cursor") return provider === "cursor";
   return Boolean(adapters.get(id)?.supports(provider));
 }
 

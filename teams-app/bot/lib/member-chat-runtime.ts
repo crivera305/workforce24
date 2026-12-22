@@ -1,17 +1,18 @@
 import { rmSync } from "node:fs";
+import { resolve, sep } from "node:path";
 import type { AiStepAnalytics } from "./ai-analytics.js";
 import { getHarnessAdapter, resolveHarnessForProvider } from "./harness/registry.js";
 import { preparePiSkillPaths } from "./harness/pi-skills.js";
 import type { HarnessConnection } from "./harness/types.js";
+import { truncateToolValue } from "./harness/tool-output.js";
 import { resolveLocalChatTarget } from "./local-backends.js";
 import { buildMemberAppTools, buildMemberPiExtensions } from "./member-app-tools.js";
-import {
-  piSessionPath,
-} from "./member-chat-store.js";
+import { piSessionPath } from "./member-chat-store.js";
 import type { ChatSession, ChatStreamEvent, ChatToolCall } from "./member-chat-types.js";
 import { buildMemberContext } from "./member-prompt.js";
 import { appendMemberLog } from "./member-logs.js";
 import { defaultModelForProvider, normalizeProvider } from "./models.js";
+import { ensureMemberWorkspace } from "./paths.js";
 import type { ModelProvider } from "./providers.js";
 import { getMemberDetail } from "./team.js";
 import {
@@ -20,11 +21,21 @@ import {
   listEnabledProviders,
   listProviderPriority,
 } from "./team-settings.js";
-import {
-  resolveMemberWorkingDirectory,
-  runCursorReply,
-  truncateToolValue,
-} from "./member-cursor-runtime.js";
+
+export function resolveMemberWorkingDirectory(
+  memberId: string,
+  workingDirectory?: string | null,
+): string {
+  const workspace = resolve(ensureMemberWorkspace(memberId));
+  const requested = String(workingDirectory || "").trim();
+  if (!requested) return workspace;
+  const resolved = resolve(requested);
+  const prefix = workspace.endsWith(sep) ? workspace : workspace + sep;
+  if (resolved !== workspace && !resolved.startsWith(prefix)) {
+    throw new Error(`working_directory must be inside the member workspace (${workspace}).`);
+  }
+  return resolved;
+}
 
 export function buildHostToolCall(
   agentId: string,
@@ -99,25 +110,6 @@ export async function runMemberReply(args: {
       );
     }
 
-    // Cursor stays on its native Cursor Agent SDK path.
-    if (attemptProvider === "cursor") {
-      const contextText = await buildMemberContext(args.memberId, args.userMessage);
-      // A Cursor turn writes to the chat transcript, not the Pi session file.
-      // Drop the Pi transcript so a later Pi turn re-seeds the full chat.
-      rmSync(piSessionPath(args.memberId, args.chat.id), { force: true });
-      return runCursorReply({
-        memberId: args.memberId,
-        chat: args.chat,
-        userMessage: args.userMessage,
-        contextText,
-        model: attemptModel,
-        memberName: detail.member.name,
-        workingDirectory: args.workingDirectory,
-        onEvent: args.onEvent,
-      });
-    }
-
-    // Every non-Cursor provider runs through the configured harness (Pi).
     const resolution = resolveHarnessForProvider(attemptProvider, runtime.harness);
     const adapter = getHarnessAdapter(resolution.id);
     if (!adapter) {
@@ -136,6 +128,7 @@ export async function runMemberReply(args: {
         },
       });
     }
+
     let harnessModel = attemptModel;
     let connection: HarnessConnection | undefined;
     if (attemptProvider === "local") {
@@ -146,21 +139,33 @@ export async function runMemberReply(args: {
       harnessModel = target.model;
       connection = { baseUrl: target.baseUrl, backend: target.backend };
     }
+
+    const sessionFile = piSessionPath(args.memberId, args.chat.id);
+    // A harness without its own transcript file (Cursor) writes to the chat
+    // transcript; drop the Pi transcript so a later Pi turn re-seeds from chat.
+    if (!adapter.capabilities.sessionFile) {
+      rmSync(sessionFile, { force: true });
+    }
+
     // Pi loads assigned skills natively (name + description in the system
     // prompt, full SKILL.md read on demand), so keep raw skill bodies out of
     // the prompt and let the skill loader own them.
     const contextText = await buildMemberContext(args.memberId, args.userMessage, {
-      includeSkillGuidance: false,
+      includeSkillGuidance: !adapter.capabilities.skills,
     });
-    const preparedSkills = preparePiSkillPaths(
-      detail.skills.map((skill) => ({
-        id: skill.id,
-        name: skill.name,
-        description: skill.description,
-      })),
-    );
+    const preparedSkills = adapter.capabilities.skills
+      ? preparePiSkillPaths(
+          detail.skills.map((skill) => ({
+            id: skill.id,
+            name: skill.name,
+            description: skill.description,
+          })),
+        )
+      : null;
     try {
-      const extensionFactories = await buildMemberPiExtensions(args.memberId);
+      const extensionFactories = adapter.capabilities.extensions
+        ? await buildMemberPiExtensions(args.memberId)
+        : [];
       const res = await adapter.run({
         provider: attemptProvider,
         model: harnessModel,
@@ -171,11 +176,18 @@ export async function runMemberReply(args: {
         userMessage: args.userMessage,
         workspaceDir,
         tools: appTools,
-        sessionFile: piSessionPath(args.memberId, args.chat.id),
-        skillPaths: preparedSkills.paths,
+        sessionFile: adapter.capabilities.sessionFile ? sessionFile : undefined,
+        skillPaths: preparedSkills?.paths ?? [],
         extensionFactories,
         connection,
-        timeoutMs: 120_000,
+        conversation: {
+          resumableAgentId: args.chat.agent_id,
+          previousAgentCostUsd: args.chat.cursor_agent_cost_usd ?? null,
+          onAgentCostUsd: (usd) => {
+            args.chat.cursor_agent_cost_usd = usd;
+          },
+        },
+        timeoutMs: adapter.defaultTimeoutMs ?? 120_000,
         onEvent: args.onEvent,
       });
       return {
@@ -185,7 +197,7 @@ export async function runMemberReply(args: {
         toolCalls: res.toolCalls,
       };
     } finally {
-      preparedSkills.cleanup();
+      preparedSkills?.cleanup();
     }
   };
 

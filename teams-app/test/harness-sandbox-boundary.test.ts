@@ -209,10 +209,23 @@ describe("member workspace sandbox boundary", () => {
     }
   });
 
-  it("runs confined shell commands only inside the workspace with a clean environment", async (t) => {
+  it("runs confined shell commands only inside the workspace with a clean environment", async () => {
     const config = resolveShellSandboxConfig(process.env, process.platform);
     if (config.mode !== "auto" || config.backend === "none") {
-      t.skip("no OS sandbox backend available on this machine");
+      // Fail closed: without an OS sandbox backend, confined shell refuses to run.
+      const root = mkdtempSync(join(tmpdir(), "sandbox-none-"));
+      try {
+        const shell = createConfinedBashOperations(root, {
+          env: { PATH: "" },
+          platform: process.platform,
+        });
+        await assert.rejects(
+          () => shell.exec("echo should-not-run", root, { onData: () => {} }),
+          /sandbox|disabled|not available|refus/i,
+        );
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
       return;
     }
     const root = mkdtempSync(join(tmpdir(), "sandbox-exec-"));

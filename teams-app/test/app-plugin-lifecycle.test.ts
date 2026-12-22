@@ -51,7 +51,7 @@ function lifecycleZip(version: string, secretKey: string): Buffer {
       `  secretKeys: ["${secretKey}"],`,
       "  workflowSteps: [",
       "    {",
-      `      type: "${LIFECYCLE_ID.replace("-fixture", "")}.step",`,
+      `      type: "${LIFECYCLE_ID}.step",`,
       "      label: \"Zip Lifecycle Step\",",
       "      description: \"Reloadable test step.\",",
       "      fields: [],",
@@ -110,18 +110,18 @@ describe("catalog plugin lifecycle", () => {
     removeCatalogFixture(LIFECYCLE_ID);
     await withTeam(TEAM_ID, async () => {
       try {
-        const installed = installAppZip(lifecycleZip("1.0.0", "ZIPLIFE_TOKEN"));
+        const installed = await installAppZip(lifecycleZip("1.0.0", "ZIPLIFE_TOKEN"));
         assert.equal(installed.action, "installed");
 
         const first = await loadCatalogAppPlugins();
         assert.equal(first.some((plugin) => plugin.id === LIFECYCLE_ID), true);
         assert.equal(listCatalogPluginSecretMeta().secretKeys.includes("ZIPLIFE_TOKEN"), true);
         assert.equal(
-          workflowStepTypes().some((def) => def.type === "ziplifecycle.step"),
+          workflowStepTypes().some((def) => def.type === `${LIFECYCLE_ID}.step`),
           true,
         );
 
-        const updated = installAppZip(lifecycleZip("1.1.0", "ZIPLIFE_TOKEN_V2"), {
+        const updated = await installAppZip(lifecycleZip("1.1.0", "ZIPLIFE_TOKEN_V2"), {
           update: true,
         });
         assert.equal(updated.action, "updated");
@@ -138,7 +138,7 @@ describe("catalog plugin lifecycle", () => {
         assert.equal(third.some((item) => item.id === LIFECYCLE_ID), false);
         assert.equal(listCatalogPluginSecretMeta().secretKeys.includes("ZIPLIFE_TOKEN_V2"), false);
         assert.equal(
-          workflowStepTypes().some((def) => def.type === "ziplifecycle.step"),
+          workflowStepTypes().some((def) => def.type === `${LIFECYCLE_ID}.step`),
           false,
         );
       } finally {

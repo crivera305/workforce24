@@ -10,8 +10,8 @@ import {
   type CursorAgentLike,
   type CursorAgentRunLike,
   type CursorRuntimeDeps,
-} from "../bot/lib/member-cursor-runtime.js";
-import { withTeam } from "../bot/lib/paths.js";
+} from "../bot/lib/harness/cursor-adapter.js";
+import { ensureMemberWorkspace, withTeam } from "../bot/lib/paths.js";
 import { assignMemberApp, createMember } from "../bot/lib/team.js";
 import { updateTeam, updateTeamSecrets } from "../bot/lib/team-settings.js";
 import {
@@ -324,13 +324,14 @@ describe("Member harness eval contract (Pi + Cursor runtime)", () => {
         resumeAgent: createAgent,
       };
 
+      const cursorWorkspace = ensureMemberWorkspace(ASSIGNED_MEMBER);
       const cursorEchoEvents: ChatStreamEvent[] = [];
-      const cursorEchoChat = createChat(ASSIGNED_MEMBER);
       const cursorEcho = await runCursorReply({
         memberId: ASSIGNED_MEMBER,
-        chat: cursorEchoChat,
         userMessage: "CALL_ECHO",
         contextText: "Eval context",
+        history: [],
+        workspaceDir: cursorWorkspace,
         model: "auto",
         memberName: "Assigned Member",
         onEvent: (event) => cursorEchoEvents.push(event),
@@ -356,12 +357,12 @@ describe("Member harness eval contract (Pi + Cursor runtime)", () => {
       );
 
       const cursorSecretEvents: ChatStreamEvent[] = [];
-      const cursorSecretChat = createChat(ASSIGNED_MEMBER);
       const cursorSecret = await runCursorReply({
         memberId: ASSIGNED_MEMBER,
-        chat: cursorSecretChat,
         userMessage: "CALL_SECRET",
         contextText: "Eval context",
+        history: [],
+        workspaceDir: cursorWorkspace,
         model: "auto",
         memberName: "Assigned Member",
         onEvent: (event) => cursorSecretEvents.push(event),

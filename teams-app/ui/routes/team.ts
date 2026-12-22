@@ -26,7 +26,8 @@ import {
 } from "../../bot/lib/team-settings.js";
 import { ensureEnabledAppWorkflows } from "../../bot/lib/app-workflow-starters.js";
 import { readJsonSafe } from "../../bot/lib/safe-json.js";
-import { readBody, sendJson, type RouteContext } from "../http.js";
+import { exportTeamZip, importTeamZip, inspectTeamZip } from "../../bot/lib/team-export.js";
+import { readBody, readRawBuffer, safeErrorMessage, sendJson, type RouteContext } from "../http.js";
 import { notifyIntegrationTeamSecretsUpdated } from "../../bot/lib/app-registry.js";
 
 function sanitizeProviderRuntimePatch(raw: unknown): ProviderRuntimeOverrides | undefined {
@@ -89,6 +90,51 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
       sendJson(res, 400, {
         error: err instanceof Error ? err.message : String(err),
       });
+    }
+    return true;
+  }
+
+  if (req.method === "GET" && pathname === "/api/team-settings/export") {
+    try {
+      const zip = exportTeamZip(currentTeamId());
+      const filename = `team-${currentTeamId()}.zip`;
+      res.writeHead(200, {
+        "content-type": "application/zip",
+        "content-length": String(zip.length),
+        "content-disposition": `attachment; filename="${filename}"`,
+        "cache-control": "no-store",
+      });
+      res.end(zip);
+    } catch (err) {
+      sendJson(res, 400, { error: safeErrorMessage(err) });
+    }
+    return true;
+  }
+
+  if (req.method === "POST" && pathname === "/api/team-settings/import/inspect") {
+    try {
+      const zip = await readRawBuffer(req);
+      if (!zip.length) throw new Error("Upload a team zip to inspect.");
+      sendJson(res, 200, inspectTeamZip(zip));
+    } catch (err) {
+      sendJson(res, 400, { error: safeErrorMessage(err) });
+    }
+    return true;
+  }
+
+  if (req.method === "POST" && pathname === "/api/team-settings/import") {
+    try {
+      const zip = await readRawBuffer(req);
+      if (!zip.length) throw new Error("Upload a team zip to import.");
+      const overwriteParam = url.searchParams.get("overwrite") || "";
+      const overwrite = overwriteParam === "1" || overwriteParam.toLowerCase() === "true";
+      const teamId = url.searchParams.get("team_id")?.trim() || undefined;
+      const result = importTeamZip(zip, { teamId, overwrite });
+      sendJson(res, result.action === "created" ? 201 : 200, { result });
+    } catch (err) {
+      const message = safeErrorMessage(err);
+      const status = /already exists/i.test(message) ? 409 : 400;
+      sendJson(res, status, { error: message });
     }
     return true;
   }

@@ -1,10 +1,10 @@
-import type { CatalogAppPlugin } from "../../../bot/lib/app-plugin.js";
+import { defineAppPlugin } from "../../../bot/lib/app-plugin.js";
 import { handleTeamRoute } from "./ui/routes.js";
 import { buildGithubMemberTools } from "./host/member-tools.js";
 import { executeAppWorkflowStep, workflowSteps } from "./host/workflow.js";
 import { memberContextLines, tryHostChat } from "./host/chat.js";
 
-const plugin: CatalogAppPlugin = {
+export default defineAppPlugin({
   id: "github",
   chatOrder: 60,
   secretKeys: ["GITHUB_TOKEN", "GITHUB_REPO"],
@@ -20,6 +20,4 @@ const plugin: CatalogAppPlugin = {
   tryHostChat,
   memberContextLines,
   handleTeamRoute,
-};
-
-export default plugin;
+});

@@ -549,6 +549,42 @@
           </div>
         </section>
 
+        <section class="panel settings-panel hidden" id="team-export-panel" aria-labelledby="team-export-title">
+          <div class="settings-page-head">
+            <div class="settings-page-heading">
+              <p class="eyebrow">Backup</p>
+              <h2 id="team-export-title">Export &amp; import team</h2>
+              <p class="meta settings-lede">Download this team's configuration as a zip, or restore a team from a backup zip. Runtime secrets, chats, logs, and executions are never included.</p>
+            </div>
+          </div>
+          <div class="settings-page-actions team-transfer-actions">
+            <button type="button" class="primary" id="team-export-btn">Export team .zip</button>
+            <button type="button" class="ghost" id="team-import-btn">Import team .zip</button>
+            <input type="file" id="team-import-file" accept=".zip,application/zip" hidden />
+          </div>
+          <p class="meta" id="team-export-status" role="status"></p>
+          <div id="team-import-preview" class="team-import-preview hidden">
+            <div class="settings-section-head">
+              <h3>Import preview <span id="team-import-preview-name"></span></h3>
+              <span class="meta" id="team-import-preview-meta"></span>
+            </div>
+            <p class="meta" id="team-import-preview-detail"></p>
+            <form id="team-import-form" class="form settings-form" autocomplete="off">
+              <label>Team id
+                <input id="team-import-team-id" name="team_id" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required />
+              </label>
+              <label class="team-import-overwrite-row">
+                <input type="checkbox" id="team-import-overwrite" />
+                <span>Replace the existing team if this id already exists (runtime secrets and chats are kept)</span>
+              </label>
+              <div class="form-actions">
+                <button type="submit" class="primary" id="team-import-confirm-btn">Import team</button>
+                <button type="button" class="ghost" id="team-import-cancel-btn">Cancel</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
         <section class="panel settings-panel hidden" id="team-skills-panel" aria-labelledby="team-skills-title">
           <div class="settings-page-head">
             <div class="settings-page-heading">

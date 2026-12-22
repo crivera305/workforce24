@@ -98,42 +98,62 @@ Write for the **member model**, not for engineers.
 Good examples of real integrations: `catalog/apps/hubspot/`, `catalog/apps/ftp/`,
 `catalog/apps/slack/`, `catalog/apps/github/`.
 
-### `plugin.ts`
+### `plugin.ts` — the app extension contract
 
-Required — registers host chat, member tools, workflow steps, secrets. Import
-`CatalogAppPlugin` from `bot/lib/app-plugin.js`.
+Required — an app package is a set of named capability contributions declared on
+a single plugin object. Author it with `defineAppPlugin(...)` from
+`bot/lib/app-plugin.js`; the host validates the same contract when loading
+`catalog/apps/<id>/plugin.ts` and skips a non-conforming plugin with a warning
+instead of crashing startup. Unknown fields are rejected so typos surface
+immediately.
+
+The same contract is enforced when a package is installed from the Marketplace
+or uploaded as a zip: the staged package is loaded and validated before it moves
+into `catalog/apps/<id>/`. A plugin that violates the contract, fails to import,
+or imports another app package is rejected with a clear error, and any
+previously installed copy stays untouched.
 
 | Field | Type | Purpose |
 | --- | --- | --- |
-| `id` | `string` | Must match the app id |
+| `id` | `string` | Must match the app id (lowercase kebab-case) |
 | `chatOrder` | `number` (optional) | Sort order for host chat shortcuts; lower runs first |
 | `secretKeys` | `string[]` (optional) | Secret credential key names the app needs |
 | `publicSecretKeys` | `string[]` (optional) | Non-secret values exposed on `getSecretStatus` as `${KEY}_VALUE` |
 | `credentialPatterns` | `{ label, re }[]` (optional) | Literal credential shapes this app owns; core refuses saving them into team/catalog config |
 | `credentialFiles` | `string[]` (optional) | Per-member credential JSON basenames (e.g. `github.json`) hidden from file preview |
-| `workflowSteps` | `WorkflowStepTypeDef[]` (optional) | Custom step types for this app (defined in `host/workflow.ts`) |
-| `executeWorkflowStep` | `(step, ctx, helpers) => Promise<unknown>` (optional) | Runtime handler for this app's custom step types |
-| `buildMemberTools` | `(ctx) => MemberAppTool[]` (optional) | Agent SDK tools available to assigned members |
+| `workflowSteps` | `WorkflowStepTypeDef[]` (optional) | Custom step types for this app (defined in `host/workflow.ts`); each `type` must be namespaced `<app-id>.<name>` and unique |
+| `executeWorkflowStep` | `(step, ctx, helpers) => Promise<unknown>` (optional) | Runtime handler for this app's custom step types (requires `workflowSteps`) |
+| `buildMemberTools` | `(ctx) => MemberAppTool[]` (optional) | Permission-gated tools exposed to assigned members (harness-neutral) |
+| `buildPiExtensions` | `(ctx) => ExtensionFactory[]` (optional) | Extra Pi extension factories loaded into the member session |
 | `tryHostChat` | `(args) => Promise<HostChatResult | null>` (optional) | Handle shortcut messages from chat |
 | `memberContextLines` | `(memberId) => string[]` (optional) | Inject context lines into member instructions |
+| `afterMemberTurn` | `(turn) => void | Promise<void>` (optional) | Best-effort hook after a member finishes a turn |
+| `handleTeamRoute` | `(ctx) => Promise<boolean>` (optional) | Team/member HTTP routes owned by the app (validators, settings, webhooks) |
+| `webhookAdapter` | `{ matches, authorize, prepareWorkflow }` (optional) | Webhook authentication and payload adapter |
+| `onBoot` | `() => void | Promise<void>` (optional) | Runs once when the UI server boots |
+| `onTeamSecretsUpdated` | `(teamId) => void | Promise<void>` (optional) | Runs after team credentials are saved |
 
 ```ts
-import type { CatalogAppPlugin } from "../../../bot/lib/app-plugin.js";
+import { defineAppPlugin } from "../../../bot/lib/app-plugin.js";
 import { buildMemberTools } from "./host/member-tools.js";
 import { executeAppWorkflowStep, workflowSteps } from "./host/workflow.js";
 
-const plugin: CatalogAppPlugin = {
+export default defineAppPlugin({
   id: "<app-id>",
   chatOrder: 20,           // lower = first in host chat shortcuts
   secretKeys: ["APP_TOKEN"],
   publicSecretKeys: ["APP_URL"],  // exposed as `${KEY}_VALUE` on getSecretStatus
   workflowSteps,
   executeWorkflowStep: executeAppWorkflowStep,
-  buildMemberTools: buildMemberTools,
-};
-
-export default plugin;
+  buildMemberTools,
+});
 ```
+
+For a new capability, prefer extending an app package through these fields over
+adding host code under `bot/lib/`: member-facing tools belong in
+`buildMemberTools` (the harness exposes them as custom tools for both Pi and
+Cursor), deterministic I/O belongs in `executeWorkflowStep`, and product
+knowledge belongs in `instructions.md` or `memberContextLines`.
 
 ### What you must ship with a new app
 

@@ -257,7 +257,7 @@ export async function handleMarketplaceRoutes({ req, res, pathname }: RouteConte
   const installMatch = pathname.match(/^\/api\/marketplace\/apps\/([a-z0-9]+(?:-[a-z0-9]+)*)\/install$/);
   if (installMatch && req.method === "POST") {
     try {
-      const result = installMarketplaceApp(installMatch[1], { update: true });
+      const result = await installMarketplaceApp(installMatch[1], { update: true });
       const restart = await activateInstalledApp(result.action);
       sendJson(res, 200, { ...result, restart, apps: listMarketplaceApps() });
     } catch (err) {
@@ -292,7 +292,7 @@ export async function handleMarketplaceRoutes({ req, res, pathname }: RouteConte
         sendJson(res, 400, { error: "Upload an app zip." });
         return true;
       }
-      const result = installAppZip(zip, { update: true });
+      const result = await installAppZip(zip, { update: true });
       if (result.action === "installed") enableMarketplaceApp(result.id);
       const restart = await activateInstalledApp(result.action);
       sendJson(res, 200, { ...result, restart, apps: listMarketplaceApps() });

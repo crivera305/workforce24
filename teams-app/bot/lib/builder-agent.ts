@@ -4,14 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assertNoSecretsInConfig, redactSecrets } from "./app-credentials.js";
 import { runCursorToolChat } from "./cursor-chat.js";
+import { resolvePiModel } from "./harness/pi-model.js";
 import {
   buildPiPrompt,
   createPiSession,
   promptPiSession,
   readPiSessionReply,
-  resolvePiModel,
   type PiToolSpec,
-} from "./harness/pi-runtime.js";
+} from "./harness/pi-session.js";
 import { resolveLocalChatTarget } from "./local-backends.js";
 import { defaultModelForProvider, normalizeProvider } from "./models.js";
 import { PROVIDER_IDS } from "./providers.js";

@@ -1,10 +1,10 @@
-import type { CatalogAppPlugin } from "../../../bot/lib/app-plugin.js";
+import { defineAppPlugin } from "../../../bot/lib/app-plugin.js";
 import { handleTeamRoute, onBoot, onTeamSecretsUpdated } from "./ui/routes.js";
 import { buildSlackMemberTools } from "./host/member-tools.js";
 import { executeAppWorkflowStep, workflowSteps } from "./host/workflow.js";
 import { memberContextLines, tryHostChat } from "./host/chat.js";
 
-const plugin: CatalogAppPlugin = {
+export default defineAppPlugin({
   id: "slack",
   chatOrder: 10,
   secretKeys: ["SLACK_BOT_TOKEN", "SLACK_APP_TOKEN"],
@@ -20,6 +20,4 @@ const plugin: CatalogAppPlugin = {
   handleTeamRoute,
   onBoot,
   onTeamSecretsUpdated,
-};
-
-export default plugin;
+});

@@ -596,14 +596,18 @@ describe("Browser app", () => {
       });
     });
 
-    it("skips the live CDP check when no endpoint is reachable", async (t) => {
-      const endpoint = process.env.BROWSER_CDP_URL || "http://127.0.0.1:9222";
-      try {
-        const version = await getCdpVersion(endpoint, 800);
-        assert.equal(Boolean(version.browser || version.websocket_url), true);
-      } catch {
-        t.skip(`No live CDP endpoint at ${endpoint}`);
-      }
+    it("reads browser version metadata from a live CDP endpoint", async () => {
+      const version = await getCdpVersion(fake.origin, 800);
+      assert.equal(version.browser, "FakeChrome/1.0");
+      assert.equal(version.protocol_version, "1.3");
+      assert.match(version.websocket_url, /\/devtools\/browser\/fake$/);
+    });
+
+    it("rejects an unreachable CDP endpoint with a clear error", async () => {
+      await assert.rejects(
+        () => getCdpVersion("http://127.0.0.1:1", 500),
+        /Could not reach browser/,
+      );
     });
   });
 

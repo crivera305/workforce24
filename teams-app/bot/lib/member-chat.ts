@@ -3,7 +3,7 @@ import { appendMemberLog } from "./member-logs.js";
 import { buildReplyTldr } from "./reply-tldr.js";
 import { ensureMemberWorkspace } from "./paths.js";
 import { runPluginAfterMemberTurn, tryPluginHostChat } from "./app-registry.js";
-import { isResumableCursorAgentId } from "./member-cursor-runtime.js";
+import { isResumableCursorAgentId } from "./harness/cursor-adapter.js";
 import { buildHostToolCall, runMemberReply } from "./member-chat-runtime.js";
 import { getChat, saveChat } from "./member-chat-store.js";
 import type {

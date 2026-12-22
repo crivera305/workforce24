@@ -1,14 +1,21 @@
-import { resolve, sep } from "node:path";
+import { resolve } from "node:path";
 import { Agent, type SDKCustomTool, type SDKJsonValue } from "@cursor/sdk";
 import { resolveApiKeySync } from "@grok/agent-sdk";
-import { buildAiAnalytics, resolveProviderCostUsd, type AiStepAnalytics } from "./ai-analytics.js";
-import type { MemberAppTool } from "./app-plugin.js";
-import { buildMemberAppTools } from "./member-app-tools.js";
-import type { ChatSession, ChatStreamEvent, ChatToolCall } from "./member-chat-types.js";
-import { cursorModelSelection } from "./models.js";
-import { PROVIDER_IDS } from "./providers.js";
-import { ensureMemberWorkspace } from "./paths.js";
-import { resolveSecret } from "./team-settings.js";
+import { buildAiAnalytics, resolveProviderCostUsd } from "../ai-analytics.js";
+import type { MemberAppTool } from "../app-plugin.js";
+import { buildMemberAppTools } from "../member-app-tools.js";
+import { cursorModelSelection } from "../models.js";
+import { PROVIDER_IDS } from "../providers.js";
+import { resolveSecret } from "../team-settings.js";
+import { truncateToolValue } from "./tool-output.js";
+import type {
+  HarnessAdapter,
+  HarnessEvent,
+  HarnessHistoryMessage,
+  HarnessRunArgs,
+  HarnessRunResult,
+  HarnessToolCall,
+} from "./types.js";
 
 export type CursorRunUsageLike = {
   inputTokens?: number;
@@ -63,6 +70,12 @@ export type CursorRuntimeDeps = {
   buildAppTools?: (memberId: string) => Promise<MemberAppTool[]>;
 };
 
+const DEFAULT_CHAT_RUN_TIMEOUT_MS = 180_000;
+
+function defaultRunTimeoutMs(): number {
+  return Number(process.env.AGENT_CHAT_RUN_TIMEOUT_MS) || DEFAULT_CHAT_RUN_TIMEOUT_MS;
+}
+
 function requireApiKey(): string {
   const fromTeam = resolveSecret("CURSOR_API_KEY");
   if (fromTeam) return fromTeam;
@@ -88,24 +101,19 @@ export function isResumableCursorAgentId(agentId: string | null | undefined): ag
   return !NON_CURSOR_AGENT_PREFIXES.some((prefix) => agentId.startsWith(prefix));
 }
 
-const CHAT_RUN_TIMEOUT_MS = Number(process.env.AGENT_CHAT_RUN_TIMEOUT_MS) || 180_000;
-const MAX_CHAT_TOOL_STRING_CHARS = 4_000;
-const MAX_CHAT_TOOL_JSON_CHARS = 8_000;
+function chatTimeoutError(timeoutMs: number): Error {
+  return new Error(
+    `Member chat timed out after ${Math.round(timeoutMs / 1000)}s. Send the message again.`,
+  );
+}
 
-export function truncateToolValue(value: unknown): unknown {
-  if (value === undefined || value === null) return value;
-  if (typeof value === "string") {
-    return value.length > MAX_CHAT_TOOL_STRING_CHARS
-      ? `${value.slice(0, MAX_CHAT_TOOL_STRING_CHARS)}…`
-      : value;
-  }
-  try {
-    const serialized = JSON.stringify(value);
-    if (serialized.length <= MAX_CHAT_TOOL_JSON_CHARS) return value;
-    return `${serialized.slice(0, MAX_CHAT_TOOL_JSON_CHARS)}…`;
-  } catch {
-    return String(value).slice(0, MAX_CHAT_TOOL_STRING_CHARS);
-  }
+function cancelRunBestEffort(runId: string | undefined): void {
+  if (!runId) return;
+  Agent.cancelRun(runId).catch((err) => {
+    console.warn(
+      `[member-chat] cancelRun(${runId}) after timeout failed: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  });
 }
 
 /**
@@ -120,14 +128,8 @@ async function waitForCursorRun<R>(
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      if (run.id) {
-        Agent.cancelRun(run.id).catch((err) => {
-          console.warn(
-            `[member-chat] cancelRun(${run.id}) after timeout failed: ${err instanceof Error ? err.message : String(err)}`,
-          );
-        });
-      }
-      reject(new Error(`Member chat timed out after ${Math.round(CHAT_RUN_TIMEOUT_MS / 1000)}s. Send the message again.`));
+      cancelRunBestEffort(run.id);
+      reject(chatTimeoutError(timeoutMs));
     }, clamped);
   });
   try {
@@ -137,44 +139,35 @@ async function waitForCursorRun<R>(
   }
 }
 
-export function resolveMemberWorkingDirectory(
-  memberId: string,
-  workingDirectory?: string | null,
-): string {
-  const workspace = resolve(ensureMemberWorkspace(memberId));
-  const requested = String(workingDirectory || "").trim();
-  if (!requested) return workspace;
-  const resolved = resolve(requested);
-  const prefix = workspace.endsWith(sep) ? workspace : workspace + sep;
-  if (resolved !== workspace && !resolved.startsWith(prefix)) {
-    throw new Error(`working_directory must be inside the member workspace (${workspace}).`);
-  }
-  return resolved;
-}
-
-export async function runCursorReply(args: {
+export type CursorReplyArgs = {
   memberId: string;
-  chat: ChatSession;
   userMessage: string;
   contextText: string;
+  history: HarnessHistoryMessage[];
+  workspaceDir: string;
   model: string;
   memberName: string;
-  workingDirectory?: string | null;
-  onEvent?: (event: ChatStreamEvent) => void;
+  resumableAgentId?: string | null;
+  previousAgentCostUsd?: number | null;
+  onAgentCostUsd?: (usd: number | null) => void;
+  timeoutMs?: number;
+  /** Prebuilt app tools; when omitted they are built for the member. */
+  tools?: MemberAppTool[];
+  onEvent?: (event: HarnessEvent) => void;
   deps?: CursorRuntimeDeps;
-}): Promise<{
-  reply: string;
-  agentId: string;
-  analytics: AiStepAnalytics;
-  toolCalls: ChatToolCall[];
-}> {
-  const cwd = resolveMemberWorkingDirectory(args.memberId, args.workingDirectory);
+};
+
+export async function runCursorReply(args: CursorReplyArgs): Promise<HarnessRunResult> {
+  const cwd = resolve(args.workspaceDir);
   const started = Date.now();
+  const timeoutMs = Math.max(1_000, args.timeoutMs ?? defaultRunTimeoutMs());
 
   const apiKey = args.deps?.apiKey ?? requireApiKey();
-  const appTools = await (args.deps?.buildAppTools
-    ? args.deps.buildAppTools(args.memberId)
-    : buildMemberAppTools(args.memberId));
+  const appTools =
+    args.tools ??
+    (args.deps?.buildAppTools
+      ? await args.deps.buildAppTools(args.memberId)
+      : await buildMemberAppTools(args.memberId));
   const createAgent =
     args.deps?.createAgent ??
     ((options: unknown) => Agent.create(options as never) as unknown as Promise<CursorAgentLike>);
@@ -182,7 +175,7 @@ export async function runCursorReply(args: {
     args.deps?.resumeAgent ??
     ((agentId: string, options: unknown) =>
       Agent.resume(agentId, options as never) as unknown as Promise<CursorAgentLike>);
-  const toolMap = new Map<string, ChatToolCall>();
+  const toolMap = new Map<string, HarnessToolCall>();
   const customToolIds = new Set<string>();
   let customCallSeq = 0;
 
@@ -198,7 +191,7 @@ export async function runCursorReply(args: {
           toolArgs && typeof toolArgs === "object" && !Array.isArray(toolArgs)
             ? (toolArgs as Record<string, unknown>)
             : {};
-        const runningTc: ChatToolCall = {
+        const runningTc: HarnessToolCall = {
           id: callId,
           name: tool.name,
           ok: true,
@@ -209,7 +202,7 @@ export async function runCursorReply(args: {
         args.onEvent?.({ type: "tool_call", tool_call: runningTc });
         try {
           const output = await tool.execute(inputObj);
-          const doneTc: ChatToolCall = {
+          const doneTc: HarnessToolCall = {
             id: callId,
             name: tool.name,
             ok: true,
@@ -225,7 +218,7 @@ export async function runCursorReply(args: {
         } catch (err) {
           const errMsg = err instanceof Error ? err.message : String(err);
           const errPayload = { ok: false, error: errMsg };
-          const errTc: ChatToolCall = {
+          const errTc: HarnessToolCall = {
             id: callId,
             name: tool.name,
             ok: false,
@@ -255,9 +248,9 @@ export async function runCursorReply(args: {
   };
 
   let agent: CursorAgentLike;
-  if (isResumableCursorAgentId(args.chat.agent_id)) {
+  if (isResumableCursorAgentId(args.resumableAgentId)) {
     try {
-      agent = await resumeAgent(args.chat.agent_id, options);
+      agent = await resumeAgent(args.resumableAgentId, options);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (/not found/i.test(msg)) {
@@ -274,10 +267,9 @@ export async function runCursorReply(args: {
     // Cursor may reject custom system prompts unless the account has access.
     // Embed persona + live page context in the user prompt instead.
     // Include recent conversation turns when starting a fresh Cursor session so
-    // multi-turn follow-ups (e.g. "lets use 12183538593") have full context.
-    const priorHistory = args.chat.messages
+    // multi-turn follow-ups have full context.
+    const priorHistory = (args.history || [])
       .filter((m) => m.role === "user" || m.role === "assistant")
-      .slice(0, -1)
       .slice(-8);
     const historyBlock = priorHistory.length
       ? `\n\n## Recent conversation\n${priorHistory
@@ -293,7 +285,7 @@ export async function runCursorReply(args: {
         ...(Object.keys(customTools).length > 0 ? { customTools } : {}),
       },
     });
-    const deadline = started + CHAT_RUN_TIMEOUT_MS;
+    const deadline = started + timeoutMs;
 
     if (run.supports("stream")) {
       let streamTimer: ReturnType<typeof setTimeout> | undefined;
@@ -313,7 +305,7 @@ export async function runCursorReply(args: {
               // Wait for our customTools callback (or update if it already fired under another id).
               continue;
             }
-            const tc: ChatToolCall = {
+            const tc: HarnessToolCall = {
               id: callId,
               name: cleanName,
               ok: toolMsg.status !== "error",
@@ -331,7 +323,7 @@ export async function runCursorReply(args: {
               if (block.type === "tool_use" && block.id && !toolMap.has(block.id) && !customToolIds.has(block.id)) {
                 const cleanName = String(block.name || "tool").replace(/^custom-user-tools[/:._-]+/i, "");
                 if (cleanName in customTools) continue;
-                const tc: ChatToolCall = {
+                const tc: HarnessToolCall = {
                   id: block.id,
                   name: cleanName,
                   ok: true,
@@ -348,18 +340,8 @@ export async function runCursorReply(args: {
       const streamTimeout = new Promise<never>((_, reject) => {
         streamTimer = setTimeout(() => {
           timedOut = true;
-          if (run.id) {
-            Agent.cancelRun(run.id).catch((err) => {
-              console.warn(
-                `[member-chat] cancelRun(${run.id}) after timeout failed: ${err instanceof Error ? err.message : String(err)}`,
-              );
-            });
-          }
-          reject(
-            new Error(
-              `Member chat timed out after ${Math.round(CHAT_RUN_TIMEOUT_MS / 1000)}s. Send the message again.`,
-            ),
-          );
+          cancelRunBestEffort(run.id);
+          reject(chatTimeoutError(timeoutMs));
         }, Math.max(1_000, deadline - Date.now()));
       });
       try {
@@ -379,7 +361,7 @@ export async function runCursorReply(args: {
       throw new Error(`Member chat failed (${result.status}). ${errText}`);
     }
 
-    const toolCalls: ChatToolCall[] = [...toolMap.values()].map((tc) =>
+    const toolCalls: HarnessToolCall[] = [...toolMap.values()].map((tc) =>
       tc.status === "running" ? { ...tc, status: "completed", ok: true } : tc,
     );
 
@@ -395,11 +377,11 @@ export async function runCursorReply(args: {
       const resolved = resolveProviderCostUsd({
         runCost: matchingRun?.cost,
         agentCost: agentUsage.cost,
-        previousAgentCostUsd: args.chat.cursor_agent_cost_usd ?? null,
+        previousAgentCostUsd: args.previousAgentCostUsd ?? null,
       });
       providerCostUsd = resolved.costUsd;
       if (resolved.agentCostUsd !== null) {
-        args.chat.cursor_agent_cost_usd = resolved.agentCostUsd;
+        args.onAgentCostUsd?.(resolved.agentCostUsd);
       }
     } catch {
       // Cost lookup is best-effort; token usage and estimated cost still apply.
@@ -427,8 +409,47 @@ export async function runCursorReply(args: {
       agentId: agent.agentId,
       analytics,
       toolCalls,
+      harness: "cursor",
     };
   } finally {
     agent.close();
   }
 }
+
+async function run(args: HarnessRunArgs): Promise<HarnessRunResult> {
+  return runCursorReply({
+    memberId: args.memberId,
+    memberName: args.memberName,
+    model: args.model,
+    userMessage: args.userMessage,
+    contextText: args.systemPrompt,
+    history: args.history,
+    workspaceDir: args.workspaceDir,
+    resumableAgentId: args.conversation?.resumableAgentId,
+    previousAgentCostUsd: args.conversation?.previousAgentCostUsd,
+    onAgentCostUsd: args.conversation?.onAgentCostUsd,
+    timeoutMs: args.timeoutMs,
+    tools: args.tools,
+    onEvent: args.onEvent,
+  });
+}
+
+export const cursorHarnessAdapter: HarnessAdapter = {
+  id: "cursor",
+  supports(provider) {
+    return provider === "cursor";
+  },
+  capabilities: {
+    tools: true,
+    streaming: true,
+    resume: true,
+    usage: true,
+    skills: false,
+    extensions: false,
+    sessionFile: false,
+  },
+  get defaultTimeoutMs() {
+    return defaultRunTimeoutMs();
+  },
+  run,
+};

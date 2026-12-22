@@ -1,10 +1,12 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { validateAppPlugin } from "./app-plugin.js";
 import { invalidateCatalogAppPlugins } from "./app-registry.js";
 import { deleteCatalogApp, getCatalogApp, listCatalogApps } from "./catalog.js";
 import { listMarketplaceAssets, packMarketplaceApp } from "./marketplace-store.js";
-import { catalogAppsRoot } from "./paths.js";
+import { catalogAppsRoot, marketplaceAppsRoot } from "./paths.js";
 import {
   ensureAllTeamsInstalledPackageLists,
   isAppEnabled,
@@ -99,10 +101,6 @@ function inspectPackage(entries: ZipEntries): {
   const yaml = readYamlFromBuffer(entries[`${id}/app.yaml`]);
   const yamlId = String(yaml.id || "").trim();
   if (yamlId !== id) throw new Error(`Zip folder "${id}" must match app.yaml id "${yamlId || ""}".`);
-  const plugin = entries[`${id}/plugin.ts`].toString("utf8");
-  if (!plugin.includes(`id: "${id}"`) && !plugin.includes(`id: '${id}'`) && !plugin.includes(`id:"${id}"`)) {
-    throw new Error(`plugin.ts id must match "${id}".`);
-  }
   const version = versionOf(yaml.version);
   if (!version) throw new Error(`app.yaml for "${id}" must include a version.`);
   return {
@@ -135,7 +133,79 @@ function extractEntries(entries: ZipEntries, destRoot: string): void {
   }
 }
 
-export function installAppZip(zip: Buffer, options: { update?: boolean } = {}): InstallAppZipResult {
+const IMPORT_SPECIFIER = /\b(?:from|import|require)\s*\(?\s*["']([^"']+)["']/g;
+const CODE_FILE = /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/;
+
+function isInsideDir(root: string, candidate: string): boolean {
+  return candidate === root || candidate.startsWith(`${root}/`);
+}
+
+/**
+ * Reject packages that reach into a sibling app package at runtime. An app
+ * owns its own files and may import platform modules (`teams-app/bot/...`),
+ * but must never import another installed or marketplace app.
+ */
+function assertNoCrossAppImports(stagedDir: string, id: string): void {
+  const forbiddenRoots = [resolve(catalogAppsRoot), resolve(marketplaceAppsRoot)];
+  const files: string[] = [];
+  const collect = (dir: string, prefix: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name === "node_modules" || entry.name === ".DS_Store") continue;
+      const rel = `${prefix}${entry.name}`;
+      if (entry.isDirectory()) collect(join(dir, entry.name), `${rel}/`);
+      else if (entry.isFile() && CODE_FILE.test(entry.name)) files.push(rel);
+    }
+  };
+  collect(stagedDir, "");
+  for (const rel of files) {
+    const source = readFileSync(join(stagedDir, rel), "utf8");
+    for (const match of source.matchAll(IMPORT_SPECIFIER)) {
+      const specifier = match[1];
+      if (!specifier.startsWith(".")) continue;
+      const target = resolve(dirname(join(stagedDir, rel)), specifier);
+      if (forbiddenRoots.some((root) => isInsideDir(root, target))) {
+        throw new Error(
+          `App "${id}" must not import another app package: "${specifier}" in ${id}/${rel}.`,
+        );
+      }
+    }
+  }
+}
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+/**
+ * Load the staged plugin and enforce the same explicit extension contract
+ * (`validateAppPlugin`) that the runtime registry enforces on boot, before the
+ * package is moved into the catalog.
+ */
+async function validateStagedPlugin(stagedDir: string, id: string): Promise<void> {
+  const pluginFile = join(stagedDir, "plugin.ts");
+  if (!existsSync(pluginFile)) throw new Error(`Zip is missing ${id}/plugin.ts.`);
+  const url = pathToFileURL(pluginFile);
+  // Unique query bypasses Node's ESM cache so reinstalls validate the staged copy.
+  url.searchParams.set("install", `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+  let mod: { default?: unknown };
+  try {
+    mod = (await import(url.href)) as { default?: unknown };
+  } catch (err) {
+    throw new Error(`App "${id}" plugin.ts failed to load: ${errorMessage(err)}`);
+  }
+  try {
+    validateAppPlugin(mod?.default, id);
+  } catch (err) {
+    throw new Error(
+      `App "${id}" plugin.ts violates the extension contract: ${errorMessage(err)}`,
+    );
+  }
+}
+
+export async function installAppZip(
+  zip: Buffer,
+  options: { update?: boolean } = {},
+): Promise<InstallAppZipResult> {
   ensureAllTeamsInstalledPackageLists();
   const entries = readZip(zip);
   const meta = inspectPackage(entries);
@@ -163,7 +233,8 @@ export function installAppZip(zip: Buffer, options: { update?: boolean } = {}): 
   try {
     extractEntries(entries, stagingRoot);
     const staged = join(stagingRoot, meta.id);
-    if (!existsSync(join(staged, "plugin.ts"))) throw new Error(`Zip is missing ${meta.id}/plugin.ts.`);
+    assertNoCrossAppImports(staged, meta.id);
+    await validateStagedPlugin(staged, meta.id);
     if (already) renameSync(dest, backup);
     renameSync(staged, dest);
     if (already) rmSync(backup, { recursive: true, force: true });
@@ -237,8 +308,11 @@ export function readMarketplacePackage(id: string): Buffer {
   }
 }
 
-export function installMarketplaceApp(id: string, options: { update?: boolean } = {}): InstallAppZipResult {
-  const result = installAppZip(readMarketplacePackage(id), options);
+export async function installMarketplaceApp(
+  id: string,
+  options: { update?: boolean } = {},
+): Promise<InstallAppZipResult> {
+  const result = await installAppZip(readMarketplacePackage(id), options);
   if (result.action === "installed") enableMarketplaceApp(result.id);
   return result;
 }

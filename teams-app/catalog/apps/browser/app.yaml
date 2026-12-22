@@ -3,8 +3,7 @@ name: Browser
 version: 1.0.0
 description: Browse websites with a headless browser — open pages, read content, click and type, search the web, and capture screenshots.
 software:
-  - Chromium
-  - Chrome DevTools Protocol
+  - Browser
 tools:
   - browser.navigate
   - browser.read

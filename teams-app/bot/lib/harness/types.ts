@@ -9,6 +9,22 @@ export type HarnessCapabilities = {
   streaming: boolean;
   resume: boolean;
   usage: boolean;
+  /** Loads `skillPaths` natively (so skill bodies stay out of the prompt). */
+  skills: boolean;
+  /** Consumes inline `extensionFactories` (Pi-compatible app extensions). */
+  extensions: boolean;
+  /** Persists the transcript in `sessionFile` (Pi JSONL). */
+  sessionFile: boolean;
+};
+
+/** Persisted per-chat state an adapter resumes from or writes back. */
+export type HarnessConversationState = {
+  /** Provider-native resumable agent id from a prior turn, when any. */
+  resumableAgentId?: string | null;
+  /** Prior cumulative agent cost in USD for harnesses that meter per agent. */
+  previousAgentCostUsd?: number | null;
+  /** Called when the adapter records a new cumulative agent cost watermark. */
+  onAgentCostUsd?: (usd: number | null) => void;
 };
 
 export type HarnessHistoryMessage = {
@@ -65,6 +81,8 @@ export type HarnessRunArgs = {
   /** Inline harness extension factories (for example app-shipped extensions). */
   extensionFactories?: unknown[];
   connection?: HarnessConnection;
+  /** Persisted conversation state (resume id, cost watermark) for multi-turn chats. */
+  conversation?: HarnessConversationState;
   timeoutMs: number;
   onEvent?: (event: HarnessEvent) => void;
 };
@@ -85,5 +103,7 @@ export interface HarnessAdapter {
   id: HarnessId;
   supports(provider: ModelProvider): boolean;
   capabilities: HarnessCapabilities;
+  /** Default run timeout when callers do not supply an explicit one. */
+  defaultTimeoutMs?: number;
   run(args: HarnessRunArgs): Promise<HarnessRunResult>;
 }

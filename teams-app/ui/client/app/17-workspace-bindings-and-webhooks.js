@@ -90,6 +90,36 @@ document.getElementById("workspace-files-list")?.addEventListener("click", (even
   }
 });
 
+document.getElementById("team-export-btn")?.addEventListener("click", () => {
+  void exportCurrentTeamZip();
+});
+
+document.getElementById("team-import-btn")?.addEventListener("click", () => {
+  const input = document.getElementById("team-import-file");
+  if (!input) return;
+  input.value = "";
+  input.click();
+});
+
+document.getElementById("team-import-file")?.addEventListener("change", (event) => {
+  const file = event.target.files && event.target.files[0];
+  if (!file) return;
+  inspectTeamImportFile(file).catch((err) => toast(err.message, true));
+});
+
+document.getElementById("team-import-form")?.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void confirmTeamImport();
+});
+
+document.getElementById("team-import-cancel-btn")?.addEventListener("click", () => {
+  teamImportState.zip = null;
+  teamImportState.summary = null;
+  renderTeamImportPreview(null);
+  const statusEl = document.getElementById("team-export-status");
+  if (statusEl) statusEl.textContent = "";
+});
+
 document.getElementById("team-files-copy-path-btn")?.addEventListener("click", () => {
   const abs = document.getElementById("team-files-path-display")?.textContent || "";
   const selected = teamFilesState.selectedPath;

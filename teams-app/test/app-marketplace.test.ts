@@ -41,8 +41,8 @@ import { createMaterializedTempTeam, removeTempTeam } from "./temp-team.js";
 const FIXTURE_ID = "zipdrop-fixture";
 const TEAM_ID = createMaterializedTempTeam("app-marketplace");
 
-function onTeam<T>(fn: () => T): T {
-  return withTeam(TEAM_ID, fn);
+function onTeam<T>(fn: () => T | Promise<T>): Promise<T> {
+  return withTeam(TEAM_ID, fn) as Promise<T>;
 }
 
 function fixtureFiles(version = "1.0.0"): Record<string, string> {
@@ -104,10 +104,10 @@ describe("app marketplace", { concurrency: 1 }, () => {
     assert.equal(Object.keys(entries).every((name) => name.startsWith("hubspot/")), true);
   });
 
-  it("installs a zip into catalog/apps/<id>", () => onTeam(() => {
+  it("installs a zip into catalog/apps/<id>", () => onTeam(async () => {
     cleanupFixture();
     try {
-      const result = installAppZip(createZip(fixtureFiles("1.0.0")));
+      const result = await installAppZip(createZip(fixtureFiles("1.0.0")));
       assert.equal(result.id, FIXTURE_ID);
       assert.equal(result.action, "installed");
       assert.equal(existsSync(join(catalogAppsRoot, FIXTURE_ID, "plugin.ts")), true);
@@ -119,13 +119,13 @@ describe("app marketplace", { concurrency: 1 }, () => {
     }
   }));
 
-  it("updates an installed app from a newer zip and leaves team secrets untouched", () => onTeam(() => {
+  it("updates an installed app from a newer zip and leaves team secrets untouched", () => onTeam(async () => {
     cleanupFixture();
     try {
-      installAppZip(createZip(fixtureFiles("1.0.0")));
+      await installAppZip(createZip(fixtureFiles("1.0.0")));
       const secretsPath = teamPaths(TEAM_ID).secretsPath;
       const before = existsSync(secretsPath) ? readFileSync(secretsPath, "utf8") : "";
-      const result = installAppZip(createZip(fixtureFiles("1.1.0")), { update: true });
+      const result = await installAppZip(createZip(fixtureFiles("1.1.0")), { update: true });
       assert.equal(result.action, "updated");
       assert.equal(getCatalogApp(FIXTURE_ID)?.version, "1.1.0");
       if (existsSync(secretsPath)) {
@@ -136,28 +136,99 @@ describe("app marketplace", { concurrency: 1 }, () => {
     }
   }));
 
-  it("rejects a zip whose folder name does not match app.yaml id", () => onTeam(() => {
+  it("rejects a zip whose folder name does not match app.yaml id", () => onTeam(async () => {
     const files = fixtureFiles();
     const renamed: Record<string, string> = {};
     for (const [name, body] of Object.entries(files)) {
       renamed[name.replace(`${FIXTURE_ID}/`, "other-app/")] = body;
     }
-    assert.throws(() => installAppZip(createZip(renamed)), /id|folder/i);
+    await assert.rejects(() => installAppZip(createZip(renamed)), /id|folder/i);
   }));
 
-  it("rejects a zip that is missing plugin.ts", () => onTeam(() => {
+  it("rejects a zip that is missing plugin.ts", () => onTeam(async () => {
     const files = fixtureFiles();
     delete files[`${FIXTURE_ID}/plugin.ts`];
-    assert.throws(() => installAppZip(createZip(files)), /plugin\.ts/);
+    await assert.rejects(() => installAppZip(createZip(files)), /plugin\.ts/);
   }));
 
-  it("rejects a zip whose app.yaml is missing a version", () => onTeam(() => {
+  it("rejects a zip whose app.yaml is missing a version", () => onTeam(async () => {
     const files = fixtureFiles();
     files[`${FIXTURE_ID}/app.yaml`] = files[`${FIXTURE_ID}/app.yaml`].replace(/^version:.*\n/m, "");
-    assert.throws(() => installAppZip(createZip(files)), /version/i);
+    await assert.rejects(() => installAppZip(createZip(files)), /version/i);
   }));
 
-  it("lists installed catalog apps on the marketplace", () => onTeam(() => {
+  it("rejects a zip whose plugin violates the extension contract", () => onTeam(async () => {
+    cleanupFixture();
+    const files = fixtureFiles();
+    files[`${FIXTURE_ID}/plugin.ts`] = [
+      "export default {",
+      `  id: "${FIXTURE_ID}",`,
+      '  chatOrder: "soon",',
+      "};",
+      "",
+    ].join("\n");
+    try {
+      await assert.rejects(
+        () => installAppZip(createZip(files)),
+        /violates the extension contract.*"chatOrder" must be a finite number/,
+      );
+      assert.equal(existsSync(join(catalogAppsRoot, FIXTURE_ID)), false);
+    } finally {
+      cleanupFixture();
+    }
+  }));
+
+  it("rejects a zip whose plugin fails to load", () => onTeam(async () => {
+    cleanupFixture();
+    const files = fixtureFiles();
+    files[`${FIXTURE_ID}/plugin.ts`] =
+      'throw new Error("plugin exploded on import");\n';
+    try {
+      await assert.rejects(
+        () => installAppZip(createZip(files)),
+        /failed to load.*plugin exploded on import/,
+      );
+      assert.equal(existsSync(join(catalogAppsRoot, FIXTURE_ID)), false);
+    } finally {
+      cleanupFixture();
+    }
+  }));
+
+  it("rejects a zip that imports another app package", () => onTeam(async () => {
+    cleanupFixture();
+    const files = fixtureFiles();
+    files[`${FIXTURE_ID}/host/ping.ts`] =
+      'import { hubspot } from "../../apps/hubspot/host/hubspot.js";\nexport const ping = Boolean(hubspot);\n';
+    try {
+      await assert.rejects(
+        () => installAppZip(createZip(files)),
+        /must not import another app package.*hubspot/,
+      );
+      assert.equal(existsSync(join(catalogAppsRoot, FIXTURE_ID)), false);
+    } finally {
+      cleanupFixture();
+    }
+  }));
+
+  it("keeps the installed package intact when an update fails validation", () => onTeam(async () => {
+    cleanupFixture();
+    try {
+      await installAppZip(createZip(fixtureFiles("1.0.0")));
+      const badUpdate = fixtureFiles("1.1.0");
+      badUpdate[`${FIXTURE_ID}/plugin.ts`] = `export default { id: "wrong-id" };\n`;
+      await assert.rejects(
+        () => installAppZip(createZip(badUpdate), { update: true }),
+        /must match folder id/,
+      );
+      assert.equal(getCatalogApp(FIXTURE_ID)?.version, "1.0.0");
+      const kept = readFileSync(join(catalogAppsRoot, FIXTURE_ID, "plugin.ts"), "utf8");
+      assert.equal(kept.includes(`id: "${FIXTURE_ID}"`), true);
+    } finally {
+      cleanupFixture();
+    }
+  }));
+
+  it("lists installed catalog apps on the marketplace", () => onTeam(async () => {
     const apps = listMarketplaceApps();
     const hubspot = apps.find((app) => app.id === "hubspot");
     assert.equal(hubspot?.installed, true);
@@ -168,7 +239,7 @@ describe("app marketplace", { concurrency: 1 }, () => {
     assert.equal((readZip(packed)["hubspot/plugin.ts"]?.length || 0) > 0, true);
   }));
 
-  it("reads a marketplace app package from marketplace/apps", () => onTeam(() => {
+  it("reads a marketplace app package from marketplace/apps", () => onTeam(async () => {
     mkdirSync(marketplaceAppsRoot, { recursive: true });
     const zipPath = join(marketplaceAppsRoot, `${FIXTURE_ID}.zip`);
     writeFileSync(zipPath, createZip(fixtureFiles("2.0.0")));
@@ -182,16 +253,16 @@ describe("app marketplace", { concurrency: 1 }, () => {
     }
   }));
 
-  it("does not treat an installed catalog app as a marketplace asset unless it is published", () => onTeam(() => {
+  it("does not treat an installed catalog app as a marketplace asset unless it is published", () => onTeam(async () => {
     const listed = listMarketplaceApps().find((app) => app.id === "hubspot");
     assert.equal(listed?.installed, true);
     assert.equal(listed?.source === "catalog" || listed?.source === "marketplace", true);
   }));
 
-  it("disables an installed app without uninstalling the package", () => onTeam(() => {
+  it("disables an installed app without uninstalling the package", () => onTeam(async () => {
     cleanupFixture();
     try {
-      installAppZip(createZip(fixtureFiles("1.0.0")));
+      await installAppZip(createZip(fixtureFiles("1.0.0")));
       enableMarketplaceApp(FIXTURE_ID);
       const disabled = disableMarketplaceApp(FIXTURE_ID);
       assert.equal(disabled.enabled, false);
@@ -205,15 +276,15 @@ describe("app marketplace", { concurrency: 1 }, () => {
     }
   }));
 
-  it("deletes an installed app so Marketplace can install it again", () => onTeam(() => {
+  it("deletes an installed app so Marketplace can install it again", () => onTeam(async () => {
     cleanupFixture();
     try {
-      installAppZip(createZip(fixtureFiles("1.0.0")));
+      await installAppZip(createZip(fixtureFiles("1.0.0")));
       const result = uninstallMarketplaceApp(FIXTURE_ID);
       assert.equal(result.deleted, true);
       assert.equal(Boolean(listMarketplaceApps().find((app) => app.id === FIXTURE_ID)?.installed), false);
       assert.equal(listEnabledApps().includes(FIXTURE_ID), false);
-      const reinstalled = installAppZip(createZip(fixtureFiles("1.0.0")));
+      const reinstalled = await installAppZip(createZip(fixtureFiles("1.0.0")));
       assert.equal(reinstalled.action, "installed");
     } finally {
       cleanupFixture();
@@ -236,7 +307,7 @@ describe("marketplace members and workflows", { concurrency: 1 }, () => {
     cleanupCatalogFixtures();
   });
 
-  it("lists marketplace members and workflows with install state", () => onTeam(() => {
+  it("lists marketplace members and workflows with install state", () => onTeam(async () => {
     const members = listMarketplaceCatalogMembers();
     const workflows = listMarketplaceCatalogWorkflows();
     const engineer = members.find((member) => member.id === "software-engineer");
@@ -246,7 +317,7 @@ describe("marketplace members and workflows", { concurrency: 1 }, () => {
     assert.equal(ticket?.installed, true);
   }));
 
-  it("lists marketplace member templates as available until they are installed", () => onTeam(() => {
+  it("lists marketplace member templates as available until they are installed", () => onTeam(async () => {
     cleanupCatalogFixtures();
     mkdirSync(join(marketplaceMembersRoot, memberId), { recursive: true });
     writeFileSync(
@@ -264,7 +335,7 @@ describe("marketplace members and workflows", { concurrency: 1 }, () => {
     }
   }));
 
-  it("installs a marketplace member package into catalog/members", () => onTeam(() => {
+  it("installs a marketplace member package into catalog/members", () => onTeam(async () => {
     cleanupCatalogFixtures();
     mkdirSync(join(marketplaceMembersRoot, memberId), { recursive: true });
     writeFileSync(
@@ -284,7 +355,7 @@ describe("marketplace members and workflows", { concurrency: 1 }, () => {
     }
   }));
 
-  it("disables an installed member without deleting the package", () => onTeam(() => {
+  it("disables an installed member without deleting the package", () => onTeam(async () => {
     cleanupCatalogFixtures();
     mkdirSync(join(marketplaceMembersRoot, memberId), { recursive: true });
     writeFileSync(
@@ -312,7 +383,7 @@ describe("marketplace members and workflows", { concurrency: 1 }, () => {
     }
   }));
 
-  it("deletes an installed member so Marketplace can install it again", () => onTeam(() => {
+  it("deletes an installed member so Marketplace can install it again", () => onTeam(async () => {
     cleanupCatalogFixtures();
     mkdirSync(join(marketplaceMembersRoot, memberId), { recursive: true });
     writeFileSync(
@@ -338,7 +409,7 @@ describe("marketplace members and workflows", { concurrency: 1 }, () => {
     }
   }));
 
-  it("installs a marketplace workflow template into catalog/workflows", () => onTeam(() => {
+  it("installs a marketplace workflow template into catalog/workflows", () => onTeam(async () => {
     cleanupCatalogFixtures();
     mkdirSync(join(marketplaceWorkflowsRoot, workflowId), { recursive: true });
     writeFileSync(
@@ -356,7 +427,7 @@ describe("marketplace members and workflows", { concurrency: 1 }, () => {
     }
   }));
 
-  it("disables an installed workflow without deleting the package", () => onTeam(() => {
+  it("disables an installed workflow without deleting the package", () => onTeam(async () => {
     cleanupCatalogFixtures();
     mkdirSync(join(marketplaceWorkflowsRoot, workflowId), { recursive: true });
     writeFileSync(
@@ -383,7 +454,7 @@ describe("marketplace members and workflows", { concurrency: 1 }, () => {
     }
   }));
 
-  it("deletes an installed workflow so Marketplace can install it again", () => onTeam(() => {
+  it("deletes an installed workflow so Marketplace can install it again", () => onTeam(async () => {
     cleanupCatalogFixtures();
     mkdirSync(join(marketplaceWorkflowsRoot, workflowId), { recursive: true });
     writeFileSync(
