@@ -5,7 +5,7 @@
   "description": "Teams control plane (Agent SDK project)",
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "node --import ./scripts/load-env.mjs --import tsx --import ./test/setup-env.ts --test --test-concurrency=1 $(find test catalog/apps -name '*.test.ts' | sort)",
+    "test": "node --import ./scripts/load-env.mjs --import tsx --import ./test/setup-env.ts --test --test-concurrency=${TEAMS_TEST_CONCURRENCY:-8} $(find test catalog/apps -name '*.test.ts' | sort)",
     "secrets:init": "node scripts/init-secrets-key.mjs",
     "marketplace:check": "node --import tsx scripts/marketplace-sync.ts --check",
     "marketplace:sync": "node --import tsx scripts/marketplace-sync.ts",

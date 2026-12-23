@@ -1,7 +1,7 @@
 import { isAppEnabled } from "../../../../bot/lib/team-settings.js";
 import {
   getAppPerms,
-  hasAnyPerm,
+  hasCapability,
   type MemberAppTool,
   type MemberToolBuildContext,
 } from "../../../../bot/lib/app-plugin.js";
@@ -19,11 +19,11 @@ import {
 } from "./browser.js";
 import { webSearch } from "./search.js";
 
-const NAVIGATE = { tools: ["browser.navigate"], procedures: ["browser.open-page"] };
-const READ = { tools: ["browser.read"], procedures: ["browser.read-page"] };
-const INTERACT = { tools: ["browser.interact"], procedures: ["browser.interact-page"] };
-const SEARCH = { tools: ["browser.search"], procedures: ["browser.web-search"] };
-const SCREENSHOT = { tools: ["browser.screenshot"], procedures: ["browser.capture-screenshot"] };
+const NAVIGATE = "browser.page.open";
+const READ = "browser.page.read";
+const INTERACT = "browser.page.interact";
+const SEARCH = "browser.web.search";
+const SCREENSHOT = "browser.page.screenshot";
 
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
@@ -34,8 +34,7 @@ export function buildBrowserMemberTools(ctx: MemberToolBuildContext): MemberAppT
   if (!perms || !isAppEnabled("browser")) return [];
   const tools: MemberAppTool[] = [];
 
-  const can = (perm: { tools: string[]; procedures: string[] }) =>
-    hasAnyPerm(perms, perm.tools, perm.procedures);
+  const can = (capability: string) => hasCapability(perms, capability);
 
   const log = (
     level: "action" | "error",

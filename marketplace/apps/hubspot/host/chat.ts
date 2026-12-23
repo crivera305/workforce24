@@ -10,15 +10,12 @@ import {
 } from "./hubspot.js";
 import { appendMemberLog } from "../../../../bot/lib/member-logs.js";
 import { memberAssignedApp } from "../../../../bot/lib/member-chat-support.js";
-import type { HostChatArgs, HostChatResult } from "../../../../bot/lib/app-plugin.js";
-
-const HUBSPOT_TICKETS_TOOL = "hubspot.tickets";
+import { permissionAllows, type HostChatArgs, type HostChatResult } from "../../../../bot/lib/app-plugin.js";
 
 export function memberCanReadHubSpotTickets(memberId: string): boolean {
   const app = memberAssignedApp(memberId, "hubspot");
   if (!app) return false;
-  const tools = app.assignment?.permissions?.tools || [];
-  return tools.includes(HUBSPOT_TICKETS_TOOL);
+  return permissionAllows(app.assignment?.permissions, ["hubspot.ticket"]);
 }
 
 const HUBSPOT_TICKET_URL_RE =
@@ -288,6 +285,6 @@ export function memberContextLines(memberId: string): string[] {
     ];
   }
   return [
-    "- HubSpot ticket read is not enabled. Enable hubspot.tickets on the HubSpot skill or assign HUBSPOT_ACCESS_TOKEN in Team Settings.",
+    "- HubSpot ticket read is not enabled. Enable hubspot.ticket on the HubSpot skill or assign HUBSPOT_ACCESS_TOKEN in Team Settings.",
   ];
 }

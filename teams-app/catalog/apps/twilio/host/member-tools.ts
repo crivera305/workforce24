@@ -3,7 +3,7 @@ import { isAppEnabled } from "../../../../bot/lib/team-settings.js";
 import {
   coerceE164PhoneNumber,
   getAppPerms,
-  hasAnyPerm,
+  hasCapability,
   type MemberAppTool,
   type MemberToolBuildContext,
 } from "../../../../bot/lib/app-plugin.js";
@@ -29,7 +29,7 @@ export function buildTwilioMemberTools(ctx: MemberToolBuildContext): MemberAppTo
     secrets.TWILIO_ACCOUNT_SID &&
     secrets.TWILIO_AUTH_TOKEN
   ) {
-    if (hasAnyPerm(twilioPerms, ["twilio.numbers"], ["twilio.list-phone-numbers"])) {
+    if (hasCapability(twilioPerms, "twilio.number.list")) {
       tools.push({
         name: "twilio_list_phone_numbers",
         description:
@@ -45,7 +45,7 @@ export function buildTwilioMemberTools(ctx: MemberToolBuildContext): MemberAppTo
           const numbers = await listTwilioPhoneNumbers({ limit });
           appendMemberLog(ctx.memberId, {
             level: "action",
-            source: "twilio.numbers",
+            source: "twilio.number",
             message: `Listed ${numbers.length} Twilio phone numbers`,
             details: { count: numbers.length },
           });
@@ -59,7 +59,7 @@ export function buildTwilioMemberTools(ctx: MemberToolBuildContext): MemberAppTo
       });
     }
 
-    if (hasAnyPerm(twilioPerms, ["twilio.calls"], ["twilio.place-voice-call"])) {
+    if (hasCapability(twilioPerms, "twilio.call.place")) {
       tools.push({
         name: "twilio_place_call",
         description:
@@ -104,7 +104,7 @@ export function buildTwilioMemberTools(ctx: MemberToolBuildContext): MemberAppTo
           });
           appendMemberLog(ctx.memberId, {
             level: "action",
-            source: "twilio.calls",
+            source: "twilio.call",
             message: `Placed Twilio voice call from ${result.from} to ${result.to} (${result.sid})`,
             details: {
               sid: result.sid,
@@ -139,7 +139,7 @@ export function buildTwilioMemberTools(ctx: MemberToolBuildContext): MemberAppTo
       });
     }
 
-    if (hasAnyPerm(twilioPerms, ["twilio.sms"], ["twilio.send-sms"])) {
+    if (hasCapability(twilioPerms, "twilio.sms.send")) {
       tools.push({
         name: "twilio_send_sms",
         description: "Send a live SMS text message via Twilio.",
@@ -172,7 +172,7 @@ export function buildTwilioMemberTools(ctx: MemberToolBuildContext): MemberAppTo
       });
     }
 
-    if (hasAnyPerm(twilioPerms, ["twilio.sms"], ["twilio.list-recent-messages"])) {
+    if (hasCapability(twilioPerms, "twilio.sms.list-recent")) {
       tools.push({
         name: "twilio_list_messages",
         description: "List recent SMS messages sent or received via Twilio.",

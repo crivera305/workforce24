@@ -1169,7 +1169,7 @@ function renderTeamSettings(payload) {
 // Settings holds the team profile, AI providers, and apps.
 const TEAM_ADMIN_PAGES = {
   users: { panels: ["team-users-panel"], title: "Users & permissions", navId: "hs-nav-users" },
-  onboarding: { panels: ["team-onboarding-panel"], title: "Onboarding", navId: "hs-nav-onboarding" },
+  onboarding: { panels: ["team-lander-panel", "team-onboarding-panel", "team-lander-more-panel"], title: "Onboarding", navId: "hs-nav-onboarding" },
   settings: {
     panels: ["team-profile-panel", "team-providers-panel", "team-priority-panel", "team-apps-panel"],
     title: "Settings",
@@ -1723,7 +1723,7 @@ async function showTeamSettings(page = "settings", options = {}) {
 
 let memberDetailLoadToken = 0;
 
-async function showMember(id, section = "chat", chatId = null) {
+async function showMember(id, section = "chat", chatId = null, appId = "") {
   if (typeof closeMemberSidebarDrawer === "function") closeMemberSidebarDrawer();
   const sameMemberOpen =
     activeMemberId === id && !memberView.classList.contains("hidden");
@@ -1732,6 +1732,7 @@ async function showMember(id, section = "chat", chatId = null) {
     memberChatScope = "chat";
     memberChatViewMode = "home";
     memberSidebarSearch = "";
+    if (typeof clearAllChatPendingAttachments === "function") clearAllChatPendingAttachments();
     resetMemberPromptPicker();
     memberChatsCache = [];
     memberChatMessagesCache = [];
@@ -1744,7 +1745,23 @@ async function showMember(id, section = "chat", chatId = null) {
   } else if (!activeMemberId) {
     memberChatViewMode = "home";
   }
-  activeMemberSection = section || "chat";
+  const rawSection = String(section || "chat");
+  const wantsSettingsApps = rawSection === "settings/apps";
+  activeMemberSection = wantsSettingsApps ? "settings" : rawSection || "chat";
+  if (activeMemberSection === "apps") {
+    const targetAppId = String(appId || "");
+    if (memberAppsToolsState.expandedAppId !== targetAppId) {
+      memberAppsToolsState.selectedToolId = "";
+    }
+    memberAppsToolsState.expandedAppId = targetAppId;
+  }
+  if (activeMemberSection === "instructions") {
+    activeMemberSettingsTab = "instructions";
+  } else if (activeMemberSection === "settings") {
+    activeMemberSettingsTab = wantsSettingsApps ? "apps" : "general";
+  } else {
+    activeMemberSettingsTab = "general";
+  }
   if (activeMemberSection === "chat") {
     if (chatId) {
       activeChatId = chatId;
@@ -1782,5 +1799,9 @@ async function showMember(id, section = "chat", chatId = null) {
   setWorkspaceNavActive("hs-nav-members");
   document.title = `${detail.member.name} · Team`;
   if (typeof happyPathRunPendingPrompt === "function") happyPathRunPendingPrompt(id);
+  if (typeof membersQuickViewRunPendingPrompt === "function") membersQuickViewRunPendingPrompt(id);
+  if (typeof applyPromptScheduleLinkFromLocation === "function") {
+    applyPromptScheduleLinkFromLocation(id);
+  }
 }
 

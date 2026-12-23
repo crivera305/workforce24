@@ -5,15 +5,15 @@ description: Work CRM contacts, deals, and tickets — create records, update pi
 software:
   - HubSpot
 tools:
-  - hubspot.contacts
-  - hubspot.deals
-  - hubspot.tickets
-  - hubspot.notes
+  - hubspot.contact
+  - hubspot.deal
+  - hubspot.ticket
+  - hubspot.note
 procedures:
-  - hubspot.find-or-create-contact
-  - hubspot.update-deal-stage
-  - hubspot.open-support-ticket
-  - hubspot.log-activity-note
+  - hubspot.contact.find-or-create
+  - hubspot.deal.update-stage
+  - hubspot.ticket.open
+  - hubspot.note.log-activity
 ui:
   mark: HS
   color: "#ff7a59"

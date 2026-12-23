@@ -84,12 +84,12 @@ function formatPromptLine(item: ProactivityPrompt): string {
     Array.isArray(item.tags) && item.tags.length
       ? ` [tags: ${item.tags.join(", ")}]`
       : "";
-  return `- ${recommended}${item.title} — "${item.prompt}"${apps}${tags}`;
+  return `- [id: ${item.id}] ${recommended}${item.title} — "${item.prompt}"${apps}${tags}`;
 }
 
 function formatCompactPromptLine(item: ProactivityPrompt): string {
   const recommended = item.recommended ? "[Recommended] " : "";
-  return `- ${recommended}${item.title}`;
+  return `- [id: ${item.id}] ${recommended}${item.title}`;
 }
 
 /**
@@ -113,6 +113,7 @@ export function proactivityPromptContextLines(args: {
   const lines: string[] = [
     "## Available Prompts",
     "The operator's chat UI offers these one-click prompt cards for you. Use this list when the user asks which prompts you have, which proactive prompts to run, or in what order to run them, and explain a sensible sequence. When the user clicks or quotes one of these prompts, carry it out.",
+    "Each prompt below includes an `[id: ...]` value; use it as `schedule_prompt_id` when linking a suggested schedule to that prompt.",
     `- Prompt cards shown by default: tailored to your category (${args.memberCategory})`,
     "- Prompts requiring apps you have not connected are excluded.",
     "",

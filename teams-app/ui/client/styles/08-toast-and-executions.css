@@ -161,6 +161,126 @@ button.kpi-card:hover {
   }
 }
 
+.dash-upcoming-panel {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.dash-upcoming-panel .panel-head {
+  margin-bottom: 0;
+  padding-bottom: 0.75rem;
+}
+
+.dash-upcoming-summary {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.dash-upcoming-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 1rem;
+}
+
+@media (max-width: 900px) {
+  .dash-upcoming-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dash-upcoming-col {
+  min-width: 0;
+}
+
+.dash-upcoming-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.35rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--hs-text-muted);
+}
+
+.dash-upcoming-list {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.dash-upcoming-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem 0.45rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dash-upcoming-row:hover {
+  background: #f5f8fa;
+  border-color: var(--hs-border-light);
+}
+
+.dash-upcoming-time {
+  display: grid;
+  gap: 0.1rem;
+  flex: 0 0 auto;
+  min-width: 5.8rem;
+}
+
+.dash-upcoming-time strong {
+  font-size: 0.85rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.dash-upcoming-time .meta {
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.dash-upcoming-body {
+  display: grid;
+  gap: 0.15rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.dash-upcoming-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.25;
+}
+
+.dash-upcoming-meta {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.78rem;
+}
+
+.dash-upcoming-empty {
+  margin: 0;
+  padding: 0.35rem 0.45rem;
+  font-size: 0.85rem;
+}
+
+.dash-upcoming-more {
+  margin: 0.15rem 0 0;
+  padding: 0 0.45rem;
+  font-size: 0.78rem;
+}
+
 /* GitHub-style execution contribution graph */
 .contrib-panel {
   overflow: hidden;

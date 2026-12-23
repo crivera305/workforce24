@@ -3,7 +3,7 @@ import { isAppEnabled } from "../../../../bot/lib/team-settings.js";
 import {
   coerceE164PhoneNumber,
   getAppPerms,
-  hasAnyPerm,
+  hasCapability,
   type MemberAppTool,
   type MemberToolBuildContext,
 } from "../../../../bot/lib/app-plugin.js";
@@ -24,7 +24,7 @@ export function buildElevenlabsMemberTools(ctx: MemberToolBuildContext): MemberA
   const elevenPerms = getAppPerms(ctx.apps, "elevenlabs");
   const elevenCfg = elevenPerms ? readMemberElevenLabsPublicSettings(ctx.memberId) : null;
   if (elevenPerms && isAppEnabled("elevenlabs") && elevenCfg?.apiKeyConfigured) {
-    if (hasAnyPerm(elevenPerms, ["elevenlabs.agents"], ["elevenlabs.list-voice-agents"])) {
+    if (hasCapability(elevenPerms, "elevenlabs.agent.list")) {
       tools.push({
         name: "elevenlabs_list_agents",
         description: "List ElevenLabs Conversational AI voice agents on the account.",
@@ -43,7 +43,7 @@ export function buildElevenlabsMemberTools(ctx: MemberToolBuildContext): MemberA
       });
     }
 
-    if (hasAnyPerm(elevenPerms, ["elevenlabs.agents"], ["elevenlabs.get-voice-agent"])) {
+    if (hasCapability(elevenPerms, "elevenlabs.agent.get")) {
       tools.push({
         name: "elevenlabs_get_agent",
         description: "Fetch detailed configuration for an ElevenLabs voice agent.",
@@ -62,7 +62,7 @@ export function buildElevenlabsMemberTools(ctx: MemberToolBuildContext): MemberA
       });
     }
 
-    if (hasAnyPerm(elevenPerms, ["elevenlabs.voices", "elevenlabs.tts"])) {
+    if (hasCapability(elevenPerms, ["elevenlabs.voice", "elevenlabs.speech"])) {
       tools.push({
         name: "elevenlabs_list_voices",
         description: "List available ElevenLabs voices.",
@@ -74,7 +74,7 @@ export function buildElevenlabsMemberTools(ctx: MemberToolBuildContext): MemberA
       });
     }
 
-    if (hasAnyPerm(elevenPerms, ["elevenlabs.agents", "elevenlabs.calls"])) {
+    if (hasCapability(elevenPerms, ["elevenlabs.agent", "elevenlabs.call"])) {
       tools.push({
         name: "elevenlabs_list_phone_numbers",
         description: "List Twilio/SIP phone numbers linked to ElevenLabs Conversational AI.",
@@ -91,7 +91,7 @@ export function buildElevenlabsMemberTools(ctx: MemberToolBuildContext): MemberA
       });
     }
 
-    if (hasAnyPerm(elevenPerms, ["elevenlabs.calls"], ["elevenlabs.start-outbound-voice-call"])) {
+    if (hasCapability(elevenPerms, "elevenlabs.call.start-outbound")) {
       tools.push({
         name: "elevenlabs_start_outbound_call",
         description:
@@ -128,7 +128,7 @@ export function buildElevenlabsMemberTools(ctx: MemberToolBuildContext): MemberA
           });
           appendMemberLog(ctx.memberId, {
             level: "action",
-            source: "elevenlabs.calls",
+            source: "elevenlabs.call",
             message: `Started ElevenLabs outbound voice call to ${result.to_number} (${result.call_sid || result.conversation_id || "ok"})`,
             details: { ...result },
           });
@@ -137,7 +137,7 @@ export function buildElevenlabsMemberTools(ctx: MemberToolBuildContext): MemberA
       });
     }
 
-    if (hasAnyPerm(elevenPerms, ["elevenlabs.tts"], ["elevenlabs.synthesize-speech"])) {
+    if (hasCapability(elevenPerms, "elevenlabs.speech.synthesize")) {
       tools.push({
         name: "elevenlabs_synthesize_speech",
         description: "Synthesize speech with ElevenLabs and save the MP3 in this member's workspace.",
@@ -161,7 +161,7 @@ export function buildElevenlabsMemberTools(ctx: MemberToolBuildContext): MemberA
           });
           appendMemberLog(ctx.memberId, {
             level: "action",
-            source: "elevenlabs.tts",
+            source: "elevenlabs.speech",
             message: result.relative_path
               ? `Synthesized speech to ${result.relative_path}`
               : `Synthesized ${result.bytes} bytes of speech`,
@@ -172,7 +172,7 @@ export function buildElevenlabsMemberTools(ctx: MemberToolBuildContext): MemberA
       });
     }
 
-    if (hasAnyPerm(elevenPerms, ["elevenlabs.agents", "elevenlabs.calls"], ["elevenlabs.inspect-call-transcript"])) {
+    if (hasCapability(elevenPerms, ["elevenlabs.agent", "elevenlabs.call", "elevenlabs.call.inspect-transcript"])) {
       tools.push({
         name: "elevenlabs_list_calls",
         description: "List recent ElevenLabs Conversational AI call conversations.",

@@ -147,7 +147,13 @@ async function run(args: HarnessRunArgs): Promise<HarnessRunResult> {
       getSessionStats?: () => PiSessionStats | undefined;
     };
     const beforeStats = sessionStatsReader.getSessionStats?.();
-    await promptPiSession(session, args.userMessage, { timeoutMs: args.timeoutMs });
+    const modelInput = (resolved.model as { input?: unknown }).input;
+    const modelAcceptsImages =
+      Array.isArray(modelInput) && modelInput.some((modality) => modality === "image");
+    await promptPiSession(session, args.userMessage, {
+      timeoutMs: args.timeoutMs,
+      images: modelAcceptsImages ? args.userImages ?? [] : undefined,
+    });
 
     const { reply, stats } = readPiSessionReply(session);
     const turnStats = diffPiSessionStats(stats, beforeStats) ?? stats;

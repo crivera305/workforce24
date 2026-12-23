@@ -68,6 +68,20 @@ describe("chat markdown images", () => {
     );
   });
 
+  it("renders same-origin workspace video embeds as <video> tags", () => {
+    const url =
+      "/api/team/1/members/software-engineer/workspace/file?path=videos%2Fclip.mp4&raw=1";
+    const html = formatInlineMarkdown(escapeHtml(`![Generated video](${url})`));
+    assert.equal(
+      html,
+      '<video src="/api/team/1/members/software-engineer/workspace/file?path=videos%2Fclip.mp4&amp;raw=1" class="md-video" controls playsinline preload="metadata" aria-label="Generated video"></video>',
+    );
+    assert.match(
+      formatInlineMarkdown(escapeHtml("![clip](https://example.com/a.webm)")),
+      /^<video src="https:\/\/example\.com\/a\.webm" class="md-video" controls/,
+    );
+  });
+
   it("resolves workspace-relative screenshot paths in chat replies", () => {
     assert.equal(
       resolveChatWorkspaceImages("![Example Domain](browser/screenshots/shot.png)", "1", "member-a"),
@@ -76,6 +90,10 @@ describe("chat markdown images", () => {
     assert.equal(
       resolveChatWorkspaceImages("![Example](workspace/browser/screenshots/shot.png)", "1", "member-a"),
       "![Example](/api/team/1/members/member-a/workspace/file?path=browser%2Fscreenshots%2Fshot.png&raw=1)",
+    );
+    assert.equal(
+      resolveChatWorkspaceImages("![clip](videos/clip.mp4)", "1", "member-a"),
+      "![clip](/api/team/1/members/member-a/workspace/file?path=videos%2Fclip.mp4&raw=1)",
     );
   });
 
@@ -101,5 +119,12 @@ describe("chat markdown images", () => {
       styles,
       /\.bubble\.md img\.md-image,\s*\.wf-inspector-markdown img\.md-image\s*\{[^}]*max-width: 100%;/s,
     );
+    assert.match(
+      styles,
+      /\.bubble\.md video\.md-video,\s*\.wf-inspector-markdown video\.md-video\s*\{[^}]*max-width: 100%;/s,
+    );
+    assert.match(styles, /\.workspace-preview-video\s*\{/);
+    const app = readClientAsset("app.js").text;
+    assert.match(app, /workspace-preview-video/);
   });
 });

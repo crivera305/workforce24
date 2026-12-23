@@ -88,7 +88,7 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
       sendJson(res, 200, readTeamConfigFile(filePath));
     } catch (err) {
       sendJson(res, 400, {
-        error: err instanceof Error ? err.message : String(err),
+        error: safeErrorMessage(err),
       });
     }
     return true;
@@ -316,7 +316,7 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
       sendJson(res, 200, {
         ok: false,
         base_url: baseUrl,
-        error: `Could not connect to ${baseUrl}/models (${err instanceof Error ? err.message : String(err)})`,
+        error: `Could not connect to ${baseUrl}/models (${safeErrorMessage(err)})`,
       });
     }
     return true;

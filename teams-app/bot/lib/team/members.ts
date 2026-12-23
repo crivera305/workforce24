@@ -20,6 +20,7 @@ import { readYamlFile, writeTextFile, writeYamlFile } from "../yaml.js";
 import {
   normalizeMemberCategory,
 } from "../member-categories.js";
+import { normalizeMemberLanguage } from "../member-language.js";
 import { readMemberPermissions } from "./assignments.js";
 import { listAppIds, resolveAppDir, resolveSkillDir } from "./catalog.js";
 import { listDirIds, memberIdPattern } from "./shared.js";
@@ -95,6 +96,7 @@ function normalizeMemberAssignments(raw: Partial<MemberDef>): MemberDef {
     name,
     description,
     category: normalizeMemberCategory(raw.category, "Operations"),
+    language: normalizeMemberLanguage(raw.language),
     provider: raw.provider,
     local_backend,
     model: String(raw.model || "auto"),
@@ -217,6 +219,7 @@ export async function updateMember(
     name?: string;
     description?: string;
     category?: string;
+    language?: string;
     provider?: ModelProvider | string;
     model?: string;
     local_backend?: string;
@@ -245,6 +248,9 @@ export async function updateMember(
     const category = normalizeMemberCategory(patch.category, "");
     if (!category) throw new Error("category cannot be empty");
     member.category = category;
+  }
+  if (patch.language !== undefined) {
+    member.language = normalizeMemberLanguage(patch.language);
   }
   if (patch.provider !== undefined) {
     member.provider = normalizeProvider(patch.provider);
@@ -336,6 +342,7 @@ export async function createMember(input: {
   name: string;
   description: string;
   category?: string;
+  language?: string;
   provider?: ModelProvider | string;
   model: string;
   autonomous?: boolean;
@@ -394,6 +401,7 @@ export async function createMember(input: {
     name: memberName,
     description: memberDescription,
     category: normalizeMemberCategory(input.category ?? template?.category, "Operations"),
+    language: normalizeMemberLanguage(input.language ?? template?.language),
     provider,
     model,
     delegation: { autonomous: input.autonomous ?? template?.delegation?.autonomous ?? false },

@@ -402,6 +402,12 @@ export function summarizeStepOutput(
   if (!opts?.omitText && typeof o.text === "string" && o.text.trim()) {
     summary.summary = eventDetailText(o.text);
   }
+  if (typeof o.embed_url === "string" && o.embed_url.trim()) {
+    summary.embed_url = eventDetailText(o.embed_url);
+  }
+  if (typeof o.markdown === "string" && o.markdown.trim()) {
+    summary.markdown = eventDetailText(o.markdown);
+  }
   if (Array.isArray(o.tickets) && o.tickets.length) {
     const recent = o.tickets.slice(0, 5);
     summary.ticket_ids = recent

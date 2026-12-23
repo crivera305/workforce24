@@ -275,13 +275,14 @@ describe("Member harness eval contract (Pi + Cursor runtime)", () => {
             seenCustomTools.length,
             ...Object.keys(customTools).sort(),
           );
-          if (prompt.includes("CALL_ECHO")) {
+          const promptText = typeof prompt === "string" ? prompt : prompt.text;
+          if (promptText.includes("CALL_ECHO")) {
             await customTools.fixture_echo.execute(
               { text: "alpha" },
               { toolCallId: "cursor-call-echo" },
             );
           }
-          if (prompt.includes("CALL_SECRET")) {
+          if (promptText.includes("CALL_SECRET")) {
             capturedSecretToolResult = await customTools.fixture_secret.execute(
               {},
               { toolCallId: "cursor-call-secret" },

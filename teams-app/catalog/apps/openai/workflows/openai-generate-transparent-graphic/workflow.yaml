@@ -1,0 +1,25 @@
+id: openai-generate-transparent-graphic
+name: 'OpenAI Image: Generate Transparent Graphic'
+description: >-
+  Generates a transparent-background PNG graphic from a text prompt with OpenAI GPT Image Sunburst.
+members: []
+inputs:
+  - key: prompt
+    label: Graphic prompt
+    required: true
+    placeholder: A clean watercolor sprig of eucalyptus on a transparent background
+  - key: filename
+    label: Output filename (optional)
+    required: false
+    placeholder: eucalyptus-sprig.png
+steps:
+  - name: Generate transparent graphic
+    type: openai.generate_image
+    config:
+      prompt: '{{input.prompt}}'
+      model: gpt-image-2.6-sunburst
+      size: 1024x1024
+      quality: high
+      output_format: png
+      background: transparent
+      filename: '{{input.filename}}'

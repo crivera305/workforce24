@@ -40,6 +40,9 @@ document.getElementById("kpi-users")?.addEventListener("click", () => {
 document.getElementById("dash-view-all-members")?.addEventListener("click", () => {
   navigate(teamHash("/members"));
 });
+document.getElementById("dash-view-all-schedules")?.addEventListener("click", () => {
+  navigate(teamHash("/schedules"));
+});
 document.getElementById("dash-members")?.addEventListener("click", (event) => {
   const btn = event.target.closest("[data-dash-open-member]");
   if (btn) navigate(teamHash(`/members/${btn.dataset.dashOpenMember}`));
@@ -51,7 +54,10 @@ onRouteChange(() => {
 
 // Keep the loading cover up until the first route has rendered, then reveal the app.
 try {
-  checkHealth().catch(() => undefined);
+  checkHealth().catch((err) => {
+    console.warn("[ui] health check failed:", err?.message || err);
+    return undefined;
+  });
   await loadTeams();
   // The root goes to Team Admin.
   if (currentPath() === "/") {

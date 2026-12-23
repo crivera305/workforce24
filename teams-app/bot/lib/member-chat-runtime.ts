@@ -7,8 +7,14 @@ import type { HarnessConnection } from "./harness/types.js";
 import { truncateToolValue } from "./harness/tool-output.js";
 import { resolveLocalChatTarget } from "./local-backends.js";
 import { buildMemberAppTools, buildMemberPiExtensions } from "./member-app-tools.js";
+import { buildHarnessImagesForAttachments } from "./chat-attachments.js";
 import { piSessionPath } from "./member-chat-store.js";
-import type { ChatSession, ChatStreamEvent, ChatToolCall } from "./member-chat-types.js";
+import type {
+  ChatAttachment,
+  ChatSession,
+  ChatStreamEvent,
+  ChatToolCall,
+} from "./member-chat-types.js";
 import { buildMemberContext } from "./member-prompt.js";
 import { appendMemberLog } from "./member-logs.js";
 import { defaultModelForProvider, normalizeProvider } from "./models.js";
@@ -61,9 +67,13 @@ export async function runMemberReply(args: {
   memberId: string;
   chat: ChatSession;
   userMessage: string;
+  /** Image attachments from the current user message (for native vision context). */
+  attachments?: ChatAttachment[];
   provider?: string | null;
   model?: string | null;
   workingDirectory?: string | null;
+  /** Browser-facing Teams UI origin, when the turn came from the web chat. */
+  origin?: string | null;
   /** Set false to benchmark one provider without falling back to another. */
   allowFallback?: boolean;
   onEvent?: (event: ChatStreamEvent) => void;
@@ -93,6 +103,7 @@ export async function runMemberReply(args: {
     .slice(0, -1);
   const workspaceDir = resolveMemberWorkingDirectory(args.memberId, args.workingDirectory);
   const appTools = await buildMemberAppTools(args.memberId);
+  const userImages = buildHarnessImagesForAttachments(args.memberId, args.attachments);
 
   const attemptReply = async (
     attemptProvider: ModelProvider,
@@ -141,17 +152,14 @@ export async function runMemberReply(args: {
     }
 
     const sessionFile = piSessionPath(args.memberId, args.chat.id);
-    // A harness without its own transcript file (Cursor) writes to the chat
-    // transcript; drop the Pi transcript so a later Pi turn re-seeds from chat.
-    if (!adapter.capabilities.sessionFile) {
-      rmSync(sessionFile, { force: true });
-    }
 
     // Pi loads assigned skills natively (name + description in the system
     // prompt, full SKILL.md read on demand), so keep raw skill bodies out of
     // the prompt and let the skill loader own them.
     const contextText = await buildMemberContext(args.memberId, args.userMessage, {
       includeSkillGuidance: !adapter.capabilities.skills,
+      origin: args.origin,
+      chatId: args.chat.id,
     });
     const preparedSkills = adapter.capabilities.skills
       ? preparePiSkillPaths(
@@ -174,6 +182,7 @@ export async function runMemberReply(args: {
         systemPrompt: contextText,
         history: history.map((message) => ({ role: message.role, content: message.content })),
         userMessage: args.userMessage,
+        userImages,
         workspaceDir,
         tools: appTools,
         sessionFile: adapter.capabilities.sessionFile ? sessionFile : undefined,
@@ -190,6 +199,12 @@ export async function runMemberReply(args: {
         timeoutMs: adapter.defaultTimeoutMs ?? 120_000,
         onEvent: args.onEvent,
       });
+      // A harness without its own transcript file (Cursor) writes to the chat
+      // transcript; only drop the Pi transcript once that run succeeds so a
+      // failed Cursor attempt (and its fallback to Pi) keeps the Pi session.
+      if (!adapter.capabilities.sessionFile) {
+        rmSync(sessionFile, { force: true });
+      }
       return {
         reply: res.reply,
         agentId: res.agentId,

@@ -1,12 +1,7 @@
-// 19c-member-prompt-picker.js — Category-driven prompt picker for the member chat home.
-// Types: Apps (browse an app's live actions), Proactivity (searchable/filterable/sortable library),
-// Workspace (workspace actions), and Skills (assigned skills).
+// 19c-member-prompt-picker.js — Searchable, filterable proactivity prompt library
+// shown in the member chat page's left sidebar (home and active threads).
 
 var memberPromptPickerState = {
-  category: null,
-  // First render per member opens Proactivity so value is one click away.
-  initialized: false,
-  appId: "",
   proactivityQuery: "",
   // null = tailor to the active member's category; "all" = full library.
   proactivityCategory: null,
@@ -25,9 +20,6 @@ const MEMBER_PROMPT_APP_LABELS = {
 };
 
 function resetMemberPromptPicker() {
-  memberPromptPickerState.category = null;
-  memberPromptPickerState.initialized = false;
-  memberPromptPickerState.appId = "";
   memberPromptPickerState.proactivityQuery = "";
   memberPromptPickerState.proactivityCategory = null;
   memberPromptPickerState.proactivityApp = "all";
@@ -38,11 +30,6 @@ function memberPromptPickerMember() {
   const detail = memberPromptPickerDetail();
   if (detail?.member) return detail.member;
   return (state.members || []).find((m) => m.id === activeMemberId) || null;
-}
-
-function memberPromptPickerMemberName() {
-  const member = memberPromptPickerMember();
-  return member?.name || activeMemberName || "this member";
 }
 
 function memberPromptPickerMemberCategory() {
@@ -96,21 +83,6 @@ function memberPromptPickerProactivityCategory() {
   return memberPromptPickerProactivityCountFor(memberCategory) > 0 ? memberCategory : "all";
 }
 
-/** Proactive prompt count for the active member's category (falls back to all available). */
-function memberPromptPickerTailoredCount() {
-  const memberCategory = memberPromptPickerMemberCategory();
-  const count = memberPromptPickerProactivityCountFor(memberCategory);
-  return count > 0 ? count : memberPromptPickerProactivityEligiblePrompts().length;
-}
-
-function memberPromptPickerEligibleCount() {
-  try {
-    return memberPromptPickerProactivityEligiblePrompts().length;
-  } catch {
-    return 0;
-  }
-}
-
 function memberPromptPickerDetail() {
   return memberDetailCache && memberDetailCache.member?.id === activeMemberId
     ? memberDetailCache
@@ -132,107 +104,6 @@ function memberPromptPickerAppName(appId) {
   if (fromCatalog) return skillDisplayName(fromCatalog) || fromCatalog.name || id;
   if (MEMBER_PROMPT_APP_LABELS[id]) return MEMBER_PROMPT_APP_LABELS[id];
   return id ? id.charAt(0).toUpperCase() + id.slice(1) : "App";
-}
-
-function memberPromptPickerAppMeta(app) {
-  const name = skillDisplayName(app) || app?.name || app?.id || "App";
-  const mark = String(
-    app?.ui?.wizard_mark || app?.ui?.mark || memberSlashInitials(name),
-  ).slice(0, 3);
-  return {
-    name,
-    mark,
-    color: app?.ui?.color || "#516f90",
-    description: String(app?.description || "").replace(/\s+/g, " ").trim(),
-  };
-}
-
-function memberPromptPickerCleanList(value) {
-  return Array.isArray(value)
-    ? value.filter((entry) => typeof entry === "string" && entry.trim())
-    : [];
-}
-
-function memberPromptPickerAppActions(app) {
-  const meta = memberPromptPickerAppMeta(app);
-  const appId = app?.id || "";
-  const perms = app?.assignment?.permissions || {};
-  const assignedProcedures = memberPromptPickerCleanList(perms.procedures);
-  const assignedTools = memberPromptPickerCleanList(perms.tools);
-  const procedures = assignedProcedures.length
-    ? assignedProcedures
-    : memberPromptPickerCleanList(app?.procedures);
-  const tools = assignedTools.length
-    ? assignedTools
-    : memberPromptPickerCleanList(app?.tools);
-
-  const entries = [];
-  for (const id of procedures) entries.push({ id, kind: "procedure" });
-  for (const id of tools) entries.push({ id, kind: "tool" });
-
-  const actions = [];
-  const seen = new Set();
-  const pushAction = (action) => {
-    const prompt = String(action.prompt || "");
-    if (!prompt.trim()) return;
-    const key = `${action.label}|${prompt}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    actions.push({
-      ...action,
-      needsInput: /[\s:]$/.test(prompt),
-    });
-  };
-
-  for (const { id, kind } of entries) {
-    const override =
-      typeof MEMBER_SLASH_ACTION_OVERRIDES === "object" &&
-      MEMBER_SLASH_ACTION_OVERRIDES &&
-      MEMBER_SLASH_ACTION_OVERRIDES[id]
-        ? MEMBER_SLASH_ACTION_OVERRIDES[id]
-        : null;
-    const label = override?.label || memberSlashPrettifyActionId(id, appId);
-    const description =
-      override?.description || `Run the ${kind} "${id}" from ${meta.name}.`;
-    const prompt = override?.prompt || `${label} with ${meta.name}`;
-    pushAction({
-      id,
-      kind,
-      label,
-      description,
-      prompt,
-    });
-  }
-
-  const suggestions = [
-    ...(Array.isArray(app?.ui?.chat_suggestions?.primary)
-      ? app.ui.chat_suggestions.primary
-      : []),
-    ...(Array.isArray(app?.ui?.chat_suggestions?.secondary)
-      ? app.ui.chat_suggestions.secondary
-      : []),
-  ];
-  suggestions.forEach((prompt, index) => {
-    if (typeof prompt !== "string" || !prompt.trim()) return;
-    pushAction({
-      id: `${appId}.suggestion.${index}`,
-      kind: "suggestion",
-      label: prompt,
-      description: `Suggested prompt for ${meta.name}`,
-      prompt,
-    });
-  });
-
-  if (!actions.length) {
-    pushAction({
-      id: `${appId}.explore`,
-      kind: "suggestion",
-      label: `Explore ${meta.name}`,
-      description: `Ask what ${meta.name} can do for you.`,
-      prompt: `What can you do with ${meta.name}?`,
-    });
-  }
-  return actions;
 }
 
 function memberPromptPickerCategories() {
@@ -312,148 +183,12 @@ function memberPromptPickerHasProactivityFilters() {
   );
 }
 
-function memberPromptPickerIcon(type) {
-  if (type === "apps") {
-    return `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>`;
-  }
-  if (type === "proactivity") {
-    return `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
-  }
-  if (type === "skills") {
-    return `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/></svg>`;
-  }
-  return `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>`;
-}
-
 function memberPromptPickerGoIcon() {
   return `<span class="mw-prompt-card-go" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span>`;
 }
 
-function memberPromptPickerTypeDefs() {
-  const apps = memberPromptPickerApps();
-  const detail = memberPromptPickerDetail();
-  const skills = Array.isArray(detail?.skills) ? detail.skills : [];
-  const defs = [
-    {
-      id: "apps",
-      label: "Apps",
-      count: apps.length,
-      hint: "Pick an app and see its actions",
-    },
-    {
-      id: "proactivity",
-      label: "Proactivity",
-      count: memberPromptPickerTailoredCount(),
-      hint: `Tailored to ${memberPromptPickerMemberCategory()}`,
-    },
-    {
-      id: "workspace",
-      label: "Workspace",
-      count: MEMBER_SLASH_WORKSPACE_ACTIONS.length,
-      hint: "Inspect and edit files",
-    },
-  ];
-  if (skills.length) {
-    defs.push({
-      id: "skills",
-      label: "Skills",
-      count: skills.length,
-      hint: "Use an assigned skill",
-    });
-  }
-  return defs;
-}
-
-function memberPromptPickerTypeChipHtml(def) {
-  const active = memberPromptPickerState.category === def.id;
-  return `<button
-    type="button"
-    class="mw-prompt-type-chip ${active ? "is-active" : ""}"
-    data-mw-prompt-type="${escapeHtml(def.id)}"
-    role="tab"
-    aria-selected="${active ? "true" : "false"}"
-    aria-expanded="${active ? "true" : "false"}"
-    title="${escapeHtml(def.hint)}"
-  >${memberPromptPickerIcon(def.id)}<span>${escapeHtml(def.label)}</span><span class="mw-prompt-type-count">${escapeHtml(String(def.count))}</span></button>`;
-}
-
-function memberPromptPickerActionCardHtml(action) {
-  const mode = action.needsInput ? "fill" : "send";
-  const kindLabel =
-    action.kind === "procedure"
-      ? "Action"
-      : action.kind === "tool"
-        ? "Tool"
-        : "Suggested";
-  return `<button
-    type="button"
-    class="mw-prompt-card mw-prompt-action-card"
-    data-mw-prompt="${escapeHtml(action.prompt)}"
-    data-mw-prompt-mode="${mode}"
-  >
-    <span class="mw-prompt-card-main">
-      <span class="mw-prompt-card-head">
-        <span class="mw-prompt-card-title">${escapeHtml(action.label)}</span>
-        <span class="mw-prompt-card-badges">
-          <span class="mw-prompt-badge">${escapeHtml(kindLabel)}</span>
-          ${action.needsInput ? `<span class="mw-prompt-badge mw-prompt-badge-input">Needs details</span>` : ""}
-        </span>
-      </span>
-      <span class="mw-prompt-card-text">${escapeHtml(action.description)}</span>
-      <span class="mw-prompt-card-tags"><span class="mw-prompt-tag">${escapeHtml(action.prompt.trim())}</span></span>
-    </span>
-    ${memberPromptPickerGoIcon()}
-  </button>`;
-}
-
-function memberPromptPickerAppsPanelHtml() {
-  const apps = memberPromptPickerApps();
-  if (!apps.length) {
-    return `<div class="mw-prompt-empty">
-      <strong>No apps connected yet</strong>
-      <span>Connect an app to see its live actions here.</span>
-    </div>`;
-  }
-  const activeApp = apps.find((app) => app?.id === memberPromptPickerState.appId) || apps[0];
-  const activeMeta = memberPromptPickerAppMeta(activeApp);
-  const actions = memberPromptPickerAppActions(activeApp);
-
-  const chips = apps
-    .map((app) => {
-      const meta = memberPromptPickerAppMeta(app);
-      const selected = app?.id === activeApp?.id;
-      return `<button
-        type="button"
-        class="mw-prompt-app-chip ${selected ? "is-active" : ""}"
-        data-mw-prompt-app="${escapeHtml(app?.id || "")}"
-        aria-pressed="${selected ? "true" : "false"}"
-        title="${escapeHtml(meta.name)}"
-      >
-        <span class="mw-prompt-app-mark" style="background:${escapeHtml(meta.color)}">${escapeHtml(meta.mark)}</span>
-        <span class="mw-prompt-app-chip-label">${escapeHtml(meta.name)}</span>
-      </button>`;
-    })
-    .join("");
-
-  return `<div class="mw-prompt-panel-head">
-      <div>
-        <div class="mw-prompt-panel-title">Apps</div>
-        <div class="mw-prompt-panel-sub">Choose an app to see the actions it can run.</div>
-      </div>
-      <span class="mw-prompt-result-count">${escapeHtml(String(apps.length))} connected</span>
-    </div>
-    <div class="mw-prompt-app-chips" role="tablist" aria-label="Connected apps">${chips}</div>
-    <div class="mw-prompt-app-summary">
-      <span class="mw-prompt-app-mark mw-prompt-app-mark-lg" style="background:${escapeHtml(activeMeta.color)}">${escapeHtml(activeMeta.mark)}</span>
-      <span class="mw-prompt-app-summary-copy">
-        <span class="mw-prompt-card-title">${escapeHtml(activeMeta.name)}</span>
-        <span class="mw-prompt-card-text">${escapeHtml(activeMeta.description || `Actions available from ${activeMeta.name}.`)}</span>
-      </span>
-      <span class="mw-prompt-result-count">${escapeHtml(String(actions.length))} actions</span>
-    </div>
-    <div class="mw-prompt-list mw-prompt-app-actions" aria-label="${escapeHtml(activeMeta.name)} actions">${actions
-      .map(memberPromptPickerActionCardHtml)
-      .join("")}</div>`;
+function memberPromptPickerScheduleIcon() {
+  return `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`;
 }
 
 function memberPromptPickerProactivityCardHtml(item) {
@@ -467,59 +202,45 @@ function memberPromptPickerProactivityCardHtml(item) {
     .slice(0, 5)
     .map((tag) => `<span class="mw-prompt-tag">#${escapeHtml(tag)}</span>`)
     .join("");
-  return `<button
-    type="button"
-    class="mw-prompt-card mw-prompt-proactivity-card"
-    data-mw-prompt="${escapeHtml(item.prompt)}"
-    data-mw-prompt-id="${escapeHtml(item.id || "")}"
-    data-mw-prompt-mode="send"
-  >
-    <span class="mw-prompt-card-main">
-      <span class="mw-prompt-card-head">
-        <span class="mw-prompt-card-title">${escapeHtml(item.title)}</span>
-        <span class="mw-prompt-card-badges">
-          ${item.recommended ? `<span class="mw-prompt-badge mw-prompt-badge-rec">Recommended</span>` : ""}
-          <span class="mw-prompt-badge">${escapeHtml(item.category)}</span>
-          ${appBadges}
+  return `<div class="mw-prompt-card-wrap">
+    <button
+      type="button"
+      class="mw-prompt-card mw-prompt-proactivity-card"
+      data-mw-prompt="${escapeHtml(item.prompt)}"
+      data-mw-prompt-id="${escapeHtml(item.id || "")}"
+    >
+      <span class="mw-prompt-card-main">
+        <span class="mw-prompt-card-head">
+          <span class="mw-prompt-card-title">${escapeHtml(item.title)}</span>
+          <span class="mw-prompt-card-badges">
+            ${item.recommended ? `<span class="mw-prompt-badge mw-prompt-badge-rec">Recommended</span>` : ""}
+            <span class="mw-prompt-badge">${escapeHtml(item.category)}</span>
+            ${appBadges}
+          </span>
         </span>
+        <span class="mw-prompt-card-text">${escapeHtml(item.prompt)}</span>
+        ${tags ? `<span class="mw-prompt-card-tags">${tags}</span>` : ""}
       </span>
-      <span class="mw-prompt-card-text">${escapeHtml(item.prompt)}</span>
-      ${tags ? `<span class="mw-prompt-card-tags">${tags}</span>` : ""}
-    </span>
-    ${memberPromptPickerGoIcon()}
-  </button>`;
+      ${memberPromptPickerGoIcon()}
+    </button>
+    <button
+      type="button"
+      class="mw-prompt-schedule-btn"
+      data-mw-prompt-schedule="${escapeHtml(item.id || "")}"
+      title="Schedule this prompt"
+      aria-label="Schedule ${escapeHtml(item.title || "prompt")}"
+    >
+      ${memberPromptPickerScheduleIcon()}
+    </button>
+  </div>`;
 }
 
 function memberPromptPickerProactivityPanelHtml() {
   const categories = memberPromptPickerCategories();
   const appIds = memberPromptPickerProactivityAppIds();
   const state = memberPromptPickerState;
-  const memberCategory = memberPromptPickerMemberCategory();
-  const memberName = memberPromptPickerMemberName();
   const activeCategory = memberPromptPickerProactivityCategory();
   const total = memberPromptPickerProactivityEligiblePrompts().length;
-  const hiddenCount = memberPromptPickerProactivityHiddenCount();
-  const memberCategoryCount = memberPromptPickerProactivityCountFor(memberCategory);
-  const activeCount = memberPromptPickerProactivityCountFor(activeCategory);
-  const isAll = activeCategory === "all";
-  const isTailored = !isAll && activeCategory === memberCategory;
-  const scopeTarget = isAll ? memberCategory : "all";
-  const scopeLead = isAll
-    ? `Showing every available category (${total} prompts).`
-    : isTailored
-      ? `Tailored for ${memberName} · ${memberCategory} (${activeCount} prompts).`
-      : `Showing ${activeCategory} prompts (${activeCount}).`;
-  const hiddenNote = hiddenCount
-    ? `<span class="mw-prompt-tailored-note">${escapeHtml(String(hiddenCount))} hidden — connect the required apps to unlock them.</span>`
-    : "";
-  const scopeAction =
-    isAll && memberCategoryCount === 0
-      ? ""
-      : `<button type="button" class="mw-prompt-tailored-btn" data-mw-proactivity-scope="${escapeHtml(scopeTarget)}">${
-          isAll
-            ? `Tailor to ${escapeHtml(memberName)} · ${escapeHtml(memberCategory)}`
-            : `Show all ${total}`
-        }</button>`;
   const categoryOptions = [
     `<option value="all" ${activeCategory === "all" ? "selected" : ""}>All categories (${escapeHtml(String(total))})</option>`,
     ...categories.map(
@@ -551,22 +272,7 @@ function memberPromptPickerProactivityPanelHtml() {
     )
     .join("");
 
-  return `<div class="mw-prompt-panel-head">
-      <div>
-        <div class="mw-prompt-panel-title">Proactivity prompts</div>
-        <div class="mw-prompt-panel-sub">Matched to ${escapeHtml(memberName)}'s category and connected apps. Search, filter, and click one to run it.</div>
-      </div>
-      <span class="mw-prompt-result-count" id="mw-proactivity-count"></span>
-    </div>
-    <div class="mw-prompt-tailored" id="mw-proactivity-tailored">
-      <span class="mw-prompt-tailored-copy">
-        <span class="mw-prompt-tailored-pill">${escapeHtml(isAll ? "All categories" : activeCategory)}</span>
-        <span class="mw-prompt-tailored-text">${escapeHtml(scopeLead)}</span>
-        ${hiddenNote}
-      </span>
-      ${scopeAction}
-    </div>
-    <div class="mw-prompt-toolbar">
+  return `<div class="mw-prompt-toolbar">
       <label class="mw-prompt-search-wrap">
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         <input
@@ -590,81 +296,13 @@ function memberPromptPickerProactivityPanelHtml() {
     <div class="mw-prompt-list mw-prompt-proactivity-results" id="mw-proactivity-results" aria-live="polite"></div>`;
 }
 
-function memberPromptPickerWorkspacePanelHtml() {
-  const actions = MEMBER_SLASH_WORKSPACE_ACTIONS.map((item) => ({
-    id: item.id,
-    kind: "tool",
-    label: item.label,
-    description: item.description,
-    prompt: item.prompt,
-    needsInput: /[\s:]$/.test(item.prompt),
-  }));
-  return `<div class="mw-prompt-panel-head">
-      <div>
-        <div class="mw-prompt-panel-title">Workspace</div>
-        <div class="mw-prompt-panel-sub">Inspect, read, and change files in this member's workspace.</div>
-      </div>
-      <span class="mw-prompt-result-count">${escapeHtml(String(actions.length))} actions</span>
-    </div>
-    <div class="mw-prompt-list" aria-label="Workspace actions">${actions
-      .map(memberPromptPickerActionCardHtml)
-      .join("")}</div>`;
-}
-
-function memberPromptPickerSkillsPanelHtml() {
-  const detail = memberPromptPickerDetail();
-  const skills = Array.isArray(detail?.skills) ? detail.skills : [];
-  if (!skills.length) {
-    return `<div class="mw-prompt-empty">
-      <strong>No skills assigned</strong>
-      <span>Assign a skill to this member to see skill prompts here.</span>
-    </div>`;
-  }
-  const actions = skills.map((skill) => {
-    const name = skillDisplayName(skill) || skill?.name || skill?.id || "Skill";
-    const description = String(skill?.description || "Assigned skill")
-      .replace(/\s+/g, " ")
-      .trim();
-    const prompt = `Use your ${name} skill to `;
-    return {
-      id: skill?.id || name,
-      kind: "procedure",
-      label: name,
-      description,
-      prompt,
-      needsInput: true,
-    };
-  });
-  return `<div class="mw-prompt-panel-head">
-      <div>
-        <div class="mw-prompt-panel-title">Skills</div>
-        <div class="mw-prompt-panel-sub">Start a request with one of this member's assigned skills.</div>
-      </div>
-      <span class="mw-prompt-result-count">${escapeHtml(String(actions.length))} skills</span>
-    </div>
-    <div class="mw-prompt-list" aria-label="Skills">${actions
-      .map(memberPromptPickerActionCardHtml)
-      .join("")}</div>`;
-}
-
 function renderMemberProactivityResults() {
   const resultsEl = document.getElementById("mw-proactivity-results");
   if (!resultsEl) return;
   const total = memberPromptPickerProactivityEligiblePrompts().length;
   const hiddenCount = memberPromptPickerProactivityHiddenCount();
   const activeCategory = memberPromptPickerProactivityCategory();
-  const scopedTotal = memberPromptPickerProactivityCountFor(activeCategory);
   const items = memberPromptPickerProactivityList();
-  const countEl = document.getElementById("mw-proactivity-count");
-  if (countEl) {
-    const scopeLabel = activeCategory === "all" ? "" : `${activeCategory} `;
-    countEl.textContent =
-      items.length === total
-        ? `${total} prompts`
-        : items.length === scopedTotal
-          ? `${items.length} ${scopeLabel}prompts`
-          : `${items.length} of ${scopedTotal} ${scopeLabel}prompts`;
-  }
   const clearBtn = document.getElementById("mw-proactivity-clear");
   if (clearBtn) clearBtn.hidden = !memberPromptPickerHasProactivityFilters();
 
@@ -690,95 +328,53 @@ function renderMemberProactivityResults() {
 function renderMemberPromptPickerPanel() {
   const panel = document.getElementById("mw-prompt-panel");
   if (!panel) return;
-  const category = memberPromptPickerState.category;
-  if (!category) {
-    panel.hidden = true;
-    panel.innerHTML = "";
-    return;
+  const appIds = memberPromptPickerProactivityAppIds();
+  if (
+    memberPromptPickerState.proactivityApp &&
+    memberPromptPickerState.proactivityApp !== "all" &&
+    !appIds.includes(memberPromptPickerState.proactivityApp)
+  ) {
+    memberPromptPickerState.proactivityApp = "all";
   }
-  if (category === "proactivity") {
-    const appIds = memberPromptPickerProactivityAppIds();
-    if (
-      memberPromptPickerState.proactivityApp &&
-      memberPromptPickerState.proactivityApp !== "all" &&
-      !appIds.includes(memberPromptPickerState.proactivityApp)
-    ) {
-      memberPromptPickerState.proactivityApp = "all";
-    }
-    const categories = memberPromptPickerCategories();
-    if (
-      memberPromptPickerState.proactivityCategory &&
-      memberPromptPickerState.proactivityCategory !== "all" &&
-      !categories.includes(memberPromptPickerState.proactivityCategory)
-    ) {
-      memberPromptPickerState.proactivityCategory = null;
-    }
+  const categories = memberPromptPickerCategories();
+  if (
+    memberPromptPickerState.proactivityCategory &&
+    memberPromptPickerState.proactivityCategory !== "all" &&
+    !categories.includes(memberPromptPickerState.proactivityCategory)
+  ) {
+    memberPromptPickerState.proactivityCategory = null;
   }
   panel.hidden = false;
-  if (category === "apps") {
-    panel.innerHTML = memberPromptPickerAppsPanelHtml();
-  } else if (category === "proactivity") {
-    panel.innerHTML = memberPromptPickerProactivityPanelHtml();
-    renderMemberProactivityResults();
-  } else if (category === "workspace") {
-    panel.innerHTML = memberPromptPickerWorkspacePanelHtml();
-  } else if (category === "skills") {
-    panel.innerHTML = memberPromptPickerSkillsPanelHtml();
-  } else {
-    panel.innerHTML = "";
-    panel.hidden = true;
-  }
+  panel.innerHTML = memberPromptPickerProactivityPanelHtml();
+  renderMemberProactivityResults();
 }
 
 function renderMemberPromptPicker() {
   const root = document.getElementById("mw-prompt-picker");
   if (!root) return;
-  const apps = memberPromptPickerApps();
-  if (apps.length && !apps.some((app) => app?.id === memberPromptPickerState.appId)) {
-    memberPromptPickerState.appId = apps[0]?.id || "";
-  }
-  if (!apps.length) memberPromptPickerState.appId = "";
-
-  const defs = memberPromptPickerTypeDefs();
-  if (!memberPromptPickerState.initialized) {
-    memberPromptPickerState.initialized = true;
-    if (!memberPromptPickerState.category && memberPromptPickerEligibleCount() > 0) {
-      memberPromptPickerState.category = "proactivity";
-    }
-  }
-  if (
-    memberPromptPickerState.category &&
-    !defs.some((def) => def.id === memberPromptPickerState.category)
-  ) {
-    memberPromptPickerState.category = null;
-  }
-  const activeDef = defs.find((def) => def.id === memberPromptPickerState.category);
-
   root.innerHTML = `<div class="mw-prompt-picker-head">
       <span class="mw-prompt-picker-kicker">Prompt library</span>
-      <span class="mw-prompt-picker-hint">${
-        activeDef
-          ? escapeHtml(activeDef.hint)
-          : "Choose a type to browse app actions or search proactive ideas."
-      }</span>
     </div>
-    <div class="mw-prompt-types" role="tablist" aria-label="Prompt types">${defs
-      .map(memberPromptPickerTypeChipHtml)
-      .join("")}</div>
-    <div class="mw-prompt-panel" id="mw-prompt-panel" hidden></div>`;
+    <div class="mw-prompt-panel" id="mw-prompt-panel"></div>`;
   renderMemberPromptPickerPanel();
 }
 
-function fillMemberHeroPrompt(prompt) {
-  const input = document.getElementById("mw-hero-input");
-  const text = String(prompt || "");
-  if (!input) {
-    startChatFromHome(text).catch((err) => toast(err.message, true));
-    return;
-  }
+function memberPromptPickerComposerTarget() {
+  const page = document.getElementById("member-chat-page");
+  const threadMode = page?.dataset.chatMode === "thread";
+  return threadMode
+    ? { input: document.getElementById("chat-input"), send: document.getElementById("chat-send") }
+    : { input: document.getElementById("mw-hero-input"), send: document.getElementById("mw-hero-send") };
+}
+
+function fillMemberPromptComposer(prompt) {
+  const text = String(prompt || "").trim();
+  if (!text) return;
+  const { input, send } = memberPromptPickerComposerTarget();
+  if (!input) return;
   input.value = text;
   input.dispatchEvent(new Event("input", { bubbles: true }));
-  syncComposerSendReady(input, document.getElementById("mw-hero-send"));
+  syncComposerSendReady(input, send);
   input.focus();
   try {
     input.setSelectionRange(text.length, text.length);
@@ -787,13 +383,535 @@ function fillMemberHeroPrompt(prompt) {
   }
 }
 
-function startMemberPromptFromPicker(prompt) {
-  const text = String(prompt || "").trim();
-  if (!text) return;
-  memberPromptPickerState.category = null;
-  renderMemberPromptPicker();
-  startChatFromHome(text).catch((err) => toast(err.message, true));
+const PROMPT_SCHEDULE_INTERVALS = [
+  ["15", "Every 15 minutes"],
+  ["60", "Every hour"],
+  ["360", "Every 6 hours"],
+  ["1440", "Daily"],
+  ["10080", "Weekly"],
+];
+
+/** Weekday toggles in Monday-first display order; values match JS `getDay()` (0=Sunday). */
+const PROMPT_SCHEDULE_DAYS = [
+  { value: 1, label: "M", short: "Mon", full: "Monday" },
+  { value: 2, label: "T", short: "Tue", full: "Tuesday" },
+  { value: 3, label: "W", short: "Wed", full: "Wednesday" },
+  { value: 4, label: "T", short: "Thu", full: "Thursday" },
+  { value: 5, label: "F", short: "Fri", full: "Friday" },
+  { value: 6, label: "S", short: "Sat", full: "Saturday" },
+  { value: 0, label: "S", short: "Sun", full: "Sunday" },
+];
+
+function promptScheduleDatetimeLocalValue(date) {
+  const d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
+
+function promptScheduleFormatTime(value) {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(String(value || "").trim());
+  if (!match) return "";
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const suffix = hours >= 12 ? "PM" : "AM";
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${suffix}`;
+}
+
+function promptScheduleSelectedDays(backdrop) {
+  const selected = [...backdrop.querySelectorAll("[data-prompt-schedule-day]")]
+    .filter((btn) => btn.getAttribute("aria-pressed") === "true")
+    .map((btn) => Number(btn.getAttribute("data-prompt-schedule-day")))
+    .filter((value) => Number.isInteger(value) && value >= 0 && value <= 6);
+  return PROMPT_SCHEDULE_DAYS.map((day) => day.value).filter((value) => selected.includes(value));
+}
+
+function promptScheduleNormalizeInterval(value, fallback = 60) {
+  const minutes = Number(value);
+  if (!Number.isFinite(minutes)) return fallback;
+  return PROMPT_SCHEDULE_INTERVALS.some(([allowed]) => Number(allowed) === minutes)
+    ? Math.trunc(minutes)
+    : fallback;
+}
+
+function promptScheduleNormalizeTime(value) {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(String(value || "").trim());
+  if (!match) return "";
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return "";
+  if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) return "";
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
+
+function promptScheduleNormalizeDays(value) {
+  const raw = Array.isArray(value) ? value : String(value || "").split(",");
+  const values = raw
+    .map((item) => Number(String(item).trim()))
+    .filter((item) => Number.isInteger(item) && item >= 0 && item <= 6);
+  return PROMPT_SCHEDULE_DAYS.map((day) => day.value).filter((day) => values.includes(day));
+}
+
+function promptScheduleNormalizeRunAt(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(raw)) {
+    const parsed = new Date(raw);
+    return Number.isNaN(parsed.getTime()) ? "" : promptScheduleDatetimeLocalValue(parsed);
+  }
+  const match = /^(\d{4}-\d{2}-\d{2})T(\d{1,2}):(\d{2})/.exec(raw);
+  if (!match) return "";
+  const time = promptScheduleNormalizeTime(`${match[2]}:${match[3]}`);
+  return time ? `${match[1]}T${time}` : "";
+}
+
+function openPromptScheduleModal({
+  promptId = "",
+  title = "Prompt",
+  prompt = "",
+  mode = "once",
+  runAt = "",
+  interval = 60,
+  timeOfDay = "09:00",
+  daysOfWeek = [],
+} = {}) {
+  if (!activeMemberId) {
+    toast("Open a member before scheduling a prompt.", true);
+    return;
+  }
+  const promptText = String(prompt || "").trim();
+  if (!promptText) {
+    toast("This prompt has no text to schedule.", true);
+    return;
+  }
+  document.getElementById("prompt-schedule-backdrop")?.remove();
+  const member = memberPromptPickerMember();
+  const memberName = member?.name || activeMemberId;
+  const safeTitle = String(title || "").trim() || "Prompt";
+  const prefillMode = mode === "recurring" ? "recurring" : "once";
+  const prefillInterval = promptScheduleNormalizeInterval(interval, 60);
+  const prefillTime = promptScheduleNormalizeTime(timeOfDay) || "09:00";
+  const prefillDays = promptScheduleNormalizeDays(daysOfWeek);
+  const defaultRunAt = promptScheduleDatetimeLocalValue(new Date(Date.now() + 10 * 60_000));
+  const prefillRunAt = promptScheduleNormalizeRunAt(runAt) || defaultRunAt;
+  const backdrop = document.createElement("div");
+  backdrop.id = "prompt-schedule-backdrop";
+  backdrop.className = "prompt-schedule-backdrop";
+  backdrop.innerHTML = `
+    <div class="prompt-schedule-modal" role="dialog" aria-modal="true" aria-labelledby="prompt-schedule-title">
+      <div class="prompt-schedule-head">
+        <div>
+          <h2 id="prompt-schedule-title">Schedule prompt</h2>
+          <p class="prompt-schedule-hint">Runs this prompt with ${escapeHtml(memberName)} on your schedule.</p>
+        </div>
+        <button type="button" class="ghost" data-prompt-schedule-cancel aria-label="Close">Close</button>
+      </div>
+      <form id="prompt-schedule-form" class="prompt-schedule-form" autocomplete="off">
+        <label class="prompt-schedule-field">
+          <span>Prompt</span>
+          <textarea id="prompt-schedule-prompt" rows="4">${escapeHtml(promptText)}</textarea>
+        </label>
+        <label class="prompt-schedule-field">
+          <span>Label (optional)</span>
+          <input id="prompt-schedule-name" type="text" value="${escapeHtml(safeTitle)}" placeholder="e.g. Morning backlog sweep" />
+        </label>
+        <div class="prompt-schedule-row">
+          <label class="prompt-schedule-field">
+            <span>Type</span>
+            <select id="prompt-schedule-mode">
+              <option value="once" ${prefillMode === "once" ? "selected" : ""}>One-time</option>
+              <option value="recurring" ${prefillMode === "recurring" ? "selected" : ""}>Recurring</option>
+            </select>
+          </label>
+          <label class="prompt-schedule-field" id="prompt-schedule-run-at-wrap">
+            <span>Run at</span>
+            <input id="prompt-schedule-run-at" type="datetime-local" value="${escapeHtml(prefillRunAt)}" />
+          </label>
+          <label class="prompt-schedule-field hidden" id="prompt-schedule-interval-wrap">
+            <span>Frequency</span>
+            <select id="prompt-schedule-interval">
+              ${PROMPT_SCHEDULE_INTERVALS.map(
+                ([value, label]) =>
+                  `<option value="${value}" ${Number(value) === prefillInterval ? "selected" : ""}>${label}</option>`,
+              ).join("")}
+            </select>
+          </label>
+        </div>
+        <div class="prompt-schedule-recurring-grid hidden" id="prompt-schedule-recurring-wrap">
+          <label class="prompt-schedule-field" id="prompt-schedule-time-wrap">
+            <span id="prompt-schedule-time-label">At time</span>
+            <input id="prompt-schedule-time" type="time" value="${escapeHtml(prefillTime)}" />
+          </label>
+          <div class="prompt-schedule-days" id="prompt-schedule-days-wrap">
+            <span class="prompt-schedule-days-label">Days</span>
+            <div class="prompt-schedule-days-row" role="group" aria-label="Days of week">
+              ${PROMPT_SCHEDULE_DAYS.map(
+                (day) =>
+                  `<button type="button" class="prompt-schedule-day" data-prompt-schedule-day="${day.value}" aria-pressed="${prefillDays.includes(day.value) ? "true" : "false"}" title="${day.full}" aria-label="${day.full}">${day.label}</button>`,
+              ).join("")}
+            </div>
+          </div>
+          <p class="prompt-schedule-days-hint hidden" id="prompt-schedule-days-hint"></p>
+        </div>
+        <div class="prompt-schedule-actions">
+          <button type="button" class="ghost prompt-schedule-preview-btn" data-prompt-schedule-preview>Preview in new chat</button>
+          <button type="button" class="ghost" data-prompt-schedule-cancel>Cancel</button>
+          <button type="submit" class="primary" id="prompt-schedule-submit">Schedule prompt</button>
+        </div>
+      </form>
+    </div>`;
+  document.body.appendChild(backdrop);
+
+  const close = () => {
+    window.removeEventListener("keydown", onKey);
+    backdrop.remove();
+  };
+  const onKey = (e) => {
+    if (e.key === "Escape") close();
+  };
+  window.addEventListener("keydown", onKey);
+  backdrop.addEventListener("click", (e) => {
+    if (e.target === backdrop) close();
+  });
+  backdrop.querySelectorAll("[data-prompt-schedule-cancel]").forEach((btn) => {
+    btn.addEventListener("click", close);
+  });
+
+  const modeSel = backdrop.querySelector("#prompt-schedule-mode");
+  const intervalSel = backdrop.querySelector("#prompt-schedule-interval");
+  const timeInput = backdrop.querySelector("#prompt-schedule-time");
+  const daysWrap = backdrop.querySelector("#prompt-schedule-days-wrap");
+  const daysHint = backdrop.querySelector("#prompt-schedule-days-hint");
+  const timeLabel = backdrop.querySelector("#prompt-schedule-time-label");
+
+  const updateDaysHint = () => {
+    const recurring = modeSel?.value === "recurring";
+    const mins = Number(intervalSel?.value || 60);
+    const showDays = recurring && mins >= 1440;
+    daysWrap?.classList.toggle("hidden", !showDays);
+    daysHint?.classList.toggle("hidden", !showDays);
+    if (!showDays || !daysHint) return;
+    const selected = promptScheduleSelectedDays(backdrop);
+    const names = selected
+      .map((value) => PROMPT_SCHEDULE_DAYS.find((day) => day.value === value)?.short)
+      .filter(Boolean);
+    const timeText = promptScheduleFormatTime(timeInput?.value) || "the selected time";
+    if (!names.length) {
+      daysHint.textContent =
+        mins >= 10080
+          ? "Pick at least one day to run each week."
+          : `Runs every day at ${timeText}.`;
+    } else if (names.length === 7) {
+      daysHint.textContent = `Runs every day at ${timeText}.`;
+    } else {
+      daysHint.textContent = `Runs on ${names.join(", ")} at ${timeText}.`;
+    }
+  };
+
+  const syncMode = () => {
+    const recurring = modeSel?.value === "recurring";
+    backdrop.querySelector("#prompt-schedule-run-at-wrap")?.classList.toggle("hidden", recurring);
+    backdrop.querySelector("#prompt-schedule-interval-wrap")?.classList.toggle("hidden", !recurring);
+    backdrop.querySelector("#prompt-schedule-recurring-wrap")?.classList.toggle("hidden", !recurring);
+    const mins = Number(intervalSel?.value || 60);
+    if (timeLabel) timeLabel.textContent = mins >= 1440 ? "At time" : "Start at";
+    updateDaysHint();
+  };
+
+  modeSel?.addEventListener("change", syncMode);
+  intervalSel?.addEventListener("change", syncMode);
+  timeInput?.addEventListener("input", updateDaysHint);
+  timeInput?.addEventListener("change", updateDaysHint);
+
+  backdrop.querySelectorAll("[data-prompt-schedule-day]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const pressed = btn.getAttribute("aria-pressed") === "true";
+      btn.setAttribute("aria-pressed", pressed ? "false" : "true");
+      updateDaysHint();
+    });
+  });
+  syncMode();
+
+  backdrop.querySelector("[data-prompt-schedule-preview]")?.addEventListener("click", () => {
+    const promptEl = backdrop.querySelector("#prompt-schedule-prompt");
+    const promptVal = promptEl?.value?.trim() || "";
+    if (!promptVal) {
+      toast("Prompt is required.", true);
+      promptEl?.focus();
+      return;
+    }
+    if (runPromptPreviewInNewChat(promptVal)) close();
+  });
+
+  const form = backdrop.querySelector("#prompt-schedule-form");
+  form?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const promptEl = backdrop.querySelector("#prompt-schedule-prompt");
+    const promptVal = promptEl?.value?.trim() || "";
+    if (!promptVal) {
+      toast("Prompt is required.", true);
+      promptEl?.focus();
+      return;
+    }
+    const mode = modeSel?.value === "recurring" ? "recurring" : "once";
+    let cadence;
+    if (mode === "once") {
+      const runAtVal = backdrop.querySelector("#prompt-schedule-run-at")?.value?.trim() || "";
+      const runAt = runAtVal ? new Date(runAtVal) : null;
+      if (!runAt || Number.isNaN(runAt.getTime())) {
+        toast("Pick a run date/time.", true);
+        return;
+      }
+      cadence = { run_at: runAt.toISOString() };
+    } else {
+      const interval = Number(intervalSel?.value || 60);
+      const timeOfDay = timeInput?.value?.trim() || "";
+      if (!timeOfDay) {
+        toast("Pick a run time.", true);
+        timeInput?.focus();
+        return;
+      }
+      const days = interval >= 1440 ? promptScheduleSelectedDays(backdrop) : [];
+      if (interval >= 10080 && !days.length) {
+        toast("Pick at least one day to repeat on.", true);
+        return;
+      }
+      cadence = {
+        interval_minutes: interval,
+        time_of_day: timeOfDay,
+        days_of_week: days.length ? days : null,
+        timezone_offset_minutes: -new Date().getTimezoneOffset(),
+      };
+    }
+    const labelVal = backdrop.querySelector("#prompt-schedule-name")?.value?.trim() || safeTitle;
+    const submit = backdrop.querySelector("#prompt-schedule-submit");
+    if (submit) {
+      submit.disabled = true;
+      submit.textContent = "Scheduling…";
+    }
+    try {
+      const created = await api(`/api/members/${encodeURIComponent(activeMemberId)}/schedules`, {
+        method: "POST",
+        body: JSON.stringify({
+          ...(promptId ? { prompt_id: promptId } : {}),
+          prompt: promptVal,
+          prompt_title: safeTitle,
+          name: labelVal,
+          mode,
+          ...cadence,
+        }),
+      });
+      if (created?.workflow) {
+        if (Array.isArray(state.workflows)) {
+          state.workflows = [
+            ...state.workflows.filter((w) => w.id !== created.workflow.id),
+            created.workflow,
+          ];
+        }
+        if (Array.isArray(memberDetailCache?.workflows)) {
+          memberDetailCache.workflows = [
+            ...memberDetailCache.workflows.filter((w) => w.id !== created.workflow.id),
+            created.workflow,
+          ];
+        }
+        if (typeof populateSchedulerWorkflowSelect === "function") {
+          populateSchedulerWorkflowSelect(state.workflows || [created.workflow]);
+        }
+      }
+      close();
+      toast(`Prompt scheduled — ${labelVal}`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : String(err), true);
+      if (submit) {
+        submit.disabled = false;
+        submit.textContent = "Schedule prompt";
+      }
+    }
+  });
+  backdrop.querySelector("#prompt-schedule-prompt")?.focus();
+}
+
+const PROMPT_SCHEDULE_LINK_PARAMS = [
+  "schedule_prompt",
+  "schedule_prompt_id",
+  "schedule_title",
+  "schedule_label",
+  "schedule_mode",
+  "schedule_interval",
+  "schedule_interval_minutes",
+  "schedule_time",
+  "schedule_days",
+  "schedule_run_at",
+];
+
+const PROMPT_PREVIEW_LINK_PARAMS = [
+  "preview_prompt",
+  "preview_prompt_id",
+  "preview_title",
+  "preview_label",
+];
+
+function promptScheduleLinkTargetFromPath(pathname) {
+  const match = /^\/team\/[^/]+\/members\/([^/]+)\/chat(?:\/([^/]+))?\/?$/.exec(String(pathname || ""));
+  if (!match) return null;
+  try {
+    return {
+      memberId: decodeURIComponent(match[1]),
+      chatId: match[2] ? decodeURIComponent(match[2]) : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function promptScheduleLinkPromptFromParams(params, prefix) {
+  const rawPrompt = (params.get(`${prefix}_prompt`) || "").trim();
+  const rawPromptId = (params.get(`${prefix}_prompt_id`) || "").trim();
+  const libraryItem = rawPromptId
+    ? MEMBER_PROACTIVITY_PROMPTS.find((entry) => entry.id === rawPromptId) || null
+    : null;
+  const prompt = rawPrompt || libraryItem?.prompt || "";
+  if (!prompt) return null;
+  const title =
+    (params.get(`${prefix}_title`) || params.get(`${prefix}_label`) || libraryItem?.title || "").trim() ||
+    "Prompt";
+  return { promptId: libraryItem?.id || rawPromptId, title, prompt };
+}
+
+/** Parse `?schedule_prompt=...` query parameters from a same-origin chat link. */
+function promptSchedulePrefillFromUrl(rawUrl) {
+  let url;
+  try {
+    url = new URL(String(rawUrl || ""), window.location.origin);
+  } catch {
+    return null;
+  }
+  if (url.origin !== window.location.origin) return null;
+  const params = url.searchParams;
+  if (!PROMPT_SCHEDULE_LINK_PARAMS.some((key) => params.has(key))) return null;
+  const promptTarget = promptScheduleLinkPromptFromParams(params, "schedule");
+  if (!promptTarget) return null;
+
+  const modeParam = (params.get("schedule_mode") || "").trim().toLowerCase();
+  const intervalRaw =
+    params.get("schedule_interval") ?? params.get("schedule_interval_minutes") ?? "";
+  const timeRaw = params.get("schedule_time") || "";
+  const daysRaw = params.get("schedule_days") || "";
+  const runAtRaw = params.get("schedule_run_at") || "";
+  const mode =
+    modeParam === "recurring" || modeParam === "once"
+      ? modeParam
+      : intervalRaw || timeRaw || daysRaw
+        ? "recurring"
+        : "once";
+  const interval = mode === "recurring" ? promptScheduleNormalizeInterval(intervalRaw, 1440) : 60;
+
+  return {
+    url,
+    prefill: {
+      promptId: promptTarget.promptId,
+      title: promptTarget.title,
+      prompt: promptTarget.prompt,
+      mode,
+      interval,
+      timeOfDay: promptScheduleNormalizeTime(timeRaw) || "09:00",
+      daysOfWeek: promptScheduleNormalizeDays(daysRaw),
+      runAt: runAtRaw,
+    },
+  };
+}
+
+/** Parse `?preview_prompt=...` query parameters from a same-origin chat link. */
+function promptPreviewFromUrl(rawUrl) {
+  let url;
+  try {
+    url = new URL(String(rawUrl || ""), window.location.origin);
+  } catch {
+    return null;
+  }
+  if (url.origin !== window.location.origin) return null;
+  const params = url.searchParams;
+  if (!PROMPT_PREVIEW_LINK_PARAMS.some((key) => params.has(key))) return null;
+  const preview = promptScheduleLinkPromptFromParams(params, "preview");
+  if (!preview) return null;
+  return { url, preview };
+}
+
+function promptLinkActionFromUrl(rawUrl) {
+  const schedule = promptSchedulePrefillFromUrl(rawUrl);
+  if (schedule) return { kind: "schedule", ...schedule };
+  const preview = promptPreviewFromUrl(rawUrl);
+  if (preview) return { kind: "preview", ...preview };
+  return null;
+}
+
+function runPromptPreviewInNewChat(prompt) {
+  if (!activeMemberId) {
+    toast("Open a member before previewing a prompt.", true);
+    return false;
+  }
+  if (chatBusy) {
+    toast("Wait for the current reply to finish.", true);
+    return false;
+  }
+  if (typeof startChatFromHome !== "function") {
+    toast("Chat is not available right now.", true);
+    return false;
+  }
+  startChatFromHome(prompt).catch((err) => toast(err?.message || "Could not preview prompt", true));
+  return true;
+}
+
+function applyPromptScheduleLinkFromLocation(memberId = activeMemberId) {
+  if (!memberId || !activeMemberId || activeMemberId !== memberId) return false;
+  if (!window.location.search) return false;
+  const action = promptLinkActionFromUrl(window.location.href);
+  if (!action) return false;
+  const target = promptScheduleLinkTargetFromPath(action.url.pathname);
+  if (target?.memberId && target.memberId !== memberId) return false;
+  const preview = action.kind === "preview" ? action.preview : null;
+  const prefill = action.kind === "schedule" ? action.prefill : null;
+  history.replaceState(null, "", window.location.pathname);
+  if (preview) {
+    // Deep links land on a thread URL; clear the stale thread id so the pending
+    // route fetch cannot overwrite the preview chat after it starts.
+    if (target?.chatId && activeChatId === target.chatId) activeChatId = null;
+    runPromptPreviewInNewChat(preview.prompt);
+    return true;
+  }
+  if (prefill) openPromptScheduleModal(prefill);
+  return true;
+}
+
+function handlePromptScheduleLinkClick(event) {
+  if (event.defaultPrevented || event.button !== 0) return;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const link = event.target instanceof Element ? event.target.closest?.("a[href]") : null;
+  if (!link || link.hasAttribute("download")) return;
+  const action = promptLinkActionFromUrl(link.getAttribute("href") || "");
+  if (!action) return;
+  event.preventDefault();
+  const target = promptScheduleLinkTargetFromPath(action.url.pathname);
+  if (action.kind === "preview") {
+    if (activeMemberId && target?.memberId === activeMemberId) {
+      runPromptPreviewInNewChat(action.preview.prompt);
+      return;
+    }
+    navigate(`${action.url.pathname}${action.url.search}`);
+    return;
+  }
+  if (
+    activeMemberId &&
+    target?.memberId === activeMemberId &&
+    action.url.pathname === window.location.pathname
+  ) {
+    openPromptScheduleModal(action.prefill);
+    return;
+  }
+  navigate(`${action.url.pathname}${action.url.search}`);
+}
+
+document.addEventListener("click", handlePromptScheduleLinkClick);
 
 function clearMemberPromptFilters() {
   memberPromptPickerState.proactivityQuery = "";
@@ -801,13 +919,6 @@ function clearMemberPromptFilters() {
   memberPromptPickerState.proactivityApp = "all";
   memberPromptPickerState.proactivitySort = "recommended";
   renderMemberPromptPicker();
-  document.getElementById("mw-proactivity-search")?.focus();
-}
-
-function setMemberProactivityScope(scope) {
-  memberPromptPickerState.proactivityCategory =
-    !scope || scope === "member" ? null : scope;
-  renderMemberPromptPickerPanel();
   document.getElementById("mw-proactivity-search")?.focus();
 }
 
@@ -819,40 +930,31 @@ function initMemberPromptPicker() {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
 
-    const typeBtn = target.closest("[data-mw-prompt-type]");
-    if (typeBtn) {
-      const type = typeBtn.getAttribute("data-mw-prompt-type") || "";
-      memberPromptPickerState.category =
-        memberPromptPickerState.category === type ? null : type;
-      if (memberPromptPickerState.category === "apps") {
-        const apps = memberPromptPickerApps();
-        if (apps.length && !apps.some((app) => app?.id === memberPromptPickerState.appId)) {
-          memberPromptPickerState.appId = apps[0]?.id || "";
-        }
-      }
-      renderMemberPromptPicker();
-      if (memberPromptPickerState.category === "proactivity") {
-        document.getElementById("mw-proactivity-search")?.focus();
-      }
-      return;
-    }
-
-    const appBtn = target.closest("[data-mw-prompt-app]");
-    if (appBtn) {
-      memberPromptPickerState.category = "apps";
-      memberPromptPickerState.appId = appBtn.getAttribute("data-mw-prompt-app") || "";
-      renderMemberPromptPicker();
-      return;
-    }
-
-    const scopeBtn = target.closest("[data-mw-proactivity-scope]");
-    if (scopeBtn) {
-      setMemberProactivityScope(scopeBtn.getAttribute("data-mw-proactivity-scope"));
-      return;
-    }
-
     if (target.closest("[data-mw-prompt-clear]")) {
       clearMemberPromptFilters();
+      return;
+    }
+
+    const scheduleBtn = target.closest("[data-mw-prompt-schedule]");
+    if (scheduleBtn) {
+      const promptId = scheduleBtn.getAttribute("data-mw-prompt-schedule") || "";
+      const item = MEMBER_PROACTIVITY_PROMPTS.find((entry) => entry.id === promptId) || null;
+      if (item) {
+        const missing = memberPromptPickerProactivityMissingApps(item);
+        if (missing.length) {
+          const names = missing.map(memberPromptPickerAppName).join(", ");
+          toast(`Connect ${names} to use this prompt.`, true);
+          return;
+        }
+      }
+      const fallbackCard = scheduleBtn
+        .closest(".mw-prompt-card-wrap")
+        ?.querySelector("[data-mw-prompt]");
+      openPromptScheduleModal({
+        promptId,
+        title: item?.title || "Prompt",
+        prompt: item?.prompt || fallbackCard?.getAttribute("data-mw-prompt") || "",
+      });
       return;
     }
 
@@ -869,9 +971,7 @@ function initMemberPromptPicker() {
           return;
         }
       }
-      const mode = promptBtn.getAttribute("data-mw-prompt-mode");
-      if (mode === "fill") fillMemberHeroPrompt(prompt);
-      else startMemberPromptFromPicker(prompt);
+      fillMemberPromptComposer(prompt);
     }
   });
 
@@ -909,15 +1009,14 @@ function initMemberPromptPicker() {
         target.value = "";
         renderMemberProactivityResults();
       } else {
-        memberPromptPickerState.category = null;
-        renderMemberPromptPicker();
+        target.blur();
       }
       return;
     }
     if (event.key === "Enter") {
       event.preventDefault();
       const first = memberPromptPickerProactivityList()[0];
-      if (first) startMemberPromptFromPicker(first.prompt);
+      if (first) fillMemberPromptComposer(first.prompt);
     }
   });
 }

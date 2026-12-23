@@ -17,19 +17,17 @@ import {
   resolveCapabilityActor,
 } from "../../../../bot/lib/member-chat-support.js";
 import type { HostChatArgs, HostChatHistoryMessage, HostChatResult } from "../../../../bot/lib/app-plugin.js";
+import { permissionAllows } from "../../../../bot/lib/app-plugin.js";
 
-const SLACK_SEND_TOOLS = new Set(["slack.chat.postMessage", "slack.chat"]);
-const SLACK_SEND_PROCEDURES = new Set(["slack.send-channel-message", "slack.send-direct-message"]);
-const SLACK_USER_LIST_TOOLS = new Set(["slack.users.list"]);
-const SLACK_USER_EMAIL_TOOLS = new Set(["slack.users.lookupByEmail"]);
-const SLACK_LOOKUP_PROCEDURES = new Set(["slack.lookup-user", "slack.list-users"]);
-const SLACK_PRESENCE_TOOLS = new Set(["slack.users.getPresence"]);
-const SLACK_PRESENCE_PROCEDURES = new Set(["slack.check-user-presence"]);
-const SLACK_CHANNEL_LIST_TOOLS = new Set(["slack.conversations.list"]);
-const SLACK_CHANNEL_LIST_PROCEDURES = new Set(["slack.list-channels"]);
-const SLACK_HISTORY_TOOLS = new Set(["slack.conversations.history"]);
-const SLACK_DM_TOOLS = new Set(["slack.conversations.open"]);
-const SLACK_DM_PROCEDURES = new Set(["slack.send-direct-message"]);
+const SLACK_CAPABILITIES = {
+  send: ["slack.message", "slack.message.send-channel", "slack.message.send-direct"],
+  users: ["slack.user", "slack.user.lookup", "slack.user.list"],
+  presence: ["slack.user", "slack.user.check-presence"],
+  channelList: ["slack.channel", "slack.channel.list"],
+  history: ["slack.channel"],
+  dm: ["slack.channel", "slack.message.send-direct"],
+} as const;
+
 function slackSkillPermissions(memberId: string): {
   tools: string[];
   procedures: string[];
@@ -44,53 +42,37 @@ function slackSkillPermissions(memberId: string): {
 
 function memberHasSlackCapability(
   memberId: string,
-  tools: Set<string>,
-  procedures: Set<string> = new Set(),
+  capabilities: readonly string[],
 ): boolean {
   const perms = slackSkillPermissions(memberId);
   if (!perms) return false;
-  return (
-    perms.tools.some((t) => tools.has(t)) ||
-    perms.procedures.some((p) => procedures.has(p))
-  );
+  return permissionAllows(perms, [...capabilities]);
 }
 
 export function memberCanSendSlack(memberId: string): boolean {
-  return memberHasSlackCapability(memberId, SLACK_SEND_TOOLS, SLACK_SEND_PROCEDURES);
+  return memberHasSlackCapability(memberId, SLACK_CAPABILITIES.send);
 }
 
 export function memberCanLookupSlackUsers(memberId: string): boolean {
-  return memberHasSlackCapability(
-    memberId,
-    new Set([...SLACK_USER_LIST_TOOLS, ...SLACK_USER_EMAIL_TOOLS]),
-    SLACK_LOOKUP_PROCEDURES,
-  );
+  return memberHasSlackCapability(memberId, SLACK_CAPABILITIES.users);
 }
 
 export function memberCanCheckSlackPresence(memberId: string): boolean {
-  return memberHasSlackCapability(
-    memberId,
-    SLACK_PRESENCE_TOOLS,
-    SLACK_PRESENCE_PROCEDURES,
-  );
+  return memberHasSlackCapability(memberId, SLACK_CAPABILITIES.presence);
 }
 
 export function memberCanListSlackChannels(memberId: string): boolean {
-  return memberHasSlackCapability(
-    memberId,
-    SLACK_CHANNEL_LIST_TOOLS,
-    SLACK_CHANNEL_LIST_PROCEDURES,
-  );
+  return memberHasSlackCapability(memberId, SLACK_CAPABILITIES.channelList);
 }
 
 export function memberCanReadSlackMessages(memberId: string): boolean {
-  return memberHasSlackCapability(memberId, SLACK_HISTORY_TOOLS);
+  return memberHasSlackCapability(memberId, SLACK_CAPABILITIES.history);
 }
 
 export function memberCanDmSlack(memberId: string): boolean {
   return (
     memberCanSendSlack(memberId) &&
-    (memberHasSlackCapability(memberId, SLACK_DM_TOOLS, SLACK_DM_PROCEDURES) ||
+    (memberHasSlackCapability(memberId, SLACK_CAPABILITIES.dm) ||
       memberCanLookupSlackUsers(memberId))
   );
 }
@@ -242,10 +224,8 @@ async function resolveSlackUser(
   const perms = slackSkillPermissions(memberId);
   if (!perms) return { error: "Slack is not connected for this member." };
 
-  const canEmail = perms.tools.some((t) => SLACK_USER_EMAIL_TOOLS.has(t));
-  const canList =
-    perms.tools.some((t) => SLACK_USER_LIST_TOOLS.has(t)) ||
-    perms.procedures.some((p) => SLACK_LOOKUP_PROCEDURES.has(p));
+  const canEmail = permissionAllows(perms, ["slack.user"]);
+  const canList = permissionAllows(perms, [...SLACK_CAPABILITIES.users]);
 
   if (/^U[A-Z0-9]+$/i.test(who)) {
     return {
@@ -263,7 +243,7 @@ async function resolveSlackUser(
     if (!canEmail) {
       return {
         error:
-          "Email lookup is not enabled. Enable `slack.users.lookupByEmail` on Apps, or pass a Slack user id (`U…`).",
+          "Email lookup is not enabled. Enable `slack.user` on Apps, or pass a Slack user id (`U…`).",
       };
     }
     return lookupSlackUserByEmail(who);
@@ -272,7 +252,7 @@ async function resolveSlackUser(
   if (!canList) {
     return {
       error:
-        "User lookup by name is not enabled. Enable `slack.users.list` (or `slack.lookup-user`) on Apps, pass an email with `slack.users.lookupByEmail`, or provide a Slack user id (`U…`).",
+        "User lookup by name is not enabled. Enable `slack.user` (or `slack.user.lookup`) on Apps, pass an email with `slack.user`, or provide a Slack user id (`U…`).",
     };
   }
 
@@ -354,7 +334,7 @@ export async function tryHostSlackChannelList(
   if (!actor) {
     return {
       reply:
-        "Slack channel list is not enabled for you or anyone on your Delegation roster. Enable `slack.conversations.list` / `slack.list-channels` on Apps (or grant a Slack-capable delegate).",
+        "Slack channel list is not enabled for you or anyone on your Delegation roster. Enable `slack.channel` / `slack.channel.list` on Apps (or grant a Slack-capable delegate).",
       agentId: "host:list_slack_channels",
     };
   }
@@ -417,7 +397,7 @@ export async function tryHostSlackPresence(
   if (!actor) {
     return {
       reply:
-        "Slack presence is not enabled for you or anyone on your Delegation roster. Enable `slack.users.getPresence` + `slack.users.list` on Apps (or grant a Slack-capable delegate).",
+        "Slack presence is not enabled for you or anyone on your Delegation roster. Enable `slack.user` + `slack.user` on Apps (or grant a Slack-capable delegate).",
       agentId: "host:slack_presence",
     };
   }
@@ -477,19 +457,11 @@ export async function tryHostSlackUserList(
   userMessage: string,
 ): Promise<{ reply: string; agentId: string } | null> {
   if (!wantsSlackUserList(userMessage)) return null;
-  const actor = resolveCapabilityActor(memberId, (id) => {
-    if (!memberCanLookupSlackUsers(id)) return false;
-    const perms = slackSkillPermissions(id);
-    return (
-      !!perms &&
-      (perms.tools.some((t) => SLACK_USER_LIST_TOOLS.has(t)) ||
-        perms.procedures.some((p) => SLACK_LOOKUP_PROCEDURES.has(p)))
-    );
-  });
+  const actor = resolveCapabilityActor(memberId, memberCanLookupSlackUsers);
   if (!actor) {
     return {
       reply:
-        "Slack user list is not enabled for you or anyone on your Delegation roster. Enable `slack.users.list` / `slack.list-users` on Apps (or grant a Slack-capable delegate).",
+        "Slack user list is not enabled for you or anyone on your Delegation roster. Enable `slack.user` / `slack.user.list` on Apps (or grant a Slack-capable delegate).",
       agentId: "host:list_slack_users",
     };
   }
@@ -578,6 +550,7 @@ export async function tryHostSlackSend(
       const result = await postSlackMessage({
         channel: channelIntent.channel,
         text: formatSlackMessageAsMember(memberId, channelIntent.text),
+        memberId,
       });
       const channelLabel = result.channel.startsWith("C")
         ? result.channel
@@ -645,7 +618,7 @@ export async function tryHostSlackSend(
   ) {
     return {
       reply:
-        "I can send Slack messages via a delegate, but user lookup is not enabled for them. Enable `slack.users.list` / `lookupByEmail`, or pass a `U…` user id.",
+        "I can send Slack messages via a delegate, but user lookup is not enabled for them. Enable `slack.user` / `lookupByEmail`, or pass a `U…` user id.",
       agentId: "host:send_slack_message",
     };
   }
@@ -662,17 +635,14 @@ export async function tryHostSlackSend(
       return { reply: resolved.error, agentId: "host:send_slack_message" };
     }
 
-    const canOpenDm = memberHasSlackCapability(
-      sendActor.actorId,
-      SLACK_DM_TOOLS,
-      SLACK_DM_PROCEDURES,
-    );
+    const canOpenDm = memberHasSlackCapability(sendActor.actorId, SLACK_CAPABILITIES.dm);
     const destination = canOpenDm
       ? (await openSlackDm(resolved.id)).channel
       : resolved.id;
     const result = await postSlackMessage({
       channel: destination,
       text: formatSlackMessageAsMember(memberId, text),
+      memberId,
     });
     // Bind inbound DMs to the Slack-capable actor so replies reach the right member.
     const { bindSlackDirectMessage } = await import("./slack-inbound.js");
@@ -762,7 +732,7 @@ export function memberContextLines(memberId: string): string[] {
     lines.push(`- Slack user lookup is auto-delegated to ${peer.name} (${peer.id}) when needed.`);
   } else {
     lines.push(
-      "- Slack user lookup is not enabled for you or your delegates. Enable `slack.users.list` / `lookupByEmail` or ask for a `U…` user id.",
+      "- Slack user lookup is not enabled for you or your delegates. Enable `slack.user` / `lookupByEmail` or ask for a `U…` user id.",
     );
   }
   const presence = resolveCapabilityActor(
@@ -798,7 +768,7 @@ export function memberContextLines(memberId: string): string[] {
     );
   } else {
     lines.push(
-      "- Slack channel history read is not enabled. Enable `slack.conversations.history` on Apps to summarize Slack messages.",
+      "- Slack channel history read is not enabled. Enable `slack.channel` on Apps to summarize Slack messages.",
     );
   }
   return lines;

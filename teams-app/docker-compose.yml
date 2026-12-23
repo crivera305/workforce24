@@ -9,7 +9,8 @@ services:
     # is not 1000, set TEAMS_UID/TEAMS_GID so bind-mounted files stay writable.
     user: "${TEAMS_UID:-1000}:${TEAMS_GID:-1000}"
     ports:
-      # Loopback only: the API has no auth and exposes team config/runtime files.
+      # Loopback only; the portal additionally requires TEAMS_UI_USERNAME and
+      # TEAMS_UI_PASSWORD (supplied through env_file) before it serves anything.
       - "127.0.0.1:${TEAMS_UI_PORT:-3924}:3924"
     environment:
       TEAMS_UI_HOST: "0.0.0.0"

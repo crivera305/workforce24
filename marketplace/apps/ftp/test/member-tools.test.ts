@@ -17,8 +17,8 @@ describe("FTP chat member tools", () => {
           id: "ftp",
           assignment: {
             permissions: {
-              tools: ["ftp.list", "ftp.download", "ftp.upload", "ftp.delete"],
-              procedures: ["ftp.list-remote-files"],
+              tools: ["ftp.file"],
+              procedures: ["ftp.file.list"],
             },
           },
         },

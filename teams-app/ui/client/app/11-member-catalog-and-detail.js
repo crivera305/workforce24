@@ -13,8 +13,10 @@ function appSettingsIconSvg() {
 
 function appPermissionToggles(skill) {
   const assignment = skill.assignment || assignedSkillsById.get(skill.id)?.assignment || null;
-  const enabledTools = new Set(assignment?.permissions?.tools || []);
-  const enabledProcedures = new Set(assignment?.permissions?.procedures || []);
+  const grantedPermissions = {
+    tools: assignment?.permissions?.tools || [],
+    procedures: assignment?.permissions?.procedures || [],
+  };
   const tools = skill.tools || [];
   const procedures = skill.procedures || [];
 
@@ -24,7 +26,7 @@ function appPermissionToggles(skill) {
           (tool) => `
       <label>
         <input type="checkbox" data-skill-perm-tool="${escapeHtml(skill.id)}" value="${escapeHtml(tool)}" ${
-            enabledTools.has(tool) ? "checked" : ""
+            memberCapabilityAllowed(grantedPermissions, tool) ? "checked" : ""
           } />
         <span class="mono">${escapeHtml(tool)}</span>
       </label>`,
@@ -38,7 +40,7 @@ function appPermissionToggles(skill) {
           (proc) => `
       <label>
         <input type="checkbox" data-skill-perm-procedure="${escapeHtml(skill.id)}" value="${escapeHtml(proc)}" ${
-            enabledProcedures.has(proc) ? "checked" : ""
+            memberCapabilityAllowed(grantedPermissions, proc) ? "checked" : ""
           } />
         <span class="mono">${escapeHtml(proc)}</span>
       </label>`,
@@ -198,7 +200,38 @@ async function renderMemberSkillToggles() {
     .map((app) => skillToggleRowHtml(app, assignedAppIds.has(app.id)))
     .join("");
   bindMemberAppSettings(box, activeMemberId);
+  if (pendingMemberAppFocusId) {
+    const focusId = pendingMemberAppFocusId;
+    pendingMemberAppFocusId = null;
+    const card = box.querySelector(`[data-skill-id="${CSS.escape(focusId)}"]`);
+    card?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
 }
+
+function openMemberAppSettingsFromHeader(appId) {
+  const id = String(appId || "").trim();
+  if (!id || !activeMemberId) return;
+  openAppSettingsIds.add(id);
+  pendingMemberAppFocusId = id;
+  activeMemberSettingsTab = "apps";
+  const target = teamHash(`/members/${encodeURIComponent(activeMemberId)}/settings/apps`);
+  if (currentPath() === target) {
+    showMember(activeMemberId, "settings/apps").catch((err) => toast(err.message, true));
+    return;
+  }
+  if (activeMemberSection === "settings") {
+    syncMemberSettingsTab("apps");
+    renderMemberSkillToggles().catch((err) => toast(err.message, true));
+  }
+  navigate(target);
+}
+
+document.getElementById("detail-apps")?.addEventListener("click", (event) => {
+  const btn = event.target.closest?.("[data-open-member-app]");
+  if (!btn) return;
+  event.preventDefault();
+  openMemberAppSettingsFromHeader(btn.dataset.openMemberApp);
+});
 
 function isCatalogAppId(id) {
   return (catalogState.apps || []).some((a) => a.id === id);
@@ -225,7 +258,7 @@ async function persistAppPermissions(skillId) {
     assignedSkillsById.get(skillId) ||
     { id: skillId };
   toast(`Updated ${skillDisplayName(label)}`);
-  await showMember(activeMemberId, asApp ? "apps" : "skills");
+  await showMember(activeMemberId, asApp ? "settings/apps" : "skills");
   await refresh();
 }
 
@@ -274,7 +307,10 @@ async function setMemberSkillEnabled(skillId, enabled) {
       : (catalogState.skills || []).find((s) => s.id === skillId);
     toast(`Removed ${removed ? skillDisplayName(removed) : skillId}`);
   }
-  await showMember(activeMemberId, asApp || activeMemberSection === "apps" ? "apps" : "skills");
+  await showMember(
+    activeMemberId,
+    asApp ? "settings/apps" : activeMemberSection === "skills" ? "skills" : "settings",
+  );
   await refresh();
 }
 
@@ -297,7 +333,9 @@ async function ensureActiveChat(memberId, chats) {
   }
   const visible = filteredMemberChats();
   if (activeChatId && visible.some((c) => c.id === activeChatId)) {
-    const full = await api(`/api/members/${encodeURIComponent(memberId)}/chats/${encodeURIComponent(activeChatId)}`);
+    const requestedChatId = activeChatId;
+    const full = await api(`/api/members/${encodeURIComponent(memberId)}/chats/${encodeURIComponent(requestedChatId)}`);
+    if (activeChatId !== requestedChatId) return;
     renderChatList();
     renderChatMessages(full.chat.messages || []);
     return;
@@ -311,9 +349,11 @@ async function ensureActiveChat(memberId, chats) {
     return;
   }
   if (visible.length) {
-    activeChatId = visible[0].id;
-    syncMemberChatUrl(activeChatId, { replace: true });
-    const full = await api(`/api/members/${encodeURIComponent(memberId)}/chats/${encodeURIComponent(activeChatId)}`);
+    const requestedChatId = visible[0].id;
+    activeChatId = requestedChatId;
+    syncMemberChatUrl(requestedChatId, { replace: true });
+    const full = await api(`/api/members/${encodeURIComponent(memberId)}/chats/${encodeURIComponent(requestedChatId)}`);
+    if (activeChatId !== requestedChatId) return;
     renderChatList();
     renderChatMessages(full.chat.messages || []);
     return;
@@ -545,7 +585,15 @@ function renderMemberDetail(detail) {
       const apps = detail.apps || [];
       appsEl.innerHTML = apps.length
         ? `<span class="meta">Apps:</span>${apps
-            .map((s) => `<span class="wf-chip">${escapeHtml(skillDisplayName(s))}</span>`)
+            .map(
+              (s) =>
+                `<button
+                  type="button"
+                  class="wf-chip mw-topbar-app-chip"
+                  data-open-member-app="${escapeHtml(s.id)}"
+                  title="Open ${escapeHtml(skillDisplayName(s))} settings in Member Settings → Apps"
+                >${escapeHtml(skillDisplayName(s))}</button>`,
+            )
             .join("")}`
         : `<span class="meta">No apps connected.</span>`;
     }
@@ -565,10 +613,12 @@ function renderMemberDetail(detail) {
     const settingsModel = document.getElementById("settings-model");
     const settingsDescription = document.getElementById("settings-description");
     const settingsCategory = document.getElementById("settings-category");
+    const settingsLanguage = document.getElementById("settings-language");
     const settingsAutonomous = document.getElementById("settings-autonomous");
     const settingsProviderHint = document.getElementById("settings-provider-hint");
     if (settingsName) settingsName.value = e.name || "";
     fillMemberCategorySelect(settingsCategory, memberCategory);
+    fillMemberLanguageSelect(settingsLanguage, e.language);
     if (settingsProvider) {
       fillProviderSelect(settingsProvider, state.providers, provider);
     }
@@ -588,7 +638,10 @@ function renderMemberDetail(detail) {
     assignedAppsById = new Map(apps.map((s) => [s.id, s]));
     assignedSkillIds = new Set(skills.map((s) => s.id));
     assignedSkillsById = new Map(skills.map((s) => [s.id, s]));
-    if (activeMemberSection === "apps" || activeMemberSection === "skills") {
+    if (
+      activeMemberSection === "skills" ||
+      (activeMemberSection === "settings" && activeMemberSettingsTab === "apps")
+    ) {
       renderMemberSkillToggles().catch((err) => toast(err.message, true));
     } else {
       const box = document.getElementById("detail-skills");

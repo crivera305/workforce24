@@ -12,8 +12,8 @@ describe("ElevenLabs chat member tools", () => {
           id: "elevenlabs",
           assignment: {
             permissions: {
-              tools: ["elevenlabs.tts"],
-              procedures: ["elevenlabs.synthesize-speech"],
+              tools: ["elevenlabs.speech"],
+              procedures: ["elevenlabs.speech.synthesize"],
             },
           },
         },

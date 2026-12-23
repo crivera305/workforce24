@@ -8,7 +8,8 @@ function esc(value) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function formatTime(iso) {
@@ -187,8 +188,12 @@ export function createBuilderStudio({ api, toast, navigate, teamHash, getTeamId 
               state.optimisticMessages = [];
             }
           })
-          .catch(() => {});
-        await loadSessions().catch(() => {});
+          .catch((refreshErr) => {
+            console.warn("[builder] session refresh failed:", refreshErr?.message || refreshErr);
+          });
+        await loadSessions().catch((sessionsErr) => {
+          console.warn("[builder] session list refresh failed:", sessionsErr?.message || sessionsErr);
+        });
       }
       toast(msg, true);
     } finally {

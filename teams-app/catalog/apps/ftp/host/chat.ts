@@ -9,14 +9,14 @@ import {
 import { parseFtpIntent } from "./ftp-intent.js";
 import { appendMemberLog } from "../../../../bot/lib/member-logs.js";
 import { memberAssignedApp } from "../../../../bot/lib/member-chat-support.js";
-import type { HostChatArgs, HostChatResult } from "../../../../bot/lib/app-plugin.js";
+import { permissionAllows, type HostChatArgs, type HostChatResult } from "../../../../bot/lib/app-plugin.js";
 
-const FTP_TOOLS = {
-  list: new Set(["ftp.list"]),
-  download: new Set(["ftp.download"]),
-  upload: new Set(["ftp.upload"]),
-  delete: new Set(["ftp.delete"]),
-};
+const FTP_PROCEDURES = {
+  list: "ftp.file.list",
+  download: "ftp.file.download",
+  upload: "ftp.file.upload",
+  delete: "ftp.file.delete",
+} as const;
 
 function ftpSkillPermissions(memberId: string): {
   tools: string[];
@@ -30,10 +30,10 @@ function ftpSkillPermissions(memberId: string): {
   };
 }
 
-function memberHasFtpTool(memberId: string, tool: keyof typeof FTP_TOOLS): boolean {
+function memberHasFtpTool(memberId: string, tool: keyof typeof FTP_PROCEDURES): boolean {
   const perms = ftpSkillPermissions(memberId);
   if (!perms) return false;
-  return perms.tools.some((t) => FTP_TOOLS[tool].has(t));
+  return permissionAllows(perms, ["ftp.file", FTP_PROCEDURES[tool]]);
 }
 
 /** "clone this repo locally" / "pull the repo" → git clone (or pull) into the member workspace. */
@@ -58,10 +58,10 @@ export async function tryHostFtpFetch(
     };
   }
 
-  const requiredTool: keyof typeof FTP_TOOLS = intent.kind;
+  const requiredTool = intent.kind;
   if (!memberHasFtpTool(memberId, requiredTool)) {
     return {
-      reply: `FTP ${intent.kind} is not enabled for you. Enable \`ftp.${intent.kind}\` on the FTP skill in your member settings.`,
+      reply: `FTP ${intent.kind} is not enabled for you. Enable \`ftp.file\` or \`${FTP_PROCEDURES[requiredTool]}\` on the FTP app in your member settings.`,
       agentId,
     };
   }
@@ -129,11 +129,11 @@ export async function tryHostChat(args: HostChatArgs): Promise<HostChatResult | 
 
 export function memberContextLines(memberId: string): string[] {
   if (!ftpSkillPermissions(memberId)) return [];
-  const enabled = (Object.keys(FTP_TOOLS) as Array<keyof typeof FTP_TOOLS>).filter((tool) =>
+  const enabled = (Object.keys(FTP_PROCEDURES) as Array<keyof typeof FTP_PROCEDURES>).filter((tool) =>
     memberHasFtpTool(memberId, tool),
   );
   if (!enabled.length) {
-    return ["- FTP is assigned but no ftp.* tool is enabled, so you cannot transfer files."];
+    return ["- FTP is assigned but no ftp.file capability is enabled, so you cannot transfer files."];
   }
   const settings = readFtpConnectionSettings();
   const target = settings ? `${settings.user}@${settings.host}:${settings.port} (root ${settings.root})` : "not configured";

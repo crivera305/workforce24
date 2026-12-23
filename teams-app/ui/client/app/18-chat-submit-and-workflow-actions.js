@@ -486,7 +486,7 @@ document.getElementById("new-chat-btn").addEventListener("click", () => {
 document.getElementById("chat-list")?.addEventListener("click", handleMemberChatListClick);
 document.getElementById("exec-chat-list")?.addEventListener("click", handleMemberChatListClick);
 
-async function submitMemberChatText(rawMessage) {
+async function submitMemberChatText(rawMessage, pendingAttachments = [], attachmentScope = "thread") {
   if (!activeMemberId || !activeChatId || chatBusy) return;
   let message = typeof rawMessage === "string" ? rawMessage : String(rawMessage ?? "");
   // Browser automation can sometimes leave a literal "undefined" prefix in the
@@ -495,7 +495,21 @@ async function submitMemberChatText(rawMessage) {
     message = message.slice("undefined".length);
   }
   message = message.trim();
-  if (!message) return;
+  const pending = Array.isArray(pendingAttachments) ? pendingAttachments.slice() : [];
+  if (!message && !pending.length) return;
+
+  let attachments = [];
+  if (pending.length) {
+    try {
+      await Promise.all(pending.map((item) => item.promise || Promise.resolve()));
+      const failed = pending.find((item) => item.status !== "ready" || !item.attachment);
+      if (failed) throw new Error(failed.error || `Could not upload ${failed.name}.`);
+      attachments = pending.map((item) => item.attachment);
+    } catch (err) {
+      toast(err?.message || "Image upload failed", true);
+      return;
+    }
+  }
 
   const input = document.getElementById("chat-input");
   const sendBtn = document.getElementById("chat-send");
@@ -503,7 +517,7 @@ async function submitMemberChatText(rawMessage) {
   memberVoiceStop();
   chatBusy = true;
   memberChatExpandedTool = null;
-  appendOptimisticChatTurn(message);
+  appendOptimisticChatTurn(message, pending);
   form?.classList.add("busy");
   if (sendBtn) {
     sendBtn.disabled = true;
@@ -521,11 +535,13 @@ async function submitMemberChatText(rawMessage) {
           appendLiveChatTextDelta(ev.delta);
         }
       },
+      attachments,
     );
     memberChatLiveTools = [];
     memberChatLiveText = "";
     memberChatLastError = null;
     renderChatMessages(result.chat.messages || []);
+    clearSentChatPendingAttachments(attachmentScope, pending);
     memberVoiceMaybeAutoSpeakReply(activeMemberId, result.chat.messages || []);
     const detail = await api(`/api/members/${encodeURIComponent(activeMemberId)}`);
     renderChatList(detail.chats || []);
@@ -612,6 +628,8 @@ document.getElementById("detail-analytics")?.addEventListener("click", async (ev
   }
 });
 
+wireChatComposerAttachments("thread");
+
 document.getElementById("chat-input")?.addEventListener("input", () => {
   syncComposerSendReady(document.getElementById("chat-input"), document.getElementById("chat-send"));
 });
@@ -621,9 +639,22 @@ document.getElementById("chat-form").addEventListener("submit", async (event) =>
   if (!activeMemberId || !activeChatId || chatBusy) return;
   const input = document.getElementById("chat-input");
   const raw = input.value;
+  const pending = chatPendingAttachments.thread.slice();
+  if (!raw.trim() && !pending.length) {
+    input.focus();
+    return;
+  }
+  if (pending.length) {
+    try {
+      await readyChatPendingAttachments("thread");
+    } catch (err) {
+      toast(err?.message || "Image upload failed", true);
+      return;
+    }
+  }
   input.value = "";
   syncComposerSendReady(input, document.getElementById("chat-send"));
-  await submitMemberChatText(raw);
+  await submitMemberChatText(raw, pending, "thread");
 });
 
 document.getElementById("chat-input").addEventListener("keydown", (event) => {

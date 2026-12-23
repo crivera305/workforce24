@@ -17,6 +17,12 @@ docker-up:
 		echo "No TEAMS_SECRETS_KEY configured. Run 'make secrets-init' (or 'npm run secrets:init' in teams-app/) first."; \
 		exit 1; \
 	fi
+	@if { [ -z "$${TEAMS_UI_USERNAME:-}" ] || [ -z "$${TEAMS_UI_PASSWORD:-}" ]; } \
+		&& ! { grep -qE '^[[:space:]]*TEAMS_UI_USERNAME[[:space:]]*=[[:space:]]*[^[:space:]#]' .env.local .env 2>/dev/null \
+			&& grep -qE '^[[:space:]]*TEAMS_UI_PASSWORD[[:space:]]*=[[:space:]]*[^[:space:]#]' .env.local .env 2>/dev/null; }; then \
+		echo "No portal login configured. Set TEAMS_UI_USERNAME and TEAMS_UI_PASSWORD in teams-app/.env.local (or the host environment) first."; \
+		exit 1; \
+	fi
 	@mkdir -p "$(STATE_DIR)" && chmod 700 "$(STATE_DIR)"
 	$(COMPOSE) up -d --renew-anon-volumes
 	@echo "Teams UI running at http://teams.localhost:$(PORT) (bound to 127.0.0.1)"

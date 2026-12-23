@@ -5,14 +5,14 @@ description: Connect a Twilio mobile phone number to send and read SMS messages,
 software:
   - Twilio
 tools:
-  - twilio.numbers
+  - twilio.number
   - twilio.sms
-  - twilio.calls
+  - twilio.call
 procedures:
-  - twilio.send-sms
-  - twilio.list-recent-messages
-  - twilio.place-voice-call
-  - twilio.list-phone-numbers
+  - twilio.sms.send
+  - twilio.sms.list-recent
+  - twilio.call.place
+  - twilio.number.list
 ui:
   mark: TW
   color: "#f22f46"

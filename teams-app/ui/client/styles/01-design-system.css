@@ -165,6 +165,14 @@ body.hs-app {
   gap: 0.85rem;
 }
 
+.hs-logout-form {
+  margin: 0;
+}
+
+.hs-logout-btn {
+  padding: 0 0.7rem;
+}
+
 .hs-status-toolbar {
   display: inline-flex;
   align-items: center;

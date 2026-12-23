@@ -1003,6 +1003,134 @@
   gap: 0.75rem;
 }
 
+.ws-el-detail-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.ws-el-detail-tablist {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.1);
+}
+
+.ws-el-detail-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 -1px;
+  padding: 0.45rem 0.75rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--hs-text-muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ws-el-detail-tab:hover {
+  color: var(--hs-text-dark);
+}
+
+.ws-el-detail-tab.is-active {
+  color: #007a87;
+  border-bottom-color: #007a87;
+}
+
+.ws-el-detail-tab-count {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--hs-text-muted);
+}
+
+.ws-el-detail-tab-badge {
+  font-size: 0.65rem;
+  padding: 0.05rem 0.4rem;
+  text-transform: uppercase;
+}
+
+.ws-el-detail-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.ws-el-detail-panel[hidden] {
+  display: none;
+}
+
+.ws-el-webhook-card {
+  border: 1px solid var(--hs-border);
+  border-radius: 8px;
+  padding: 0.8rem 0.95rem;
+  background: #f9fbfd;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.ws-el-webhook-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.ws-el-webhook-note {
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #cde7ed;
+  border-radius: 6px;
+  background: #f2fafb;
+  color: #0f4c57;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.ws-el-webhook-note.is-warn {
+  border-color: #fecdca;
+  background: #fef3f2;
+  color: #912018;
+}
+
+.ws-el-webhook-execs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.ws-el-webhook-exec {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--hs-border-light);
+  border-radius: 6px;
+  background: #ffffff;
+  font-size: 0.82rem;
+}
+
+.ws-el-webhook-exec-top {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.ws-el-webhook-exec-top a {
+  color: var(--hs-teal, #0091ae);
+  font-weight: 600;
+}
+
 .ws-el-eval-list {
   display: flex;
   flex-direction: column;

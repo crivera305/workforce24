@@ -292,8 +292,10 @@ document.getElementById("mw-hero-model-chip")?.addEventListener("click", () => {
 
 document.getElementById("mw-callout-manage-apps")?.addEventListener("click", () => {
   if (!activeMemberId) return;
-  navigate(teamHash(`${memberBasePath()}/${activeMemberId}/apps`));
+  navigate(teamHash(`${memberBasePath()}/${activeMemberId}/settings/apps`));
 });
+
+wireChatComposerAttachments("hero");
 
 document.getElementById("mw-hero-input")?.addEventListener("input", () => {
   syncComposerSendReady(document.getElementById("mw-hero-input"), document.getElementById("mw-hero-send"));
@@ -312,13 +314,22 @@ document.getElementById("mw-hero-form")?.addEventListener("submit", async (event
   if (!activeMemberId || chatBusy) return;
   const input = document.getElementById("mw-hero-input");
   const raw = input?.value || "";
-  if (!raw.trim()) {
+  const pending = chatPendingAttachments.hero.slice();
+  if (!raw.trim() && !pending.length) {
     input?.focus();
     return;
   }
+  if (pending.length) {
+    try {
+      await readyChatPendingAttachments("hero");
+    } catch (err) {
+      toast(err?.message || "Image upload failed", true);
+      return;
+    }
+  }
   if (input) input.value = "";
   syncComposerSendReady(input, document.getElementById("mw-hero-send"));
-  await startChatFromHome(raw);
+  await startChatFromHome(raw, pending);
 });
 
 document.getElementById("mw-home-recent-list")?.addEventListener("click", async (event) => {
@@ -371,6 +382,7 @@ document.getElementById("member-settings-form").addEventListener("submit", async
       body: JSON.stringify({
         name: String(fd.get("name") || "").trim(),
         category: normalizeMemberCategory(fd.get("category"), "Operations"),
+        language: normalizeMemberLanguage(fd.get("language")),
         provider: String(fd.get("provider") || "cursor").trim(),
         model: String(fd.get("model") || "auto").trim(),
         description: String(fd.get("description") || "").trim(),
@@ -391,7 +403,8 @@ document.getElementById("member-settings-form").addEventListener("submit", async
 });
 
 function syncMemberSettingsTab(tab) {
-  const active = tab === "instructions" ? "instructions" : "general";
+  const active = tab === "instructions" ? "instructions" : tab === "apps" ? "apps" : "general";
+  activeMemberSettingsTab = active;
   document.querySelectorAll("[data-member-settings-tab]").forEach((btn) => {
     const on = btn.getAttribute("data-member-settings-tab") === active;
     btn.classList.toggle("active", on);
@@ -405,8 +418,13 @@ function syncMemberSettingsTab(tab) {
 document.querySelectorAll("[data-member-settings-tab]").forEach((btn) => {
   btn.addEventListener("click", () => {
     if (!activeMemberId) return;
+    const tab = btn.getAttribute("data-member-settings-tab");
     const target =
-      btn.getAttribute("data-member-settings-tab") === "instructions" ? "instructions" : "settings";
+      tab === "instructions" ? "instructions" : tab === "apps" ? "settings/apps" : "settings";
+    activeMemberSettingsTab = tab === "instructions" ? "instructions" : tab === "apps" ? "apps" : "general";
+    if (tab === "apps") {
+      renderMemberSkillToggles().catch((err) => toast(err.message, true));
+    }
     navigate(teamHash(`${memberBasePath()}/${activeMemberId}/${target}`));
   });
 });
@@ -820,18 +838,23 @@ async function viewWorkspaceFile(filePath) {
   const rawUrl = workspaceFileRawUrl(filePath);
   const isPdf = /\.pdf$/i.test(filePath);
   const isImage = /\.(png|jpe?g|gif|webp|svg)$/i.test(filePath);
+  const isVideo = /\.(mp4|m4v|webm|mov)$/i.test(filePath);
 
-  if (isPdf || isImage) {
+  if (isPdf || isImage || isVideo) {
     workspaceState.selectedContent = "";
     workspaceState.viewMode = "code";
     syncWorkspaceBlobTabs();
     previewContent.classList.add("hidden");
     if (previewMedia) {
       previewMedia.classList.remove("hidden");
-      if (previewMeta) previewMeta.textContent = isPdf ? "PDF document" : "Image";
+      if (previewMeta) {
+        previewMeta.textContent = isPdf ? "PDF document" : isVideo ? "Video" : "Image";
+      }
       previewMedia.innerHTML = isPdf
         ? `<iframe src="${escapeHtml(rawUrl)}" title="${escapeHtml(filePath)}" class="workspace-preview-frame"></iframe>`
-        : `<img src="${escapeHtml(rawUrl)}" alt="${escapeHtml(filePath)}" class="workspace-preview-image" />`;
+        : isVideo
+          ? `<video src="${escapeHtml(rawUrl)}" controls playsinline preload="metadata" class="workspace-preview-video" aria-label="${escapeHtml(filePath)}"></video>`
+          : `<img src="${escapeHtml(rawUrl)}" alt="${escapeHtml(filePath)}" class="workspace-preview-image" />`;
     }
     return;
   }

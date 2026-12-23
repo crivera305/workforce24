@@ -1,109 +1,54 @@
-/* 16-member-prompt-picker.css — Category-driven prompt picker under the member chat composer. */
+/* 16-member-prompt-picker.css — Left-sidebar proactivity prompt library for the member chat page (home and active threads). */
+
+.mw-prompt-sidebar {
+  flex: 0 0 340px;
+  width: 340px;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #e5e7eb;
+  background: #fafafa;
+  overflow: hidden;
+}
 
 .mw-prompt-picker {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
   width: 100%;
-  margin-top: 18px;
+  padding: 14px 14px 0;
+  box-sizing: border-box;
   font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
   color: #111827;
 }
 
 .mw-prompt-picker-head {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
   margin-bottom: 10px;
-  text-align: center;
+  flex: 0 0 auto;
+  text-align: left;
 }
 
 .mw-prompt-picker-kicker {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: #9ca3af;
-}
-
-.mw-prompt-picker-hint {
-  font-size: 12.5px;
   color: #6b7280;
-  line-height: 1.4;
-}
-
-.mw-prompt-types {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-#member-view .mw-prompt-type-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 0;
-  height: auto;
-  padding: 7px 12px;
-  border-radius: 999px;
-  border: 1px solid #e5e7eb;
-  background: #ffffff;
-  color: #374151;
-  font-size: 12.5px;
-  font-weight: 550;
-  line-height: 1.2;
-  cursor: pointer;
-  box-shadow: none;
-  transition: background 0.12s, border-color 0.12s, color 0.12s;
-}
-
-#member-view .mw-prompt-type-chip:hover {
-  background: #f9fafb;
-  border-color: #d1d5db;
-  color: #111827;
-}
-
-#member-view .mw-prompt-type-chip.is-active {
-  background: #111827;
-  border-color: #111827;
-  color: #ffffff;
-}
-
-#member-view .mw-prompt-type-chip svg {
-  flex: 0 0 auto;
-  opacity: 0.8;
-}
-
-#member-view .mw-prompt-type-chip.is-active svg {
-  opacity: 1;
-}
-
-.mw-prompt-type-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  padding: 1px 5px;
-  border-radius: 999px;
-  background: #f3f4f6;
-  color: #6b7280;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1.4;
-}
-
-#member-view .mw-prompt-type-chip.is-active .mw-prompt-type-count {
-  background: rgba(255, 255, 255, 0.18);
-  color: #f9fafb;
 }
 
 .mw-prompt-panel {
-  margin-top: 12px;
-  padding: 14px;
-  border: 1px solid #e5e7eb;
-  border-radius: 16px;
-  background: #ffffff;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 0;
+  background: transparent;
   text-align: left;
   overflow: hidden;
 }
@@ -112,129 +57,18 @@
   display: none;
 }
 
-.mw-prompt-panel-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-
-.mw-prompt-panel-title {
-  font-size: 13.5px;
-  font-weight: 650;
-  color: #111827;
-  line-height: 1.3;
-}
-
-.mw-prompt-panel-sub {
-  margin-top: 2px;
-  font-size: 11.5px;
-  color: #6b7280;
-  line-height: 1.4;
-}
-
-.mw-prompt-result-count {
-  flex: 0 0 auto;
-  padding-top: 1px;
-  font-size: 11px;
-  font-weight: 550;
-  color: #6b7280;
-  white-space: nowrap;
-}
-
-/* App browse */
-.mw-prompt-app-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-
-#member-view .mw-prompt-app-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 0;
-  height: auto;
-  padding: 4px 10px 4px 4px;
-  border: 1px solid #e5e7eb;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #374151;
-  font-size: 12px;
-  font-weight: 550;
-  line-height: 1.2;
-  cursor: pointer;
-  box-shadow: none;
-  transition: background 0.12s, border-color 0.12s, color 0.12s;
-}
-
-#member-view .mw-prompt-app-chip:hover {
-  background: #f9fafb;
-  border-color: #d1d5db;
-}
-
-#member-view .mw-prompt-app-chip.is-active {
-  background: #f3f4f6;
-  border-color: #9ca3af;
-  color: #111827;
-}
-
-.mw-prompt-app-mark {
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  color: #ffffff;
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  text-transform: uppercase;
-  overflow: hidden;
-}
-
-.mw-prompt-app-mark-lg {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  font-size: 12px;
-}
-
-.mw-prompt-app-chip-label {
-  white-space: nowrap;
-}
-
-.mw-prompt-app-summary {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 10px;
-  margin-bottom: 9px;
-  border: 1px solid #eef0f3;
-  border-radius: 12px;
-  background: #f8fafc;
-}
-
-.mw-prompt-app-summary-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1;
-  min-width: 0;
-}
-
 /* Lists and cards */
 .mw-prompt-list {
   display: flex;
   flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
   gap: 7px;
-  max-height: 352px;
+  max-height: none;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-right: 3px;
+  padding-right: 4px;
+  padding-bottom: 14px;
 }
 
 .mw-prompt-list > * {
@@ -282,9 +116,7 @@
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
 }
 
-#member-view .mw-prompt-card:focus-visible,
-#member-view .mw-prompt-type-chip:focus-visible,
-#member-view .mw-prompt-app-chip:focus-visible {
+#member-view .mw-prompt-card:focus-visible {
   outline: 2px solid #111827;
   outline-offset: 1px;
 }
@@ -332,11 +164,6 @@
   text-transform: uppercase;
   line-height: 1.45;
   white-space: nowrap;
-}
-
-.mw-prompt-badge-input {
-  background: #fef3c7;
-  color: #92400e;
 }
 
 .mw-prompt-badge-rec {
@@ -425,6 +252,49 @@
   margin-top: 2px;
 }
 
+.mw-prompt-card-wrap {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.mw-prompt-card-wrap > .mw-prompt-card {
+  width: 100%;
+}
+
+.mw-prompt-schedule-btn {
+  position: absolute;
+  right: 9px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #64748b;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.mw-prompt-schedule-btn:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.mw-prompt-schedule-btn:focus-visible {
+  outline: 2px solid #111827;
+  outline-offset: 1px;
+}
+
+
 .mw-prompt-card-tags {
   display: flex;
   flex-wrap: wrap;
@@ -437,12 +307,6 @@
   color: #9ca3af;
   line-height: 1.35;
   overflow-wrap: anywhere;
-}
-
-.mw-prompt-action-card .mw-prompt-card-tags .mw-prompt-tag {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 10px;
-  color: #9ca3af;
 }
 
 .mw-prompt-card-go {
@@ -459,87 +323,12 @@
   transform: translateX(1px);
 }
 
-/* Tailored category banner */
-.mw-prompt-tailored {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 10px;
-  padding: 8px 10px;
-  border: 1px solid #e0e7ff;
-  border-radius: 11px;
-  background: linear-gradient(180deg, #f8faff 0%, #f1f5ff 100%);
-}
-
-.mw-prompt-tailored-copy {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 8px;
-  min-width: 0;
-}
-
-.mw-prompt-tailored-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #3730a3;
-  color: #ffffff;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  line-height: 1.5;
-  white-space: nowrap;
-}
-
-.mw-prompt-tailored-text {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: #374151;
-  line-height: 1.4;
-}
-
-.mw-prompt-tailored-note {
-  flex-basis: 100%;
-  font-size: 10.5px;
-  color: #6b7280;
-  line-height: 1.4;
-}
-
-#member-view .mw-prompt-tailored-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 0;
-  height: 26px;
-  padding: 0 9px;
-  border: 1px solid #c7d2fe;
-  border-radius: 8px;
-  background: #ffffff;
-  color: #3730a3;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.2;
-  white-space: nowrap;
-  cursor: pointer;
-  box-shadow: none;
-  transition: background 0.12s, border-color 0.12s;
-}
-
-#member-view .mw-prompt-tailored-btn:hover {
-  background: #eef2ff;
-  border-color: #a5b4fc;
-}
-
 /* Proactivity toolbar */
 .mw-prompt-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  flex: 0 0 auto;
   margin-bottom: 10px;
 }
 
@@ -547,8 +336,8 @@
   position: relative;
   display: flex;
   align-items: center;
-  flex: 1 1 210px;
-  min-width: 170px;
+  grid-column: 1 / -1;
+  min-width: 0;
 }
 
 .mw-prompt-search-wrap svg {
@@ -560,8 +349,10 @@
 
 #member-view .mw-prompt-search {
   width: 100%;
+  min-width: 0;
   height: 34px;
   min-height: 0;
+  box-sizing: border-box;
   padding: 0 10px 0 30px;
   border: 1px solid #e5e7eb;
   border-radius: 9px;
@@ -584,10 +375,12 @@
 }
 
 #member-view .mw-prompt-select {
+  width: 100%;
+  min-width: 0;
   height: 34px;
   min-height: 0;
   margin: 0;
-  padding: 0 26px 0 9px;
+  padding: 0 24px 0 9px;
   border: 1px solid #e5e7eb;
   border-radius: 9px;
   background-color: #ffffff;
@@ -596,6 +389,15 @@
   line-height: 1.3;
   cursor: pointer;
   box-shadow: none;
+  box-sizing: border-box;
+}
+
+#member-view #mw-proactivity-category {
+  grid-column: 1 / -1;
+}
+
+#member-view .mw-prompt-toolbar #mw-proactivity-clear {
+  grid-column: 1 / -1;
 }
 
 #member-view .mw-prompt-select:focus {
@@ -636,6 +438,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  flex: 0 0 auto;
   gap: 4px;
   padding: 22px 14px;
   border: 1px dashed #e5e7eb;
@@ -657,27 +460,272 @@
   height: 30px;
 }
 
-@media (max-width: 720px) {
+/* Schedule prompt dialog */
+.prompt-schedule-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(15, 23, 42, 0.5);
+}
+
+.prompt-schedule-modal {
+  width: 100%;
+  max-width: 540px;
+  max-height: 85vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 20px 24px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+  color: #111827;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+}
+
+.prompt-schedule-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.prompt-schedule-head h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.3;
+}
+
+.prompt-schedule-hint {
+  margin: 4px 0 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.prompt-schedule-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.prompt-schedule-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.prompt-schedule-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.prompt-schedule-field.hidden {
+  display: none;
+}
+
+.prompt-schedule-recurring-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 170px) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.prompt-schedule-recurring-grid.hidden {
+  display: none;
+}
+
+.prompt-schedule-days {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.prompt-schedule-days.hidden {
+  display: none;
+}
+
+.prompt-schedule-days-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.prompt-schedule-day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 34px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid #e5e7eb;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #475569;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.prompt-schedule-day:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #111827;
+}
+
+.prompt-schedule-day[aria-pressed="true"] {
+  background: #111827;
+  border-color: #111827;
+  color: #ffffff;
+}
+
+.prompt-schedule-day:focus-visible {
+  outline: 2px solid #111827;
+  outline-offset: 1px;
+}
+
+.prompt-schedule-days-hint {
+  grid-column: 1 / -1;
+  margin: -4px 0 0;
+  color: #64748b;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.prompt-schedule-days-hint.hidden {
+  display: none;
+}
+
+.prompt-schedule-field input,
+.prompt-schedule-field select,
+.prompt-schedule-field textarea {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #111827;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+
+.prompt-schedule-field textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+.prompt-schedule-field input:focus,
+.prompt-schedule-field select:focus,
+.prompt-schedule-field textarea:focus {
+  outline: none;
+  border-color: #9ca3af;
+  box-shadow: 0 0 0 3px rgba(17, 24, 39, 0.06);
+}
+
+.prompt-schedule-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.prompt-schedule-actions .prompt-schedule-preview-btn {
+  margin-right: auto;
+}
+
+@media (max-width: 520px) {
+  .prompt-schedule-row,
+  .prompt-schedule-recurring-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Narrower screens: stack the prompt library under the chat so both stay full width. */
+@media (max-width: 1360px) {
+  .mw-chat-page .mw-chat-layout {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .mw-chat-page .mw-chat-main {
+    order: 1;
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .mw-chat-page .mw-chat-home {
+    flex: 0 0 auto;
+  }
+
+  .mw-chat-page .mw-hero-scroll {
+    flex: 0 0 auto;
+    overflow: visible;
+    padding-bottom: 24px;
+  }
+
+  .mw-chat-page[data-chat-mode="thread"] .mw-chat-thread {
+    flex: 0 0 auto;
+  }
+
+  #member-view .mw-chat-page[data-chat-mode="thread"] .mw-thread-messages.chat-messages {
+    flex: 0 0 auto;
+    max-height: 60vh;
+  }
+
+  .mw-prompt-sidebar {
+    order: 2;
+    flex: 0 0 auto;
+    width: 100%;
+    overflow: visible;
+    border-right: 0;
+    border-top: 1px solid #e5e7eb;
+  }
+
+  .mw-prompt-picker {
+    flex: 0 0 auto;
+    min-height: 0;
+    padding-bottom: 16px;
+  }
+
   .mw-prompt-panel {
-    padding: 11px;
-    border-radius: 14px;
+    flex: 0 0 auto;
+    min-height: 0;
+    overflow: visible;
   }
 
-  .mw-prompt-app-summary {
-    align-items: flex-start;
+  .mw-prompt-list {
+    flex: 0 0 auto;
+    max-height: 320px;
   }
+}
 
-  .mw-prompt-toolbar {
-    align-items: stretch;
-  }
-
-  .mw-prompt-search-wrap {
-    flex-basis: 100%;
-  }
-
-  #member-view .mw-prompt-select {
-    flex: 1 1 calc(50% - 4px);
-    min-width: 0;
+@media (max-width: 720px) {
+  .mw-prompt-picker {
+    padding-left: 12px;
+    padding-right: 12px;
   }
 
   .mw-prompt-list {

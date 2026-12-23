@@ -4,6 +4,7 @@ description: >-
   Sets organizational direction, establishes priorities, makes strategic decisions, and ensures the
   team works toward its overall objectives.
 category: Operations
+language: en
 provider: cursor
 model: auto
 delegation:
@@ -14,10 +15,12 @@ apps:
   - slack
   - hubspot
   - notion
+  - openai
+  - browser
 skills:
   - memory-notion
 voice:
-  enabled: false
+  enabled: true
   auto_speak: true
   voice_uri: ''
   voice_name: ''

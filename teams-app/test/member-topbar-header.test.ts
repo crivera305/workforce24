@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { projectRoot } from "../bot/lib/paths.js";
-import { readClientAsset } from "../ui/client-source.js";
+import { readClientAsset, readClientAppSource } from "../ui/client-source.js";
 
 describe("member header in canvas top bar", () => {
   const html = () => readFileSync(join(projectRoot, "ui/public/index.html"), "utf8");
@@ -115,5 +115,29 @@ describe("member actions placement", () => {
     assert.match(styles, /\.member-settings-actions\s*\{/);
     assert.match(styles, /\.member-settings-actions \+ \.danger-zone\s*\{/);
     assert.equal(styles.includes(".mw-topbar-duplicate"), false);
+  });
+});
+
+describe("member header app shortcuts", () => {
+  const src = () => readClientAppSource();
+  const styles = () => readClientAsset("styles.css").text;
+
+  it("renders header app chips as buttons that open that app's config", () => {
+    const app = src();
+    assert.equal(app.includes('data-open-member-app="${escapeHtml(s.id)}"'), true);
+    assert.equal(app.includes("function openMemberAppSettingsFromHeader"), true);
+    assert.match(app, /openAppSettingsIds\.add\(id\);/);
+    assert.match(app, /teamHash\(`\/members\/\$\{encodeURIComponent\(activeMemberId\)\}\/settings\/apps`\)/);
+    assert.match(app, /document\.getElementById\("detail-apps"\)\?\.addEventListener\("click"/);
+    assert.match(app, /openMemberAppSettingsFromHeader\(btn\.dataset\.openMemberApp\)/);
+    assert.match(app, /pendingMemberAppFocusId = id;/);
+    assert.match(app, /card\?\.scrollIntoView\(\{ block: "center", behavior: "smooth" \}\);/);
+  });
+
+  it("styles header app chips as interactive buttons", () => {
+    const css = styles();
+    assert.match(css, /\.mw-topbar-apps \.wf-chip\s*\{[^}]*font-family: inherit;[^}]*cursor: pointer;/);
+    assert.match(css, /\.mw-topbar-apps \.mw-topbar-app-chip:hover\s*\{/);
+    assert.match(css, /\.mw-topbar-apps \.mw-topbar-app-chip:focus-visible\s*\{/);
   });
 });

@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createChat, sendChatMessage } from "../../bot/lib/member-chat.js";
 import { linkedWorkflowIds, listMembers, workflowExists } from "../../bot/lib/team.js";
 import { teamExists, withTeam } from "../../bot/lib/paths.js";
@@ -14,8 +15,22 @@ import {
   runWorkflowSteps,
   stepEventType,
 } from "../../bot/lib/workflow-steps.js";
-import { readRawBody, sendJson, type RouteContext } from "../http.js";
+import {
+  readRawBody,
+  safeErrorMessage,
+  safeLogError,
+  sendJson,
+  type RouteContext,
+} from "../http.js";
 import { findIntegrationWebhookAdapter } from "../../bot/lib/app-registry.js";
+
+/** Compare bearer tokens in constant time without leaking length via digesting first. */
+function secretMatches(supplied: string, expected: string): boolean {
+  if (!supplied || !expected) return false;
+  const a = createHash("sha256").update(supplied, "utf8").digest();
+  const b = createHash("sha256").update(expected, "utf8").digest();
+  return timingSafeEqual(a, b);
+}
 
 export async function handleWebhookRoutes({ req, res, url, pathname, kv }: RouteContext): Promise<boolean> {
   const workflowMatch = pathname.match(
@@ -31,7 +46,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
 
   const targetTeamId = decodeURIComponent((workflowMatch || memberMatch)![1]);
   if (!teamExists(targetTeamId)) {
-    sendJson(res, 404, { error: `Team "${targetTeamId}" not found.` });
+    sendJson(res, 404, { error: "Not found." });
     return true;
   }
 
@@ -58,7 +73,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
   const bearer = authHeader.toLowerCase().startsWith("bearer ")
     ? authHeader.slice(7).trim()
     : "";
-  const bearerValid = Boolean(configuredBearerSecret && bearer === configuredBearerSecret);
+  const bearerValid = Boolean(configuredBearerSecret) && secretMatches(bearer, configuredBearerSecret);
 
   const adapter = await findIntegrationWebhookAdapter(req, body, Boolean(workflowMatch));
   if (adapter) {
@@ -71,7 +86,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
       configuredBearerSecret,
     });
     if (!auth.ok) {
-      sendJson(res, auth.status, { error: auth.error });
+      sendJson(res, auth.status, { error: safeErrorMessage(auth.error) });
       return true;
     }
   } else if (configuredBearerSecret && !bearerValid) {
@@ -125,18 +140,14 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
     }
 
     return withTeam(teamId, async () => {
-      if (!listMembers().some((e) => e.id === memberId)) {
-        sendJson(res, 404, { error: `Unknown member "${memberId}".` });
-        return true;
-      }
-      if (!workflowExists(workflowId)) {
-        sendJson(res, 404, { error: `Unknown workflow "${workflowId}".` });
-        return true;
-      }
-      if (!linkedWorkflowIds(memberId).includes(workflowId)) {
-        sendJson(res, 403, {
-          error: `Workflow "${workflowId}" is not assigned to member "${memberId}".`,
-        });
+      if (
+        !listMembers().some((e) => e.id === memberId) ||
+        !workflowExists(workflowId) ||
+        !linkedWorkflowIds(memberId).includes(workflowId)
+      ) {
+        // Same generic response for missing and unassigned targets so webhook
+        // callers cannot enumerate member or workflow ids.
+        sendJson(res, 404, { error: "Not found." });
         return true;
       }
 
@@ -146,7 +157,11 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
         return true;
       }
 
-      const started = await startExecution(kv, workflowId, { memberId });
+      const started = await startExecution(kv, workflowId, {
+        memberId,
+        trigger: "webhook",
+        input,
+      });
 
       const executeAndRecord = async () => {
         let run: Awaited<ReturnType<typeof runWorkflowSteps>>;
@@ -192,7 +207,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
         void withTeam(teamId, executeAndRecord).catch((err) => {
           console.error(
             `[webhook async] workflow=${workflowId} execution=${started.execution.id} failed:`,
-            err instanceof Error ? err.message : String(err),
+            safeLogError(err),
           );
         });
         return true;
@@ -227,7 +242,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
     }
     return withTeam(teamId, async () => {
       if (!listMembers().some((e) => e.id === memberId)) {
-        sendJson(res, 404, { error: `Unknown member "${memberId}".` });
+        sendJson(res, 404, { error: "Not found." });
         return true;
       }
       const chatId = memberBody?.chat_id?.trim() || createChat(memberId, { source: "webhook" }).id;
@@ -256,7 +271,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
           chat,
         });
       } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
+        const msg = safeErrorMessage(err);
         await recordEvent(kv, {
           execution_id: started.execution.id,
           event_id: "000002",

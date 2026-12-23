@@ -43,6 +43,7 @@ export async function handleTeamRoute({ req, res, pathname }: AppRouteContext): 
           lastEventAt: null,
           lastError: err instanceof Error ? err.message : String(err),
           filesRead: null,
+          filesWrite: null,
           detail: err instanceof Error ? err.message : String(err),
         });
       }

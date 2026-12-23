@@ -12,7 +12,7 @@ import { catalogMembersRoot, marketplaceMembersRoot, withTeam } from "../bot/lib
 import { listInstalledMembers, setInstalledMembers } from "../bot/lib/team-settings.js";
 import { createMaterializedTempTeam, removeTempTeam } from "./temp-team.js";
 
-const MEMBER_ID = "zipdrop-team-member";
+const MEMBER_ID = "zipdrop-team-member-fixture";
 const TEAM_A = createMaterializedTempTeam("scope-a");
 const TEAM_B = createMaterializedTempTeam("scope-b");
 

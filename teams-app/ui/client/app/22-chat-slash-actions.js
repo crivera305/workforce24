@@ -63,8 +63,18 @@ function buildMemberSlashActions(detail) {
     // Assigned apps without granular permissions enabled (e.g. listed directly
     // in member.yaml) fall back to the app's full catalog so the menu still
     // surfaces the actions that app provides.
-    const effectiveProcedures = procedures.length ? procedures : catalogProcedures;
-    const effectiveTools = tools.length ? tools : catalogTools;
+    const grantedPermissions = { tools, procedures };
+    const resolveAllowed = (assigned, catalog) => {
+      if (!assigned.length) return catalog;
+      const matched = catalog.filter((id) => memberCapabilityAllowed(grantedPermissions, id));
+      return matched.length ? matched : assigned;
+    };
+    const effectiveProcedures = procedures.length
+      ? resolveAllowed(procedures, catalogProcedures)
+      : catalogProcedures;
+    const effectiveTools = tools.length
+      ? resolveAllowed(tools, catalogTools)
+      : catalogTools;
     const entries = effectiveProcedures.length
       ? effectiveProcedures.map((id) => ({ id, kind: "procedure" }))
       : effectiveTools.map((id) => ({ id, kind: "tool" }));

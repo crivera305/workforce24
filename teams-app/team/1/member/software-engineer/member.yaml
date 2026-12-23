@@ -2,6 +2,7 @@ id: software-engineer
 name: 'Software Engineer: VisitorHive ( cursor )'
 description: Builds, debugs, and reviews software changes.
 category: Engineering
+language: es-en
 provider: cursor
 model: auto
 delegation:

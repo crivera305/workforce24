@@ -99,7 +99,12 @@ export const EDGE_TTS_VOICES: readonly TtsVoice[] = [
 const EDGE_TTS_VOICE_MAP = new Map(EDGE_TTS_VOICES.map((voice) => [voice.id, voice]));
 const EDGE_VOICE_ID_RE = /^[a-z]{2,3}-[A-Z]{2}-[A-Za-z0-9]+Neural$/;
 
-const TRUSTED_CLIENT_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
+// Public Edge "Read Aloud" client identifier (shipped in the Edge browser and
+// used by every open-source Edge TTS client) — not an account secret. Keep it
+// overridable so it can be rotated without a code deploy if Microsoft changes it.
+const DEFAULT_TRUSTED_CLIENT_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
+const TRUSTED_CLIENT_TOKEN =
+  (process.env.EDGE_TTS_CLIENT_TOKEN ?? "").trim() || DEFAULT_TRUSTED_CLIENT_TOKEN;
 const SEC_MS_GEC_VERSION = "2-143.0.3650.96";
 const WSS_URL = "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1";
 const USER_AGENT =

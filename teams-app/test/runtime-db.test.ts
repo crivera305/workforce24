@@ -16,6 +16,7 @@ import {
 } from "../bot/lib/runtime.js";
 import {
   closeTeamRuntimeDb,
+  queryExecutionIdsByEventPayloadContains,
   queryExecutionsFromDb,
   queryRecentEventsForExecutions,
 } from "../bot/lib/runtime-db.js";
@@ -116,8 +117,16 @@ describe("SQLite runtime store (runtime-db)", () => {
         steps: [],
       });
 
-      const started = await startExecution(kv, wf.id, { memberId: "eng-one" });
+      const started = await startExecution(kv, wf.id, {
+        memberId: "eng-one",
+        trigger: "webhook",
+        input: { conversation_id: "conv_live_test_123" },
+      });
       assert.equal(started.execution.id, "EX-00002");
+      assert.deepEqual(
+        queryExecutionIdsByEventPayloadContains("conv_live_test_123"),
+        ["EX-00002"],
+      );
 
       await recordEvent(kv, {
         execution_id: started.execution.id,

@@ -5,14 +5,11 @@ description: Upload and download files from the team's remote FTP/FTPS server.
 software:
   - FTP
 tools:
-  - ftp.list
-  - ftp.download
-  - ftp.upload
-  - ftp.delete
+  - ftp.file
 procedures:
-  - ftp.list-remote-files
-  - ftp.download-remote-file
-  - ftp.upload-file-to-remote
+  - ftp.file.list
+  - ftp.file.download
+  - ftp.file.upload
 ui:
   mark: FTP
   color: "#1e6b9f"

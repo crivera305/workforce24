@@ -48,11 +48,10 @@ export function listMemberWorkspaceFiles(
   };
 }
 
-/** Read the text content of a file within a member's workspace. Safe against directory traversal. */
-export function readMemberWorkspaceFile(
+function resolveMemberWorkspaceFile(
   id: string,
   relPath: string,
-): { path: string; size: number; content: string } {
+): { root: string; safeRel: string; full: string; size: number } {
   if (!memberExists(id)) throw new Error(`Unknown member "${id}".`);
   const root = ensureMemberWorkspace(id);
   const safeRel = normalize(relPath).replace(/^(\.\.[\/\\])+/, "").replace(/^\/+/, "");
@@ -64,12 +63,29 @@ export function readMemberWorkspaceFile(
   if (!existsSync(full) || !statSync(full).isFile()) {
     throw new Error(`File not found: ${safeRel}`);
   }
-  const st = statSync(full);
-  if (st.size > 500_000) {
-    throw new Error(`File is too large to preview (${st.size} bytes). Max 500KB.`);
+  return { root, safeRel, full, size: statSync(full).size };
+}
+
+/** Read metadata + absolute path for a workspace file (used for streaming/Range responses). */
+export function statMemberWorkspaceFile(
+  id: string,
+  relPath: string,
+): { path: string; size: number; full: string } {
+  const resolved = resolveMemberWorkspaceFile(id, relPath);
+  return { path: resolved.safeRel, size: resolved.size, full: resolved.full };
+}
+
+/** Read the text content of a file within a member's workspace. Safe against directory traversal. */
+export function readMemberWorkspaceFile(
+  id: string,
+  relPath: string,
+): { path: string; size: number; content: string } {
+  const resolved = resolveMemberWorkspaceFile(id, relPath);
+  if (resolved.size > 500_000) {
+    throw new Error(`File is too large to preview (${resolved.size} bytes). Max 500KB.`);
   }
-  const content = readFileSync(full, "utf8");
-  return { path: safeRel, size: st.size, content };
+  const content = readFileSync(resolved.full, "utf8");
+  return { path: resolved.safeRel, size: resolved.size, content };
 }
 
 /** Read raw binary bytes of a file within a member's workspace (for PDF/image preview). */
@@ -77,22 +93,15 @@ export function readMemberWorkspaceFileBytes(
   id: string,
   relPath: string,
 ): { path: string; size: number; bytes: Buffer } {
-  if (!memberExists(id)) throw new Error(`Unknown member "${id}".`);
-  const root = ensureMemberWorkspace(id);
-  const safeRel = normalize(relPath).replace(/^(\.\.[\/\\])+/, "").replace(/^\/+/, "");
-  if (!safeRel) throw new Error("File path is required.");
-  const full = resolve(root, safeRel);
-  if (!full.startsWith(root) || full === root) {
-    throw new Error("Invalid file path.");
+  const resolved = resolveMemberWorkspaceFile(id, relPath);
+  if (resolved.size > 20_000_000) {
+    throw new Error(`File is too large to preview (${resolved.size} bytes). Max 20MB.`);
   }
-  if (!existsSync(full) || !statSync(full).isFile()) {
-    throw new Error(`File not found: ${safeRel}`);
-  }
-  const st = statSync(full);
-  if (st.size > 20_000_000) {
-    throw new Error(`File is too large to preview (${st.size} bytes). Max 20MB.`);
-  }
-  return { path: safeRel, size: st.size, bytes: readFileSync(full) };
+  return {
+    path: resolved.safeRel,
+    size: resolved.size,
+    bytes: readFileSync(resolved.full),
+  };
 }
 
 /** Delete a file or directory within a member's workspace. Safe against directory traversal. */

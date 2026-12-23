@@ -32,6 +32,12 @@ export type HarnessHistoryMessage = {
   content: string;
 };
 
+/** Base64-encoded image attached to the current user turn. */
+export type HarnessImage = {
+  data: string;
+  mimeType: string;
+};
+
 export type HarnessToolCall = {
   id?: string;
   name: string;
@@ -62,6 +68,8 @@ export type HarnessRunArgs = {
   systemPrompt: string;
   history: HarnessHistoryMessage[];
   userMessage: string;
+  /** Optional image attachments for models/harnesses that accept native image input. */
+  userImages?: HarnessImage[];
   workspaceDir: string;
   /** Member app tools exposed to the harness as custom tools. */
   tools: MemberAppTool[];

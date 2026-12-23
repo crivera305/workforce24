@@ -6,6 +6,8 @@ import { getMemberDetail } from "./team.js";
 import {
   deleteChatSummaryFromDb,
   listChatSummariesFromDb,
+  markChatTurnsDeletedInDb,
+  syncChatTurnsToDb,
   upsertChatSummaryInDb,
   type ChatSummaryRow,
 } from "./runtime-db.js";
@@ -69,7 +71,11 @@ function isValidChatId(chatId: string): boolean {
   return /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(chatId);
 }
 
-/** Delete a chat transcript file and remove its search index entry. */
+/**
+ * Delete a chat transcript file and remove its search index entry. AI turn
+ * analytics (tokens/cost) are preserved in the durable ledger so deleting a
+ * chat never erases historical usage reports, logs, or cost.
+ */
 export function deleteChat(memberId: string, chatId: string): { deleted: true; id: string } {
   const id = String(chatId || "").trim();
   if (!isValidChatId(id)) {
@@ -79,15 +85,25 @@ export function deleteChat(memberId: string, chatId: string): { deleted: true; i
   if (!existsSync(path)) {
     throw new Error(`Unknown chat "${id}" for member "${memberId}".`);
   }
+  // Capture any turns saved before the ledger existed (or by older code)
+  // before removing the transcript.
+  try {
+    const chat = JSON.parse(readFileSync(path, "utf8")) as ChatSession;
+    syncChatTurnsToDb(memberId, chat);
+  } catch {
+    // Best-effort: an unreadable transcript has no recoverable analytics.
+  }
   rmSync(path, { force: true });
   rmSync(piSessionPath(memberId, id), { force: true });
   deleteChatSummaryFromDb(memberId, id);
+  markChatTurnsDeletedInDb(memberId, id);
   return { deleted: true, id };
 }
 
 export function saveChat(memberId: string, chat: ChatSession): void {
   writeJson(chatPath(memberId, chat.id), chat);
   upsertChatSummaryInDb(memberId, chat);
+  syncChatTurnsToDb(memberId, chat);
 }
 
 export function createChat(memberId: string, attribution?: ChatAttribution): ChatSession {

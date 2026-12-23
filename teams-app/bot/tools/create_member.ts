@@ -3,6 +3,7 @@ import { defineTool } from "@grok/agent-sdk/tools";
 import * as z from "zod/v4";
 import { createMember } from "../lib/team.js";
 import { assertTeamPresent } from "../lib/paths.js";
+import { MEMBER_LANGUAGE_IDS } from "../lib/member-language.js";
 import { DEFAULT_PROVIDER_ID, PROVIDER_IDS } from "../lib/providers.js";
 
 export default defineTool({
@@ -17,6 +18,7 @@ export default defineTool({
       name: z.string().min(1).optional(),
       description: z.string().min(1).optional(),
       provider: z.enum(PROVIDER_IDS).optional(),
+      language: z.enum(MEMBER_LANGUAGE_IDS).optional(),
       model: z.string().min(1).default("auto"),
       autonomous: z.boolean().optional(),
       skills: z.array(z.string()).optional(),
@@ -37,6 +39,7 @@ export default defineTool({
       name: input.name ?? input.template ?? input.id,
       description: input.description ?? "",
       provider: input.provider ?? DEFAULT_PROVIDER_ID,
+      language: input.language ?? "en",
       model: input.model,
       delegation: { autonomous: input.autonomous ?? false },
       skills: input.skills ?? [],
@@ -50,6 +53,7 @@ export default defineTool({
       name: input.name ?? "",
       description: input.description ?? "",
       provider: input.provider,
+      language: input.language,
       model: input.model,
       autonomous: input.autonomous,
       skills: input.skills,

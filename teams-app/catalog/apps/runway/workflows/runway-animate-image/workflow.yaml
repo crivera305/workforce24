@@ -1,0 +1,34 @@
+id: runway-animate-image
+name: 'Runway: Animate Image'
+description: >-
+  Animates a single image into a real AI video with Runway (first frame to motion)
+  and saves the result under videos/ in the member workspace.
+members: []
+inputs:
+  - key: image
+    label: Image path or URL
+    required: true
+    placeholder: images/hero-product.png
+  - key: prompt
+    label: Motion prompt
+    required: true
+    placeholder: Slow camera push-in, soft steam rising from the cup, warm morning light shifting across the table
+  - key: duration
+    label: Duration (seconds or auto)
+    required: false
+    placeholder: '5'
+  - key: filename
+    label: Output filename (optional)
+    required: false
+    placeholder: hero-animation.mp4
+steps:
+  - name: Animate image
+    type: runway.generate_video
+    config:
+      prompt: '{{input.prompt}}'
+      images: '{{input.image}}'
+      mode: keyframes
+      model: seedance2_5
+      duration: '{{input.duration}}'
+      audio: auto
+      filename: '{{input.filename}}'

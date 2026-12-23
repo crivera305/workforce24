@@ -1069,7 +1069,7 @@ describe("Notion credentials and per-team configuration", () => {
       );
 
     const all = build({
-      tools: ["notion.search", "notion.pages.read", "notion.pages.write", "notion.databases"],
+      tools: ["notion.search", "notion.page", "notion.database"],
     });
     assert.deepEqual(all, [
       "notion_search",
@@ -1083,7 +1083,7 @@ describe("Notion credentials and per-team configuration", () => {
 
     assert.deepEqual(build({ tools: ["notion.search"] }, { NOTION_API_TOKEN: false }), []);
     assert.deepEqual(build({ tools: ["notion.search"] }), ["notion_search"]);
-    assert.deepEqual(build({ procedures: ["notion.capture-knowledge"] }), [
+    assert.deepEqual(build({ procedures: ["notion.page.capture"] }), [
       "notion_create_page",
       "notion_append_content",
       "notion_update_page",
@@ -1554,7 +1554,7 @@ describe("Notion memory-notion skill", () => {
         apps: [
           {
             id: "notion",
-            assignment: { permissions: { tools: ["notion.pages.write"] } },
+            assignment: { permissions: { tools: ["notion.page"] } },
           },
         ],
       });
@@ -1831,7 +1831,7 @@ describe("Notion auto-provisioning", () => {
       const tools = buildNotionMemberTools({
         memberId: MEMORY_MEMBER,
         secrets: { NOTION_API_TOKEN: true },
-        apps: [{ id: "notion", assignment: { permissions: { tools: ["notion.pages.write"] } } }],
+        apps: [{ id: "notion", assignment: { permissions: { tools: ["notion.page"] } } }],
       });
       const createTool = tools.find((tool) => tool.name === "notion_create_page");
       assert.ok(createTool?.execute);

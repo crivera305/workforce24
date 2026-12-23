@@ -30,7 +30,7 @@ import {
   stepEventType,
   testWorkflowStep,
 } from "../../bot/lib/workflow-steps.js";
-import { readBody, sendJson, type RouteContext } from "../http.js";
+import { readBody, safeErrorMessage, sendJson, type RouteContext } from "../http.js";
 
 export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteContext): Promise<boolean> {
   if (req.method === "GET" && pathname === "/api/workflows") {
@@ -86,8 +86,7 @@ export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteCont
       });
       sendJson(res, 201, { workflow });
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      sendJson(res, 400, { error: message });
+      sendJson(res, 400, { error: safeErrorMessage(err) });
     }
     return true;
   }
@@ -107,7 +106,7 @@ export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteCont
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       const status = /Unknown workflow/.test(message) ? 404 : 400;
-      sendJson(res, status, { error: message });
+      sendJson(res, status, { error: safeErrorMessage(err) });
     }
     return true;
   }
@@ -130,7 +129,7 @@ export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteCont
       const result = await assistWorkflow(workflowId, body.message ?? "", history);
       sendJson(res, 200, result);
     } catch (err) {
-      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+      sendJson(res, 400, { error: safeErrorMessage(err) });
     }
     return true;
   }
@@ -152,7 +151,11 @@ export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteCont
       typeof body.member_id === "string" && body.member_id.trim()
         ? body.member_id.trim()
         : (wfForRun?.members?.[0] ?? null);
-    const started = await startExecution(kv, workflowId, { memberId: runMemberId });
+    const started = await startExecution(kv, workflowId, {
+      memberId: runMemberId,
+      trigger: "manual",
+      input: body.input,
+    });
     let run: Awaited<ReturnType<typeof runWorkflowSteps>>;
     try {
       run = await runWorkflowSteps({
@@ -238,7 +241,9 @@ export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteCont
         sendJson(res, 200, { workflow });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        sendJson(res, /Unknown workflow/.test(message) ? 404 : 400, { error: message });
+        sendJson(res, /Unknown workflow/.test(message) ? 404 : 400, {
+          error: safeErrorMessage(err),
+        });
       }
       return true;
     }
@@ -250,7 +255,7 @@ export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteCont
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         const status = /Unknown workflow|Invalid workflow/.test(message) ? 404 : 400;
-        sendJson(res, status, { error: message });
+        sendJson(res, status, { error: safeErrorMessage(err) });
       }
       return true;
     }

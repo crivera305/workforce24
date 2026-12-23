@@ -1,5 +1,14 @@
 // 12-navigation-and-member-wizard.js — View visibility, admin/home entry points, provider selects, and member creation wizard. (source lines 6925-7934; concatenated in filename order into /app.js)
+let dashboardSchedulesPollTimer = 0;
+
+function stopDashboardSchedulesPolling() {
+  if (!dashboardSchedulesPollTimer) return;
+  clearInterval(dashboardSchedulesPollTimer);
+  dashboardSchedulesPollTimer = 0;
+}
+
 function hideAllViews() {
+  stopDashboardSchedulesPolling();
   adminView.classList.add("hidden");
   homeView.classList.add("hidden");
   builderViewEl?.classList.add("hidden");
@@ -59,6 +68,21 @@ function showHome() {
   if (input) input.value = "";
   setWorkspaceNavActive("hs-nav-home");
   renderDashboard();
+  if (activeTeamId) {
+    const targetTeamId = activeTeamId;
+    const refreshSchedules = () =>
+      api("/api/schedules")
+        .then((payload) => {
+          if (activeTeamId !== targetTeamId) return;
+          state.schedules = Array.isArray(payload.schedules) ? payload.schedules : [];
+          renderDashboard();
+        })
+        .catch((err) => {
+          console.warn("[workspace] failed to load schedules:", err);
+        });
+    refreshSchedules();
+    dashboardSchedulesPollTimer = window.setInterval(refreshSchedules, 30_000);
+  }
   if (activeTeamId && executionsLoadedTeamId !== activeTeamId) {
     const targetTeamId = activeTeamId;
     api("/api/executions")
@@ -209,6 +233,7 @@ const memberWizardState = {
   model: "",
   loadedModelsProvider: "",
   category: "Operations",
+  language: "en",
   apps: new Set(),
   skills: new Set(),
   workflows: new Set(),
@@ -230,6 +255,7 @@ const mwEls = {
   providerHint: document.getElementById("mw-member-provider-hint"),
   model: document.getElementById("mw-member-model"),
   category: document.getElementById("mw-member-category"),
+  language: document.getElementById("mw-member-language"),
   appGrid: document.getElementById("mw-app-grid"),
   appHint: document.getElementById("mw-app-hint"),
   selectedSkills: document.getElementById("mw-selected-skills"),
@@ -345,6 +371,7 @@ function resetMemberWizard() {
   memberWizardState.model = "";
   memberWizardState.loadedModelsProvider = "";
   memberWizardState.category = "Operations";
+  memberWizardState.language = "en";
   memberWizardState.apps = new Set();
   memberWizardState.skills = new Set();
   memberWizardState.workflows = new Set();
@@ -361,6 +388,7 @@ function resetMemberWizard() {
     delete mwEls.description.dataset.fromRole;
   }
   fillMemberCategorySelect(mwEls.category, memberWizardState.category);
+  fillMemberLanguageSelect(mwEls.language, memberWizardState.language);
   if (mwEls.skillSearch) mwEls.skillSearch.value = "";
   if (mwEls.skillSuggestions) {
     mwEls.skillSuggestions.hidden = true;
@@ -416,9 +444,11 @@ function showMemberEnablePage() {
     mwEls.root.classList.remove("hidden");
     mwEls.root.hidden = false;
   }
-  void loadCatalog({ force: true }).then(() => {
-    if (memberWizardState.open) renderMemberWizard();
-  });
+  void loadCatalog({ force: true })
+    .then(() => {
+      if (memberWizardState.open) renderMemberWizard();
+    })
+    .catch((err) => toast(err?.message || "Could not load catalog", true));
   renderMemberWizard();
 }
 
@@ -916,6 +946,7 @@ function renderMemberWizardReview() {
     .filter(Boolean);
   const appIds = new Set(memberWizardState.apps);
   const category = normalizeMemberCategory(memberWizardState.category);
+  const language = normalizeMemberLanguage(memberWizardState.language);
   const providerId = memberWizardState.provider || defaultModelForProvider("cursor");
   const providerLabel =
     mwProviderOptions().find((p) => p.id === providerId)?.label || providerId;
@@ -944,6 +975,11 @@ function renderMemberWizardReview() {
       <p class="member-wizard-review-label">Category</p>
       <p class="member-wizard-review-value">${escapeHtml(category)}</p>
       <p class="member-wizard-choice-desc">Proactive prompts in chat are matched to this category.</p>
+    </div>
+    <div class="member-wizard-review-block">
+      <p class="member-wizard-review-label">Language</p>
+      <p class="member-wizard-review-value">${escapeHtml(memberLanguageLabel(language))}</p>
+      <p class="member-wizard-choice-desc">Replies default to this language unless you ask for another.</p>
     </div>
     <div class="member-wizard-review-block">
       <p class="member-wizard-review-label">App</p>
@@ -991,6 +1027,7 @@ function updateMemberWizardNav() {
 function renderMemberWizard() {
   if (!mwEls.root || !memberWizardState.open) return;
   fillMemberCategorySelect(mwEls.category, memberWizardState.category);
+  fillMemberLanguageSelect(mwEls.language, memberWizardState.language);
   mwEls.root.querySelectorAll("[data-mw-step]").forEach((el) => {
     el.classList.toggle("is-active", Number(el.dataset.mwStep) === memberWizardState.step);
   });
@@ -1053,6 +1090,7 @@ async function commitMemberWizard() {
         name,
         description,
         category: normalizeMemberCategory(memberWizardState.category),
+        language: normalizeMemberLanguage(memberWizardState.language),
         provider: memberWizardState.provider || defaultModelForProvider("cursor"),
         model:
           memberWizardState.model ||

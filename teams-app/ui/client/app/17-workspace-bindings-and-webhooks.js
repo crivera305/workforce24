@@ -31,7 +31,7 @@ document.getElementById("workspace-copy-path-btn")?.addEventListener("click", ()
       : `${workspaceState.relativeRoot}/${selected}`
     : abs || workspaceState.relativeRoot;
   if (!value) return;
-  navigator.clipboard.writeText(value).then(
+  copyText(value).then(
     () => toast("Path copied"),
     () => toast("Could not copy path", true),
   );
@@ -64,7 +64,7 @@ document.getElementById("workspace-file-copy-contents-btn")?.addEventListener("c
     toast("Select a file first", true);
     return;
   }
-  navigator.clipboard.writeText(workspaceState.selectedContent ?? "").then(
+  copyText(workspaceState.selectedContent ?? "").then(
     () => toast("File contents copied"),
     () => toast("Could not copy contents", true),
   );
@@ -129,7 +129,7 @@ document.getElementById("team-files-copy-path-btn")?.addEventListener("click", (
       : `${teamFilesState.relativeRoot}/${selected}`
     : abs || teamFilesState.relativeRoot;
   if (!value) return;
-  navigator.clipboard.writeText(value).then(
+  copyText(value).then(
     () => toast("Path copied"),
     () => toast("Could not copy path", true),
   );
@@ -145,7 +145,7 @@ document.getElementById("team-file-copy-contents-btn")?.addEventListener("click"
     toast("Select a file first", true);
     return;
   }
-  navigator.clipboard.writeText(teamFilesState.selectedContent ?? "").then(
+  copyText(teamFilesState.selectedContent ?? "").then(
     () => toast("File contents copied"),
     () => toast("Could not copy contents", true),
   );
@@ -482,7 +482,7 @@ document.getElementById("wf-exec-copy")?.addEventListener("click", async (event)
   event.stopPropagation();
   const snapshot = buildWorkflowExecutionSnapshot();
   try {
-    await navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2));
+    await copyText(JSON.stringify(snapshot, null, 2));
     toast("Execution JSON copied");
   } catch (err) {
     toast(err.message || "Could not copy", true);
@@ -556,7 +556,7 @@ document.getElementById("workflow-builder")?.addEventListener("click", (event) =
 
 async function copyToClipboard(text, label) {
   try {
-    await navigator.clipboard.writeText(text);
+    await copyText(text);
     toast(`Copied ${label}`);
   } catch {
     toast(text);

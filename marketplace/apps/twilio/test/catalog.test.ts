@@ -8,9 +8,9 @@ describe("Twilio catalog app", () => {
     const tw = getCatalogApp("twilio");
     assert.equal(tw?.id, "twilio");
     assert.equal(tw?.name, "Twilio");
-    assert.ok(tw?.tools.includes("twilio.numbers"));
+    assert.ok(tw?.tools.includes("twilio.number"));
     assert.ok(tw?.tools.includes("twilio.sms"));
-    assert.ok(tw?.tools.includes("twilio.calls"));
+    assert.ok(tw?.tools.includes("twilio.call"));
     assert.ok(readCatalogAppInstructions("twilio").includes("Twilio"));
   });
 

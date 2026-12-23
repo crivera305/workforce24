@@ -51,11 +51,88 @@ describe("members page quick-view column", () => {
     assert.equal(quickView.includes('section: "logs"'), true);
     assert.equal(quickView.includes('data-mqv-link="chat"'), true);
     assert.equal(quickView.includes('data-mqv-link="settings"'), true);
-    assert.equal(quickView.includes("<h4>Quick links</h4>"), true);
-    assert.equal(quickView.includes("<h4>Recent executions</h4>"), true);
+    assert.equal(quickView.includes("membersQuickViewSectionHtml"), true);
+    assert.equal(quickView.includes('data-mqv-toggle="${escapeHtml(key)}"'), true);
+    assert.equal(quickView.includes('key: "quick-links"'), true);
+    assert.equal(quickView.includes('title: "Quick links"'), true);
+    assert.equal(quickView.includes('title: "Recent executions"'), true);
+    assert.equal(quickView.includes("mqv-stats"), false, "quick view should lead with actions, not stat boxes");
+    assert.ok(
+      quickView.indexOf('key: "apps"') < quickView.indexOf('key: "executions"'),
+      "Apps & tools section should appear above Recent executions",
+    );
+    assert.ok(
+      quickView.indexOf('key: "executions"') < quickView.indexOf('key: "workflows"'),
+      "Recent executions section should appear above Workflows",
+    );
     assert.equal(quickView.includes('data-execution-id="${escapeHtml(ex.id)}"'), true);
     assert.equal(quickView.includes("membersQuickViewLastActivityText"), true);
     assert.equal(quickView.includes("memberCategoryForMember(e)"), true);
+  });
+
+  it("presents apps as tabs that reveal a tree of tools with their actions beneath", () => {
+    const catalog = read("ui/client/app/00-member-apps-tools-catalog.js");
+    assert.equal(catalog.includes("const MEMBER_PROCEDURE_TOOL_MAP = {};"), true);
+    assert.equal(catalog.includes('"hubspot.ticket.open": "hubspot.ticket"'), false);
+    assert.equal(catalog.includes("function memberAppsToolsProcedureParent(procedureId)"), true);
+    assert.equal(catalog.includes("function memberAppsToolsToolIdForProcedure(procedureId)"), true);
+    assert.equal(catalog.includes("function memberAppsToolsToolForProcedure(procedureId, toolIds = [])"), true);
+
+    const quickView = read("ui/client/app/16b-members-quick-view.js");
+    assert.equal(quickView.includes("function membersQuickViewAppTools(app)"), true);
+    assert.equal(quickView.includes("app?.assignment?.permissions?.tools"), true);
+    assert.equal(quickView.includes("function membersQuickViewAppActions(app)"), true);
+    assert.equal(quickView.includes("app?.assignment?.permissions?.procedures"), true);
+    assert.equal(quickView.includes('role="tablist"'), true);
+    assert.equal(quickView.includes('role="tab" class="team-settings-tab mqv-app-tab'), true);
+    assert.equal(quickView.includes('aria-selected="${active ? "true" : "false"}"'), true);
+    assert.equal(quickView.includes('role="tabpanel"'), true);
+    assert.equal(quickView.includes('data-mqv-app="${escapeHtml(app.id)}"'), true);
+    assert.equal(quickView.includes("mqv-app-tools"), true);
+    assert.equal(quickView.includes("function membersQuickViewAppTreeHtml"), true);
+    assert.equal(quickView.includes("mqv-app-tree"), true);
+    assert.equal(quickView.includes('data-mqv-tree-tool="${escapeHtml(toolId)}"'), true);
+    assert.equal(quickView.includes('data-mqv-tree-toggle="${escapeHtml(nodeKey)}"'), true);
+    assert.equal(quickView.includes("mqv-tree-children"), true);
+    assert.equal(quickView.includes("mqv-action-row"), true);
+    assert.equal(quickView.includes('mqv-action-tag">Action</span>'), true);
+    assert.equal(quickView.includes("membersQuickViewActionLeafHtml"), true);
+    assert.equal(quickView.includes("MEMBER_SLASH_ACTION_OVERRIDES"), true);
+    assert.equal(quickView.includes("memberAppsToolsLabelForTool(id)"), true);
+    assert.equal(quickView.includes('data-mqv-open-app="${escapeHtml(selectedApp.id)}"'), true);
+    assert.equal(quickView.includes("mqv-app-chip"), false, "apps should use standard tabs instead of chips");
+
+    const css = read("ui/client/styles/18-members-quick-view.css");
+    assert.match(css, /\.mqv-app-tabs\.team-settings-tabbar\s*\{/);
+    assert.match(css, /\.mqv-app-tab\s*\{/);
+    assert.match(css, /\.mqv-app-tab-count\s*\{/);
+    assert.match(css, /\.mqv-app-tools\s*\{/);
+    assert.match(css, /\.mqv-app-tree\s*\{/);
+    assert.match(css, /\.mqv-tree-trigger\s*\{/);
+    assert.match(css, /\.mqv-tree-children\s*\{/);
+    assert.match(css, /\.mqv-tree-node\.is-collapsed\s+\.mqv-tree-chevron\s*\{/);
+    assert.match(css, /\.mqv-action-btn\s*\{[^}]*border-left:\s*2px solid var\(--hs-blue\)/s);
+    assert.match(css, /\.mqv-action-tag\s*\{/);
+    assert.match(css, /\.mqv-tree-node\.is-leaf\s*>\s*\.mqv-tool-row\s*\{[^}]*border-left:\s*3px solid var\(--hs-teal\)/s);
+  });
+
+  it("keeps tools collapsed until clicked and prefills chat when an action is clicked", () => {
+    const quickView = read("ui/client/app/16b-members-quick-view.js");
+    assert.equal(quickView.includes("const membersQuickViewExpandedTools = new Set();"), true);
+    assert.equal(quickView.includes("const expanded = membersQuickViewExpandedTools.has(nodeKey);"), true);
+    assert.equal(quickView.includes("membersQuickViewExpandedTools.clear()"), true);
+    assert.equal(quickView.includes('aria-expanded="${expanded ? "true" : "false"}"'), true);
+    assert.equal(quickView.includes("${expanded ? \"\" : \" hidden\"}"), true);
+    assert.equal(quickView.includes('data-mqv-action="${escapeHtml(actionId)}"'), true);
+    assert.equal(quickView.includes('data-mqv-prompt="${escapeHtml(prompt)}"'), true);
+    assert.equal(quickView.includes("function membersQuickViewOpenActionPrompt"), true);
+    assert.equal(quickView.includes("membersQuickViewPendingPrompt = { memberId, prompt: text }"), true);
+    assert.equal(quickView.includes("function membersQuickViewRunPendingPrompt(memberId)"), true);
+    assert.equal(quickView.includes('input.value = text;'), true);
+    assert.equal(quickView.includes('/chat`'), true);
+
+    const shell = read("ui/client/app/13-providers-and-team-settings.js");
+    assert.equal(shell.includes("membersQuickViewRunPendingPrompt(id)"), true);
   });
 
   it("makes the quick-view column 50% wide beside the members list and stacks on narrow screens", () => {
@@ -64,6 +141,8 @@ describe("members page quick-view column", () => {
     assert.match(css, /@media \(max-width:\s*900px\)[\s\S]*?grid-template-columns:\s*minmax\(0,\s*1fr\)/);
     assert.match(css, /\.member-card\.is-selected\s*\{/);
     assert.match(css, /\.mqv-link\s*\{[^}]*align-items:\s*flex-start/s);
+    assert.match(css, /\.mqv-links\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/s);
+    assert.match(css, /\.mqv-section\.is-collapsed\s+\.mqv-section-body\s*\{[^}]*display:\s*none/s);
     assert.match(css, /@media \(hover:\s*hover\)\s*\{[\s\S]*?\.mqv-link:hover/);
   });
 

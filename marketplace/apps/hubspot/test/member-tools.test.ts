@@ -38,8 +38,8 @@ describe("HubSpot chat member tools", () => {
 
   it("exposes ticket writes and notes when those tools or procedures are assigned", () => {
     const names = toolNamesFor({
-      tools: ["hubspot.tickets", "hubspot.notes"],
-      procedures: ["hubspot.open-support-ticket", "hubspot.log-activity-note"],
+      tools: ["hubspot.ticket", "hubspot.note"],
+      procedures: ["hubspot.ticket.open", "hubspot.note.log-activity"],
     });
     assert.ok(names.includes("hubspot_search_tickets"));
     assert.ok(names.includes("hubspot_create_ticket"));
@@ -48,26 +48,26 @@ describe("HubSpot chat member tools", () => {
     assert.equal(names.includes("hubspot_list_deals"), false);
   });
 
-  it("exposes contact search and create for hubspot.contacts or find-or-create-contact", () => {
-    const byTool = toolNamesFor({ tools: ["hubspot.contacts"] });
+  it("exposes contact search and create for hubspot.contact or find-or-create-contact", () => {
+    const byTool = toolNamesFor({ tools: ["hubspot.contact"] });
     assert.ok(byTool.includes("hubspot_search_contacts"));
     assert.ok(byTool.includes("hubspot_create_contact"));
     assert.equal(byTool.includes("hubspot_list_deals"), false);
 
-    const byProcedure = toolNamesFor({ procedures: ["hubspot.find-or-create-contact"] });
+    const byProcedure = toolNamesFor({ procedures: ["hubspot.contact.find-or-create"] });
     assert.ok(byProcedure.includes("hubspot_search_contacts"));
     assert.ok(byProcedure.includes("hubspot_create_contact"));
     assert.equal(byProcedure.includes("hubspot_search_tickets"), false);
   });
 
-  it("exposes deal list, pipeline list, and update for hubspot.deals or update-deal-stage", () => {
-    const byTool = toolNamesFor({ tools: ["hubspot.deals"] });
+  it("exposes deal list, pipeline list, and update for hubspot.deal or update-deal-stage", () => {
+    const byTool = toolNamesFor({ tools: ["hubspot.deal"] });
     assert.ok(byTool.includes("hubspot_list_deals"));
     assert.ok(byTool.includes("hubspot_list_deal_pipelines"));
     assert.ok(byTool.includes("hubspot_update_deal"));
     assert.equal(byTool.includes("hubspot_search_contacts"), false);
 
-    const byProcedure = toolNamesFor({ procedures: ["hubspot.update-deal-stage"] });
+    const byProcedure = toolNamesFor({ procedures: ["hubspot.deal.update-stage"] });
     assert.ok(byProcedure.includes("hubspot_list_deals"));
     assert.ok(byProcedure.includes("hubspot_list_deal_pipelines"));
     assert.ok(byProcedure.includes("hubspot_update_deal"));

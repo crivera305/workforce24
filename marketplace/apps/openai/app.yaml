@@ -1,0 +1,22 @@
+id: openai
+name: OpenAI Image
+version: 1.0.0
+description: Generate and edit images with OpenAI-compatible APIs — save results to the member workspace and embed them in chat or workflows.
+software:
+  - OpenAI Image
+tools:
+  - openai.image
+procedures:
+  - openai.image.generate
+  - openai.image.create-transparent
+  - openai.image.generate-detailed
+ui:
+  mark: AI
+  wizard_mark: OAI
+  color: "#10a37f"
+  step_color: "#0f766e"
+  chat_suggestions:
+    primary:
+      - Generate an image with OpenAI
+    secondary:
+      - Create a transparent product graphic

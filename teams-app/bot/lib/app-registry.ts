@@ -7,6 +7,7 @@ import {
   resetCatalogAppMetadata,
   setCatalogAppMetadata,
 } from "./app-metadata.js";
+import { redactSecrets } from "./app-credentials.js";
 import {
   validateAppPlugin,
   type AppRouteContext,
@@ -38,7 +39,12 @@ function pluginFile(appId: string): string | null {
 }
 
 function errorMessage(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
+  const raw = err instanceof Error ? err.message : String(err);
+  try {
+    return redactSecrets(raw);
+  } catch {
+    return raw;
+  }
 }
 
 async function importCatalogAppPlugin(

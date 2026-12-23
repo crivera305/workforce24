@@ -431,19 +431,13 @@ const fakeToolsContext = {
       id: "browser",
       assignment: {
         permissions: {
-          tools: [
-            "browser.navigate",
-            "browser.read",
-            "browser.interact",
-            "browser.search",
-            "browser.screenshot",
-          ],
+          tools: ["browser.page", "browser.web"],
           procedures: [
-            "browser.open-page",
-            "browser.read-page",
-            "browser.interact-page",
-            "browser.web-search",
-            "browser.capture-screenshot",
+            "browser.page.open",
+            "browser.page.read",
+            "browser.page.interact",
+            "browser.web.search",
+            "browser.page.screenshot",
           ],
         },
       },
@@ -474,7 +468,7 @@ describe("Browser app", () => {
         provider: "cursor",
         model: "auto",
       });
-      assignMemberApp(MEMBER, "browser", { tools: ["browser.search"], procedures: [] });
+      assignMemberApp(MEMBER, "browser", { tools: ["browser.web"], procedures: [] });
     });
     withTeam(TEAM_OFF, () => {
       updateTeam({ settings: { enabled_apps: [], installed_apps: [] } });
@@ -636,7 +630,7 @@ describe("Browser app", () => {
         const searchOnly = buildBrowserMemberTools({
           memberId: MEMBER,
           secrets: {},
-          apps: [{ id: "browser", assignment: { permissions: { tools: ["browser.search"] } } }],
+          apps: [{ id: "browser", assignment: { permissions: { tools: ["browser.web"] } } }],
         }).map((tool) => tool.name);
         assert.deepEqual(searchOnly, ["browser_web_search"]);
 
@@ -646,7 +640,7 @@ describe("Browser app", () => {
           apps: [
             {
               id: "browser",
-              assignment: { permissions: { procedures: ["browser.web-search"] } },
+              assignment: { permissions: { procedures: ["browser.web.search"] } },
             },
           ],
         }).map((tool) => tool.name);
@@ -1133,7 +1127,7 @@ describe("Browser app", () => {
             apps: [
               {
                 id: "browser",
-                assignment: { permissions: { tools: ["browser.search"] } },
+                assignment: { permissions: { tools: ["browser.web"] } },
               },
             ],
           });

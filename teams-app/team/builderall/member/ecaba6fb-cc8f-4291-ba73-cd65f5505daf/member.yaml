@@ -1,0 +1,22 @@
+id: ecaba6fb-cc8f-4291-ba73-cd65f5505daf
+name: Christina Solomon - Customer Support
+description: Helps provide customers support
+category: Support
+language: en
+provider: local
+model: mlx-community/Qwen3.6-35B-A3B-4bit
+delegation:
+  autonomous: false
+apps:
+  - browser
+  - hubspot
+skills: []
+voice:
+  enabled: true
+  auto_speak: true
+  voice_uri: ''
+  voice_name: ''
+  lang: en-US
+  rate: 1
+  pitch: 1
+  volume: 1

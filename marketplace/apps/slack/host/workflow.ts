@@ -127,7 +127,11 @@ export async function executeAppWorkflowStep(
         if (!channel) throw new Error("Channel is required.");
         if (!rawText) throw new Error("Message text is required.");
         const text = prefixWorkflowSlackText(rawText, ctx.defaultMemberId);
-        const result = await postSlackMessage({ channel, text });
+        const result = await postSlackMessage({
+          channel,
+          text,
+          memberId: ctx.defaultMemberId,
+        });
         return {
           channel: result.channel,
           ts: result.ts,
@@ -142,7 +146,11 @@ export async function executeAppWorkflowStep(
         const text = prefixWorkflowSlackText(rawText, ctx.defaultMemberId);
         const user = await resolveSlackWho(who);
         const dm = await openSlackDm(user.id);
-        const result = await postSlackMessage({ channel: dm.channel, text });
+        const result = await postSlackMessage({
+          channel: dm.channel,
+          text,
+          memberId: ctx.defaultMemberId,
+        });
         return {
           user_id: user.id,
           user_name: user.display_name || user.real_name || user.name,
@@ -159,7 +167,12 @@ export async function executeAppWorkflowStep(
         if (!threadTs) throw new Error("Thread ts is required (parent message timestamp).");
         if (!rawText) throw new Error("Message text is required.");
         const text = prefixWorkflowSlackText(rawText, ctx.defaultMemberId);
-        const result = await postSlackMessage({ channel, text, thread_ts: threadTs });
+        const result = await postSlackMessage({
+          channel,
+          text,
+          thread_ts: threadTs,
+          memberId: ctx.defaultMemberId,
+        });
         return {
           channel: result.channel,
           ts: result.ts,

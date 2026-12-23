@@ -9,15 +9,35 @@ import {
   hardenStateRootPermissions,
 } from "../bot/lib/secrets-store.js";
 import {
+  applySecurityHeaders,
+  clientAddress,
   markResponseGzipSupport,
-  safeErrorMessage,
+  requestIsHttps,
+  safeLogError,
   sendJson,
   serveStatic,
   serveTextAsset,
+  trustProxyEnabled,
   type RouteContext,
   type RouteHandler,
 } from "./http.js";
 import { readClientAsset } from "./client-source.js";
+import {
+  denyUnauthenticatedRequest,
+  handleAuthRoutes,
+  isPublicPortalPath,
+  isSameOriginMutation,
+  isWebhookPath,
+  loadUiAuthConfig,
+  LoginRateLimiter,
+  readUiSession,
+  type UiAuthConfig,
+} from "./auth.js";
+import {
+  apiRateLimitRules,
+  checkRequestRateLimit,
+  FixedWindowRateLimiter,
+} from "./rate-limit.js";
 import { handleBuilderRoutes } from "./routes/builder.js";
 import { handleCatalogAndTeamRoutes } from "./routes/catalog.js";
 import { handleMarketplaceRoutes, handleMarketplaceServiceRoutes } from "./routes/marketplace.js";
@@ -113,8 +133,8 @@ async function handleTeamApi(req: IncomingMessage, res: ServerResponse, url: URL
     sendJson(res, 404, { error: "not_found" });
     return true;
   } catch (err) {
-    console.error(`[ui] team API error ${req.method} ${url.pathname}:`, err);
-    sendJson(res, 500, { error: safeErrorMessage(err) });
+    console.error(`[ui] team API error ${req.method} ${url.pathname}:`, safeLogError(err));
+    sendJson(res, 500, { error: "Internal server error." });
     return true;
   }
 }
@@ -154,24 +174,80 @@ async function handleApi(req: IncomingMessage, res: ServerResponse, url: URL): P
     sendJson(res, 404, { error: "not_found" });
     return true;
   } catch (err) {
-    console.error(`[ui] API error ${req.method} ${url.pathname}:`, err);
-    sendJson(res, 500, { error: safeErrorMessage(err) });
+    console.error(`[ui] API error ${req.method} ${url.pathname}:`, safeLogError(err));
+    sendJson(res, 500, { error: "Internal server error." });
     return true;
   }
 }
+
+let uiAuth: UiAuthConfig;
+try {
+  assertSecretsEncryptionConfigured();
+  uiAuth = loadUiAuthConfig();
+} catch (err) {
+  console.error(`[ui] ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(1);
+}
+const loginRateLimiter = new LoginRateLimiter();
+const requestRateLimiter = new FixedWindowRateLimiter();
+const rateLimitRules = apiRateLimitRules();
 
 await loadCatalogAppPlugins();
 
 const server = createServer(async (req, res) => {
   markResponseGzipSupport(req, res);
+  applySecurityHeaders(req, res);
   const host = req.headers.host ?? `${HOST}:${PORT}`;
+  const url = new URL(req.url ?? "/", `http://${host}`);
+  if (uiAuth.requireHttps && url.pathname !== "/api/health" && !requestIsHttps(req)) {
+    if (req.method === "GET" || req.method === "HEAD") {
+      const forwardedHost = trustProxyEnabled()
+        ? String(req.headers["x-forwarded-host"] || "").split(",")[0].trim()
+        : "";
+      const targetHost = forwardedHost || host;
+      res.writeHead(308, {
+        location: `https://${targetHost}${req.url ?? "/"}`,
+        "cache-control": "no-store",
+      });
+      res.end();
+      return;
+    }
+    sendJson(res, 403, { error: "HTTPS is required.", code: "https_required" });
+    return;
+  }
   if (host === "team.localhost" || host.startsWith("team.localhost:")) {
     const targetHost = host.replace(/^team\.localhost/, "teams.localhost");
-    res.writeHead(308, { location: `http://${targetHost}${req.url ?? "/"}` });
+    const scheme = requestIsHttps(req) ? "https" : "http";
+    res.writeHead(308, { location: `${scheme}://${targetHost}${req.url ?? "/"}` });
     res.end();
     return;
   }
-  const url = new URL(req.url ?? "/", `http://${host}`);
+  if (!isWebhookPath(url.pathname) && !isSameOriginMutation(req)) {
+    sendJson(res, 403, { error: "Cross-origin request blocked.", code: "cross_origin_blocked" });
+    return;
+  }
+  if (await handleAuthRoutes(req, res, url, uiAuth, loginRateLimiter)) return;
+  const session = readUiSession(req, uiAuth);
+  if (!session && !isPublicPortalPath(url.pathname)) {
+    denyUnauthenticatedRequest(req, res, url);
+    return;
+  }
+  const rateLimitKey = session ? `user:${session.username}` : `ip:${clientAddress(req)}`;
+  const limited = checkRequestRateLimit(
+    requestRateLimiter,
+    rateLimitRules,
+    req.method ?? "GET",
+    url.pathname,
+    rateLimitKey,
+  );
+  if (limited) {
+    res.setHeader("retry-after", String(limited.retryAfterSec));
+    sendJson(res, 429, {
+      error: "Too many requests. Please try again later.",
+      code: "rate_limited",
+    });
+    return;
+  }
   if (await handleApi(req, res, url)) return;
   if (url.pathname === "/marketplace/v1" || url.pathname.startsWith("/marketplace/v1/")) {
     const ctx = makeContext(req, res, url);
@@ -205,13 +281,6 @@ const server = createServer(async (req, res) => {
   }
   sendJson(res, 405, { error: "method_not_allowed" });
 });
-
-try {
-  assertSecretsEncryptionConfigured();
-} catch (err) {
-  console.error(`[ui] ${err instanceof Error ? err.message : String(err)}`);
-  process.exit(1);
-}
 
 hardenStateRootPermissions();
 

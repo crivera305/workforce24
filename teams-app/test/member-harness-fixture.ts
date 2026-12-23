@@ -4,7 +4,10 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { catalogAppsRoot } from "../bot/lib/paths.js";
 
-export const HARNESS_FIXTURE_APP_ID = "harness-fixture";
+// Unique per process so parallel test files never install or remove the same
+// fixture app directory at the same time. Keeps the "-fixture" suffix that
+// catalog-scanning tests use to ignore transient test apps.
+export const HARNESS_FIXTURE_APP_ID = `harness-${process.pid}-fixture`;
 export const HARNESS_FIXTURE_SECRET = "fixture_secret_token_987654321";
 
 const fixtureAppDir = join(catalogAppsRoot, HARNESS_FIXTURE_APP_ID);
@@ -27,14 +30,14 @@ const FIXTURE_PLUGIN_SOURCE = `import type {
   MemberAppTool,
   MemberToolBuildContext,
 } from "../../../bot/lib/app-plugin.js";
-import { getAppPerms, hasAnyPerm } from "../../../bot/lib/app-plugin.js";
+import { getAppPerms, hasCapability } from "../../../bot/lib/app-plugin.js";
 import { resolveSecret } from "../../../bot/lib/team-settings.js";
 
 function buildFixtureTools(ctx: MemberToolBuildContext): MemberAppTool[] {
   const perms = getAppPerms(ctx.apps, "${HARNESS_FIXTURE_APP_ID}");
   if (!perms) return [];
   const tools: MemberAppTool[] = [];
-  if (hasAnyPerm(perms, ["fixture.echo"])) {
+  if (hasCapability(perms, "fixture.echo")) {
     tools.push({
       name: "fixture_echo",
       description: "Echo text back to verify app tool execution.",
@@ -55,7 +58,7 @@ function buildFixtureTools(ctx: MemberToolBuildContext): MemberAppTool[] {
       },
     });
   }
-  if (hasAnyPerm(perms, ["fixture.write"])) {
+  if (hasCapability(perms, "fixture.write")) {
     tools.push({
       name: "fixture_write",
       description: "Write fixture text to verify write permission gating.",

@@ -86,7 +86,12 @@ function formatInlineMarkdown(escaped) {
     .replace(/`([^`\n]+)`/g, "<code>$1</code>")
     .replace(
       /!\[([^\]]*)\]\(((?:https?:\/\/|\/(?!\/))[^)\s]+)\)/g,
-      '<img src="$2" alt="$1" class="md-image" loading="lazy" />',
+      (_whole, alt, src) => {
+        if (/\.(?:mp4|webm|mov|m4v)(?:$|[?#&])/i.test(String(src || ""))) {
+          return `<video src="${src}" class="md-video" controls playsinline preload="metadata" aria-label="${alt}"></video>`;
+        }
+        return `<img src="${src}" alt="${alt}" class="md-image" loading="lazy" />`;
+      },
     )
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")

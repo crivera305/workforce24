@@ -310,6 +310,23 @@ describe("catalog integrity", () => {
     assert.deepEqual(bad, []);
   });
 
+  it("names tools as <app>.<resource> and procedures as <app>.<resource>.<verb>", () => {
+    const bad: string[] = [];
+    const slug = "[a-z0-9]+(?:-[a-z0-9]+)*";
+    for (const appId of listYamlDirs(catalogAppsRoot, "app.yaml")) {
+      const raw = readFileSync(join(catalogAppsRoot, appId, "app.yaml"), "utf8");
+      const toolRe = new RegExp(`^${appId}\\.${slug}$`);
+      const procedureRe = new RegExp(`^${appId}\\.${slug}\\.${slug}$`);
+      for (const tool of yamlListBlock(raw, "tools")) {
+        if (!toolRe.test(tool)) bad.push(`${appId} tool → ${tool}`);
+      }
+      for (const proc of yamlListBlock(raw, "procedures")) {
+        if (!procedureRe.test(proc)) bad.push(`${appId} procedure → ${proc}`);
+      }
+    }
+    assert.deepEqual(bad, []);
+  });
+
   it("every member assigned-app procedure matches its prefixed catalog procedure", () => {
     const bad: string[] = [];
     if (!existsSync(teamRoot)) return;

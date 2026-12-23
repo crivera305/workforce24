@@ -19,17 +19,145 @@ export type RouteContext = {
 
 export type RouteHandler = (ctx: RouteContext) => Promise<boolean>;
 
+/** CSP for JSON/API and non-document responses: nothing may be loaded or framed. */
+export const API_CSP =
+  "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
 /**
- * Error text safe to return to an HTTP client: scrubs any stored runtime
- * secret values from the message. Falls back to a generic message if secret
- * collection itself fails (e.g. unreadable secret store).
+ * CSP for the portal app shell and docs pages. Scripts are same-origin only
+ * (no inline scripts or eval); inline styles are required by the existing
+ * markup and app UIs; fonts/images/media match what the client actually uses.
+ */
+export const HTML_SHELL_CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' data: https://fonts.gstatic.com",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' blob: data:",
+  "connect-src 'self'",
+  "frame-src 'self' blob: data:",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+const TRUST_PROXY_ENV_NAMES = ["TEAMS_TRUST_PROXY"];
+
+export function trustProxyEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return TRUST_PROXY_ENV_NAMES.some((name) => {
+    const raw = (env[name] ?? "").trim().toLowerCase();
+    return raw === "1" || raw === "true" || raw === "yes";
+  });
+}
+
+export function requestIsHttps(req: IncomingMessage): boolean {
+  const socket = req.socket as { encrypted?: boolean } | undefined;
+  if (socket?.encrypted === true) return true;
+  if (!trustProxyEnabled()) return false;
+  return (
+    String(req.headers["x-forwarded-proto"] || "")
+      .split(",")[0]
+      .trim()
+      .toLowerCase() === "https"
+  );
+}
+
+/** Client IP for rate limiting; trusts X-Forwarded-For only when TEAMS_TRUST_PROXY=1. */
+export function clientAddress(req: IncomingMessage): string {
+  if (trustProxyEnabled()) {
+    const forwarded = String(req.headers["x-forwarded-for"] || "")
+      .split(",")[0]
+      .trim();
+    if (forwarded) return forwarded;
+  }
+  return req.socket.remoteAddress || "unknown";
+}
+
+/** Baseline headers applied to every response before routing. */
+export function applySecurityHeaders(req: IncomingMessage, res: ServerResponse): void {
+  res.setHeader("x-content-type-options", "nosniff");
+  res.setHeader("x-frame-options", "DENY");
+  res.setHeader("referrer-policy", "no-referrer");
+  res.setHeader("permissions-policy", "camera=(), geolocation=(), microphone=()");
+  res.setHeader("content-security-policy", API_CSP);
+  if (requestIsHttps(req)) {
+    res.setHeader("strict-transport-security", "max-age=31536000; includeSubDomains");
+  }
+}
+
+const FS_ERROR_CODES = new Set([
+  "ENOENT",
+  "ENOTDIR",
+  "EACCES",
+  "EPERM",
+  "EROFS",
+  "EISDIR",
+  "ELOOP",
+  "EMFILE",
+  "ENFILE",
+  "ENOSPC",
+  "EBADF",
+  "EEXIST",
+]);
+const FS_ERROR_PREFIX_RE =
+  /^(ENOENT|ENOTDIR|EACCES|EPERM|EROFS|EISDIR|ELOOP|EMFILE|ENFILE|ENOSPC|EBADF|EEXIST)\b/;
+const POSIX_ABSOLUTE_PATH_RE =
+  /(^|[\s'"(=,:\[])(\/(?:Users|home|root|app|state|tmp|var|etc|opt|srv|mnt|private|workspace|usr|bin|proc|run|Library|Volumes)(?:\/[^\s'"`)\],;]*)+)/g;
+const WINDOWS_ABSOLUTE_PATH_RE = /\b[A-Za-z]:\\[^\s'"`)\],;]*/g;
+
+function classifyFilesystemError(code: string): string | null {
+  if (code === "ENOENT" || code === "ENOTDIR") return "File not found.";
+  if (code === "EACCES" || code === "EPERM" || code === "EROFS") return "Permission denied.";
+  if (FS_ERROR_CODES.has(code)) return "File operation failed.";
+  return null;
+}
+
+function scrubAbsolutePaths(message: string): string {
+  return message
+    .replace(POSIX_ABSOLUTE_PATH_RE, "$1[path]")
+    .replace(WINDOWS_ABSOLUTE_PATH_RE, "[path]");
+}
+
+/**
+ * Error text safe to return to an HTTP client: scrubs stored runtime secret
+ * values, replaces OS/filesystem errors and absolute paths with generic text,
+ * and falls back to a generic message if secret collection itself fails.
  */
 export function safeErrorMessage(err: unknown): string {
-  const message = err instanceof Error ? err.message : String(err);
+  let message: string;
   try {
-    return redactSecrets(message);
+    message = err instanceof Error ? err.message : String(err ?? "");
+    message = redactSecrets(message);
   } catch {
     return "Internal server error";
+  }
+  const code =
+    err && typeof err === "object"
+      ? (err as NodeJS.ErrnoException).code
+      : undefined;
+  if (typeof code === "string") {
+    const classified = classifyFilesystemError(code);
+    if (classified) return classified;
+  }
+  const prefix = FS_ERROR_PREFIX_RE.exec(message)?.[1];
+  if (prefix) {
+    const classified = classifyFilesystemError(prefix);
+    if (classified) return classified;
+  }
+  message = scrubAbsolutePaths(message);
+  return message || "Request failed.";
+}
+
+/** Redacted error text for server logs (never log raw stacks or secret values). */
+export function safeLogError(err: unknown): string {
+  const raw = err instanceof Error ? err.stack || err.message : String(err ?? "");
+  try {
+    return redactSecrets(raw);
+  } catch {
+    return err instanceof Error ? err.message : "Unknown error";
   }
 }
 
@@ -101,6 +229,9 @@ export function serveTextAsset(
   version = "",
 ): void {
   const raw = Buffer.from(text, "utf8");
+  if (contentType.toLowerCase().includes("text/html")) {
+    res.setHeader("content-security-policy", HTML_SHELL_CSP);
+  }
   const etag = `W/"${raw.length.toString(36)}-${version}"`;
   if (req.headers["if-none-match"] === etag) {
     res.writeHead(304, { etag, "cache-control": "no-cache" });
@@ -193,6 +324,9 @@ function isTextAsset(path: string): boolean {
 
 function serveStaticFile(req: IncomingMessage, res: ServerResponse, filePath: string): void {
   const st = statSync(filePath);
+  if (extname(filePath).toLowerCase() === ".html") {
+    res.setHeader("content-security-policy", HTML_SHELL_CSP);
+  }
   const etag = `W/"${Math.floor(st.mtimeMs).toString(36)}-${st.size.toString(36)}"`;
   if (req.headers["if-none-match"] === etag) {
     res.writeHead(304, {

@@ -104,28 +104,18 @@ describe("category-tailored proactivity prompts UI", () => {
     assert.equal(src.includes("memberPromptPickerProactivityEligiblePrompts().filter"), true);
     assert.equal(src.includes('data-mw-prompt-id="${escapeHtml(item.id || "")}"'), true);
     assert.equal(src.includes("Connect ${names} to use this prompt."), true);
-    assert.equal(src.includes("hidden — connect the required apps to unlock them."), true);
-    assert.equal(src.includes("matched to ${escapeHtml(memberName)}'s category and connected apps"), false);
-    assert.equal(src.includes("Matched to ${escapeHtml(memberName)}'s category and connected apps"), true);
-
-    const styles = css();
-    assert.match(styles, /\.mw-prompt-tailored-note\s*\{/);
+    assert.equal(src.includes("hidden — connect the required apps to unlock them."), false);
+    assert.equal(src.includes("Matched to ${escapeHtml(memberName)}'s category and connected apps"), false);
   });
 
   it("defaults proactivity prompts to the active member's category", () => {
     const src = pickerSrc();
     assert.equal(src.includes("function memberPromptPickerMemberCategory"), true);
     assert.equal(src.includes("function memberPromptPickerProactivityCategory"), true);
-    assert.equal(src.includes("memberPromptPickerTailoredCount"), true);
     assert.equal(src.includes("proactivityCategory: null"), true);
-    assert.equal(src.includes("Tailored for ${memberName} · ${memberCategory}"), true);
-    assert.equal(src.includes("data-mw-proactivity-scope"), true);
-    assert.equal(src.includes("Show all ${total}"), true);
-    assert.equal(src.includes("Tailor to ${escapeHtml(memberName)} · ${escapeHtml(memberCategory)}"), true);
-
-    const styles = css();
-    assert.match(styles, /\.mw-prompt-tailored\s*\{/);
-    assert.match(styles, /\.mw-prompt-tailored-pill\s*\{/);
-    assert.match(styles, /\.mw-prompt-tailored-btn\s*\{/);
+    assert.equal(src.includes("Tailored for ${memberName}"), false);
+    assert.equal(src.includes("data-mw-proactivity-scope"), false);
+    assert.equal(src.includes("Show all ${total}"), false);
+    assert.equal(src.includes("Tailor to ${escapeHtml(memberName)}"), false);
   });
 });

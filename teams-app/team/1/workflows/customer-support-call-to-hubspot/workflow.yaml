@@ -1,10 +1,9 @@
 id: customer-support-call-to-hubspot
 name: 'ElevenLabs: Customer Support Call → HubSpot Ticket'
 description: >-
-  Pulls completed ElevenLabs Customer Support calls (or a specific conversation_id),
-  checks HubSpot for tickets that already reference those calls, extracts caller intake
-  details from the next un-ticketed call, skips voicemails/non-issues, and creates a
-  structured HubSpot support ticket.
+  Pulls completed ElevenLabs Customer Support calls (or a specific conversation_id), checks HubSpot
+  for tickets that already reference those calls, extracts caller intake details from the next
+  un-ticketed call, skips voicemails/non-issues, and creates a structured HubSpot support ticket.
 members:
   - 2568e4bb-4b36-4a1d-be8d-770cb868deba
 inputs:
@@ -36,6 +35,9 @@ steps:
     config:
       limit: '100'
       sort: newest
+      stage: ''
+      query: ''
+      require: 'false'
   - name: Pick the next un-ticketed support call
     type: ai.run
     config:

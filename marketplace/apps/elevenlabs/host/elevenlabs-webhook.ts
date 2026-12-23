@@ -1,4 +1,8 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import type {
+  ElevenLabsConversationWebhookDelivery,
+  ElevenLabsWebhookEndpoint,
+} from "./elevenlabs.js";
 
 export type ElevenLabsSignatureResult =
   | { ok: true; timestamp: number }
@@ -202,5 +206,89 @@ export function extractElevenLabsWebhookInput(
     agentId,
     conversationId,
     input,
+  };
+}
+
+export type ElevenLabsConversationWebhookDeliveryInfo = {
+  event: string;
+  status: string;
+  reason: string | null;
+  http_status_code: number | null;
+  webhook_id: string | null;
+  webhook_name: string | null;
+  webhook_url: string | null;
+  webhook_disabled: boolean | null;
+  attempts: number | null;
+  updated_at_unix_secs: number | null;
+};
+
+export type ConversationWebhookExecutionInfo = {
+  id: string;
+  workflow_id: string;
+  workflow_name: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  duration_ms: number | null;
+  steps: { total: number; succeeded: number; failed: number; skipped: number };
+};
+
+export type ConversationWebhookInfo = {
+  configured: boolean;
+  configured_webhook_id: string | null;
+  configured_webhook: ElevenLabsWebhookEndpoint | null;
+  events: string[];
+  delivery: ElevenLabsConversationWebhookDeliveryInfo | null;
+  workspace_error: string | null;
+  executions: ConversationWebhookExecutionInfo[];
+};
+
+export function buildConversationWebhookInfo(args: {
+  deliveries: ElevenLabsConversationWebhookDelivery[];
+  configuredWebhookId: string | null;
+  events?: string[];
+  webhooks?: ElevenLabsWebhookEndpoint[];
+  executions?: ConversationWebhookExecutionInfo[];
+  workspaceError?: string | null;
+}): ConversationWebhookInfo {
+  const endpoints = new Map<string, ElevenLabsWebhookEndpoint>();
+  for (const endpoint of args.webhooks ?? []) {
+    if (endpoint?.webhook_id) endpoints.set(endpoint.webhook_id, endpoint);
+  }
+  const rawDelivery =
+    args.deliveries.find((d) => d.event === "transcript") ?? args.deliveries[0] ?? null;
+  const deliveryEndpoint = rawDelivery?.webhook_id
+    ? endpoints.get(rawDelivery.webhook_id) ?? null
+    : null;
+  const delivery: ElevenLabsConversationWebhookDeliveryInfo | null = rawDelivery
+    ? {
+        ...rawDelivery,
+        webhook_name: deliveryEndpoint?.name ?? null,
+        webhook_url: deliveryEndpoint?.url ?? null,
+        webhook_disabled: deliveryEndpoint ? deliveryEndpoint.disabled : null,
+      }
+    : null;
+  const configuredWebhookId = args.configuredWebhookId?.trim() || null;
+  const configuredWebhook = configuredWebhookId
+    ? endpoints.get(configuredWebhookId) ?? null
+    : null;
+
+  const seen = new Set<string>();
+  const executions = (args.executions ?? [])
+    .filter((execution) => {
+      if (!execution?.id || seen.has(execution.id)) return false;
+      seen.add(execution.id);
+      return true;
+    })
+    .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")));
+
+  return {
+    configured: Boolean(configuredWebhookId),
+    configured_webhook_id: configuredWebhookId,
+    configured_webhook: configuredWebhook,
+    events: Array.isArray(args.events) ? args.events.map(String) : [],
+    delivery,
+    workspace_error: args.workspaceError?.trim() || null,
+    executions,
   };
 }

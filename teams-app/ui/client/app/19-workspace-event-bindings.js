@@ -1,5 +1,11 @@
 // 19-workspace-event-bindings.js — Workspace page event bindings (home, nav, schedules, executions, apps, marketplace). (source lines 13250-13794; concatenated in filename order into /app.js)
 document.getElementById("home-view")?.addEventListener("click", (event) => {
+  const runRow = event.target.closest("[data-dash-open-schedule]");
+  if (runRow) {
+    const memberId = runRow.getAttribute("data-dash-schedule-member");
+    navigate(memberId ? teamHash(`/members/${encodeURIComponent(memberId)}/scheduler`) : teamHash("/schedules"));
+    return;
+  }
   const tabBtn = event.target.closest("[data-dash-exec-tab]");
   if (!tabBtn) return;
   dashExecTab = tabBtn.getAttribute("data-dash-exec-tab") === "workflow" ? "workflow" : "latest";

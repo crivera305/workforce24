@@ -6,7 +6,7 @@ import { validateAppPlugin } from "./app-plugin.js";
 import { invalidateCatalogAppPlugins } from "./app-registry.js";
 import { deleteCatalogApp, getCatalogApp, listCatalogApps } from "./catalog.js";
 import { listMarketplaceAssets, packMarketplaceApp } from "./marketplace-store.js";
-import { catalogAppsRoot, marketplaceAppsRoot } from "./paths.js";
+import { catalogAppsRoot, catalogRoot, marketplaceAppsRoot } from "./paths.js";
 import {
   ensureAllTeamsInstalledPackageLists,
   isAppEnabled,
@@ -145,7 +145,8 @@ function isInsideDir(root: string, candidate: string): boolean {
  * owns its own files and may import platform modules (`teams-app/bot/...`),
  * but must never import another installed or marketplace app.
  */
-function assertNoCrossAppImports(stagedDir: string, id: string): void {
+function assertNoCrossAppImports(stagedDir: string, finalDir: string, id: string): void {
+  const ownRoot = resolve(finalDir);
   const forbiddenRoots = [resolve(catalogAppsRoot), resolve(marketplaceAppsRoot)];
   const files: string[] = [];
   const collect = (dir: string, prefix: string): void => {
@@ -159,11 +160,14 @@ function assertNoCrossAppImports(stagedDir: string, id: string): void {
   collect(stagedDir, "");
   for (const rel of files) {
     const source = readFileSync(join(stagedDir, rel), "utf8");
+    // Resolve imports as if the package already lived at its final catalog path.
+    const fileDir = dirname(join(ownRoot, rel));
     for (const match of source.matchAll(IMPORT_SPECIFIER)) {
       const specifier = match[1];
       if (!specifier.startsWith(".")) continue;
-      const target = resolve(dirname(join(stagedDir, rel)), specifier);
-      if (forbiddenRoots.some((root) => isInsideDir(root, target))) {
+      const target = resolve(fileDir, specifier);
+      const insideOwn = target === ownRoot || target.startsWith(`${ownRoot}/`);
+      if (!insideOwn && forbiddenRoots.some((root) => isInsideDir(root, target))) {
         throw new Error(
           `App "${id}" must not import another app package: "${specifier}" in ${id}/${rel}.`,
         );
@@ -228,12 +232,15 @@ export async function installAppZip(
   }
   const already = alreadyInCatalog;
   mkdirSync(catalogAppsRoot, { recursive: true });
-  const stagingRoot = join(catalogAppsRoot, `.install-${meta.id}-${Date.now()}`);
+  // Stage under `catalog/` (not `catalog/apps/`) so the staged package folder
+  // sits at the same depth as `catalog/apps/<id>/`; relative imports in
+  // plugin.ts then resolve exactly as they will once installed.
+  const stagingRoot = join(catalogRoot, `.install-${meta.id}-${Date.now()}`);
   const backup = join(catalogAppsRoot, `.backup-${meta.id}-${Date.now()}`);
   try {
     extractEntries(entries, stagingRoot);
     const staged = join(stagingRoot, meta.id);
-    assertNoCrossAppImports(staged, meta.id);
+    assertNoCrossAppImports(staged, dest, meta.id);
     await validateStagedPlugin(staged, meta.id);
     if (already) renameSync(dest, backup);
     renameSync(staged, dest);

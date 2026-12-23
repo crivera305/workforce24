@@ -11,6 +11,7 @@ import {
   writeSecretJson,
 } from "../bot/lib/secrets-store.js";
 import {
+  loginUi,
   startUiServer as startServer,
   waitForExit,
   waitForHealthy,
@@ -111,6 +112,7 @@ describe("secrets encryption startup (real UI server)", () => {
     const server = await startServer({ stateRoot, key: KEY_A });
     try {
       await waitForHealthy(server);
+      const cookie = await loginUi(server.port);
 
       const keyId = secretsKeyId(Buffer.from(KEY_A, "base64"));
       for (const path of seededPaths) {
@@ -142,7 +144,9 @@ describe("secrets encryption startup (real UI server)", () => {
       });
 
       // The real HTTP API reads the encrypted team secrets.
-      const teamRes = await fetch(`http://127.0.0.1:${server.port}/api/team/1/team-settings`);
+      const teamRes = await fetch(`http://127.0.0.1:${server.port}/api/team/1/team-settings`, {
+        headers: { cookie },
+      });
       assert.equal(teamRes.status, 200);
       const teamBody = (await teamRes.json()) as { secrets?: Record<string, boolean> };
       assert.equal(teamBody.secrets?.CURSOR_API_KEY, true);
@@ -153,6 +157,7 @@ describe("secrets encryption startup (real UI server)", () => {
       // The app host code reads the encrypted member credential files.
       const githubRes = await fetch(
         `http://127.0.0.1:${server.port}/api/team/1/members/software-engineer/apps/github`,
+        { headers: { cookie } },
       );
       assert.equal(githubRes.status, 200);
       const githubBody = (await githubRes.json()) as { configured?: boolean; repo?: string };
@@ -161,6 +166,7 @@ describe("secrets encryption startup (real UI server)", () => {
 
       const ftpRes = await fetch(
         `http://127.0.0.1:${server.port}/api/team/1/members/software-engineer-copy/apps/ftp`,
+        { headers: { cookie } },
       );
       assert.equal(ftpRes.status, 200);
       const ftpBody = (await ftpRes.json()) as {
@@ -174,6 +180,7 @@ describe("secrets encryption startup (real UI server)", () => {
 
       const elevenRes = await fetch(
         `http://127.0.0.1:${server.port}/api/team/1/members/2568e4bb-4b36-4a1d-be8d-770cb868deba/apps/elevenlabs`,
+        { headers: { cookie } },
       );
       assert.equal(elevenRes.status, 200);
       const elevenBody = (await elevenRes.json()) as {

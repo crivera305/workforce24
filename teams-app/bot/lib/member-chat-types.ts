@@ -4,10 +4,22 @@ import type { HarnessEvent, HarnessToolCall } from "./harness/types.js";
 export type ChatToolCall = HarnessToolCall;
 export type ChatStreamEvent = HarnessEvent;
 
+export type ChatAttachment = {
+  id: string;
+  /** Original display filename. */
+  name: string;
+  /** Workspace-relative path inside the member workspace. */
+  path: string;
+  mime: string;
+  size: number;
+};
+
 export type ChatMessage = {
   role: "user" | "assistant";
   content: string;
   at: string;
+  /** Uploaded images/files attached to this user message. */
+  attachments?: ChatAttachment[];
   /** Concise TL;DR spoken by chat voice (and shown at the top of long replies). */
   tldr?: string;
   tool_calls?: ChatToolCall[];

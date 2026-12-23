@@ -14,7 +14,7 @@ workflows, and a HTTP UI. Built on [`@grok/agent-sdk`](https://www.npmjs.com/pac
 
 **Plugin trust boundary.** Each app's `plugin.ts` runs in the Teams control-plane Node process with full filesystem and network privileges. Installing an app from the catalog or Marketplace is equivalent to executing trusted local code — only install packages you trust, and keep Marketplace limited to trusted operators until plugins are isolated in a separate process. Plugin loading isolates per-app import and hook failures (a broken app is skipped with a warning instead of taking down startup), and the registry is invalidated and reloaded after Marketplace install, update, and uninstall.
 
-**Member sandbox and trust boundary.** Members are untrusted prompts running in a trusted control plane. Pi's workspace tools are replaced with confined equivalents: `read`, `write`, `edit`, `grep`, `find`, and `ls` enforce symlink-resolved path containment inside the member's workspace (assigned skill directories are the only read-only exception), and `bash` runs each command inside an OS sandbox — `bubblewrap` on Linux (installed in the Docker image) binds only system paths read-only, the member workspace writable, a private `/tmp`, and read-only skill roots; `sandbox-exec` on macOS denies the state root, checkout, home directory, and workspace parent, then re-allows the workspace and read-only skill roots. The shell environment is cleared to `PATH`, `HOME` (the workspace), `TMPDIR`, `LANG`, and `TERM`; state files (`secrets.json`, chats, logs, other members), the git checkout (`.env.local`), and `TEAMS_*` / provider API keys are unreachable. Network access remains available to the sandboxed shell. When no sandbox backend is available, `bash` fails closed; set `TEAMS_MEMBER_SANDBOX=unsafe` only on a trusted local machine, or `off` to disable the shell. This boundary covers Pi's built-in tools only — app plugins and their host tools still run in-process with full privileges (see the plugin trust boundary above), and the control plane itself is meant for local, trusted operators.
+**Member sandbox and trust boundary.** Members are untrusted prompts running in a trusted control plane. Pi's workspace tools are replaced with confined equivalents: `read`, `write`, `edit`, `grep`, `find`, and `ls` enforce symlink-resolved path containment inside the member's workspace (assigned skill directories are the only read-only exception), and `bash` runs each command inside an OS sandbox — `bubblewrap` on Linux (installed in the Docker image) binds only system paths read-only, the member workspace writable, a private `/tmp`, and read-only skill roots; `sandbox-exec` on macOS denies the state root, checkout, home directory, and workspace parent, then re-allows the workspace and read-only skill roots. The shell environment is cleared to `PATH`, `HOME` (the workspace), `TMPDIR`, `LANG`, and `TERM`; state files (`secrets.json`, chats, logs, other members), the git checkout (`.env.local`), and `TEAMS_*` / provider API keys are unreachable. Network access remains available to the sandboxed shell. When no sandbox backend is available, `bash` fails closed; set `TEAMS_MEMBER_SANDBOX=unsafe` only on a trusted local machine, or `off` to disable the shell. This boundary covers Pi's built-in tools only — app plugins and their host tools still run in-process with full privileges (see the plugin trust boundary above). The control plane itself requires portal login (`TEAMS_UI_USERNAME` / `TEAMS_UI_PASSWORD`) and binds to loopback by default, but is still intended for local, trusted operators.
 
 ## Agent stack
 
@@ -53,6 +53,17 @@ npm run secrets:init   # creates .env.local (0600) with a random TEAMS_SECRETS_K
 This step is required: the UI server refuses to start without a key, and
 credential files are never written in plaintext. See [Secrets at rest](#secrets-at-rest).
 
+### Portal login
+
+Add `TEAMS_UI_USERNAME` and `TEAMS_UI_PASSWORD` to `teams-app/.env.local`
+(loaded by `npm run ui` / Docker `env_file`). The UI server **refuses to start**
+without both values. Visitors must sign in at `/login`; the session is kept in
+an `HttpOnly`, `SameSite=Lax`, HMAC-signed cookie (`TEAMS_UI_SESSION_SECRET`
+optional; `TEAMS_UI_SESSION_TTL_HOURS`, default 168; `TEAMS_UI_COOKIE_SECURE=1`
+for HTTPS). `/api/webhooks/*` and `/api/health` remain public — webhooks keep
+their own bearer/provider authentication. The top bar has a **Sign out** button
+(`POST /logout`).
+
 ## Run with Docker (recommended)
 
 Works from either the repo root or `teams-app/`:
@@ -78,8 +89,9 @@ Node 22.13+ (never Bun).
 ```bash
 # 1) Teams UI + webhooks (main surface for non-technical setup)
 npm run secrets:init   # one-time: generate TEAMS_SECRETS_KEY in .env.local
+# also set TEAMS_UI_USERNAME and TEAMS_UI_PASSWORD in .env.local
 npm run ui
-# open http://teams.localhost:3924  (or the URL printed)
+# open http://teams.localhost:3924  (or the URL printed) and sign in at /login
 
 # 2) Optional: Agent SDK playground / agent tools
 npm run dev
@@ -175,7 +187,7 @@ contributor guide for details.
 
 Schemas: [`bot/skills/teams/reference-layout.md`](bot/skills/teams/reference-layout.md).
 
-Coding-agent notes: [`AGENTS.md`](AGENTS.md). Architecture map for local LLMs: [`../CONTEXT.md`](../CONTEXT.md).
+Coding-agent notes: [`AGENTS.md`](AGENTS.md). Architecture map for local LLMs: [`../CONTEXT.md`](../CONTEXT.md). Visual architecture across all levels: [`../ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 ## Seed teams
 

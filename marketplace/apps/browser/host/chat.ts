@@ -1,42 +1,30 @@
 import { memberAssignedApp } from "../../../../bot/lib/member-chat-support.js";
+import { permissionAllows } from "../../../../bot/lib/app-plugin.js";
 
-const BROWSER_TOOLS = [
-  "browser.navigate",
-  "browser.read",
-  "browser.interact",
-  "browser.search",
-  "browser.screenshot",
+const BROWSER_CAPABILITIES = [
+  "browser.page",
+  "browser.web",
+  "browser.page.open",
+  "browser.page.read",
+  "browser.page.interact",
+  "browser.web.search",
+  "browser.page.screenshot",
 ] as const;
 
-const BROWSER_PROCEDURES = [
-  "browser.open-page",
-  "browser.read-page",
-  "browser.interact-page",
-  "browser.web-search",
-  "browser.capture-screenshot",
-] as const;
+function memberBrowserPermissions(memberId: string) {
+  const app = memberAssignedApp(memberId, "browser");
+  return app?.assignment?.permissions || null;
+}
 
 export function memberCanUseBrowser(memberId: string): boolean {
-  const app = memberAssignedApp(memberId, "browser");
-  if (!app) return false;
-  const perms = app.assignment?.permissions;
-  const tools = perms?.tools || [];
-  const procedures = perms?.procedures || [];
-  return (
-    BROWSER_TOOLS.some((tool) => tools.includes(tool)) ||
-    BROWSER_PROCEDURES.some((procedure) => procedures.includes(procedure))
-  );
+  return permissionAllows(memberBrowserPermissions(memberId), [...BROWSER_CAPABILITIES]);
 }
 
 export function memberCanSearchWeb(memberId: string): boolean {
-  const app = memberAssignedApp(memberId, "browser");
-  if (!app) return false;
-  const perms = app.assignment?.permissions;
-  const tools = perms?.tools || [];
-  const procedures = perms?.procedures || [];
-  return (
-    tools.includes("browser.search") || procedures.includes("browser.web-search")
-  );
+  return permissionAllows(memberBrowserPermissions(memberId), [
+    "browser.web",
+    "browser.web.search",
+  ]);
 }
 
 export function memberContextLines(memberId: string): string[] {

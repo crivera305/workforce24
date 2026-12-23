@@ -36,7 +36,7 @@ import {
 } from "../../bot/lib/team-settings.js";
 import { assistWorkflow } from "../../bot/lib/workflow-assist.js";
 import { workflowStepTypes } from "../../bot/lib/workflow-steps.js";
-import { readBody, sendJson, type RouteContext } from "../http.js";
+import { readBody, safeErrorMessage, sendJson, type RouteContext } from "../http.js";
 
 export async function handleCatalogAndTeamRoutes({ req, res, url, pathname }: RouteContext): Promise<boolean> {
   if (req.method === "GET" && pathname === "/api/team") {
@@ -194,8 +194,7 @@ export async function handleCatalogAndTeamRoutes({ req, res, url, pathname }: Ro
       });
       sendJson(res, 201, { workflow });
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      sendJson(res, 400, { error: message });
+      sendJson(res, 400, { error: safeErrorMessage(err) });
     }
     return true;
   }
@@ -233,7 +232,9 @@ export async function handleCatalogAndTeamRoutes({ req, res, url, pathname }: Ro
         sendJson(res, 200, { workflow });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        sendJson(res, /Unknown workflow/.test(message) ? 404 : 400, { error: message });
+        sendJson(res, /Unknown workflow/.test(message) ? 404 : 400, {
+          error: safeErrorMessage(err),
+        });
       }
       return true;
     }
@@ -263,7 +264,7 @@ export async function handleCatalogAndTeamRoutes({ req, res, url, pathname }: Ro
       const result = await assistWorkflow(workflowId, body.message ?? "", history, "catalog");
       sendJson(res, 200, result);
     } catch (err) {
-      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+      sendJson(res, 400, { error: safeErrorMessage(err) });
     }
     return true;
   }
@@ -299,7 +300,7 @@ export async function handleCatalogAndTeamRoutes({ req, res, url, pathname }: Ro
       sendJson(res, 200, { results, query: q.trim() });
     } catch (err) {
       if (!(err instanceof SkillMdError)) throw err;
-      sendJson(res, err.status, { error: err.message, code: err.code });
+      sendJson(res, err.status, { error: safeErrorMessage(err), code: err.code });
     }
     return true;
   }
@@ -315,7 +316,7 @@ export async function handleCatalogAndTeamRoutes({ req, res, url, pathname }: Ro
       sendJson(res, 201, result);
     } catch (err) {
       if (!(err instanceof SkillMdError)) throw err;
-      sendJson(res, err.status, { error: err.message, code: err.code });
+      sendJson(res, err.status, { error: safeErrorMessage(err), code: err.code });
     }
     return true;
   }

@@ -21,9 +21,14 @@ function appDisplayNamesIn(root: string): string[] {
     if (!entry.isDirectory()) continue;
     const yamlPath = join(root, entry.name, "app.yaml");
     if (!existsSync(yamlPath)) continue;
-    const raw = readYamlFile<{ name?: unknown }>(yamlPath);
-    const name = typeof raw?.name === "string" ? raw.name.trim() : "";
-    if (name) names.push(name);
+    try {
+      const raw = readYamlFile<{ name?: unknown }>(yamlPath);
+      const name = typeof raw?.name === "string" ? raw.name.trim() : "";
+      if (name) names.push(name);
+    } catch {
+      // The app directory can disappear between listing and reading (for
+      // example during a concurrent install/uninstall or catalog reload).
+    }
   }
   return names;
 }

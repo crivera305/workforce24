@@ -6,6 +6,11 @@ import { runPluginAfterMemberTurn, tryPluginHostChat } from "./app-registry.js";
 import { isResumableCursorAgentId } from "./harness/cursor-adapter.js";
 import { buildHostToolCall, runMemberReply } from "./member-chat-runtime.js";
 import { getChat, saveChat } from "./member-chat-store.js";
+import {
+  formatChatAttachmentPromptContext,
+  normalizeChatAttachments,
+  type RawChatAttachment,
+} from "./chat-attachments.js";
 import type {
   ChatAttribution,
   ChatStreamEvent,
@@ -13,6 +18,7 @@ import type {
 } from "./member-chat-types.js";
 
 export type {
+  ChatAttachment,
   ChatAttribution,
   ChatMessage,
   ChatSession,
@@ -29,20 +35,50 @@ export {
 export { getMemberAnalytics } from "./member-analytics.js";
 export { buildMemberContext } from "./member-prompt.js";
 
-export async function sendChatMessage(
+type SendChatMessageOptions = {
+  skipHostShortcuts?: boolean;
+  provider?: string | null;
+  model?: string | null;
+  workingDirectory?: string | null;
+  /** Browser-facing Teams UI origin, when the turn came from the web chat. */
+  origin?: string | null;
+  attachments?: RawChatAttachment[];
+  onEvent?: (event: ChatStreamEvent) => void;
+} & ChatAttribution;
+
+// Turns are serialized per chat: the Pi transcript and the chat JSON file are
+// shared mutable state, and concurrent turns (rapid Slack follow-ups, double
+// submits) used to race and corrupt the session file.
+const chatTurnQueues = new Map<string, Promise<unknown>>();
+
+export function sendChatMessage(
   memberId: string,
   chatId: string,
   message: string,
-  options?: {
-    skipHostShortcuts?: boolean;
-    provider?: string | null;
-    model?: string | null;
-    workingDirectory?: string | null;
-    onEvent?: (event: ChatStreamEvent) => void;
-  } & ChatAttribution,
+  options?: SendChatMessageOptions,
+): Promise<import("./member-chat-types.js").ChatSession> {
+  const key = `${memberId}:${chatId}`;
+  const previous = chatTurnQueues.get(key) ?? Promise.resolve();
+  const next = previous
+    .catch(() => undefined)
+    .then(() => sendChatMessageNow(memberId, chatId, message, options));
+  chatTurnQueues.set(key, next);
+  const cleanup = () => {
+    if (chatTurnQueues.get(key) === next) chatTurnQueues.delete(key);
+  };
+  void next.then(cleanup, cleanup);
+  return next;
+}
+
+async function sendChatMessageNow(
+  memberId: string,
+  chatId: string,
+  message: string,
+  options?: SendChatMessageOptions,
 ): Promise<import("./member-chat-types.js").ChatSession> {
   const text = message.trim();
-  if (!text) throw new Error("message is required");
+  const attachments = normalizeChatAttachments(memberId, options?.attachments);
+  if (!text && !attachments.length) throw new Error("message is required");
 
   ensureMemberWorkspace(memberId);
   const chat = getChat(memberId, chatId);
@@ -58,12 +94,13 @@ export async function sendChatMessage(
     role: "user",
     content: text,
     at: now,
+    ...(attachments.length ? { attachments } : {}),
     ...(executionId ? { execution_id: executionId } : {}),
     ...(workflowId ? { workflow_id: workflowId } : {}),
     ...(stepId ? { step_id: stepId } : {}),
   });
   if (chat.title === "New chat") {
-    chat.title = text.slice(0, 72);
+    chat.title = (text || attachments[0]?.name || "Image chat").slice(0, 72);
   }
 
   appendMemberLog(memberId, {
@@ -73,6 +110,7 @@ export async function sendChatMessage(
     details: {
       chat_id: chatId,
       text: text.slice(0, 500),
+      ...(attachments.length ? { attachments: attachments.map((att) => att.path) } : {}),
       ...(executionId ? { execution_id: executionId } : {}),
       ...(workflowId ? { workflow_id: workflowId } : {}),
       ...(stepId ? { step_id: stepId } : {}),
@@ -81,12 +119,19 @@ export async function sendChatMessage(
 
   options?.onEvent?.({ type: "status", status: "thinking" });
 
+  const attachmentContext = formatChatAttachmentPromptContext(attachments);
+  const modelMessage = attachmentContext
+    ? text
+      ? `${text}\n\n${attachmentContext}`
+      : `The user attached ${attachments.length === 1 ? "an image" : "images"} without an additional message.\n\n${attachmentContext}`
+    : text;
+
   let reply: string;
   let agentId: string;
   let analytics: AiStepAnalytics | undefined;
   let toolCalls: ChatToolCall[] = [];
   try {
-    const hosted = options?.skipHostShortcuts
+    const hosted = options?.skipHostShortcuts || attachments.length > 0
       ? null
       : await tryPluginHostChat({
           memberId,
@@ -103,10 +148,12 @@ export async function sendChatMessage(
       const result = await runMemberReply({
         memberId,
         chat,
-        userMessage: text,
+        userMessage: modelMessage,
+        attachments,
         provider: options?.provider || null,
         model: options?.model || null,
         workingDirectory: options?.workingDirectory || null,
+        origin: options?.origin || null,
         onEvent: options?.onEvent,
       });
       reply = result.reply;

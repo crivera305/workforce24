@@ -53,6 +53,8 @@ export type MemberDef = {
   description: string;
   /** Work category (Operations, Engineering, Sales, ...) used to tailor proactive prompts. */
   category?: string;
+  /** Default reply language id (see `member-language.ts`); English when unset. */
+  language?: string;
   /** Chat backend: Cursor SDK, OpenAI API, or Anthropic API. */
   provider?: ModelProvider;
   /**
@@ -458,6 +460,12 @@ export type WorkflowSchedule = {
   mode: ScheduleMode;
   run_at: string | null;
   interval_minutes: number | null;
+  /** Recurring schedules: local weekdays to run on (0=Sunday … 6=Saturday). Empty/null means every day. */
+  days_of_week: number[] | null;
+  /** Recurring schedules: local wall-clock time to run ("HH:MM", 24-hour). */
+  time_of_day: string | null;
+  /** Minutes east of UTC used to interpret time_of_day and days_of_week (JS: -getTimezoneOffset()). */
+  timezone_offset_minutes: number | null;
   input: Record<string, unknown>;
   enabled: boolean;
   next_run_at: string | null;

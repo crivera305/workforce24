@@ -5,29 +5,22 @@ description: Send channel and direct messages, look up users, list channels, and
 software:
   - Slack
 tools:
-  - slack.chat.postMessage
-  - slack.chat.update
-  - slack.chat
-  - slack.users.list
-  - slack.users.lookupByEmail
-  - slack.users.info
-  - slack.users.getPresence
-  - slack.conversations.list
-  - slack.conversations.open
-  - slack.conversations.history
-  - slack.reactions.add
+  - slack.message
+  - slack.user
+  - slack.channel
+  - slack.reaction
   - slack.canvas
-  - slack.workflows
+  - slack.workflow
 procedures:
-  - slack.send-channel-message
-  - slack.send-direct-message
-  - slack.lookup-user
-  - slack.list-users
-  - slack.check-user-presence
-  - slack.list-channels
-  - slack.post-intake-summary
-  - slack.open-incident-thread
-  - slack.page-oncall-shortcut
+  - slack.message.send-channel
+  - slack.message.send-direct
+  - slack.user.lookup
+  - slack.user.list
+  - slack.user.check-presence
+  - slack.channel.list
+  - slack.message.post-intake-summary
+  - slack.message.open-incident-thread
+  - slack.workflow.page-oncall
 ui:
   mark: "#"
   color: "#2eb67d"

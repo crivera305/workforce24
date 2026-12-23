@@ -1,0 +1,13 @@
+id: 96c811a6-a430-4518-ba0a-02258a1444d6
+name: 'Team: Daily attention triage'
+description: Scheduled prompt from the member prompt library.
+members:
+  - 2568e4bb-4b36-4a1d-be8d-770cb868deba
+steps:
+  - name: Run scheduled prompt
+    type: ai.run
+    config:
+      member_id: 2568e4bb-4b36-4a1d-be8d-770cb868deba
+      prompt: >-
+        Review everything that happened recently and tell me what needs my attention today, ranked
+        by urgency.

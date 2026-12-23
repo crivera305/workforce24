@@ -188,6 +188,14 @@ function renderExecutionEventDetailText(ev) {
   else if (Array.isArray(p.log_messages) && p.log_messages.length) {
     lines.push(p.log_messages.map((m) => String(m)).join("\n"));
   }
+  if (
+    typeof p.markdown === "string" &&
+    p.markdown.trim() &&
+    !lines.join("\n").includes(p.markdown.trim())
+  ) {
+    if (lines.length) lines.push("");
+    lines.push(p.markdown.trim());
+  }
   const meta = [];
   if (p.detail_source === "chat" && p.chat_id) {
     meta.push(`from chat ${p.chat_id}`);
@@ -226,6 +234,14 @@ function renderExecutionEventStructuredText(ev) {
 function renderExecEventCodeBlock(text) {
   if (!text) return `<p class="empty exec-event-empty">Nothing recorded.</p>`;
   return `<pre class="exec-event-code"><code>${escapeHtml(text)}</code></pre>`;
+}
+
+function renderExecEventDetailBlock(text) {
+  if (!text) return `<p class="empty exec-event-empty">Nothing recorded.</p>`;
+  if (/!\[[^\]]*\]\([^)]+\)/.test(text)) {
+    return `<div class="exec-event-detail-md wf-inspector-markdown">${renderMarkdown(text)}</div>`;
+  }
+  return renderExecEventCodeBlock(text);
 }
 
 function renderExecutionEventsTab(events, tasks, retryOpts = null) {
@@ -275,7 +291,7 @@ function renderExecutionEventsTab(events, tasks, retryOpts = null) {
           <button type="button" class="exec-event-subtab${defaultTab === "output" ? " is-active" : ""}" role="tab" aria-selected="${defaultTab === "output" ? "true" : "false"}" data-event-tab="output">Step output</button>
         </div>
         <div class="exec-event-subpanel${defaultTab === "detail" ? " is-active" : ""}" data-event-panel="detail" role="tabpanel"${defaultTab === "detail" ? "" : " hidden"}>
-          ${renderExecEventCodeBlock(detailText)}
+          ${renderExecEventDetailBlock(detailText)}
         </div>
         <div class="exec-event-subpanel${defaultTab === "output" ? " is-active" : ""}" data-event-panel="output" role="tabpanel"${defaultTab === "output" ? "" : " hidden"}>
           ${renderExecEventCodeBlock(structuredText)}
@@ -650,15 +666,38 @@ function populateSchedulerWorkflowSelect(workflows) {
     .join("");
 }
 
+function formatScheduleClockTime(raw) {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(String(raw || "").trim());
+  if (!match) return "";
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  const suffix = hours >= 12 ? "PM" : "AM";
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${suffix}`;
+}
+
 function formatCadence(sch) {
   if (sch.mode === "once") {
     return `One-time · ${sch.run_at ? new Date(sch.run_at).toLocaleString() : "—"}`;
   }
   const mins = Number(sch.interval_minutes) || 60;
-  if (mins === 10080) return "Recurring · Weekly";
-  if (mins === 1440) return "Recurring · Daily";
-  if (mins % 60 === 0) return `Recurring · Every ${mins / 60}h`;
-  return `Recurring · Every ${mins}m`;
+  let base;
+  if (mins === 10080) base = "Recurring · Weekly";
+  else if (mins === 1440) base = "Recurring · Daily";
+  else if (mins % 60 === 0) base = `Recurring · Every ${mins / 60}h`;
+  else base = `Recurring · Every ${mins}m`;
+  const days = Array.isArray(sch.days_of_week)
+    ? [...new Set(sch.days_of_week.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))]
+    : [];
+  const dayLabels = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  let daysPart = "";
+  if (days.length && days.length < 7) {
+    const ordered = [1, 2, 3, 4, 5, 6, 0].filter((day) => days.includes(day));
+    daysPart = ` · ${ordered.map((day) => dayLabels[day]).join(" ")}`;
+  }
+  const timePart = sch.time_of_day
+    ? ` at ${formatScheduleClockTime(sch.time_of_day) || sch.time_of_day}`
+    : "";
+  return `${base}${daysPart}${timePart}`;
 }
 
 function scheduleWorkflowLabel(sch) {

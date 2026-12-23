@@ -191,10 +191,23 @@ export function coerceE164PhoneNumber(raw: unknown): string {
   return compact;
 }
 
+export type AppPermissionSet = {
+  tools: Set<string>;
+  procedures: Set<string>;
+};
+
+function capabilityIds(value: string | string[]): string[] {
+  return Array.isArray(value) ? value : [value];
+}
+
+function grantedCapabilities(perms: AppPermissionSet): Set<string> {
+  return new Set<string>([...perms.tools, ...perms.procedures]);
+}
+
 export function getAppPerms(
   apps: MemberToolBuildContext["apps"],
   appId: string,
-): { tools: Set<string>; procedures: Set<string> } | null {
+): AppPermissionSet | null {
   const assigned = apps.find((a) => a.id === appId);
   if (!assigned) return null;
   return {
@@ -203,13 +216,66 @@ export function getAppPerms(
   };
 }
 
-export function hasAnyPerm(
-  perms: { tools: Set<string>; procedures: Set<string> } | null,
-  tools: string[],
-  procedures: string[] = [],
+/**
+ * Capability ids are `<app>.<resource>` for tools (resource families) and
+ * `<app>.<resource>.<verb>` for procedures. A granted two-segment resource
+ * scope (`hubspot.deal`) authorizes every capability beneath it
+ * (`hubspot.deal.update-stage`), while concrete ids only match themselves.
+ */
+export function capabilityAllows(granted: Set<string>, id: string): boolean {
+  const target = String(id || "");
+  if (!target) return false;
+  if (granted.has(target)) return true;
+  const parts = target.split(".");
+  if (parts.length < 3) return false;
+  return granted.has(`${parts[0]}.${parts[1]}`);
+}
+
+/** True when any id is allowed by the member's tool/procedure grants. */
+export function permissionAllows(
+  permissions: { tools?: string[]; procedures?: string[] } | null | undefined,
+  ids: string[],
+): boolean {
+  const granted = new Set<string>([
+    ...(permissions?.tools || []),
+    ...(permissions?.procedures || []),
+  ]);
+  return ids.some((id) => capabilityAllows(granted, id));
+}
+
+/**
+ * True when the member holds `scope` itself or any granted capability nested
+ * beneath it. For example `slack.message` matches both the `slack.message`
+ * resource scope and `slack.message.send-channel`. Use this when any action
+ * in a resource family should enable the host tool.
+ */
+export function hasScope(
+  perms: AppPermissionSet | null,
+  scopes: string | string[],
 ): boolean {
   if (!perms) return false;
-  return tools.some((t) => perms.tools.has(t)) || procedures.some((p) => perms.procedures.has(p));
+  const granted = grantedCapabilities(perms);
+  return capabilityIds(scopes).some((scope) => {
+    const id = String(scope || "");
+    if (!id) return false;
+    const prefix = `${id}.`;
+    return [...granted].some((grant) => grant === id || grant.startsWith(prefix));
+  });
+}
+
+/**
+ * True when any id is authorized by the member's grants. A resource scope
+ * grant (`browser.page`) authorizes its actions (`browser.page.open`); a
+ * concrete action only authorizes itself. A two-segment id such as
+ * `slack.channel` therefore matches only an exact scope grant.
+ */
+export function hasCapability(
+  perms: AppPermissionSet | null,
+  ids: string | string[],
+): boolean {
+  if (!perms) return false;
+  const granted = grantedCapabilities(perms);
+  return capabilityIds(ids).some((id) => capabilityAllows(granted, id));
 }
 
 /**

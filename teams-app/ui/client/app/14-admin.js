@@ -590,13 +590,15 @@ async function routeFromHash() {
   }
 
   const memberMatch = rest.match(
-    /^\/members\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/(?:chat(?:\/([A-Za-z0-9][A-Za-z0-9_-]*))?|(workspace|settings|skills|apps|workflows|executions|instructions|logs|analytics|webhook|scheduler)))?$/,
+    /^\/members\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/(?:chat(?:\/([A-Za-z0-9][A-Za-z0-9_-]*))?|(workspace|settings(?:\/apps)?|skills|apps(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?|app\/([a-z0-9]+(?:-[a-z0-9]+)*)|workflows|executions|instructions|logs|analytics|webhook|scheduler)))?$/,
   );
   if (memberMatch) {
     const memberId = memberMatch[1];
     const chatId = memberMatch[2] || null;
-    const section = memberMatch[3] || "chat";
-    await showMember(memberId, section, chatId).catch((err) => {
+    const rawSection = memberMatch[3] || "chat";
+    const appId = memberMatch[4] || memberMatch[5] || "";
+    const section = rawSection.startsWith("apps/") || rawSection.startsWith("app/") ? "apps" : rawSection;
+    await showMember(memberId, section, chatId, appId).catch((err) => {
       console.error("showMember failed", err);
       toast(err.message, true);
       navigate(teamHash("/members"));
@@ -654,7 +656,10 @@ async function refreshTeam() {
   // member detail in parallel when landing directly on a member URL.
   if (initialMemberId) {
     const memberPromise = api(`/api/members/${encodeURIComponent(initialMemberId)}?executions=0`);
-    memberPromise.catch(() => undefined);
+    memberPromise.catch((err) => {
+      console.warn("[ui] member prefetch failed:", err?.message || err);
+      return undefined;
+    });
     prefetchedMemberDetail = { teamId: activeTeamId, memberId: initialMemberId, promise: memberPromise };
   } else {
     prefetchedMemberDetail = null;
@@ -699,10 +704,12 @@ async function refreshTeam() {
   document.getElementById("team-description").textContent =
     teamPayload.team?.description || "Manage members, workflows, and live executions.";
 
+  const sameLoadedTeam = loadedTeamId === activeTeamId;
   state = {
     members: members.members || [],
     workflows: workflows.workflows || [],
     executions: executionsPayload?.executions || [],
+    schedules: sameLoadedTeam ? state.schedules || [] : [],
     models: state.models?.length
       ? state.models
       : [{ id: defaultModelForProvider(createProvider), label: defaultModelForProvider(createProvider), provider: createProvider }],

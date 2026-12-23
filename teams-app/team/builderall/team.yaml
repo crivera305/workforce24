@@ -1,0 +1,51 @@
+id: builderall
+name: BuilderAll
+description: ''
+settings:
+  default_provider: local
+  enabled_providers:
+    - local
+  provider_priority:
+    - local
+  enabled_apps:
+    - browser
+    - hubspot
+  enabled_skills: []
+  disabled_workflows: []
+  disabled_members: []
+  installed_apps: []
+  installed_members: []
+  installed_workflows: []
+  openai:
+    base_url: https://api.openai.com/v1
+  anthropic:
+    base_url: https://api.anthropic.com
+  deepseek:
+    base_url: https://api.deepseek.com/v1
+  local:
+    base_url: http://127.0.0.1:1234/v1
+    default_model: ''
+    splash:
+      base_url: http://127.0.0.1:1234/v1
+      default_model: incoai/Qwen3.6-35B-A3B-Splash
+  providers:
+    cursor:
+      api_enabled: true
+      harness_enabled: true
+      harness: default
+    openai:
+      api_enabled: true
+      harness_enabled: true
+      harness: default
+    anthropic:
+      api_enabled: true
+      harness_enabled: true
+      harness: default
+    deepseek:
+      api_enabled: true
+      harness_enabled: true
+      harness: default
+    local:
+      api_enabled: true
+      harness_enabled: true
+      harness: default

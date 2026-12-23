@@ -63,10 +63,25 @@ export async function nextTaskId(kv: KvStore, executionId: string): Promise<stri
   return id;
 }
 
+function jsonSafeInput(value: unknown): JsonObject | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const keys = Object.keys(value as Record<string, unknown>);
+  if (!keys.length) return undefined;
+  try {
+    const parsed = JSON.parse(JSON.stringify(value));
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as JsonObject;
+    }
+  } catch {
+    // Ignore non-serializable input.
+  }
+  return undefined;
+}
+
 export async function startExecution(
   kv: KvStore,
   workflowId: string,
-  opts?: { memberId?: string | null },
+  opts?: { memberId?: string | null; trigger?: string; input?: Record<string, unknown> },
 ): Promise<{ execution: ExecutionRecord; state: ExecutionState }> {
   if (!workflowExists(workflowId)) {
     throw new Error(`Unknown workflow "${workflowId}".`);
@@ -104,6 +119,7 @@ export async function startExecution(
   await kv.put(`execution:${id}`, summary);
   await kv.put(`execution:${id}:tasks`, { ids: [] });
 
+  const input = jsonSafeInput(opts?.input);
   const event: EventRecord = {
     id: "000001",
     type: "execution-started",
@@ -112,6 +128,8 @@ export async function startExecution(
     payload: {
       workflow_id: workflowId,
       ...(memberId ? { member_id: memberId } : {}),
+      ...(opts?.trigger?.trim() ? { trigger: opts.trigger.trim() } : {}),
+      ...(input ? { input } : {}),
     },
   };
   writeYamlFile(join(dir, "events", "000001-execution-started.yaml"), event);

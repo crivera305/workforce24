@@ -14,7 +14,7 @@ import {
   type ScriptedLlmServer,
 } from "./member-harness-fixture.js";
 import { createMaterializedTempTeam, removeTempTeam } from "./temp-team.js";
-import { startUiServer, waitForHealthy, type SpawnedServer } from "./ui-server-support.js";
+import { loginUi, startUiServer, waitForHealthy, type SpawnedServer } from "./ui-server-support.js";
 
 type ChatSseEvent =
   | { type: "tool_call"; tool_call: { name?: string; status?: string; ok?: boolean; output?: unknown } }
@@ -33,6 +33,8 @@ const { createChatSseParser } = (await import(parserUrl)) as {
 
 type StreamResult = { raw: string; events: ChatSseEvent[] };
 
+let sessionCookie = "";
+
 async function requestJson<T>(
   baseUrl: string,
   path: string,
@@ -40,7 +42,11 @@ async function requestJson<T>(
 ): Promise<T> {
   const res = await fetch(`${baseUrl}${path}`, {
     ...init,
-    headers: { "content-type": "application/json", ...(init?.headers ?? {}) },
+    headers: {
+      "content-type": "application/json",
+      cookie: sessionCookie,
+      ...(init?.headers ?? {}),
+    },
   });
   const text = await res.text();
   assert.equal(res.ok, true, `${init?.method ?? "GET"} ${path} failed (${res.status}): ${text}`);
@@ -50,7 +56,11 @@ async function requestJson<T>(
 async function postStream(baseUrl: string, path: string, message: string): Promise<StreamResult> {
   const res = await fetch(`${baseUrl}${path}`, {
     method: "POST",
-    headers: { "content-type": "application/json", accept: "text/event-stream" },
+    headers: {
+      "content-type": "application/json",
+      accept: "text/event-stream",
+      cookie: sessionCookie,
+    },
     body: JSON.stringify({ message }),
   });
   assert.equal(res.status, 200, `stream ${path} failed (${res.status})`);
@@ -99,6 +109,7 @@ describe("Member harness SSE e2e (real UI server + browser parser)", () => {
       key: randomBytes(32).toString("base64"),
     });
     await waitForHealthy(server);
+    sessionCookie = await loginUi(server.port);
     const baseUrl = `http://127.0.0.1:${server.port}`;
     await requestJson(baseUrl, `/api/team/${teamId}/team-settings`, {
       method: "PATCH",

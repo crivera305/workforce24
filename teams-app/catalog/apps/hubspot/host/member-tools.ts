@@ -1,7 +1,7 @@
 import { isAppEnabled } from "../../../../bot/lib/team-settings.js";
 import {
   getAppPerms,
-  hasAnyPerm,
+  hasCapability,
   type MemberAppTool,
   type MemberToolBuildContext,
 } from "../../../../bot/lib/app-plugin.js";
@@ -29,7 +29,7 @@ export function buildHubspotMemberTools(ctx: MemberToolBuildContext): MemberAppT
   const secrets = ctx.secrets;
   const hubspotPerms = getAppPerms(ctx.apps, "hubspot");
   if (hubspotPerms && isAppEnabled("hubspot") && secrets.HUBSPOT_ACCESS_TOKEN) {
-    if (hasAnyPerm(hubspotPerms, ["hubspot.tickets"])) {
+    if (hasCapability(hubspotPerms, "hubspot.ticket")) {
       tools.push({
         name: "hubspot_search_tickets",
         description: "Search HubSpot support tickets.",
@@ -78,7 +78,7 @@ export function buildHubspotMemberTools(ctx: MemberToolBuildContext): MemberAppT
       });
     }
 
-    if (hasAnyPerm(hubspotPerms, ["hubspot.tickets"], ["hubspot.open-support-ticket"])) {
+    if (hasCapability(hubspotPerms, "hubspot.ticket.open")) {
       tools.push({
         name: "hubspot_create_ticket",
         description: "Create a HubSpot support ticket.",
@@ -118,7 +118,7 @@ export function buildHubspotMemberTools(ctx: MemberToolBuildContext): MemberAppT
       });
     }
 
-    if (hasAnyPerm(hubspotPerms, ["hubspot.notes"], ["hubspot.log-activity-note"])) {
+    if (hasCapability(hubspotPerms, "hubspot.note.log-activity")) {
       tools.push({
         name: "hubspot_create_note",
         description: "Leave an activity note on a HubSpot ticket.",
@@ -140,7 +140,7 @@ export function buildHubspotMemberTools(ctx: MemberToolBuildContext): MemberAppT
       });
     }
 
-    if (hasAnyPerm(hubspotPerms, ["hubspot.contacts"], ["hubspot.find-or-create-contact"])) {
+    if (hasCapability(hubspotPerms, "hubspot.contact.find-or-create")) {
       tools.push({
         name: "hubspot_search_contacts",
         description: "Search HubSpot contacts by email, name, or company.",
@@ -203,7 +203,7 @@ export function buildHubspotMemberTools(ctx: MemberToolBuildContext): MemberAppT
       });
     }
 
-    if (hasAnyPerm(hubspotPerms, ["hubspot.deals"], ["hubspot.update-deal-stage"])) {
+    if (hasCapability(hubspotPerms, "hubspot.deal.update-stage")) {
       tools.push({
         name: "hubspot_list_deals",
         description: "List or search HubSpot deals, optionally filtered by stage or pipeline.",

@@ -5,15 +5,15 @@ description: Access repositories, search and read code, inspect issues and pull 
 software:
   - GitHub
 tools:
-  - github.repos
-  - github.files
-  - github.pull_requests
-  - github.issues
+  - github.repo
+  - github.file
+  - github.pull-request
+  - github.issue
 procedures:
-  - github.read-codebase
-  - github.search-code
-  - github.inspect-pull-request
-  - github.open-pull-request
+  - github.repo.read
+  - github.file.search
+  - github.pull-request.inspect
+  - github.pull-request.open
 ui:
   mark: GH
   color: "#24292f"

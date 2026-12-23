@@ -1,35 +1,31 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { expandCumulativeCostsToDeltas } from "./ai-analytics.js";
 import { listChats } from "./member-chat-store.js";
-import type { ChatMessage, ChatSession } from "./member-chat-types.js";
+import { listAiTurnsFromDb, syncChatTurnsToDb, type StoredAiTurn } from "./runtime-db.js";
 import { listExecutionDirs, readExecution } from "./runtime.js";
 import { getMemberDetail } from "./team.js";
 import { teamPaths } from "./paths.js";
 import { readYamlFile } from "./yaml.js";
 
-function resolveTurnExecutionAttribution(args: {
-  chat: ChatSession;
-  message: ChatMessage;
+function resolveStoredTurnAttribution(
+  row: StoredAiTurn,
   chatExecutionIndex: Map<
     string,
     { execution_id: string; workflow_id: string | null; step_id: string | null }
-  >;
-  nearbyExecutions: Array<{ id: string; workflow_id: string; created_at: string }>;
-}): {
+  >,
+  nearbyExecutions: Array<{ id: string; workflow_id: string; created_at: string }>,
+): {
   execution_id: string | null;
   workflow_id: string | null;
   step_id: string | null;
   attribution: "stored" | "event" | "inferred" | "none";
 } {
-  const fromMessage = args.message.execution_id || null;
-  const fromChat = args.chat.execution_id || null;
-  const fromIndex = args.chatExecutionIndex.get(args.chat.id) || null;
-  if (fromMessage || fromChat) {
+  const fromIndex = chatExecutionIndex.get(row.chat_id) || null;
+  if (row.execution_id) {
     return {
-      execution_id: fromMessage || fromChat,
-      workflow_id: args.message.workflow_id || args.chat.workflow_id || fromIndex?.workflow_id || null,
-      step_id: args.message.step_id || fromIndex?.step_id || null,
+      execution_id: row.execution_id,
+      workflow_id: row.workflow_id || fromIndex?.workflow_id || null,
+      step_id: row.step_id || fromIndex?.step_id || null,
       attribution: "stored",
     };
   }
@@ -41,9 +37,9 @@ function resolveTurnExecutionAttribution(args: {
       attribution: "event",
     };
   }
-  const chatMs = Date.parse(args.chat.created_at);
+  const chatMs = Date.parse(row.chat_created_at || "");
   if (Number.isFinite(chatMs)) {
-    const candidates = args.nearbyExecutions.filter((ex) => {
+    const candidates = nearbyExecutions.filter((ex) => {
       const exMs = Date.parse(ex.created_at);
       if (!Number.isFinite(exMs)) return false;
       const delta = chatMs - exMs;
@@ -60,7 +56,7 @@ function resolveTurnExecutionAttribution(args: {
   }
   return {
     execution_id: null,
-    workflow_id: args.chat.workflow_id || null,
+    workflow_id: row.workflow_id || null,
     step_id: null,
     attribution: "none",
   };
@@ -75,11 +71,23 @@ export function getMemberAnalytics(memberId: string, opts?: { since?: string }) 
     const parsed = Date.parse(String(at ?? ""));
     return !Number.isFinite(parsed) || parsed >= sinceMs;
   };
-  const chats = listChats(memberId);
+
+  // Keep the durable ledger in sync with live transcripts (covers chats
+  // created before the ledger existed or written directly). Turns from
+  // deleted chats stay in the ledger and remain included below.
+  for (const chat of listChats(memberId)) {
+    try {
+      syncChatTurnsToDb(memberId, chat);
+    } catch {
+      // Best-effort sync; previously persisted turns are still returned.
+    }
+  }
+  const storedTurns = listAiTurnsFromDb(memberId);
   const turns: Array<{
     at: string;
     chat_id: string;
     chat_title: string;
+    chat_deleted: boolean;
     execution_id: string | null;
     workflow_id: string | null;
     step_id: string | null;
@@ -185,114 +193,93 @@ export function getMemberAnalytics(memberId: string, opts?: { since?: string }) 
     // Attribution enrichment is best-effort.
   }
 
-  for (const chat of chats) {
-    const assistantMsgs = (chat.messages || []).filter(
-      (msg) => msg.role === "assistant" && msg.analytics,
-    );
-    // Older Cursor runs stored agent-level cumulative cost on every turn.
-    // Expand those series to per-turn deltas so tables and execution rollups
-    // don't triangular-sum the same spend.
-    const adjustedCosts = expandCumulativeCostsToDeltas(
-      assistantMsgs.map((msg) => {
-        const a = msg.analytics!;
-        return a.cost_source === "provider" ? a.cost_usd : null;
-      }),
-    );
+  for (const row of storedTurns) {
+    if (!withinWindow(row.at)) continue;
+    const u = row.usage;
+    const costUsd = row.cost_usd;
+    inputTokens += u.input_tokens;
+    outputTokens += u.output_tokens;
+    cacheReadTokens += u.cache_read_tokens;
+    cacheWriteTokens += u.cache_write_tokens;
+    reasoningTokens += u.reasoning_tokens;
+    totalTokens += u.total_tokens;
+    if (typeof costUsd === "number" && Number.isFinite(costUsd)) {
+      totalCostUsd += costUsd;
+      pricedTurns += 1;
+    }
+    if (typeof row.duration_ms === "number" && Number.isFinite(row.duration_ms)) {
+      totalDurationMs += row.duration_ms;
+      timedTurns += 1;
+    }
 
-    assistantMsgs.forEach((msg, idx) => {
-      if (!withinWindow(msg.at)) return;
-      const a = msg.analytics!;
-      const u = a.usage;
-      const costUsd =
-        a.cost_source === "provider" && adjustedCosts[idx] !== null
-          ? adjustedCosts[idx]
-          : typeof a.cost_usd === "number" && Number.isFinite(a.cost_usd)
-            ? a.cost_usd
-            : null;
-      inputTokens += u.input_tokens;
-      outputTokens += u.output_tokens;
-      cacheReadTokens += u.cache_read_tokens;
-      cacheWriteTokens += u.cache_write_tokens;
-      reasoningTokens += u.reasoning_tokens;
-      totalTokens += u.total_tokens;
-      if (typeof costUsd === "number" && Number.isFinite(costUsd)) {
-        totalCostUsd += costUsd;
-        pricedTurns += 1;
-      }
-      if (typeof a.duration_ms === "number" && Number.isFinite(a.duration_ms)) {
-        totalDurationMs += a.duration_ms;
-        timedTurns += 1;
-      }
+    const key = `${row.provider}::${row.model}`;
+    const bucket = byModel.get(key) ?? {
+      provider: row.provider,
+      model: row.model,
+      turns: 0,
+      input_tokens: 0,
+      output_tokens: 0,
+      cache_read_tokens: 0,
+      cache_write_tokens: 0,
+      reasoning_tokens: 0,
+      total_tokens: 0,
+      cost_usd: 0,
+      priced_turns: 0,
+    };
+    bucket.turns += 1;
+    bucket.input_tokens += u.input_tokens;
+    bucket.output_tokens += u.output_tokens;
+    bucket.cache_read_tokens += u.cache_read_tokens;
+    bucket.cache_write_tokens += u.cache_write_tokens;
+    bucket.reasoning_tokens += u.reasoning_tokens;
+    bucket.total_tokens += u.total_tokens;
+    if (typeof costUsd === "number" && Number.isFinite(costUsd)) {
+      bucket.cost_usd = Number((bucket.cost_usd + costUsd).toFixed(6));
+      bucket.priced_turns += 1;
+    }
+    byModel.set(key, bucket);
 
-      const key = `${a.provider}::${a.model}`;
-      const bucket = byModel.get(key) ?? {
-        provider: a.provider,
-        model: a.model,
+    const linked = resolveStoredTurnAttribution(
+      row,
+      chatExecutionIndex,
+      nearbyExecutions,
+    );
+    if (linked.execution_id) {
+      const exBucket = byExecution.get(linked.execution_id) ?? {
+        execution_id: linked.execution_id,
+        workflow_id: linked.workflow_id,
         turns: 0,
-        input_tokens: 0,
-        output_tokens: 0,
-        cache_read_tokens: 0,
-        cache_write_tokens: 0,
-        reasoning_tokens: 0,
         total_tokens: 0,
         cost_usd: 0,
         priced_turns: 0,
       };
-      bucket.turns += 1;
-      bucket.input_tokens += u.input_tokens;
-      bucket.output_tokens += u.output_tokens;
-      bucket.cache_read_tokens += u.cache_read_tokens;
-      bucket.cache_write_tokens += u.cache_write_tokens;
-      bucket.reasoning_tokens += u.reasoning_tokens;
-      bucket.total_tokens += u.total_tokens;
+      exBucket.turns += 1;
+      exBucket.total_tokens += u.total_tokens;
+      if (!exBucket.workflow_id && linked.workflow_id) {
+        exBucket.workflow_id = linked.workflow_id;
+      }
       if (typeof costUsd === "number" && Number.isFinite(costUsd)) {
-        bucket.cost_usd = Number((bucket.cost_usd + costUsd).toFixed(6));
-        bucket.priced_turns += 1;
+        exBucket.cost_usd = Number((exBucket.cost_usd + costUsd).toFixed(6));
+        exBucket.priced_turns += 1;
       }
-      byModel.set(key, bucket);
+      byExecution.set(linked.execution_id, exBucket);
+    }
 
-      const linked = resolveTurnExecutionAttribution({
-        chat,
-        message: msg,
-        chatExecutionIndex,
-        nearbyExecutions,
-      });
-      if (linked.execution_id) {
-        const exBucket = byExecution.get(linked.execution_id) ?? {
-          execution_id: linked.execution_id,
-          workflow_id: linked.workflow_id,
-          turns: 0,
-          total_tokens: 0,
-          cost_usd: 0,
-          priced_turns: 0,
-        };
-        exBucket.turns += 1;
-        exBucket.total_tokens += u.total_tokens;
-        if (!exBucket.workflow_id && linked.workflow_id) {
-          exBucket.workflow_id = linked.workflow_id;
-        }
-        if (typeof costUsd === "number" && Number.isFinite(costUsd)) {
-          exBucket.cost_usd = Number((exBucket.cost_usd + costUsd).toFixed(6));
-          exBucket.priced_turns += 1;
-        }
-        byExecution.set(linked.execution_id, exBucket);
-      }
-
-      turns.push({
-        at: msg.at,
-        chat_id: chat.id,
-        chat_title: chat.title || chat.id,
-        execution_id: linked.execution_id,
-        workflow_id: linked.workflow_id,
-        step_id: linked.step_id,
-        attribution: linked.attribution,
-        provider: a.provider,
-        model: a.model,
-        duration_ms: typeof a.duration_ms === "number" ? a.duration_ms : null,
-        cost_usd: costUsd,
-        cost_source: a.cost_source,
-        usage: u,
-      });
+    turns.push({
+      at: row.at,
+      chat_id: row.chat_id,
+      chat_title: row.chat_title || row.chat_id,
+      chat_deleted: row.chat_deleted,
+      execution_id: linked.execution_id,
+      workflow_id: linked.workflow_id,
+      step_id: linked.step_id,
+      attribution: linked.attribution,
+      provider: row.provider,
+      model: row.model,
+      duration_ms: row.duration_ms,
+      cost_usd: costUsd,
+      cost_source: row.cost_source,
+      usage: u,
     });
   }
 

@@ -12,8 +12,8 @@ describe("ElevenLabs catalog app", () => {
     const el = getCatalogApp("elevenlabs");
     assert.equal(el?.id, "elevenlabs");
     assert.equal(el?.name, "ElevenLabs");
-    assert.ok(el?.tools.includes("elevenlabs.agents"));
-    assert.ok(el?.tools.includes("elevenlabs.calls"));
+    assert.ok(el?.tools.includes("elevenlabs.agent"));
+    assert.ok(el?.tools.includes("elevenlabs.call"));
     assert.ok(readCatalogAppInstructions("elevenlabs").includes("ElevenLabs"));
   });
 

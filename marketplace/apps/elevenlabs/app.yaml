@@ -5,16 +5,16 @@ description: Manage ElevenLabs Conversational AI voice agents, voices, text-to-s
 software:
   - ElevenLabs
 tools:
-  - elevenlabs.agents
-  - elevenlabs.voices
-  - elevenlabs.calls
-  - elevenlabs.tts
+  - elevenlabs.agent
+  - elevenlabs.voice
+  - elevenlabs.call
+  - elevenlabs.speech
 procedures:
-  - elevenlabs.list-voice-agents
-  - elevenlabs.get-voice-agent
-  - elevenlabs.start-outbound-voice-call
-  - elevenlabs.inspect-call-transcript
-  - elevenlabs.synthesize-speech
+  - elevenlabs.agent.list
+  - elevenlabs.agent.get
+  - elevenlabs.call.start-outbound
+  - elevenlabs.call.inspect-transcript
+  - elevenlabs.speech.synthesize
 ui:
   mark: "11"
   wizard_mark: 11L

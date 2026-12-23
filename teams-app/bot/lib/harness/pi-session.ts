@@ -1,3 +1,4 @@
+import { existsSync, rmSync } from "node:fs";
 import { dirname } from "node:path";
 import type {
   createAgentSession as CreateAgentSession,
@@ -67,6 +68,11 @@ export type PiSessionHandle = {
   dispose: () => void;
 };
 
+function isInvalidPiSessionError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err);
+  return /not a valid .* session/i.test(message);
+}
+
 function createPiSessionManager(
   sdk: Awaited<ReturnType<typeof resolvePiModel>>["sdk"],
   workspaceDir: string,
@@ -74,7 +80,22 @@ function createPiSessionManager(
 ): PiSessionManager {
   if (options.sessionFile) {
     const sessionDir = options.sessionDir || dirname(options.sessionFile);
-    return sdk.SessionManager.open(options.sessionFile, sessionDir, workspaceDir);
+    try {
+      return sdk.SessionManager.open(options.sessionFile, sessionDir, workspaceDir);
+    } catch (err) {
+      // A crashed or externally-removed writer can leave a headerless/partial
+      // transcript behind (for example append-only entries after the file was
+      // unlinked). Quarantine the corrupt file and start a fresh session; the
+      // caller re-seeds history from the chat transcript.
+      if (isInvalidPiSessionError(err) && existsSync(options.sessionFile)) {
+        console.warn(
+          `[pi-session] Discarding invalid session file: ${options.sessionFile}`,
+        );
+        rmSync(options.sessionFile, { force: true });
+        return sdk.SessionManager.open(options.sessionFile, sessionDir, workspaceDir);
+      }
+      throw err;
+    }
   }
   if (options.sessionDir) {
     return sdk.SessionManager.create(workspaceDir, options.sessionDir);
@@ -270,6 +291,8 @@ export type PiPromptOptions = {
   timeoutMs: number;
   /** Label used in timeout errors. */
   label?: string;
+  /** Optional base64 image attachments (only pass when the resolved model accepts images). */
+  images?: Array<{ data: string; mimeType: string }>;
 };
 
 /** Send one prompt to a Pi session with a hard timeout and abort on expiry. */
@@ -289,9 +312,21 @@ export async function promptPiSession(
       reject(new Error(`${label} timed out after ${Math.round(timeoutMs / 1000)}s.`));
     }, timeoutMs);
   });
+  const promptOptions = {
+    expandPromptTemplates: false,
+    ...(options.images?.length
+      ? {
+          images: options.images.map((image) => ({
+            type: "image" as const,
+            data: image.data,
+            mimeType: image.mimeType,
+          })),
+        }
+      : {}),
+  };
   try {
     await Promise.race([
-      session.prompt(prompt, { expandPromptTemplates: false }),
+      session.prompt(prompt, promptOptions as never),
       timeoutPromise,
     ]);
   } finally {

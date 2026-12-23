@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, describe, it } from "node:test";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { createChat, sendChatMessage } from "../bot/lib/member-chat.js";
 import { createMember } from "../bot/lib/team.js";
 import { updateTeam, updateTeamSecrets } from "../bot/lib/team-settings.js";
-import { withTeam } from "../bot/lib/paths.js";
+import { memberWorkspaceDir, withTeam } from "../bot/lib/paths.js";
 import { createMaterializedTempTeam, removeTempTeam } from "./temp-team.js";
 
 async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -24,7 +26,7 @@ describe("Member chat unified Pi runtime", () => {
   let server: Server;
   let mockOrigin = "";
   let savedRewriteLocalhost: string | undefined;
-  let requests: Array<{ url?: string; auth?: string; model?: string }> = [];
+  let requests: Array<{ url?: string; auth?: string; model?: string; messages?: unknown }> = [];
   let replyText = "Member reply via Pi";
   const TEAM = createMaterializedTempTeam("member-chat-runtime");
 
@@ -38,6 +40,7 @@ describe("Member chat unified Pi runtime", () => {
           url: req.url,
           auth: String(req.headers.authorization || ""),
           model: String(body.model || ""),
+          messages: body.messages,
         });
         const chunk = {
           id: "chatcmpl-member-runtime",
@@ -114,6 +117,62 @@ describe("Member chat unified Pi runtime", () => {
         /Harness is disabled for provider "deepseek"/,
       );
       assert.equal(requests.length, 1);
+    });
+  });
+
+  it("persists uploaded chat images and includes attachment context in the model prompt", async () => {
+    requests = [];
+    replyText = "Attachment reply";
+    const memberId = "attachment-runtime-member";
+    const pngBytes = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.from("runtime-attachment"),
+    ]);
+    await withTeam(TEAM, async () => {
+      updateTeam({
+        settings: {
+          enabled_providers: ["deepseek"],
+          default_provider: "deepseek",
+          provider_priority: ["deepseek"],
+          deepseek: { base_url: `${mockOrigin}/v1` },
+          providers: { deepseek: { harness_enabled: true } },
+        },
+      });
+      updateTeamSecrets({ DEEPSEEK_API_KEY: "sk-member-chat" });
+      await createMember({
+        id: memberId,
+        name: "Attachment Runtime Member",
+        description: "Tests attachments in member chat runtime.",
+        provider: "deepseek",
+        model: "deepseek-flash",
+      });
+      const workspace = memberWorkspaceDir(memberId);
+      mkdirSync(join(workspace, "chat-uploads"), { recursive: true });
+      writeFileSync(join(workspace, "chat-uploads/reference.png"), pngBytes);
+
+      const chat = createChat(memberId);
+      const updated = await sendChatMessage(
+        memberId,
+        chat.id,
+        "Please improve this image",
+        {
+          skipHostShortcuts: true,
+          attachments: [{ path: "chat-uploads/reference.png", name: "My Reference.png" }],
+        },
+      );
+      const userMessage = updated.messages.find((message) => message.role === "user");
+      assert.ok(userMessage);
+      assert.equal(userMessage.attachments?.length, 1);
+      assert.equal(userMessage.attachments?.[0]?.path, "chat-uploads/reference.png");
+      assert.equal(userMessage.attachments?.[0]?.mime, "image/png");
+      assert.equal(userMessage.attachments?.[0]?.size, pngBytes.length);
+      assert.equal(updated.messages[updated.messages.length - 1]?.content, "Attachment reply");
+      assert.equal(requests.length, 1);
+      const promptPayload = JSON.stringify(requests[0]?.messages);
+      assert.match(promptPayload, /\[Image attachments\]/);
+      assert.match(promptPayload, /chat-uploads\/reference\.png/);
+      assert.match(promptPayload, /openai_generate_image/);
+      assert.match(promptPayload, /reference_images/);
     });
   });
 });

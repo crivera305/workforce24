@@ -975,6 +975,10 @@ mwEls.category?.addEventListener("change", () => {
   memberWizardState.category = normalizeMemberCategory(mwEls.category.value);
 });
 
+mwEls.language?.addEventListener("change", () => {
+  memberWizardState.language = normalizeMemberLanguage(mwEls.language.value);
+});
+
 mwEls.provider?.addEventListener("change", async () => {
   memberWizardState.provider = mwEls.provider.value || "";
   memberWizardState.model = "";

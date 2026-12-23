@@ -1,4 +1,5 @@
 import type { KvStore } from "../bot/lib/runtime.js";
+import { safeLogError } from "./http.js";
 import { withTeam } from "../bot/lib/paths.js";
 import {
   finishExecution,
@@ -6,6 +7,7 @@ import {
   startExecution,
 } from "../bot/lib/runtime.js";
 import {
+  computeRecurringNextRunAt,
   getDueSchedules,
   updateSchedule,
   type WorkflowSchedule,
@@ -20,8 +22,7 @@ import {
 
 function nextRunAtAfter(sch: WorkflowSchedule, fromMs = Date.now()): string | null {
   if (sch.mode !== "recurring") return null;
-  const minutes = Math.max(1, Math.round(Number(sch.interval_minutes) || 60));
-  return new Date(fromMs + minutes * 60_000).toISOString();
+  return computeRecurringNextRunAt(sch, fromMs);
 }
 
 /**
@@ -38,13 +39,17 @@ function recordScheduleFailure(sch: WorkflowSchedule): void {
       ...(sch.mode === "once" ? { enabled: false } : {}),
     });
   } catch (err) {
-    console.error(`[scheduler] could not update failed schedule=${sch.id}:`, err);
+    console.error(`[scheduler] could not update failed schedule=${sch.id}:`, safeLogError(err));
   }
 }
 
 export async function executeSchedule(kv: KvStore, sch: WorkflowSchedule) {
   try {
-    const started = await startExecution(kv, sch.workflow_id, { memberId: sch.member_id });
+    const started = await startExecution(kv, sch.workflow_id, {
+      memberId: sch.member_id,
+      trigger: "schedule",
+      input: sch.input ?? {},
+    });
     let run: Awaited<ReturnType<typeof runWorkflowSteps>>;
     try {
       run = await runWorkflowSteps({
@@ -100,7 +105,10 @@ export function startSchedulerLoop(kv: KvStore): void {
             try {
               await executeSchedule(kv, sch);
             } catch (err) {
-              console.error(`[scheduler] team=${team.id} schedule=${sch.id} failed:`, err);
+              console.error(
+                `[scheduler] team=${team.id} schedule=${sch.id} failed:`,
+                safeLogError(err),
+              );
             }
           }
         });

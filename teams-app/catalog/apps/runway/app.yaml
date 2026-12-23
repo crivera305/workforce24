@@ -1,0 +1,22 @@
+id: runway
+name: Runway
+version: 1.0.0
+description: Generate real AI videos from text prompts and multiple images with Runway models (Seedance, Muse Video, PixVerse, Kling) — save results to the member workspace and embed them in chat or workflows.
+software:
+  - Runway
+tools:
+  - runway.video
+procedures:
+  - runway.video.generate
+  - runway.video.animate-images
+  - runway.video.reference-video
+ui:
+  mark: RW
+  wizard_mark: RW
+  color: "#0f172a"
+  step_color: "#111827"
+  chat_suggestions:
+    primary:
+      - Generate a video from these images with Runway
+    secondary:
+      - Animate an image into a video

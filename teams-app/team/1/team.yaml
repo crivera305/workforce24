@@ -14,12 +14,14 @@ settings:
   enabled_apps:
     - slack
     - hubspot
+    - notion
     - github
     - ftp
     - elevenlabs
     - twilio
-    - notion
     - browser
+    - openai
+    - runway
   enabled_skills: []
   disabled_workflows: []
   disabled_members: []
@@ -32,6 +34,8 @@ settings:
     - notion
     - slack
     - twilio
+    - openai
+    - runway
   installed_members:
     - ceo
     - software-engineer

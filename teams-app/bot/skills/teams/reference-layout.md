@@ -93,6 +93,8 @@ The directory name is the team id. `id` in the yaml should match it.
 id: support-specialist
 name: Support Specialist
 description: Triages and resolves customer intake
+# Default reply language: en, es, fr, … or a cross-language mix like es-en (Spanglish)
+language: en
 provider: cursor
 model: auto
 delegation:

@@ -33,7 +33,7 @@ after(() => {
 });
 
 describe("Slack member tools", () => {
-  it("exposes slack_read_messages when slack.conversations.history is assigned", () => {
+  it("exposes slack_read_messages when slack.channel is assigned", () => {
     withTeam(TEAM, () => {
       const tools = buildSlackMemberTools({
         memberId: "slack-tools-test",
@@ -43,7 +43,7 @@ describe("Slack member tools", () => {
             id: "slack",
             assignment: {
               permissions: {
-                tools: ["slack.conversations.list", "slack.conversations.history"],
+                tools: ["slack.channel"],
                 procedures: [],
               },
             },
@@ -66,8 +66,10 @@ describe("Slack member tools", () => {
             id: "slack",
             assignment: {
               permissions: {
-                tools: ["slack.conversations.list"],
-                procedures: [],
+                // Only the list-channels procedure is granted: no channel-wide
+                // resource scope, so conversation history stays hidden.
+                tools: [],
+                procedures: ["slack.channel.list"],
               },
             },
           },

@@ -13,25 +13,22 @@ import {
   resolveCapabilityActor,
 } from "../../../../bot/lib/member-chat-support.js";
 import type { HostChatArgs, HostChatResult } from "../../../../bot/lib/app-plugin.js";
+import { permissionAllows } from "../../../../bot/lib/app-plugin.js";
 
 const READ_LIST_VERB_RE = /\b(list|show|get|fetch|what|which|how many|view|see|display|check)\b/;
 
 export function memberCanListTwilioPhoneNumbers(memberId: string): boolean {
-  const perms = appSkillPermissions(memberId, "twilio");
-  if (!perms) return false;
-  return (
-    perms.tools.includes("twilio.numbers") ||
-    perms.procedures.includes("twilio.list-phone-numbers")
-  );
+  return permissionAllows(appSkillPermissions(memberId, "twilio"), [
+    "twilio.number",
+    "twilio.number.list",
+  ]);
 }
 
 export function memberCanListTwilioMessages(memberId: string): boolean {
-  const perms = appSkillPermissions(memberId, "twilio");
-  if (!perms) return false;
-  return (
-    perms.tools.includes("twilio.sms") ||
-    perms.procedures.includes("twilio.list-recent-messages")
-  );
+  return permissionAllows(appSkillPermissions(memberId, "twilio"), [
+    "twilio.sms",
+    "twilio.sms.list-recent",
+  ]);
 }
 
 /** True when the user is asking for a direct list of Twilio phone numbers. */
@@ -71,7 +68,7 @@ export async function tryHostTwilioFetch(
     if (!actor) {
       return {
         reply:
-          "Twilio phone number list is not enabled for you or anyone on your Delegation roster. Enable `twilio.numbers` / `twilio.list-phone-numbers` on Apps.",
+          "Twilio phone number list is not enabled for you or anyone on your Delegation roster. Enable `twilio.number` / `twilio.number.list` on Apps.",
         agentId: "host:twilio_list_numbers",
       };
     }
@@ -82,7 +79,7 @@ export async function tryHostTwilioFetch(
       });
       appendMemberLog(memberId, {
         level: "action",
-        source: "twilio.numbers",
+        source: "twilio.number",
         message: `Listed ${numbers.length} Twilio phone numbers`,
         details: {
           count: numbers.length,
@@ -101,7 +98,7 @@ export async function tryHostTwilioFetch(
       const message = err instanceof Error ? err.message : String(err);
       appendMemberLog(memberId, {
         level: "error",
-        source: "twilio.numbers",
+        source: "twilio.number",
         message,
       });
       return {
@@ -116,7 +113,7 @@ export async function tryHostTwilioFetch(
     if (!actor) {
       return {
         reply:
-          "Twilio message list is not enabled for you or anyone on your Delegation roster. Enable `twilio.sms` / `twilio.list-recent-messages` on Apps.",
+          "Twilio message list is not enabled for you or anyone on your Delegation roster. Enable `twilio.sms` / `twilio.sms.list-recent` on Apps.",
         agentId: "host:twilio_list_messages",
       };
     }

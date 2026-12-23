@@ -279,9 +279,11 @@ function happyPathAppCatalog() {
 
 function happyPathEnsureCatalog() {
   if ((catalogState.apps || []).length) return;
-  void loadCatalog().then(() => {
-    if (activeTeamId === happyPathState.teamId) renderHappyPathHome();
-  });
+  void loadCatalog()
+    .then(() => {
+      if (activeTeamId === happyPathState.teamId) renderHappyPathHome();
+    })
+    .catch((err) => toast(err?.message || "Could not load catalog", true));
 }
 
 function happyPathRenderMemberStep(member) {
@@ -512,15 +514,10 @@ function happyPathRenderValueStep(member, memberAiReady, appReady, promptRan) {
         </button>`,
       )
       .join("");
-    body = `${
-      completed
-        ? `<p class="meta hp-complete">✓ You’re all set — ${escapeHtml(member.name)} is ready to work.</p>`
-        : ""
-    }<p class="meta">Tailored to ${escapeHtml(member.name)} · ${escapeHtml(category)} and the apps you connected. Click a prompt to run it in chat.</p>
-      <div class="hp-prompt-list">${cards}</div>`;
+    body = `<div class="hp-prompt-list">${cards}</div>`;
   }
   const valueMeta = completed
-    ? "Done — you ran a proactive prompt and saw it work."
+    ? ""
     : ready
       ? "Click a prompt to see it work — no workflow or schedule needed."
       : "Available once AI and an app are connected.";
@@ -529,7 +526,7 @@ function happyPathRenderValueStep(member, memberAiReady, appReady, promptRan) {
       ${happyPathStepNum(3, "hp-step-star")}
       <div>
         <h4>Run a proactive prompt${happyPathDoneMark(completed)}</h4>
-        <p class="meta">${valueMeta}</p>
+        ${valueMeta ? `<p class="meta">${valueMeta}</p>` : ""}
       </div>
       ${
         member

@@ -1,0 +1,24 @@
+id: openai-generate-high-detail-image
+name: 'OpenAI Image: Generate High-Detail Image'
+description: >-
+  Generates a high-detail landscape image from a text prompt with OpenAI GPT Image Sunburst.
+members: []
+inputs:
+  - key: prompt
+    label: Image prompt
+    required: true
+    placeholder: An editorial hero image of a modern glass greenhouse at golden hour
+  - key: filename
+    label: Output filename (optional)
+    required: false
+    placeholder: hero-detail.png
+steps:
+  - name: Generate high-detail image
+    type: openai.generate_image
+    config:
+      prompt: '{{input.prompt}}'
+      model: gpt-image-2.6-sunburst
+      size: 1536x1024
+      quality: high
+      output_format: png
+      filename: '{{input.filename}}'

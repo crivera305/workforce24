@@ -5,17 +5,14 @@ description: Browse websites with a headless browser — open pages, read conten
 software:
   - Browser
 tools:
-  - browser.navigate
-  - browser.read
-  - browser.interact
-  - browser.search
-  - browser.screenshot
+  - browser.page
+  - browser.web
 procedures:
-  - browser.open-page
-  - browser.read-page
-  - browser.interact-page
-  - browser.web-search
-  - browser.capture-screenshot
+  - browser.page.open
+  - browser.page.read
+  - browser.page.interact
+  - browser.web.search
+  - browser.page.screenshot
 ui:
   mark: B
   color: "#2563eb"

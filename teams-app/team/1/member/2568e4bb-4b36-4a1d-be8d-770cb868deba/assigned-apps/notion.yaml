@@ -2,11 +2,10 @@ app_id: notion
 permissions:
   tools:
     - notion.search
-    - notion.pages.read
-    - notion.pages.write
-    - notion.databases
+    - notion.page
+    - notion.database
   procedures:
-    - notion.search-knowledge
-    - notion.read-page
-    - notion.capture-knowledge
-    - notion.update-knowledge-page
+    - notion.search.query
+    - notion.page.read
+    - notion.page.capture
+    - notion.page.update

@@ -333,6 +333,223 @@ function memberActivityText(member) {
   return parts.join(" · ");
 }
 
+/** Enabled schedules with a parseable next run, soonest first. */
+function dashActiveSchedules(schedules) {
+  const list = Array.isArray(schedules) ? schedules : state.schedules || [];
+  return list
+    .filter((sch) => sch && sch.enabled)
+    .map((sch) => {
+      const nextMs = Date.parse(String(sch.next_run_at || ""));
+      return Number.isFinite(nextMs) ? { ...sch, nextMs } : null;
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.nextMs - b.nextMs);
+}
+
+function formatDashRunTime(ms, now = new Date()) {
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return "";
+  const time = d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const dayKey = toLocalDateKey(d);
+  if (dayKey === toLocalDateKey(now)) return time;
+  if (dayKey === toLocalDateKey(addLocalDays(startOfLocalDay(now), 1))) return `Tomorrow ${time}`;
+  const date = d.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  });
+  return `${date}, ${time}`;
+}
+
+function formatDashRunCountdown(ms, nowMs = Date.now()) {
+  const diff = ms - nowMs;
+  if (diff <= 30_000) return "due now";
+  if (diff < 60_000) return "in <1m";
+  const minutes = Math.round(diff / 60_000);
+  if (minutes < 60) return `in ${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  const extraMins = minutes % 60;
+  if (hours < 24) return extraMins ? `in ${hours}h ${extraMins}m` : `in ${hours}h`;
+  const days = Math.floor(hours / 24);
+  const extraHours = hours % 24;
+  return extraHours ? `in ${days}d ${extraHours}h` : `in ${days}d`;
+}
+
+function formatDashScheduleCadence(sch) {
+  if (sch.mode === "once") return "One-time";
+  const mins = Math.max(1, Math.round(Number(sch.interval_minutes) || 60));
+  let base;
+  if (mins === 1440) base = "Daily";
+  else if (mins === 10080) base = "Weekly";
+  else if (mins % 60 === 0) base = `Every ${mins / 60}h`;
+  else base = `Every ${mins}m`;
+  const timeText = sch.time_of_day && typeof formatScheduleClockTime === "function"
+    ? formatScheduleClockTime(sch.time_of_day) || String(sch.time_of_day)
+    : "";
+  return timeText ? `${base} at ${timeText}` : base;
+}
+
+/**
+ * Project remaining runs for the local calendar day from active schedules.
+ * Recurring schedules repeat every interval_minutes; overdue runs fire on the
+ * next scheduler tick, so they are projected at "now" and flagged overdue.
+ */
+function dashRunsLeftToday(activeSchedules, now = new Date(), maxOccurrences = 24) {
+  const nowMs = now.getTime();
+  const dayStartMs = startOfLocalDay(now).getTime();
+  const dayEndMs = addLocalDays(startOfLocalDay(now), 1).getTime();
+  const runs = [];
+  for (const sch of activeSchedules || []) {
+    const intervalMinutes =
+      sch.mode === "recurring" ? Math.max(1, Math.round(Number(sch.interval_minutes) || 60)) : null;
+    const intervalMs = intervalMinutes ? intervalMinutes * 60_000 : null;
+    const overdue = sch.nextMs < nowMs;
+    let at = overdue ? nowMs : sch.nextMs;
+    let guard = 0;
+    while (at < dayEndMs && guard < maxOccurrences) {
+      if (at >= dayStartMs) {
+        runs.push({ schedule: sch, atMs: at, overdue: overdue && guard === 0, intervalMinutes });
+      }
+      if (!intervalMs) break;
+      at += intervalMs;
+      guard += 1;
+    }
+  }
+  return runs.sort((a, b) => a.atMs - b.atMs);
+}
+
+function dashGroupRunsBySchedule(runs) {
+  const groups = new Map();
+  for (const run of runs || []) {
+    const key = run.schedule?.id || run.schedule?.workflow_id || String(run.schedule?.name || "");
+    const existing = groups.get(key);
+    if (existing) {
+      existing.runs.push(run);
+      existing.lastAtMs = run.atMs;
+    } else {
+      groups.set(key, {
+        schedule: run.schedule,
+        runs: [run],
+        firstAtMs: run.atMs,
+        lastAtMs: run.atMs,
+        overdue: Boolean(run.overdue),
+      });
+    }
+  }
+  return [...groups.values()];
+}
+
+function renderDashUpcomingRow(run, nowMs, extraMeta = "") {
+  const sch = run.schedule;
+  const workflowTitle = sch.workflow_name || workflowLabel(sch.workflow_id) || sch.workflow_id || "Workflow";
+  const memberId = sch.member_id ? String(sch.member_id) : "";
+  const memberName = sch.member_name || sch.member_id || "";
+  const cadence = formatDashScheduleCadence(sch);
+  const timeLabel = run.overdue ? "Due now" : formatDashRunTime(run.atMs, new Date(nowMs));
+  const countdown = run.overdue ? "next check" : formatDashRunCountdown(run.atMs, nowMs);
+  const meta = [memberName, cadence, extraMeta].filter(Boolean).join(" · ");
+  return `
+    <button type="button" class="dash-upcoming-row" data-dash-open-schedule="${escapeHtml(sch.id || "")}" data-dash-schedule-member="${escapeHtml(memberId)}" title="${escapeHtml(`${workflowTitle} · ${sch.next_run_at || ""}`)}">
+      <span class="dash-upcoming-time">
+        <strong>${escapeHtml(timeLabel)}</strong>
+        <span class="meta">${escapeHtml(countdown)}</span>
+      </span>
+      <span class="dash-upcoming-body">
+        <strong class="dash-upcoming-title">${escapeHtml(workflowTitle)}</strong>
+        <span class="meta dash-upcoming-meta">${escapeHtml(meta)}</span>
+      </span>
+    </button>`;
+}
+
+function renderDashUpcoming() {
+  const summaryEl = document.getElementById("dash-upcoming-summary");
+  const nextEl = document.getElementById("dash-next-runs");
+  const todayEl = document.getElementById("dash-today-runs");
+  const countEl = document.getElementById("dash-today-count");
+  if (!summaryEl && !nextEl && !todayEl) return;
+
+  const all = Array.isArray(state.schedules) ? state.schedules : [];
+  const active = dashActiveSchedules(all);
+  const paused = all.filter((sch) => sch && !sch.enabled).length;
+  const now = new Date();
+  const nowMs = now.getTime();
+  const todayRuns = dashRunsLeftToday(active, now);
+  const nextRun = active[0];
+  const titleOf = (sch) => sch.workflow_name || workflowLabel(sch.workflow_id) || sch.workflow_id || "Workflow";
+
+  if (summaryEl) {
+    if (!all.length) {
+      summaryEl.textContent = "No scheduled runs yet.";
+    } else if (!nextRun) {
+      summaryEl.textContent = `All ${paused} schedule${paused === 1 ? " is" : "s are"} paused — nothing is scheduled to run.`;
+    } else {
+      const parts = [
+        `Next: ${titleOf(nextRun)} ${formatDashRunCountdown(nextRun.nextMs, nowMs)}`,
+        todayRuns.length
+          ? `${todayRuns.length} run${todayRuns.length === 1 ? "" : "s"} left today`
+          : "no runs left today",
+      ];
+      if (paused) parts.push(`${paused} paused`);
+      summaryEl.textContent = parts.join(" · ");
+    }
+  }
+
+  if (nextEl) {
+    if (!active.length) {
+      nextEl.innerHTML = all.length
+        ? `<p class="empty dash-upcoming-empty">All schedules are paused.</p>`
+        : `<p class="empty dash-upcoming-empty">No scheduled runs yet. Add one from a member's Scheduler.</p>`;
+    } else {
+      const visible = active.slice(0, 5);
+      const hidden = active.length - visible.length;
+      nextEl.innerHTML =
+        visible
+          .map((sch) => {
+            const overdue = sch.nextMs < nowMs;
+            return renderDashUpcomingRow(
+              { schedule: sch, atMs: overdue ? nowMs : sch.nextMs, overdue },
+              nowMs,
+            );
+          })
+          .join("") +
+        (hidden > 0
+          ? `<p class="meta dash-upcoming-more">+${hidden} more scheduled workflow${hidden === 1 ? "" : "s"}</p>`
+          : "");
+    }
+  }
+
+  if (todayEl) {
+    if (countEl) countEl.textContent = todayRuns.length ? `${todayRuns.length} left` : "";
+    const todayGroups = dashGroupRunsBySchedule(todayRuns);
+    if (!todayGroups.length) {
+      todayEl.innerHTML = `<p class="empty dash-upcoming-empty">${
+        active.length ? "Nothing else is scheduled to run today." : "Nothing scheduled today."
+      }</p>`;
+    } else {
+      const visible = todayGroups.slice(0, 8);
+      const hidden = todayGroups.length - visible.length;
+      todayEl.innerHTML =
+        visible
+          .map((group) => {
+            const runCount = group.runs.length;
+            const extraMeta =
+              runCount > 1
+                ? `${runCount} runs today · last ${formatDashRunTime(group.lastAtMs, new Date(nowMs))}`
+                : "";
+            return renderDashUpcomingRow(
+              { schedule: group.schedule, atMs: group.firstAtMs, overdue: group.overdue },
+              nowMs,
+              extraMeta,
+            );
+          })
+          .join("") +
+        (hidden > 0
+          ? `<p class="meta dash-upcoming-more">+${hidden} more scheduled workflow${hidden === 1 ? "" : "s"} today</p>`
+          : "");
+    }
+  }
+}
+
 function renderDashboard() {
   const members = state.members || [];
   const workflows = state.workflows || [];
@@ -357,6 +574,7 @@ function renderDashboard() {
   setKpi("kpi-users-value", users.length);
   setKpi("kpi-users-sub", `${admins} admin${admins === 1 ? "" : "s"}`);
 
+  renderDashUpcoming();
   renderExecutionContributionGraph(executions);
 
   const teamEl = document.getElementById("dash-members");

@@ -204,6 +204,30 @@ describe("secrets-store runtime integration", () => {
     });
   });
 
+  it("lists team workflows and excludes member runtime workspaces from the file listing", () => {
+    setKey(KEY_A);
+    withTeam(TEST_TEAM_ID, () => {
+      const team = teamPaths();
+      const workflowDir = join(team.workflowsRoot, "workflow-visibility");
+      mkdirSync(workflowDir, { recursive: true });
+      writeFileSync(join(workflowDir, "workflow.yaml"), "id: workflow-visibility\nname: Visibility\n", "utf8");
+
+      const workspaceDir = join(team.runtimeRoot, "member", "engineer", "workspace", "huge-repo");
+      mkdirSync(workspaceDir, { recursive: true });
+      writeFileSync(join(workspaceDir, "file.ts"), "export {};\n", "utf8");
+
+      const listed = listTeamConfigFiles(10);
+      const paths = listed.files.map((file) => file.path);
+      assert.equal(paths.includes("workflows/workflow-visibility/workflow.yaml"), true);
+      assert.deepEqual(paths.slice(0, 2), ["team.yaml", "workflows/workflow-visibility/workflow.yaml"]);
+
+      const all = listTeamConfigFiles();
+      const allPaths = all.files.map((file) => file.path);
+      assert.equal(allPaths.some((p) => p.includes("/workspace/")), false);
+      assert.equal(allPaths.includes("runtime/member/engineer/github.json"), false);
+    });
+  });
+
   it("tightens directory permissions for existing state directories", () => {
     const appsDir = join(
       teamPaths(TEST_TEAM_ID).runtimeRoot,

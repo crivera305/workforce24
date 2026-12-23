@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
+import { deflateRawSync } from "node:zlib";
 import {
   catalogAppsRoot,
   catalogMembersRoot,
@@ -60,11 +61,14 @@ function fixtureFiles(version = "1.0.0"): Record<string, string> {
     ].join("\n"),
     [`${FIXTURE_ID}/instructions.md`]: "# Zipdrop Fixture\n",
     [`${FIXTURE_ID}/plugin.ts`]: [
-      "const plugin = {",
+      'import { defineAppPlugin } from "../../../bot/lib/app-plugin.js";',
+      'import { ping } from "./host/ping.js";',
+      "",
+      "export default defineAppPlugin({",
       `  id: "${FIXTURE_ID}",`,
-      "  secretKeys: [\"ZIPDROP_TOKEN\"],",
-      "};",
-      "export default plugin;",
+      '  secretKeys: ["ZIPDROP_TOKEN"],',
+      '  memberContextLines: () => (ping ? ["Zipdrop fixture ready."] : []),',
+      "});",
       "",
     ].join("\n"),
     [`${FIXTURE_ID}/host/ping.ts`]: "export const ping = true;\n",
@@ -92,6 +96,52 @@ describe("zip archive", () => {
 
   it("rejects path traversal names", () => {
     assert.throws(() => createZip({ "../escape.txt": "nope" }), /unsafe|invalid/i);
+  });
+
+  it("rejects an entry whose declared size exceeds the zip budget", () => {
+    const zip = createZip({ "a.txt": "hello" });
+    const central = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    zip.writeUInt32LE(0xffffffff, central + 24);
+    assert.throws(() => readZip(zip), /too large/i);
+  });
+
+  it("caps decompression when a header understates the expanded size", () => {
+    // A small deflate stream that expands past the 80 MB budget.
+    const compressed = deflateRawSync(Buffer.alloc(81 * 1024 * 1024));
+    const nameBuf = Buffer.from("bomb.bin");
+    const local = Buffer.alloc(30 + nameBuf.length);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(compressed.length, 18);
+    local.writeUInt32LE(1024, 22); // declared size lies about the real output
+    local.writeUInt16LE(nameBuf.length, 26);
+    nameBuf.copy(local, 30);
+    const central = Buffer.alloc(46 + nameBuf.length);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(compressed.length, 20);
+    central.writeUInt32LE(1024, 24);
+    central.writeUInt16LE(nameBuf.length, 28);
+    nameBuf.copy(central, 46);
+    const centralOffset = local.length + compressed.length;
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(1, 8);
+    eocd.writeUInt16LE(1, 10);
+    eocd.writeUInt32LE(central.length, 12);
+    eocd.writeUInt32LE(centralOffset, 16);
+    const zip = Buffer.concat([local, compressed, central, eocd]);
+    assert.throws(() => readZip(zip), /too large/i);
+  });
+
+  it("rejects archives with out-of-range entry offsets", () => {
+    const zip = createZip({ "a.txt": "hello" });
+    const central = zip.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    zip.writeUInt32LE(zip.length - 5, central + 42);
+    assert.throws(() => readZip(zip), /not a valid zip/i);
   });
 });
 
@@ -293,8 +343,8 @@ describe("app marketplace", { concurrency: 1 }, () => {
 });
 
 describe("marketplace members and workflows", { concurrency: 1 }, () => {
-  const memberId = "zipdrop-member";
-  const workflowId = "zipdrop-workflow";
+  const memberId = "zipdrop-member-fixture";
+  const workflowId = "zipdrop-workflow-fixture";
 
   function cleanupCatalogFixtures(): void {
     rmSync(join(catalogMembersRoot, memberId), { recursive: true, force: true });

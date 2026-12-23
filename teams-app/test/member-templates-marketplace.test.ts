@@ -9,7 +9,7 @@ import { catalogMembersRoot, marketplaceMembersRoot, projectRoot, withTeam } fro
 import { listInstalledMembers, setInstalledMembers } from "../bot/lib/team-settings.js";
 import { createMaterializedTempTeam, removeTempTeam } from "./temp-team.js";
 
-const FIXTURE_ID = "zipdrop-installed-member";
+const FIXTURE_ID = "zipdrop-installed-member-fixture";
 const TEAM_ID = createMaterializedTempTeam("member-templates");
 
 function cleanupFixture(): void {

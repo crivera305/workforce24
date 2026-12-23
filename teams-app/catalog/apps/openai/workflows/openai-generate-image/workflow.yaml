@@ -1,0 +1,24 @@
+id: openai-generate-image
+name: 'OpenAI Image: Generate Image'
+description: >-
+  Generates an image from a text prompt with OpenAI GPT Image and saves it in the member workspace.
+members: []
+inputs:
+  - key: prompt
+    label: Image prompt
+    required: true
+    placeholder: A sunlit botanical studio with product bottles on a marble counter
+  - key: filename
+    label: Output filename (optional)
+    required: false
+    placeholder: hero-banner.png
+steps:
+  - name: Generate image
+    type: openai.generate_image
+    config:
+      prompt: '{{input.prompt}}'
+      model: gpt-image-2.6-flare
+      size: 1024x1024
+      quality: auto
+      output_format: png
+      filename: '{{input.filename}}'

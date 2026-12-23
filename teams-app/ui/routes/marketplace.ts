@@ -32,7 +32,13 @@ import {
   packMarketplaceWorkflow,
 } from "../../bot/lib/marketplace-store.js";
 import { reloadCatalogAppPlugins } from "../../bot/lib/app-registry.js";
-import { readRawBuffer, sendJson, type Json, type RouteContext } from "../http.js";
+import {
+  readRawBuffer,
+  safeErrorMessage,
+  sendJson,
+  type Json,
+  type RouteContext,
+} from "../http.js";
 
 async function activateInstalledApp(action: "installed" | "updated"): Promise<boolean> {
   await reloadCatalogAppPlugins();
@@ -44,8 +50,7 @@ async function activateInstalledApp(action: "installed" | "updated"): Promise<bo
 }
 
 function sendMarketplaceError(res: RouteContext["res"], err: unknown): void {
-  const message = err instanceof Error ? err.message : String(err);
-  sendJson(res, 400, { error: message });
+  sendJson(res, 400, { error: safeErrorMessage(err) });
 }
 
 export async function handleMarketplaceServiceRoutes({ req, res, pathname }: RouteContext): Promise<boolean> {

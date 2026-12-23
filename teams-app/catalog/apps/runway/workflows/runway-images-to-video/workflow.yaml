@@ -1,0 +1,39 @@
+id: runway-images-to-video
+name: 'Runway: Turn Multiple Images into a Video'
+description: >-
+  Combines one or more images (character, product, or scene references) into a single
+  real AI video with Runway and saves it under videos/ in the member workspace.
+members: []
+inputs:
+  - key: images
+    label: Image paths or URLs (one per line or comma-separated)
+    required: true
+    placeholder: images/character.png, images/product.png, images/scene.png
+  - key: prompt
+    label: Video prompt
+    required: true
+    placeholder: 'The character from the first image walks into the cafe from the third image holding the product from the second image; camera orbits the table, warm morning light'
+  - key: duration
+    label: Duration (seconds or auto)
+    required: false
+    placeholder: '8'
+  - key: ratio
+    label: Aspect ratio / size (optional)
+    required: false
+    placeholder: 16:9
+  - key: filename
+    label: Output filename (optional)
+    required: false
+    placeholder: cafe-story.mp4
+steps:
+  - name: Generate video from images
+    type: runway.generate_video
+    config:
+      prompt: '{{input.prompt}}'
+      images: '{{input.images}}'
+      mode: references
+      model: seedance2_5
+      duration: '{{input.duration}}'
+      ratio: '{{input.ratio}}'
+      audio: auto
+      filename: '{{input.filename}}'

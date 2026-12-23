@@ -1,0 +1,39 @@
+id: runway-generate-video
+name: 'Runway: Generate Video'
+description: >-
+  Generates a real AI video from a text prompt with Runway (Seedance 2.5 by default)
+  and saves it under videos/ in the member workspace.
+members: []
+inputs:
+  - key: prompt
+    label: Video prompt
+    required: true
+    placeholder: A cinematic sunrise over a misty lake, slow drone push-in, birds taking flight, soft ambient music
+  - key: images
+    label: Source image paths (optional)
+    required: false
+    placeholder: images/scene-1.png, images/scene-2.png
+  - key: duration
+    label: Duration (seconds or auto)
+    required: false
+    placeholder: '5'
+  - key: ratio
+    label: Aspect ratio / size (optional)
+    required: false
+    placeholder: 16:9
+  - key: filename
+    label: Output filename (optional)
+    required: false
+    placeholder: sunrise-teaser.mp4
+steps:
+  - name: Generate video
+    type: runway.generate_video
+    config:
+      prompt: '{{input.prompt}}'
+      images: '{{input.images}}'
+      mode: auto
+      model: seedance2_5
+      duration: '{{input.duration}}'
+      ratio: '{{input.ratio}}'
+      audio: auto
+      filename: '{{input.filename}}'

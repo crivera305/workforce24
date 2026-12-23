@@ -24,6 +24,7 @@ const workspaceElevenLabsState = {
   subscription: null,
   items: [],
   selectedId: null,
+  detailTab: "transcript", // "transcript" | "webhook"
   details: {},
   detailLoading: {},
   detailError: {},
@@ -58,6 +59,7 @@ function resetWorkspaceElevenLabsState(teamId) {
   workspaceElevenLabsState.subscription = null;
   workspaceElevenLabsState.items = [];
   workspaceElevenLabsState.selectedId = null;
+  workspaceElevenLabsState.detailTab = "transcript";
   workspaceElevenLabsState.details = {};
   workspaceElevenLabsState.detailLoading = {};
   workspaceElevenLabsState.detailError = {};
@@ -109,6 +111,210 @@ function formatElTranscriptPlainText(detail) {
     })
     .filter(Boolean)
     .join("\n");
+}
+
+function elWebhookStatusBadge(delivery) {
+  const status = String(delivery?.status || "").toLowerCase();
+  if (status === "delivered" || status === "success" || status === "completed") {
+    return { cls: "completed", label: "Delivered" };
+  }
+  if (status === "failed" || status === "error") {
+    return { cls: "failed", label: "Failed" };
+  }
+  if (status === "skipped" || status === "disabled") {
+    return { cls: "pending", label: "Skipped" };
+  }
+  if (status === "pending" || status === "in_progress" || status === "queued") {
+    return { cls: "pending", label: "Pending" };
+  }
+  return { cls: "pending", label: delivery?.status ? String(delivery.status) : "Unknown" };
+}
+
+function elWebhookReasonText(reason) {
+  const key = String(reason || "").toLowerCase();
+  if (key === "configuration_error") {
+    return "ElevenLabs could not deliver the webhook (configuration or endpoint error).";
+  }
+  if (key === "webhook_disabled") {
+    return "The webhook endpoint was disabled when the call ended, so no delivery was attempted.";
+  }
+  if (key === "not_configured") {
+    return "No post-call webhook was configured when the call ended.";
+  }
+  if (key === "delivery_failed") {
+    return "The webhook endpoint did not accept the delivery.";
+  }
+  return reason ? `Reason: ${reason}` : "";
+}
+
+function formatElIsoTimestamp(iso) {
+  const ms = Date.parse(String(iso || ""));
+  if (!Number.isFinite(ms)) return "";
+  return formatCallTimestamp(Math.floor(ms / 1000));
+}
+
+function renderWorkspaceElevenLabsWebhookHtml(detail) {
+  const info = detail?.webhook || null;
+  const delivery = info?.delivery || null;
+  const configured = Boolean(info?.configured);
+  const configuredWebhook = info?.configured_webhook || null;
+  const configuredId = info?.configured_webhook_id || null;
+  const executions = Array.isArray(info?.executions) ? info.executions : [];
+  const deliveryStatus = String(delivery?.status || "").toLowerCase();
+  const deliveryOk = ["delivered", "success", "completed"].includes(deliveryStatus);
+  const badge = delivery
+    ? elWebhookStatusBadge(delivery)
+    : { cls: configured ? "pending" : "pending", label: configured ? "No delivery record" : "Not configured" };
+
+  if (!configured && !delivery && !executions.length && !info?.workspace_error) {
+    return `<div class="ws-el-webhook-card" data-ws-el-webhook>
+      <div class="ws-el-webhook-head">
+        <span class="member-el-section-label">Post-Call Webhook</span>
+        <span class="badge pending">Not configured</span>
+      </div>
+      <p class="meta" style="margin: 0;">No ElevenLabs post-call webhook is configured for this workspace.</p>
+    </div>`;
+  }
+
+  const facts = [];
+  if (delivery) {
+    const webhookLabel = delivery.webhook_name || delivery.webhook_id || "—";
+    facts.push({
+      label: "Webhook",
+      value:
+        delivery.webhook_name && delivery.webhook_id
+          ? `${delivery.webhook_name} (${delivery.webhook_id})`
+          : webhookLabel,
+      mono: !delivery.webhook_name,
+    });
+    if (delivery.webhook_url) {
+      facts.push({ label: "Endpoint", value: delivery.webhook_url, mono: true });
+    }
+    if (delivery.http_status_code != null) {
+      facts.push({ label: "HTTP status", value: String(delivery.http_status_code) });
+    }
+    if (delivery.attempts != null) {
+      facts.push({ label: "Attempts", value: String(delivery.attempts) });
+    }
+    if (delivery.updated_at_unix_secs) {
+      facts.push({
+        label: "Delivery updated",
+        value: formatCallTimestamp(delivery.updated_at_unix_secs) || String(delivery.updated_at_unix_secs),
+      });
+    }
+    if (delivery.reason) {
+      facts.push({ label: "Reason", value: delivery.reason, mono: true });
+    }
+  } else if (configured) {
+    const configuredLabel = configuredWebhook?.name || configuredId || "—";
+    facts.push({
+      label: "Configured webhook",
+      value: configuredWebhook?.name
+        ? `${configuredWebhook.name} (${configuredId})`
+        : configuredLabel,
+      mono: !configuredWebhook?.name,
+    });
+    if (configuredWebhook?.url) {
+      facts.push({ label: "Endpoint", value: configuredWebhook.url, mono: true });
+    }
+  }
+
+  const reasonText = delivery ? elWebhookReasonText(delivery.reason) : "";
+  const showCurrentDiff =
+    Boolean(configuredId) &&
+    Boolean(delivery?.webhook_id) &&
+    configuredId !== delivery.webhook_id;
+  const currentWebhookLabel = configuredWebhook?.name
+    ? `${configuredWebhook.name} (${configuredId})`
+    : configuredId;
+
+  const executionsHtml = executions.length
+    ? executions
+        .map((ex) => {
+          const href = ctx?.workspaceHashFor
+            ? ctx.workspaceHashFor(`/executions/${encodeURIComponent(ex.id)}`)
+            : "";
+          const status = String(ex.status || "").toLowerCase();
+          const statusCls =
+            status === "completed"
+              ? "completed"
+              : status === "failed"
+                ? "failed"
+                : status === "running"
+                  ? "running"
+                  : "pending";
+          const steps = ex.steps || {};
+          const stepParts = [];
+          if (steps.total) {
+            stepParts.push(`${steps.succeeded || 0}/${steps.total} steps`);
+            if (steps.failed) stepParts.push(`${steps.failed} failed`);
+          }
+          const metaParts = [
+            formatElIsoTimestamp(ex.created_at),
+            ex.workflow_id ? ex.workflow_id : null,
+            ...stepParts,
+          ].filter(Boolean);
+          return `<div class="ws-el-webhook-exec">
+            <div class="ws-el-webhook-exec-top">
+              ${href ? `<a class="mono" href="${escapeHtml(href)}">${escapeHtml(ex.id)}</a>` : `<span class="mono">${escapeHtml(ex.id)}</span>`}
+              <span class="badge ${escapeHtml(statusCls)}">${escapeHtml(ex.status || "unknown")}</span>
+              <span>${escapeHtml(ex.workflow_name || ex.workflow_id || "")}</span>
+            </div>
+            <div class="meta">${escapeHtml(metaParts.join(" · "))}</div>
+          </div>`;
+        })
+        .join("")
+    : `<p class="meta" style="margin: 0;">No Teams workflow execution recorded for this conversation${
+        delivery && !deliveryOk ? " — the webhook did not reach Teams for this call." : "."
+      }</p>`;
+
+  return `<div class="ws-el-webhook-card" data-ws-el-webhook>
+    <div class="ws-el-webhook-head">
+      <span class="member-el-section-label">Post-Call Webhook</span>
+      <span class="badge ${escapeHtml(badge.cls)}">${escapeHtml(badge.label)}</span>
+    </div>
+    ${
+      reasonText
+        ? `<div class="ws-el-webhook-note${deliveryStatus === "failed" ? " is-warn" : ""}">${escapeHtml(reasonText)}</div>`
+        : ""
+    }
+    ${
+      facts.length
+        ? `<div class="ws-el-facts-grid">
+            ${facts
+              .map(
+                (f) => `<div class="ws-el-fact">
+                  <span class="meta">${escapeHtml(f.label)}</span>
+                  <span class="${f.mono ? "mono" : ""}" style="overflow-wrap: anywhere;">${escapeHtml(f.value)}</span>
+                </div>`,
+              )
+              .join("")}
+          </div>`
+        : ""
+    }
+    ${
+      showCurrentDiff
+        ? `<div class="ws-el-webhook-note">Current workspace webhook: <strong>${escapeHtml(currentWebhookLabel)}</strong>${
+            configuredWebhook
+              ? configuredWebhook.disabled
+                ? " (disabled)"
+                : " (enabled)"
+              : ""
+          }${configuredWebhook?.url ? ` — <span class="mono">${escapeHtml(configuredWebhook.url)}</span>` : ""}</div>`
+        : configuredWebhook?.disabled
+          ? `<div class="ws-el-webhook-note is-warn">The current workspace post-call webhook is disabled.</div>`
+          : ""
+    }
+    ${
+      info?.workspace_error
+        ? `<div class="ws-el-webhook-note">Could not load workspace webhook settings: ${escapeHtml(info.workspace_error)}</div>`
+        : ""
+    }
+    <div class="ws-el-webhook-execs">
+      <div class="member-el-section-label">Teams Workflow Execution</div>
+      ${executionsHtml}
+    </div>
+  </div>`;
 }
 
 function workspaceElevenLabsFilteredCalls() {
@@ -288,6 +494,14 @@ function renderWorkspaceElevenLabsInspectorHtml(filtered) {
   const evalItems = Array.isArray(d.evaluation_criteria) ? d.evaluation_criteria : [];
   const dataItems = Array.isArray(d.data_collection) ? d.data_collection.filter((x) => x.value) : [];
 
+  const activeDetailTab = st.detailTab === "webhook" ? "webhook" : "transcript";
+  const webhookInfo = d.webhook || null;
+  const webhookBadge = webhookInfo?.delivery
+    ? elWebhookStatusBadge(webhookInfo.delivery)
+    : webhookInfo?.configured
+      ? { cls: "pending", label: "Configured" }
+      : { cls: "pending", label: "Not set" };
+
   const detailFacts = [
     { label: "Conversation ID", value: d.conversation_id, mono: true },
     { label: "Started", value: formatCallTimestamp(d.start_time_unix_secs || listRow?.start_time_unix_secs) || "—" },
@@ -368,6 +582,80 @@ function renderWorkspaceElevenLabsInspectorHtml(filtered) {
         : ""
     }
 
+    <div class="ws-el-detail-tabs">
+      <div class="ws-el-detail-tablist" role="tablist" aria-label="Call details">
+        <button
+          type="button"
+          role="tab"
+          id="ws-el-detail-tab-transcript"
+          class="ws-el-detail-tab${activeDetailTab === "transcript" ? " is-active" : ""}"
+          data-ws-el-detail-tab="transcript"
+          aria-selected="${activeDetailTab === "transcript" ? "true" : "false"}"
+          aria-controls="ws-el-detail-panel-transcript"
+        >Transcript <span class="ws-el-detail-tab-count">${turns.length} turn${turns.length === 1 ? "" : "s"}</span></button>
+        <button
+          type="button"
+          role="tab"
+          id="ws-el-detail-tab-webhook"
+          class="ws-el-detail-tab${activeDetailTab === "webhook" ? " is-active" : ""}"
+          data-ws-el-detail-tab="webhook"
+          aria-selected="${activeDetailTab === "webhook" ? "true" : "false"}"
+          aria-controls="ws-el-detail-panel-webhook"
+        >Webhook <span class="badge ${escapeHtml(webhookBadge.cls)} ws-el-detail-tab-badge">${escapeHtml(webhookBadge.label)}</span></button>
+      </div>
+      <div
+        class="ws-el-detail-panel"
+        role="tabpanel"
+        id="ws-el-detail-panel-transcript"
+        aria-labelledby="ws-el-detail-tab-transcript"
+        data-ws-el-detail-panel="transcript"
+        ${activeDetailTab === "transcript" ? "" : "hidden"}
+      >
+        ${
+          hasTranscript
+            ? `<div class="ws-el-chat-transcript">
+                ${turns
+                  .map((t) => {
+                    const isCaller = t.role === "user";
+                    const roleLabel = isCaller ? "Caller" : t.role === "agent" ? "Agent" : t.role;
+                    const secs = typeof t.time_in_call_secs === "number" ? t.time_in_call_secs : null;
+                    const tools =
+                      Array.isArray(t.tool_calls) && t.tool_calls.length
+                        ? `<span class="member-el-tool-pills">${t.tool_calls
+                            .map((name) => `<span class="member-el-tool-pill">${escapeHtml(name)}</span>`)
+                            .join("")}</span>`
+                        : "";
+                    const msg = String(t.message || "").trim();
+                    const timeEl =
+                      secs != null && d.has_audio
+                        ? `<button type="button" class="ws-el-seek-btn mono" data-ws-el-seek="${secs}" title="Jump audio to ${escapeHtml(formatCallClockOffset(secs))}">▶ ${escapeHtml(formatCallClockOffset(secs))}</button>`
+                        : `<span class="mono">${escapeHtml(formatCallClockOffset(secs))}</span>`;
+                    return `<div class="ws-el-bubble ${isCaller ? "is-caller" : "is-agent"}">
+                      <div class="member-el-turn-meta">
+                        <span class="member-el-turn-role">${escapeHtml(roleLabel)}</span>
+                        ${timeEl}
+                        ${tools}
+                      </div>
+                      ${msg ? `<div class="member-el-turn-text">${escapeHtml(msg)}</div>` : ""}
+                    </div>`;
+                  })
+                  .join("")}
+              </div>`
+            : `<p class="meta" style="margin: 0.35rem 0;">No transcript turns captured for this call.</p>`
+        }
+      </div>
+      <div
+        class="ws-el-detail-panel"
+        role="tabpanel"
+        id="ws-el-detail-panel-webhook"
+        aria-labelledby="ws-el-detail-tab-webhook"
+        data-ws-el-detail-panel="webhook"
+        ${activeDetailTab === "webhook" ? "" : "hidden"}
+      >
+        ${renderWorkspaceElevenLabsWebhookHtml(d)}
+      </div>
+    </div>
+
     ${
       evalItems.length || dataItems.length
         ? `<div class="ws-el-analysis-box">
@@ -413,45 +701,6 @@ function renderWorkspaceElevenLabsInspectorHtml(filtered) {
           </div>`
         : ""
     }
-
-    <div class="ws-el-transcript-section">
-      <div class="ws-el-transcript-head">
-        <span class="member-el-section-label">Transcript</span>
-        <span class="meta">${turns.length} turn${turns.length === 1 ? "" : "s"}</span>
-      </div>
-      ${
-        hasTranscript
-          ? `<div class="ws-el-chat-transcript">
-              ${turns
-                .map((t) => {
-                  const isCaller = t.role === "user";
-                  const roleLabel = isCaller ? "Caller" : t.role === "agent" ? "Agent" : t.role;
-                  const secs = typeof t.time_in_call_secs === "number" ? t.time_in_call_secs : null;
-                  const tools =
-                    Array.isArray(t.tool_calls) && t.tool_calls.length
-                      ? `<span class="member-el-tool-pills">${t.tool_calls
-                          .map((name) => `<span class="member-el-tool-pill">${escapeHtml(name)}</span>`)
-                          .join("")}</span>`
-                      : "";
-                  const msg = String(t.message || "").trim();
-                  const timeEl =
-                    secs != null && d.has_audio
-                      ? `<button type="button" class="ws-el-seek-btn mono" data-ws-el-seek="${secs}" title="Jump audio to ${escapeHtml(formatCallClockOffset(secs))}">▶ ${escapeHtml(formatCallClockOffset(secs))}</button>`
-                      : `<span class="mono">${escapeHtml(formatCallClockOffset(secs))}</span>`;
-                  return `<div class="ws-el-bubble ${isCaller ? "is-caller" : "is-agent"}">
-                    <div class="member-el-turn-meta">
-                      <span class="member-el-turn-role">${escapeHtml(roleLabel)}</span>
-                      ${timeEl}
-                      ${tools}
-                    </div>
-                    ${msg ? `<div class="member-el-turn-text">${escapeHtml(msg)}</div>` : ""}
-                  </div>`;
-                })
-                .join("")}
-            </div>`
-          : `<p class="meta" style="margin: 0.35rem 0;">No transcript turns captured for this call.</p>`
-      }
-    </div>
 
     <div class="ws-el-details-box">
       <div class="member-el-section-label" style="margin-bottom: 0.45rem;">Call Metadata</div>
@@ -1967,6 +2216,21 @@ function mountElevenLabsWorkspace(container, hostCtx) {
       workspaceElevenLabsState.selectedId = convId;
       updateWorkspaceElevenLabsCallsRegion();
       loadWorkspaceElevenLabsCallDetail(convId);
+    }
+    return;
+  }
+
+  const detailTabBtn = e.target.closest?.("[data-ws-el-detail-tab]");
+  if (detailTabBtn) {
+    const nextTab = detailTabBtn.getAttribute("data-ws-el-detail-tab") === "webhook" ? "webhook" : "transcript";
+    if (workspaceElevenLabsState.detailTab !== nextTab) {
+      workspaceElevenLabsState.detailTab = nextTab;
+      const inspectorEl = document.getElementById("ws-el-inspector");
+      if (inspectorEl) {
+        inspectorEl.innerHTML = renderWorkspaceElevenLabsInspectorHtml(workspaceElevenLabsFilteredCalls());
+        const audio = document.getElementById("ws-el-inspector-audio");
+        if (audio) audio.playbackRate = workspaceElevenLabsState.playbackRate || 1;
+      }
     }
     return;
   }

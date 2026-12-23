@@ -1,7 +1,7 @@
 import { isAppEnabled } from "../../../../bot/lib/team-settings.js";
 import {
   getAppPerms,
-  hasAnyPerm,
+  hasCapability,
   type MemberAppTool,
   type MemberToolBuildContext,
 } from "../../../../bot/lib/app-plugin.js";
@@ -37,7 +37,7 @@ export function buildNotionMemberTools(ctx: MemberToolBuildContext): MemberAppTo
   const secrets = ctx.secrets;
   const notionPerms = getAppPerms(ctx.apps, "notion");
   if (notionPerms && isAppEnabled("notion") && secrets.NOTION_API_TOKEN) {
-    if (hasAnyPerm(notionPerms, ["notion.search"], ["notion.search-knowledge"])) {
+    if (hasCapability(notionPerms, "notion.search.query")) {
       tools.push({
         name: "notion_search",
         description:
@@ -78,7 +78,7 @@ export function buildNotionMemberTools(ctx: MemberToolBuildContext): MemberAppTo
       });
     }
 
-    if (hasAnyPerm(notionPerms, ["notion.pages.read"], ["notion.read-page"])) {
+    if (hasCapability(notionPerms, "notion.page.read")) {
       tools.push({
         name: "notion_get_page",
         description:
@@ -110,7 +110,7 @@ export function buildNotionMemberTools(ctx: MemberToolBuildContext): MemberAppTo
       });
     }
 
-    if (hasAnyPerm(notionPerms, ["notion.databases"], ["notion.search-knowledge"])) {
+    if (hasCapability(notionPerms, "notion.database")) {
       tools.push({
         name: "notion_query_database",
         description:
@@ -181,13 +181,7 @@ export function buildNotionMemberTools(ctx: MemberToolBuildContext): MemberAppTo
       });
     }
 
-    if (
-      hasAnyPerm(
-        notionPerms,
-        ["notion.pages.write"],
-        ["notion.capture-knowledge", "notion.update-knowledge-page"],
-      )
-    ) {
+    if (hasCapability(notionPerms, ["notion.page.capture", "notion.page.update"])) {
       tools.push({
         name: "notion_create_page",
         description:

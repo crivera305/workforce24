@@ -5,6 +5,9 @@ import { fileURLToPath } from "node:url";
 
 const TEAMS_APP_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
+export const TEST_UI_USERNAME = "test-user";
+export const TEST_UI_PASSWORD = "test-password";
+
 export type SpawnedServer = {
   port: number;
   logs: () => string;
@@ -37,10 +40,15 @@ export async function startUiServer(opts: {
   env?: NodeJS.ProcessEnv;
 }): Promise<SpawnedServer> {
   const port = opts.port ?? (await freePort());
-  const env: NodeJS.ProcessEnv = { ...process.env, ...(opts.env ?? {}) };
+  const overrides = opts.env ?? {};
+  const env: NodeJS.ProcessEnv = { ...process.env, ...overrides };
   delete env.TEAMS_SECRETS_KEY;
   delete env.TEAMS_SECRETS_KEY_FILE;
   if (opts.key !== null) env.TEAMS_SECRETS_KEY = opts.key;
+  // Give tests deterministic portal credentials unless the test overrides them
+  // (pass empty strings to exercise the fail-closed startup path).
+  if (!("TEAMS_UI_USERNAME" in overrides)) env.TEAMS_UI_USERNAME = TEST_UI_USERNAME;
+  if (!("TEAMS_UI_PASSWORD" in overrides)) env.TEAMS_UI_PASSWORD = TEST_UI_PASSWORD;
   env.TEAMS_UI_HOST = "127.0.0.1";
   env.TEAMS_UI_PORT = String(port);
   env.TEAMS_STATE_ROOT = opts.stateRoot;
@@ -82,6 +90,33 @@ export async function startUiServer(opts: {
       clearTimeout(timer);
     },
   };
+}
+
+/** Sign in through the real portal route and return a `Cookie` request header. */
+export async function loginUi(
+  port: number,
+  username = TEST_UI_USERNAME,
+  password = TEST_UI_PASSWORD,
+): Promise<string> {
+  const res = await fetch(`http://127.0.0.1:${port}/login`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ username, password, next: "/" }).toString(),
+    redirect: "manual",
+  });
+  if (res.status !== 303) {
+    throw new Error(`UI login failed (expected 303, got ${res.status})`);
+  }
+  const setCookies =
+    typeof res.headers.getSetCookie === "function"
+      ? res.headers.getSetCookie()
+      : [res.headers.get("set-cookie") ?? ""];
+  const cookie = setCookies
+    .map((value) => value.split(";")[0].trim())
+    .filter(Boolean)
+    .join("; ");
+  if (!cookie) throw new Error("UI login did not return a session cookie");
+  return cookie;
 }
 
 export async function waitForHealthy(server: SpawnedServer, timeoutMs = 20_000): Promise<void> {

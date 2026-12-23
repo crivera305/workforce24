@@ -1,11 +1,8 @@
 app_id: ftp
 permissions:
   tools:
-    - ftp.list
-    - ftp.download
-    - ftp.upload
-    - ftp.delete
+    - ftp.file
   procedures:
-    - ftp.list-remote-files
-    - ftp.download-remote-file
-    - ftp.upload-file-to-remote
+    - ftp.file.list
+    - ftp.file.download
+    - ftp.file.upload

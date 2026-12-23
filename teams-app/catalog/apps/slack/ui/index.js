@@ -73,20 +73,31 @@ function describeSlackHealth(health) {
       ],
     };
   }
-  if (health?.filesRead === false) {
+  const missingScopes = [];
+  if (health?.filesRead === false) missingScopes.push("files:read");
+  if (health?.filesWrite === false) missingScopes.push("files:write");
+  if (missingScopes.length) {
+    const problems = [];
+    if (health?.filesRead === false) problems.push("attachments from Slack cannot be downloaded");
+    if (health?.filesWrite === false) problems.push("generated images/videos cannot be uploaded to Slack");
+    const steps = [
+      "Open your Slack app → OAuth & Permissions.",
+      `Under Bot Token Scopes, add ${missingScopes.join(" and ")}.`,
+      "Reinstall the app to the workspace (required after adding scopes).",
+      "Copy the new Bot User OAuth Token (xoxb-…).",
+      "Paste it into SLACK_BOT_TOKEN below and click Save Slack.",
+    ];
+    if (health?.filesRead === false) {
+      steps.push("Re-attach the image in Slack (or ask again) after the top-bar pill turns green.");
+    }
+    if (health?.filesWrite === false) {
+      steps.push("Retry the image/video request after the top-bar pill turns green.");
+    }
     return {
       level: "warn",
-      title: "Slack needs files:read",
-      problem:
-        "Socket Mode is connected, but the bot token is missing the files:read scope. Images and other attachments from Slack cannot be downloaded.",
-      steps: [
-        "Open your Slack app → OAuth & Permissions.",
-        "Under Bot Token Scopes, add files:read.",
-        "Reinstall the app to the workspace (required after adding scopes).",
-        "Copy the new Bot User OAuth Token (xoxb-…).",
-        "Paste it into SLACK_BOT_TOKEN below and click Save Slack.",
-        "Re-attach the image in Slack (or ask again) after the top-bar pill turns green.",
-      ],
+      title: `Slack needs ${missingScopes.join(" and ")}`,
+      problem: `Socket Mode is connected, but the bot token is missing ${missingScopes.join(" and ")} — ${problems.join("; ")}.`,
+      steps,
     };
   }
   return {
@@ -166,6 +177,7 @@ async function refreshSlackStatus(pill, ctx) {
       hasBotToken: false,
       hasAppToken: false,
       filesRead: null,
+      filesWrite: null,
     });
   }
 }
@@ -241,7 +253,7 @@ export default {
         : `<div data-slack-health-alert class="slack-health-alert is-unknown"><strong>Checking Slack…</strong><p>Live status will appear here.</p></div>`,
     introHtml: `
       <p class="meta">Outbound posts use the bot token. Inbound @mentions also need an app-level token so Socket Mode can listen.</p>
-      <p class="meta">In Slack: open your app → enable <strong>Socket Mode</strong> → <strong>Basic Information → App-Level Tokens</strong> create a token with <span class="mono">connections:write</span>. Subscribe to <span class="mono">app_mentions:read</span> (and Event Subscriptions / bot events: <span class="mono">app_mention</span>). To read images/files people attach in Slack, also add bot scope <span class="mono">files:read</span>, reinstall the app, then save a fresh bot token here.</p>
+      <p class="meta">In Slack: open your app → enable <strong>Socket Mode</strong> → <strong>Basic Information → App-Level Tokens</strong> create a token with <span class="mono">connections:write</span>. Subscribe to <span class="mono">app_mentions:read</span> (and Event Subscriptions / bot events: <span class="mono">app_mention</span>). To read images/files people attach in Slack, add bot scope <span class="mono">files:read</span>. To send generated images/videos from a member back into Slack, also add bot scope <span class="mono">files:write</span>. Reinstall the app after changing scopes, then save a fresh bot token here.</p>
     `,
     isConfigured: (secrets) => Boolean(secrets.SLACK_BOT_TOKEN && secrets.SLACK_APP_TOKEN),
     healthClass: (on) => {

@@ -1,7 +1,7 @@
 import { isAppEnabled } from "../../../../bot/lib/team-settings.js";
 import {
   getAppPerms,
-  hasAnyPerm,
+  hasCapability,
   type MemberAppTool,
   type MemberToolBuildContext,
 } from "../../../../bot/lib/app-plugin.js";
@@ -22,7 +22,7 @@ export function buildGithubMemberTools(ctx: MemberToolBuildContext): MemberAppTo
   const githubPerms = getAppPerms(ctx.apps, "github");
   if (githubPerms && isAppEnabled("github")) {
     const defaultRepo = resolveMemberGitHubRepo(memberId);
-    if (hasAnyPerm(githubPerms, ["github.repos", "github.issues"])) {
+    if (hasCapability(githubPerms, ["github.repo", "github.issue"])) {
       tools.push({
         name: "github_list_issues",
         description: `List GitHub issues${defaultRepo ? ` (default repo: ${defaultRepo})` : ""}.`,
@@ -45,7 +45,7 @@ export function buildGithubMemberTools(ctx: MemberToolBuildContext): MemberAppTo
         },
       });
     }
-    if (hasAnyPerm(githubPerms, ["github.repos", "github.pulls"])) {
+    if (hasCapability(githubPerms, ["github.repo", "github.pull-request"])) {
       tools.push({
         name: "github_list_prs",
         description: `List GitHub pull requests${defaultRepo ? ` (default repo: ${defaultRepo})` : ""}.`,
@@ -68,7 +68,7 @@ export function buildGithubMemberTools(ctx: MemberToolBuildContext): MemberAppTo
         },
       });
     }
-    if (hasAnyPerm(githubPerms, ["github.repos"])) {
+    if (hasCapability(githubPerms, "github.repo")) {
       tools.push({
         name: "github_list_commits",
         description: "List recent commits on a GitHub repo.",
@@ -133,7 +133,7 @@ export function buildGithubMemberTools(ctx: MemberToolBuildContext): MemberAppTo
         },
       });
     }
-    if (hasAnyPerm(githubPerms, ["github.issues", "github.pulls"])) {
+    if (hasCapability(githubPerms, ["github.issue", "github.pull-request"])) {
       tools.push({
         name: "github_comment",
         description: "Post a comment on a GitHub issue or pull request.",
@@ -157,7 +157,7 @@ export function buildGithubMemberTools(ctx: MemberToolBuildContext): MemberAppTo
         },
       });
     }
-    if (hasAnyPerm(githubPerms, ["github.branches", "github.repos"])) {
+    if (hasCapability(githubPerms, "github.repo")) {
       tools.push({
         name: "github_create_branch",
         description: "Create a branch in a GitHub repository.",

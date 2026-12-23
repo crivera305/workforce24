@@ -39,7 +39,9 @@ function listCatalogAppIds(): string[] {
   if (!existsSync(catalogAppsRoot)) return [];
   return readdirSync(catalogAppsRoot, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && existsSync(join(catalogAppsRoot, entry.name, "app.yaml")))
-    .map((entry) => entry.name);
+    .map((entry) => entry.name)
+    // Parallel suites install transient "*-fixture" apps into catalog/apps.
+    .filter((id) => !id.endsWith("-fixture"));
 }
 
 function readAppUiText(appId: string): string {

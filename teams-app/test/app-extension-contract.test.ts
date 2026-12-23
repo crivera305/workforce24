@@ -100,10 +100,13 @@ describe("app plugin extension contract", () => {
   });
 
   it("loads every shipped catalog plugin through the validated contract", async () => {
-    const plugins = await loadCatalogAppPlugins();
+    // Parallel suites install transient "*-fixture" apps into catalog/apps;
+    // they are not shipped catalog packages.
+    const isShipped = (id: string) => !id.endsWith("-fixture");
+    const plugins = (await loadCatalogAppPlugins()).filter((plugin) => isShipped(plugin.id));
     assert.deepEqual(
       plugins.map((plugin) => plugin.id).sort(),
-      listCatalogAppIds().sort(),
+      listCatalogAppIds().filter(isShipped).sort(),
     );
     for (const plugin of plugins) {
       assert.equal(validateAppPlugin(plugin, plugin.id), plugin);

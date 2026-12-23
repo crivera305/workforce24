@@ -1,7 +1,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { requireSecret } from "../../../../bot/lib/team-settings.js";
-import { assertTeamPresent } from "../../../../bot/lib/paths.js";
+import { assertTeamPresent, currentTeamId } from "../../../../bot/lib/paths.js";
+import { readMemberWorkspaceFileBytes } from "../../../../bot/lib/team.js";
 
 export type SlackPostMessageResult = {
   sent: true;
@@ -24,12 +25,24 @@ export type SlackUser = {
 type SlackApiResponse = {
   ok: boolean;
   error?: string;
+  needed?: string;
+  provided?: string;
 };
 
 type SlackPostMessageResponse = SlackApiResponse & {
   channel?: string;
   ts?: string;
   message?: { text?: string };
+};
+
+type SlackGetUploadUrlResponse = SlackApiResponse & {
+  upload_url?: string;
+  file_id?: string;
+};
+
+type SlackCompleteUploadResponse = SlackApiResponse & {
+  files?: Array<{ id?: string; title?: string }>;
+  ts?: string;
 };
 
 type SlackUserRaw = {
@@ -180,9 +193,30 @@ export function sanitizeSlackUploadName(name: string): string {
   return cleaned.slice(0, 120) || "upload";
 }
 
+function slackApiErrorMessage(
+  method: string,
+  data: SlackApiResponse,
+  status: number,
+): string {
+  const code = data.error || `HTTP ${status}`;
+  if (data.error === "missing_scope") {
+    const needed =
+      typeof data.needed === "string" && data.needed.trim() ? data.needed.trim() : "";
+    const scopeHint = needed
+      ? ` Add Slack bot scope \`${needed}\` under OAuth & Permissions, reinstall the app, and save a fresh SLACK_BOT_TOKEN.`
+      : " Add the required Slack bot scope under OAuth & Permissions, reinstall the app, and save a fresh SLACK_BOT_TOKEN.";
+    return `Slack ${method} failed: ${code}.${scopeHint}`;
+  }
+  return `Slack ${method} failed: ${code}. Check SLACK_BOT_TOKEN and bot scopes.`;
+}
+
 async function slackApi<T extends SlackApiResponse>(
   method: string,
-  init?: { query?: Record<string, string>; body?: Record<string, unknown> },
+  init?: {
+    query?: Record<string, string>;
+    body?: Record<string, unknown>;
+    form?: Record<string, string>;
+  },
 ): Promise<T> {
   assertTeamPresent();
   const token = requireSecret("SLACK_BOT_TOKEN");
@@ -192,19 +226,27 @@ async function slackApi<T extends SlackApiResponse>(
       if (value) url.searchParams.set(key, value);
     }
   }
+  const headers: Record<string, string> = { authorization: `Bearer ${token}` };
+  let body: string | undefined;
+  if (init?.form) {
+    headers["content-type"] = "application/x-www-form-urlencoded; charset=utf-8";
+    const encoded = new URLSearchParams();
+    for (const [key, value] of Object.entries(init.form)) {
+      if (value !== undefined && value !== null) encoded.set(key, String(value));
+    }
+    body = encoded.toString();
+  } else if (init?.body) {
+    headers["content-type"] = "application/json; charset=utf-8";
+    body = JSON.stringify(init.body);
+  }
   const res = await fetch(url, {
-    method: init?.body ? "POST" : "GET",
-    headers: {
-      authorization: `Bearer ${token}`,
-      ...(init?.body ? { "content-type": "application/json; charset=utf-8" } : {}),
-    },
-    body: init?.body ? JSON.stringify(init.body) : undefined,
+    method: body !== undefined ? "POST" : "GET",
+    headers,
+    body,
   });
   const data = (await res.json()) as T;
   if (!res.ok || !data.ok) {
-    throw new Error(
-      `Slack ${method} failed: ${data.error || `HTTP ${res.status}`}. Check SLACK_BOT_TOKEN and bot scopes.`,
-    );
+    throw new Error(slackApiErrorMessage(method, data, res.status));
   }
   return data;
 }
@@ -367,14 +409,248 @@ export function markdownToSlackMrkdwn(input: string): string {
   return out;
 }
 
+const SLACK_WORKSPACE_MEDIA_TYPES: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  mp4: "video/mp4",
+  m4v: "video/x-m4v",
+  webm: "video/webm",
+  mov: "video/quicktime",
+};
+
+export type SlackWorkspaceEmbed = {
+  alt: string;
+  member_id: string;
+  path: string;
+  filename: string;
+  title: string;
+  mimetype: string;
+};
+
+const SAFE_SLACK_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+function safeWorkspaceEmbedPath(rawPath: string): string | null {
+  const cleaned = rawPath
+    .replace(/\\/g, "/")
+    .replace(/^\.\//, "")
+    .replace(/^workspace\//, "");
+  if (!cleaned || cleaned.startsWith("/") || cleaned.includes("\0")) return null;
+  const segments = cleaned.split("/");
+  if (segments.some((segment) => !segment || segment === "." || segment === "..")) {
+    return null;
+  }
+  const dot = cleaned.lastIndexOf(".");
+  if (dot < 0) return null;
+  const ext = cleaned.slice(dot + 1).toLowerCase();
+  if (!SLACK_WORKSPACE_MEDIA_TYPES[ext]) return null;
+  return cleaned;
+}
+
+function workspaceEmbedFromTarget(
+  target: string,
+  options: { memberId?: string | null; teamId?: string | null },
+): SlackWorkspaceEmbed | null {
+  let memberId = "";
+  let rawPath = "";
+  if (/^https?:\/\//i.test(target) || target.startsWith("/")) {
+    if (target.startsWith("//")) return null;
+    let url: URL;
+    try {
+      url = new URL(target, "http://teams.local");
+    } catch {
+      return null;
+    }
+    const match = url.pathname.match(
+      /^\/api\/team\/([^/]+)\/members\/([^/]+)\/workspace\/file$/,
+    );
+    if (!match) return null;
+    if (url.searchParams.get("raw") !== "1") return null;
+    let teamId: string;
+    try {
+      teamId = decodeURIComponent(match[1]);
+      memberId = decodeURIComponent(match[2]);
+    } catch {
+      return null;
+    }
+    if (teamId !== (options.teamId || currentTeamId())) return null;
+    if (!SAFE_SLACK_ID.test(memberId)) return null;
+    rawPath = url.searchParams.get("path") || "";
+  } else {
+    if (!options.memberId) return null;
+    if (/^(?:data|blob|mailto):/i.test(target)) return null;
+    memberId = options.memberId;
+    rawPath = target;
+  }
+  if (!SAFE_SLACK_ID.test(memberId)) return null;
+  const path = safeWorkspaceEmbedPath(rawPath);
+  if (!path) return null;
+  const base = path.slice(path.lastIndexOf("/") + 1);
+  const ext = base.slice(base.lastIndexOf(".") + 1).toLowerCase();
+  const mimetype = SLACK_WORKSPACE_MEDIA_TYPES[ext];
+  if (!mimetype) return null;
+  const filename = sanitizeSlackUploadName(base);
+  return {
+    alt: "",
+    member_id: memberId,
+    path,
+    filename,
+    title: filename,
+    mimetype,
+  };
+}
+
+/**
+ * Split workspace image/video Markdown embeds out of a reply so Slack can
+ * upload the actual files instead of displaying broken Markdown text.
+ */
+export function extractSlackWorkspaceEmbeds(
+  input: string,
+  options: { memberId?: string | null; teamId?: string | null } = {},
+): { text: string; embeds: SlackWorkspaceEmbed[] } {
+  const stash: string[] = [];
+  const hold = (segment: string) => {
+    const token = `\u0000CODE_${stash.length}\u0000`;
+    stash.push(segment);
+    return token;
+  };
+  let out = String(input ?? "")
+    .replace(/```[\s\S]*?```/g, (m) => hold(m))
+    .replace(/`[^`\n]+`/g, (m) => hold(m));
+  const embeds: SlackWorkspaceEmbed[] = [];
+  const byKey = new Map<string, SlackWorkspaceEmbed>();
+  out = out.replace(
+    /!\[([^\]]*)\]\(([^)\s]+)\)/g,
+    (whole, altRaw: string, target: string) => {
+      const embed = workspaceEmbedFromTarget(target, options);
+      if (!embed) return whole;
+      const alt = altRaw.replace(/\s+/g, " ").trim();
+      const key = `${embed.member_id}:${embed.path}`;
+      const existing = byKey.get(key);
+      if (existing) {
+        if (!existing.alt && alt) {
+          existing.alt = alt;
+          existing.title = alt.slice(0, 200);
+        }
+      } else {
+        embed.alt = alt;
+        if (alt) embed.title = alt.slice(0, 200);
+        byKey.set(key, embed);
+        embeds.push(embed);
+      }
+      return "";
+    },
+  );
+  out = out
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n[ \t]+(?=\n)/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  out = out.replace(/\u0000CODE_(\d+)\u0000/g, (_, idx) => stash[Number(idx)] ?? "");
+  return { text: out, embeds };
+}
+
+async function uploadSlackWorkspaceEmbeds(args: {
+  channel: string;
+  thread_ts?: string;
+  comment: string;
+  embeds: SlackWorkspaceEmbed[];
+}): Promise<{ ts: string | null; first_title: string }> {
+  const files: Array<{ filename: string; title: string; bytes: Buffer }> = [];
+  for (const embed of args.embeds) {
+    let bytes: Buffer;
+    try {
+      bytes = readMemberWorkspaceFileBytes(embed.member_id, embed.path).bytes;
+    } catch (err) {
+      throw new Error(
+        `Could not attach workspace file "${embed.path}" to Slack message: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
+    if (!bytes.length) {
+      throw new Error(
+        `Could not attach workspace file "${embed.path}" to Slack message: file is empty.`,
+      );
+    }
+    files.push({ filename: embed.filename, title: embed.title, bytes });
+  }
+
+  const uploaded: Array<{ id: string; title: string }> = [];
+  for (const file of files) {
+    const start = await slackApi<SlackGetUploadUrlResponse>(
+      "files.getUploadURLExternal",
+      {
+        form: {
+          filename: file.filename,
+          length: String(file.bytes.length),
+        },
+      },
+    );
+    if (!start.upload_url || !start.file_id) {
+      throw new Error(
+        `Slack files.getUploadURLExternal returned no upload URL for "${file.filename}".`,
+      );
+    }
+    const uploadRes = await fetch(start.upload_url, {
+      method: "POST",
+      headers: { "content-type": "application/octet-stream" },
+      body: new Uint8Array(file.bytes),
+    });
+    if (!uploadRes.ok) {
+      throw new Error(
+        `Slack file upload failed for "${file.filename}" (HTTP ${uploadRes.status}).`,
+      );
+    }
+    uploaded.push({ id: start.file_id, title: file.title || file.filename });
+  }
+
+  const form: Record<string, string> = {
+    files: JSON.stringify(uploaded),
+    channel_id: args.channel,
+  };
+  if (args.thread_ts) form.thread_ts = args.thread_ts;
+  if (args.comment) form.initial_comment = args.comment;
+  const complete = await slackApi<SlackCompleteUploadResponse>(
+    "files.completeUploadExternal",
+    { form },
+  );
+  return {
+    ts: complete.ts ?? null,
+    first_title: files[0]?.title || uploaded[0]?.title || "file",
+  };
+}
+
 export async function postSlackMessage(args: {
   channel: string;
   text: string;
   thread_ts?: string;
+  /** Member whose workspace-relative embeds may be uploaded to Slack. */
+  memberId?: string | null;
 }): Promise<SlackPostMessageResult> {
   const channelId = args.channel.trim().replace(/^#/, "");
   if (!channelId) throw new Error("channel is required");
   if (!args.text.trim()) throw new Error("text is required");
+
+  const extracted = extractSlackWorkspaceEmbeds(args.text, { memberId: args.memberId });
+  if (extracted.embeds.length) {
+    const comment = extracted.text ? markdownToSlackMrkdwn(extracted.text) : "";
+    const uploaded = await uploadSlackWorkspaceEmbeds({
+      channel: channelId,
+      thread_ts: args.thread_ts,
+      comment,
+      embeds: extracted.embeds,
+    });
+    return {
+      sent: true,
+      channel: channelId,
+      ts: uploaded.ts,
+      text: comment || uploaded.first_title,
+      thread_ts: args.thread_ts ?? null,
+    };
+  }
 
   const formattedText = markdownToSlackMrkdwn(args.text);
   const body: Record<string, string> = {

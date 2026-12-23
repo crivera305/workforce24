@@ -355,10 +355,13 @@ async function loadMemberAnalytics() {
             t.step_id ? ` <span class="meta">${escapeHtml(t.step_id)}</span>` : ""
           }`
         : `<span class="meta">Chat</span>`;
+      const chatCell = t.chat_deleted
+        ? `<span title="Chat transcript deleted — usage and cost are retained">${escapeHtml(t.chat_title)} <span class="meta">· deleted</span></span>`
+        : `<button type="button" class="emp-analytics-chat-link" data-open-analytics-turn data-chat-id="${escapeHtml(t.chat_id)}" data-message-at="${escapeHtml(t.at || "")}">${escapeHtml(t.chat_title)}</button>`;
       return `<tr>
         <td class="meta">${escapeHtml((t.at || "").replace("T", " ").slice(0, 19))}</td>
         <td>${executionCell}</td>
-        <td><button type="button" class="emp-analytics-chat-link" data-open-analytics-turn data-chat-id="${escapeHtml(t.chat_id)}" data-message-at="${escapeHtml(t.at || "")}">${escapeHtml(t.chat_title)}</button></td>
+        <td>${chatCell}</td>
         <td>${escapeHtml(t.model)} <span class="meta">${escapeHtml(t.provider)}</span></td>
         <td>${formatAnalyticsTokens(t.usage?.input_tokens)} / ${formatAnalyticsTokens(t.usage?.output_tokens)}</td>
         <td><strong>${formatAnalyticsTokens(t.usage?.total_tokens)}</strong></td>

@@ -12,6 +12,7 @@ import type {
   HarnessAdapter,
   HarnessEvent,
   HarnessHistoryMessage,
+  HarnessImage,
   HarnessRunArgs,
   HarnessRunResult,
   HarnessToolCall,
@@ -51,7 +52,10 @@ export type CursorAgentRunLike = {
 
 export type CursorAgentLike = {
   agentId: string;
-  send: (prompt: string, options?: unknown) => Promise<CursorAgentRunLike>;
+  send: (
+    prompt: string | { text: string; images?: Array<{ data: string; mimeType: string }> },
+    options?: unknown,
+  ) => Promise<CursorAgentRunLike>;
   getUsage: () => Promise<{
     cost?: { chargedCents?: number; rawCostCents?: number } | null;
     runs: Array<{
@@ -142,6 +146,7 @@ async function waitForCursorRun<R>(
 export type CursorReplyArgs = {
   memberId: string;
   userMessage: string;
+  userImages?: HarnessImage[];
   contextText: string;
   history: HarnessHistoryMessage[];
   workspaceDir: string;
@@ -279,7 +284,10 @@ export async function runCursorReply(args: CursorReplyArgs): Promise<HarnessRunR
     const prompt = `${args.contextText}${historyBlock}\n\n## User message\n${args.userMessage}`;
     // force: preempt a stale run left active by an earlier message or window, so the
     // new message is not rejected with "already has active run".
-    const run = await agent.send(prompt, {
+    const message = args.userImages?.length
+      ? { text: prompt, images: args.userImages }
+      : prompt;
+    const run = await agent.send(message, {
       local: {
         force: true,
         ...(Object.keys(customTools).length > 0 ? { customTools } : {}),
@@ -422,6 +430,7 @@ async function run(args: HarnessRunArgs): Promise<HarnessRunResult> {
     memberName: args.memberName,
     model: args.model,
     userMessage: args.userMessage,
+    userImages: args.userImages,
     contextText: args.systemPrompt,
     history: args.history,
     workspaceDir: args.workspaceDir,

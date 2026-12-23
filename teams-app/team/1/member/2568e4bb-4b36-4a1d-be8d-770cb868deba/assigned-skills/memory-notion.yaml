@@ -2,9 +2,8 @@ skill_id: memory-notion
 permissions:
   tools:
     - notion.search
-    - notion.pages.read
-    - notion.pages.write
+    - notion.page
   procedures:
-    - notion.search-knowledge
-    - notion.read-page
-    - notion.capture-knowledge
+    - notion.search.query
+    - notion.page.read
+    - notion.page.capture

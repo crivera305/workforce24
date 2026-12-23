@@ -279,6 +279,14 @@
   display: block;
 }
 
+.workspace-preview-video {
+  max-width: 100%;
+  max-height: min(64vh, 640px);
+  border-radius: 6px;
+  display: block;
+  background: #000;
+}
+
 .gh-icon-btn {
   appearance: none;
   display: inline-flex;

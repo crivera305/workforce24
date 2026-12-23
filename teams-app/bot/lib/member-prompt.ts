@@ -1,7 +1,13 @@
 import { buildMemberAppTools } from "./member-app-tools.js";
 import { normalizeMemberCategory } from "./member-categories.js";
+import {
+  memberLanguageLabel,
+  memberLanguagePromptLines,
+  normalizeMemberLanguage,
+} from "./member-language.js";
 import { normalizeProvider } from "./models.js";
 import { proactivityPromptContextLines } from "./proactivity-prompts.js";
+import { promptScheduleLinkContextLines } from "./prompt-schedule-links.js";
 import { ensureMemberWorkspace } from "./paths.js";
 import { queryExecutionsFromDb, queryRecentEventsForExecutions } from "./runtime-db.js";
 import { listTasksOnDisk } from "./runtime.js";
@@ -56,7 +62,7 @@ export function compactEventPayload(payload: unknown): string {
 export async function buildMemberContext(
   memberId: string,
   message?: string,
-  options?: { includeSkillGuidance?: boolean },
+  options?: { includeSkillGuidance?: boolean; origin?: string | null; chatId?: string | null },
 ): Promise<string> {
   const includeSkillGuidance = options?.includeSkillGuidance !== false;
   const pluginLines = await pluginMemberContextLines(memberId, message);
@@ -64,6 +70,8 @@ export async function buildMemberContext(
   const detail = getMemberDetail(memberId);
   const e = detail.member;
   const memberCategory = normalizeMemberCategory(e.category, "Operations");
+  const memberLanguage = normalizeMemberLanguage(e.language);
+  const memberLanguageName = memberLanguageLabel(memberLanguage);
   const connectedAppIds = detail.apps.map((app) => app.id);
   const appSuggestions = detail.apps
     .map((app) => ({
@@ -118,10 +126,14 @@ export async function buildMemberContext(
     `- Member id: ${e.id}`,
     `- Name: ${e.name}`,
     `- Category: ${memberCategory}`,
+    `- Default language: ${memberLanguageName} (${memberLanguage})`,
     `- Description: ${e.description}`,
     `- Provider: ${normalizeProvider(e.provider)}`,
     `- Model: ${e.model}`,
     `- Autonomous delegation: ${e.delegation?.autonomous ? "enabled" : "disabled"}`,
+    "",
+    "## Language",
+    ...memberLanguagePromptLines(memberLanguage),
     "",
     "## Permissions",
     `- Members it can delegate to: ${delegateTargets.join("; ") || "none"}`,
@@ -228,6 +240,9 @@ export async function buildMemberContext(
       connectedAppIds,
       appSuggestions,
     }),
+    ...(options?.origin && options?.chatId
+      ? ["", ...promptScheduleLinkContextLines({ origin: options.origin, memberId, chatId: options.chatId })]
+      : []),
     "",
     "## Behavior",
     "- Stay in character as this member.",

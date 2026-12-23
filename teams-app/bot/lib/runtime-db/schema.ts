@@ -82,6 +82,37 @@ CREATE TABLE IF NOT EXISTS chat_summaries (
 
 CREATE INDEX IF NOT EXISTS idx_chat_summaries_member_updated
   ON chat_summaries(member_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS ai_turns (
+  member_id TEXT NOT NULL,
+  turn_id TEXT NOT NULL,
+  chat_id TEXT NOT NULL,
+  chat_title TEXT NOT NULL DEFAULT '',
+  chat_created_at TEXT,
+  at TEXT NOT NULL,
+  provider TEXT NOT NULL DEFAULT 'unknown',
+  model TEXT NOT NULL DEFAULT 'unknown',
+  input_tokens INTEGER NOT NULL DEFAULT 0,
+  output_tokens INTEGER NOT NULL DEFAULT 0,
+  cache_read_tokens INTEGER NOT NULL DEFAULT 0,
+  cache_write_tokens INTEGER NOT NULL DEFAULT 0,
+  reasoning_tokens INTEGER NOT NULL DEFAULT 0,
+  total_tokens INTEGER NOT NULL DEFAULT 0,
+  cost_usd REAL,
+  cost_source TEXT NOT NULL DEFAULT 'unavailable',
+  duration_ms INTEGER,
+  execution_id TEXT,
+  workflow_id TEXT,
+  step_id TEXT,
+  chat_deleted INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (member_id, turn_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_ai_turns_member_at
+  ON ai_turns(member_id, at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_ai_turns_member_chat
+  ON ai_turns(member_id, chat_id);
 `;
 
 export function getMeta(db: DatabaseSync, key: string): string | null {

@@ -19,12 +19,19 @@ describe("member settings → instructions", () => {
     const settingsSection = page.slice(settingsStart, appsStart);
     assert.equal(settingsSection.includes('data-member-settings-tab="general"'), true);
     assert.equal(settingsSection.includes('data-member-settings-tab="instructions"'), true);
+    assert.equal(settingsSection.includes('data-member-settings-tab="apps"'), true);
     assert.equal(settingsSection.includes('data-member-settings-panel="instructions"'), true);
+    assert.equal(settingsSection.includes('data-member-settings-panel="apps"'), true);
+    assert.equal(settingsSection.includes('id="detail-skills"'), true);
     assert.equal(settingsSection.includes('id="member-instructions-form"'), true);
     assert.equal(settingsSection.includes('id="detail-instructions"'), true);
     assert.equal(settingsSection.includes('id="instructions-save"'), true);
     assert.equal(settingsSection.includes('data-instr-file="agents_md"'), true);
     assert.equal(settingsSection.includes('data-instr-file="instructions"'), true);
+
+    const appsSection = page.slice(appsStart);
+    assert.equal(appsSection.includes('id="detail-skills"'), false);
+    assert.equal(appsSection.includes('id="detail-apps-dashboard"'), true);
   });
 
   it("renders the settings page with the instructions tab active for /instructions routes", () => {
@@ -34,16 +41,21 @@ describe("member settings → instructions", () => {
       true,
     );
     assert.equal(
-      chat.includes('syncMemberSettingsTab(activeMemberSection === "instructions" ? "instructions" : "general");'),
+      chat.includes('activeMemberSection === "instructions"'),
       true,
     );
+    assert.equal(
+      chat.includes('activeMemberSection === "settings"'),
+      true,
+    );
+    assert.equal(chat.includes("activeMemberSettingsTab"), true);
     assert.equal(chat.includes("el.dataset.sectionPage !== pageSection"), true);
     assert.equal(chat.includes("sectionSelect.value = [...sectionSelect.options]"), true);
 
     const actions = read("ui/client/app/16-member-actions-and-workspace-files.js");
     assert.equal(actions.includes("function syncMemberSettingsTab(tab)"), true);
     assert.equal(actions.includes('document.querySelectorAll("[data-member-settings-tab]")'), true);
-    assert.equal(actions.includes('btn.getAttribute("data-member-settings-tab") === "instructions" ? "instructions" : "settings"'), true);
+    assert.equal(actions.includes('tab === "instructions" ? "instructions" : tab === "apps" ? "settings/apps" : "settings"'), true);
     assert.equal(actions.includes('await showMember(activeMemberId, "instructions");'), true);
 
     const css = read("ui/client/styles/13-chat-and-responsive.css");

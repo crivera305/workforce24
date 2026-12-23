@@ -14,6 +14,7 @@ import {
   afterRenderTeamApps,
   handleTeamAppConfigClick,
   loadMemberIntegrationData,
+  getMemberIntegrationData,
   renderMemberAppSettingsPanel,
   bindMemberAppSettings,
   mountWorkspaceApp,
@@ -91,6 +92,79 @@ function fillMemberCategorySelect(select, selected) {
   select.value = current;
 }
 
+/** Member default reply languages; mirrored from bot/lib/member-language.ts. */
+const MEMBER_LANGUAGES = [
+  { id: "en", label: "English" },
+  { id: "es", label: "Spanish" },
+  { id: "fr", label: "French" },
+  { id: "de", label: "German" },
+  { id: "it", label: "Italian" },
+  { id: "pt", label: "Portuguese" },
+  { id: "nl", label: "Dutch" },
+  { id: "sv", label: "Swedish" },
+  { id: "pl", label: "Polish" },
+  { id: "ru", label: "Russian" },
+  { id: "uk", label: "Ukrainian" },
+  { id: "tr", label: "Turkish" },
+  { id: "ar", label: "Arabic" },
+  { id: "hi", label: "Hindi" },
+  { id: "id", label: "Indonesian" },
+  { id: "ja", label: "Japanese" },
+  { id: "ko", label: "Korean" },
+  { id: "zh", label: "Chinese" },
+  // Cross-language mixes: the member writes in a natural blend of both.
+  { id: "es-en", label: "Spanglish", mix: "Spanish + English" },
+  { id: "hi-en", label: "Hinglish", mix: "Hindi + English" },
+  { id: "es-pt", label: "Portuñol", mix: "Spanish + Portuguese" },
+  { id: "fr-en", label: "Franglais", mix: "French + English" },
+  { id: "de-en", label: "Denglisch", mix: "German + English" },
+  { id: "tl-en", label: "Taglish", mix: "Tagalog + English" },
+  { id: "zh-en", label: "Chinglish", mix: "Chinese (Mandarin) + English" },
+];
+
+function findMemberLanguage(value) {
+  const raw = String(value || "").trim().toLowerCase().replace(/_/g, "-");
+  if (!raw) return null;
+  // Match full ids first so cross-language ids like `es-en` beat the `es` primary tag.
+  const exact = MEMBER_LANGUAGES.find((entry) => entry.id === raw);
+  if (exact) return exact;
+  const labeled = MEMBER_LANGUAGES.find((entry) => entry.label.toLowerCase() === raw);
+  if (labeled) return labeled;
+  const primary = raw.split("-")[0];
+  return (
+    MEMBER_LANGUAGES.find((entry) => !entry.mix && entry.id === primary) || null
+  );
+}
+
+function normalizeMemberLanguage(value, fallback = "en") {
+  return findMemberLanguage(value)?.id || fallback;
+}
+
+function memberLanguageLabel(value) {
+  return findMemberLanguage(value)?.label || "English";
+}
+
+function fillMemberLanguageSelect(select, selected) {
+  if (!select) return;
+  const current = normalizeMemberLanguage(selected);
+  select.innerHTML = "";
+  const single = document.createElement("optgroup");
+  single.label = "Languages";
+  const hybrid = document.createElement("optgroup");
+  hybrid.label = "Cross-language mixes";
+  for (const language of MEMBER_LANGUAGES) {
+    const opt = document.createElement("option");
+    opt.value = language.id;
+    opt.textContent = language.mix
+      ? `${language.label} — ${language.mix}`
+      : language.label;
+    (language.mix ? hybrid : single).appendChild(opt);
+  }
+  select.appendChild(single);
+  if (hybrid.children.length) select.appendChild(hybrid);
+  select.value = current;
+}
+
 
 async function focusTeamAppSettings(appId) {
   openTeamAppSettingsIds.add(appId);
@@ -123,6 +197,7 @@ let state = {
   members: [],
   workflows: [],
   executions: [],
+  schedules: [],
   models: [{ id: "auto", label: "Auto", provider: "cursor" }],
   providers: [],
 };
@@ -133,6 +208,31 @@ let pendingWorkflowLink = null;
 let activeMemberName = null;
 let activeChatId = null;
 let activeMemberSection = "chat";
+/** Member Settings sub-tab: "general" | "instructions" | "apps". */
+let activeMemberSettingsTab = "general";
+/** Member → Apps & Tools dashboard state (initialized here so early route bootstrap can call the loader). */
+let memberAppsToolsState = {
+  memberId: "",
+  /** "" = apps list view; otherwise the single app whose dashboard is open. */
+  expandedAppId: "",
+  selectedToolId: "",
+  search: "",
+  data: null,
+  loading: false,
+  error: "",
+  seq: 0,
+  integrationPending: false,
+};
+const MEMBER_SIDEBAR_APPS_KEY = "teams.memberSidebarAppsExpanded";
+function readMemberSidebarAppsExpanded() {
+  try {
+    return localStorage.getItem(MEMBER_SIDEBAR_APPS_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+/** Whether the member sidebar Apps & Tools list is expanded (initialized early for route bootstrap). */
+let memberSidebarAppsExpanded = readMemberSidebarAppsExpanded();
 let pendingSettingsScrollTo = null;
 /** Cached member chat summaries (includes source / execution_id). */
 let memberChatsCache = [];
@@ -200,6 +300,7 @@ let assignedAppIds = new Set();
 let assignedAppsById = new Map();
 let assignedSkillsById = new Map();
 let openAppSettingsIds = new Set();
+let pendingMemberAppFocusId = null;
 let skillToggleBusy = false;
 
 function toast(message, isError = false) {
@@ -544,6 +645,35 @@ function teamHash(rest = "") {
   return `/team/${encodeURIComponent(activeTeamId)}${rest}`;
 }
 
+const nativeFetch = window.fetch.bind(window);
+
+function redirectToLogin() {
+  if (location.pathname === "/login") return;
+  const next = `${location.pathname}${location.search}${location.hash}`;
+  location.href = `/login?next=${encodeURIComponent(next)}`;
+}
+
+function isSameOriginRequest(input) {
+  try {
+    const raw =
+      typeof input === "string" ? input : input instanceof URL ? input.href : input?.url;
+    if (!raw) return false;
+    return new URL(raw, location.origin).origin === location.origin;
+  } catch {
+    return false;
+  }
+}
+
+// Any same-origin API call that reports an expired/missing portal session
+// sends the browser back through the login page instead of surfacing raw 401s.
+window.fetch = async (input, init) => {
+  const response = await nativeFetch(input, init);
+  if (response.status === 401 && isSameOriginRequest(input)) {
+    redirectToLogin();
+  }
+  return response;
+};
+
 async function api(path, options) {
   // Team-scoped routes live under /api/team/<id>/...; platform routes stay global.
   const global =
@@ -654,7 +784,8 @@ function escapeHtml(value) {
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
 }
 
 /**

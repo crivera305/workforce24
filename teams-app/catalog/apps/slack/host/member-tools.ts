@@ -2,7 +2,7 @@ import { appendMemberLog } from "../../../../bot/lib/member-logs.js";
 import { isAppEnabled } from "../../../../bot/lib/team-settings.js";
 import {
   getAppPerms,
-  hasAnyPerm,
+  hasCapability,
   type MemberAppTool,
   type MemberToolBuildContext,
 } from "../../../../bot/lib/app-plugin.js";
@@ -18,7 +18,7 @@ export function buildSlackMemberTools(ctx: MemberToolBuildContext): MemberAppToo
   const secrets = ctx.secrets;
   const slackPerms = getAppPerms(ctx.apps, "slack");
   if (slackPerms && isAppEnabled("slack") && secrets.SLACK_BOT_TOKEN) {
-    if (hasAnyPerm(slackPerms, ["slack.conversations.list"], ["slack.list-channels"])) {
+    if (hasCapability(slackPerms, "slack.channel.list")) {
       tools.push({
         name: "slack_list_channels",
         description: "List Slack channels visible to the connected bot.",
@@ -29,7 +29,7 @@ export function buildSlackMemberTools(ctx: MemberToolBuildContext): MemberAppToo
         },
       });
     }
-    if (hasAnyPerm(slackPerms, ["slack.users.list"], ["slack.list-users", "slack.lookup-user"])) {
+    if (hasCapability(slackPerms, ["slack.user.list", "slack.user.lookup"])) {
       tools.push({
         name: "slack_list_users",
         description: "List Slack workspace users.",
@@ -40,7 +40,7 @@ export function buildSlackMemberTools(ctx: MemberToolBuildContext): MemberAppToo
         },
       });
     }
-    if (hasAnyPerm(slackPerms, ["slack.conversations.history"], [])) {
+    if (hasCapability(slackPerms, "slack.channel")) {
       tools.push({
         name: "slack_read_messages",
         description:
@@ -114,7 +114,7 @@ export function buildSlackMemberTools(ctx: MemberToolBuildContext): MemberAppToo
         },
       });
     }
-    if (hasAnyPerm(slackPerms, ["slack.chat.postMessage", "slack.chat"], ["slack.send-channel-message", "slack.send-direct-message"])) {
+    if (hasCapability(slackPerms, ["slack.message.send-channel", "slack.message.send-direct"])) {
       tools.push({
         name: "slack_post_message",
         description: "Post a message to a Slack channel or DM channel ID.",
@@ -132,10 +132,11 @@ export function buildSlackMemberTools(ctx: MemberToolBuildContext): MemberAppToo
             channel: String(input.channel || "").trim(),
             text: String(input.text || "").trim(),
             thread_ts: typeof input.thread_ts === "string" ? input.thread_ts : undefined,
+            memberId: ctx.memberId,
           });
           appendMemberLog(ctx.memberId, {
             level: "action",
-            source: "slack.chat",
+            source: "slack.message",
             message: `Posted Slack message to ${res.channel}`,
             details: { channel: res.channel, ts: res.ts },
           });

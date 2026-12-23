@@ -15,6 +15,7 @@ export {
   listActiveExecutionIdsFromDb,
   queryEventsForExecutionsFromDb,
   queryExecutionByIdFromDb,
+  queryExecutionIdsByEventPayloadContains,
   queryExecutionsFromDb,
   queryRecentEventsForExecutions,
   queryTasksFromDb,
@@ -26,3 +27,9 @@ export {
   listChatSummariesFromDb,
   upsertChatSummaryInDb,
 } from "./runtime-db/chat-summaries.js";
+export {
+  listAiTurnsFromDb,
+  markChatTurnsDeletedInDb,
+  syncChatTurnsToDb,
+} from "./runtime-db/ai-turns.js";
+export type { StoredAiTurn } from "./runtime-db/ai-turns.js";

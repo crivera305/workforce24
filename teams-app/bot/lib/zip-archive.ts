@@ -135,7 +135,9 @@ export function readZip(input: Buffer): ZipEntries {
   let cursor = centralOffset;
   let uncompressedTotal = 0;
   for (let i = 0; i < count; i += 1) {
-    if (buf.readUInt32LE(cursor) !== CENTRAL_SIG) throw new Error("File is not a valid zip archive.");
+    if (cursor + 46 > buf.length || buf.readUInt32LE(cursor) !== CENTRAL_SIG) {
+      throw new Error("File is not a valid zip archive.");
+    }
     const method = buf.readUInt16LE(cursor + 10);
     const crc = buf.readUInt32LE(cursor + 16);
     const compressedSize = buf.readUInt32LE(cursor + 20);
@@ -144,18 +146,41 @@ export function readZip(input: Buffer): ZipEntries {
     const extraLen = buf.readUInt16LE(cursor + 30);
     const commentLen = buf.readUInt16LE(cursor + 32);
     const localOffset = buf.readUInt32LE(cursor + 42);
-    const name = assertSafeZipName(buf.subarray(cursor + 46, cursor + 46 + nameLen).toString("utf8"));
+    const nameEnd = cursor + 46 + nameLen;
+    if (nameEnd > buf.length) throw new Error("File is not a valid zip archive.");
+    const name = assertSafeZipName(buf.subarray(cursor + 46, nameEnd).toString("utf8"));
     cursor += 46 + nameLen + extraLen + commentLen;
+    if (cursor > buf.length) throw new Error("File is not a valid zip archive.");
     if (name.endsWith("/")) continue;
-    if (buf.readUInt32LE(localOffset) !== LOCAL_SIG) throw new Error("File is not a valid zip archive.");
+    if (localOffset + 30 > buf.length || buf.readUInt32LE(localOffset) !== LOCAL_SIG) {
+      throw new Error("File is not a valid zip archive.");
+    }
     const localNameLen = buf.readUInt16LE(localOffset + 26);
     const localExtraLen = buf.readUInt16LE(localOffset + 28);
     const dataStart = localOffset + 30 + localNameLen + localExtraLen;
+    if (dataStart + compressedSize > buf.length) throw new Error("File is not a valid zip archive.");
     const compressed = buf.subarray(dataStart, dataStart + compressedSize);
+    if (uncompressedSize > MAX_UNCOMPRESSED - uncompressedTotal) {
+      throw new Error("Zip contents are too large.");
+    }
     let data: Buffer;
-    if (method === 0) data = Buffer.from(compressed);
-    else if (method === 8) data = inflateRawSync(compressed);
-    else throw new Error(`Unsupported zip compression in "${name}".`);
+    if (method === 0) {
+      data = Buffer.from(compressed);
+    } else if (method === 8) {
+      // Cap decompression output so a small archive cannot expand past the
+      // remaining budget (declared sizes in the header are untrusted).
+      const remaining = Math.max(1, MAX_UNCOMPRESSED - uncompressedTotal);
+      try {
+        data = inflateRawSync(compressed, { maxOutputLength: remaining });
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException)?.code === "ERR_BUFFER_TOO_LARGE") {
+          throw new Error("Zip contents are too large.");
+        }
+        throw new Error(`Corrupt zip entry "${name}".`);
+      }
+    } else {
+      throw new Error(`Unsupported zip compression in "${name}".`);
+    }
     if (data.length !== uncompressedSize) throw new Error(`Corrupt zip entry "${name}".`);
     if ((crc32(data) >>> 0) !== crc) throw new Error(`Corrupt zip entry "${name}".`);
     uncompressedTotal += data.length;

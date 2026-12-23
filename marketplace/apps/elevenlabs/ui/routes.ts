@@ -3,13 +3,16 @@ import {
   fetchElevenLabsConversationAudio,
   getElevenLabsConversation,
   getElevenLabsSubscription,
+  getElevenLabsWebhookSettings,
   listElevenLabsAgents,
   listElevenLabsConversations,
   listElevenLabsPhoneNumbers,
   listElevenLabsVoices,
+  listElevenLabsWebhooks,
   pullElevenLabsAgentSettings,
   pushElevenLabsAgentSettings,
   startElevenLabsTwilioOutboundCall,
+  type ElevenLabsConversationDetail,
 } from "../host/elevenlabs.js";
 import {
   readMemberElevenLabsPublicSettings,
@@ -19,12 +22,17 @@ import {
   type ElevenLabsVoiceAgentSettings,
 } from "../host/elevenlabs-app.js";
 import {
+  buildConversationWebhookInfo,
   extractElevenLabsWebhookInput,
   isElevenLabsWebhookRequest,
   verifyElevenLabsSignature,
 } from "../host/elevenlabs-webhook.js";
-import { getMemberDetail, listMembers } from "../../../../bot/lib/team.js";
+import { getMemberDetail, listMembers, listWorkflows } from "../../../../bot/lib/team.js";
 import { withTeam } from "../../../../bot/lib/paths.js";
+import {
+  queryExecutionByIdFromDb,
+  queryExecutionIdsByEventPayloadContains,
+} from "../../../../bot/lib/runtime-db.js";
 import { errorMessage } from "../../../../bot/lib/safe-json.js";
 import { resolveSecret, updateTeamSecrets } from "../../../../bot/lib/team-settings.js";
 import { validateElevenLabsCredentials } from "../host/credentials.js";
@@ -165,6 +173,64 @@ export const webhookAdapter: AppWebhookAdapter = {
       };
     },
 };
+
+async function loadConversationWebhookInfo(conversation: ElevenLabsConversationDetail) {
+  let configuredWebhookId: string | null = null;
+  let events: string[] = [];
+  let webhooks: Awaited<ReturnType<typeof listElevenLabsWebhooks>> = [];
+  let workspaceError: string | null = null;
+  try {
+    const [settings, list] = await Promise.all([
+      getElevenLabsWebhookSettings(),
+      listElevenLabsWebhooks(),
+    ]);
+    configuredWebhookId = settings.post_call_webhook_id;
+    events = settings.events;
+    webhooks = list;
+  } catch (err) {
+    workspaceError = errorMessage(err);
+  }
+
+  const workflowNames = new Map(listWorkflows().map((w) => [w.id, w.name]));
+  let executionIds: string[] = [];
+  if (conversation.conversation_id) {
+    // New runs persist the webhook input on execution-started.
+    executionIds = queryExecutionIdsByEventPayloadContains(
+      `"conversation_id":"${conversation.conversation_id}"`,
+      { eventType: "execution-started", limit: 20 },
+    );
+    // Legacy runs (before input persistence) can be identified by their first
+    // conversation step (e.g. elevenlabs.get_conversation/list_conversations).
+    if (!executionIds.length) {
+      executionIds = queryExecutionIdsByEventPayloadContains(conversation.conversation_id, {
+        eventId: "000002",
+        limit: 20,
+      });
+    }
+  }
+  const executions = executionIds
+    .map((id) => queryExecutionByIdFromDb(id))
+    .filter((row): row is NonNullable<typeof row> => Boolean(row))
+    .map((row) => ({
+      id: row.id,
+      workflow_id: row.workflow_id,
+      workflow_name: workflowNames.get(row.workflow_id) ?? row.workflow_id,
+      status: row.status,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+      duration_ms: row.duration_ms,
+      steps: row.steps,
+    }));
+
+  return buildConversationWebhookInfo({
+    deliveries: conversation.post_call_webhooks ?? [],
+    configuredWebhookId,
+    events,
+    webhooks,
+    executions,
+    workspaceError,
+  });
+}
 
 export async function handleTeamRoute({ req, res, url, pathname }: AppRouteContext): Promise<boolean> {
     if (req.method === "GET" && pathname === "/api/team-settings/elevenlabs-webhook-secret") {
@@ -418,10 +484,12 @@ export async function handleTeamRoute({ req, res, url, pathname }: AppRouteConte
       const linkedMembers = conversation.agent_id
         ? memberMap.get(conversation.agent_id) ?? []
         : [];
+      const webhook = await loadConversationWebhookInfo(conversation);
       sendJson(res, 200, {
         conversation: {
           ...conversation,
           members: linkedMembers,
+          webhook,
         },
       });
       return true;

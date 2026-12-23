@@ -8,6 +8,7 @@ import {
 import { appendMemberLog } from "../../../../bot/lib/member-logs.js";
 import { memberAssignedApp } from "../../../../bot/lib/member-chat-support.js";
 import type { HostChatArgs, HostChatResult } from "../../../../bot/lib/app-plugin.js";
+import { permissionAllows } from "../../../../bot/lib/app-plugin.js";
 import {
   canMemberAccessMemoryPage,
   filterAccessibleNotionPages,
@@ -16,14 +17,19 @@ import {
   notionMemoryContextLines,
 } from "./memory.js";
 
-const NOTION_READ_TOOLS = ["notion.search", "notion.pages.read", "notion.databases"] as const;
+const NOTION_READ_CAPABILITIES = [
+  "notion.search",
+  "notion.page",
+  "notion.database",
+  "notion.search.query",
+  "notion.page.read",
+] as const;
 const NOTION_URL_RE = /(?:https?:\/\/)?(?:[\w-]+\.)?notion\.(?:so|site)\/[^\s<>"')]+/i;
 
 export function memberCanReadNotion(memberId: string): boolean {
   const app = memberAssignedApp(memberId, "notion");
   if (!app) return false;
-  const tools = app.assignment?.permissions?.tools || [];
-  return NOTION_READ_TOOLS.some((tool) => tools.includes(tool));
+  return permissionAllows(app.assignment?.permissions, [...NOTION_READ_CAPABILITIES]);
 }
 
 /** Parse a Notion page URL or a page id mentioned with Notion context. */
@@ -175,7 +181,7 @@ export async function memberContextLines(memberId: string, message?: string): Pr
     );
   } else if (!hasMemorySkill && !isNotionMemoryReady(memberId)) {
     lines.push(
-      "- Notion knowledge read is not enabled. Enable notion.search or notion.pages.read on the Notion app or configure the team's Notion integration in Team Settings.",
+      "- Notion knowledge read is not enabled. Enable notion.search or notion.page on the Notion app or configure the team's Notion integration in Team Settings.",
     );
   }
   lines.push(...(await notionMemoryContextLines(memberId, message)));

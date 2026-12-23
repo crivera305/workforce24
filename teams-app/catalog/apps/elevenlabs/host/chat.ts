@@ -14,6 +14,7 @@ import {
   resolveCapabilityActor,
 } from "../../../../bot/lib/member-chat-support.js";
 import type { HostChatArgs, HostChatResult } from "../../../../bot/lib/app-plugin.js";
+import { permissionAllows } from "../../../../bot/lib/app-plugin.js";
 
 const ELEVENLABS_WRITE_OR_COMPLEX_RE =
   /\b(create|new|add|update|edit|change|modify|delete|remove|rewrite|configure|push|pull|call|dial|ring|sms|text|analyze|compare|summarize|draft|explain|design|build|test|debug)\b/;
@@ -21,30 +22,24 @@ const ELEVENLABS_BRAND_RE = /\b(eleven\s*labs|11\s*labs)\b/;
 const READ_LIST_VERB_RE = /\b(list|show|get|fetch|what|which|how many|view|see|display|check)\b/;
 
 export function memberCanListElevenLabsAgents(memberId: string): boolean {
-  const perms = appSkillPermissions(memberId, "elevenlabs");
-  if (!perms) return false;
-  return (
-    perms.tools.includes("elevenlabs.agents") ||
-    perms.procedures.includes("elevenlabs.list-voice-agents")
-  );
+  return permissionAllows(appSkillPermissions(memberId, "elevenlabs"), [
+    "elevenlabs.agent",
+    "elevenlabs.agent.list",
+  ]);
 }
 
 export function memberCanListElevenLabsVoices(memberId: string): boolean {
-  const perms = appSkillPermissions(memberId, "elevenlabs");
-  if (!perms) return false;
-  return (
-    perms.tools.includes("elevenlabs.voices") ||
-    perms.tools.includes("elevenlabs.tts")
-  );
+  return permissionAllows(appSkillPermissions(memberId, "elevenlabs"), [
+    "elevenlabs.voice",
+    "elevenlabs.speech",
+  ]);
 }
 
 export function memberCanListElevenLabsPhoneNumbers(memberId: string): boolean {
-  const perms = appSkillPermissions(memberId, "elevenlabs");
-  if (!perms) return false;
-  return (
-    perms.tools.includes("elevenlabs.agents") ||
-    perms.tools.includes("elevenlabs.calls")
-  );
+  return permissionAllows(appSkillPermissions(memberId, "elevenlabs"), [
+    "elevenlabs.agent",
+    "elevenlabs.call",
+  ]);
 }
 
 /** True when the user is asking for a direct list of ElevenLabs voice agents. */
@@ -124,7 +119,7 @@ export async function tryHostElevenLabsFetch(
     if (!actor) {
       return {
         reply:
-          "ElevenLabs voice agent list is not enabled for you or anyone on your Delegation roster. Enable `elevenlabs.agents` / `elevenlabs.list-voice-agents` on Apps (or grant an ElevenLabs-capable delegate).",
+          "ElevenLabs voice agent list is not enabled for you or anyone on your Delegation roster. Enable `elevenlabs.agent` / `elevenlabs.agent.list` on Apps (or grant an ElevenLabs-capable delegate).",
         agentId: "host:elevenlabs_list_agents",
       };
     }
@@ -137,7 +132,7 @@ export async function tryHostElevenLabsFetch(
       });
       appendMemberLog(memberId, {
         level: "action",
-        source: "elevenlabs.agents",
+        source: "elevenlabs.agent",
         message: `Listed ${agents.length} ElevenLabs voice agents`,
         details: {
           count: agents.length,
@@ -163,7 +158,7 @@ export async function tryHostElevenLabsFetch(
       const message = err instanceof Error ? err.message : String(err);
       appendMemberLog(memberId, {
         level: "error",
-        source: "elevenlabs.agents",
+        source: "elevenlabs.agent",
         message,
       });
       return {
@@ -178,7 +173,7 @@ export async function tryHostElevenLabsFetch(
     if (!actor) {
       return {
         reply:
-          "ElevenLabs voice list is not enabled for you or anyone on your Delegation roster. Enable `elevenlabs.voices` (or `elevenlabs.tts`) on Apps.",
+          "ElevenLabs voice list is not enabled for you or anyone on your Delegation roster. Enable `elevenlabs.voice` (or `elevenlabs.speech`) on Apps.",
         agentId: "host:elevenlabs_list_voices",
       };
     }
@@ -191,7 +186,7 @@ export async function tryHostElevenLabsFetch(
       });
       appendMemberLog(memberId, {
         level: "action",
-        source: "elevenlabs.voices",
+        source: "elevenlabs.voice",
         message: `Listed ${voices.length} ElevenLabs voices`,
         details: {
           count: voices.length,
@@ -221,7 +216,7 @@ export async function tryHostElevenLabsFetch(
       const message = err instanceof Error ? err.message : String(err);
       appendMemberLog(memberId, {
         level: "error",
-        source: "elevenlabs.voices",
+        source: "elevenlabs.voice",
         message,
       });
       return {
@@ -236,7 +231,7 @@ export async function tryHostElevenLabsFetch(
     if (!actor) {
       return {
         reply:
-          "ElevenLabs phone numbers are not enabled for you or anyone on your Delegation roster. Enable `elevenlabs.agents` or `elevenlabs.calls` on Apps.",
+          "ElevenLabs phone numbers are not enabled for you or anyone on your Delegation roster. Enable `elevenlabs.agent` or `elevenlabs.call` on Apps.",
         agentId: "host:elevenlabs_list_phone_numbers",
       };
     }
@@ -295,7 +290,7 @@ export async function tryHostElevenLabsFetch(
     if (!actor) {
       return {
         reply:
-          "ElevenLabs call history is not enabled for you or anyone on your Delegation roster. Enable `elevenlabs.calls` or `elevenlabs.agents` on Apps.",
+          "ElevenLabs call history is not enabled for you or anyone on your Delegation roster. Enable `elevenlabs.call` or `elevenlabs.agent` on Apps.",
         agentId: "host:elevenlabs_list_calls",
       };
     }
@@ -306,7 +301,7 @@ export async function tryHostElevenLabsFetch(
       });
       appendMemberLog(memberId, {
         level: "action",
-        source: "elevenlabs.calls",
+        source: "elevenlabs.call",
         message: `Listed ${calls.length} recent ElevenLabs calls`,
         details: {
           count: calls.length,
@@ -325,7 +320,7 @@ export async function tryHostElevenLabsFetch(
       const message = err instanceof Error ? err.message : String(err);
       appendMemberLog(memberId, {
         level: "error",
-        source: "elevenlabs.calls",
+        source: "elevenlabs.call",
         message,
       });
       return {

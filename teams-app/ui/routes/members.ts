@@ -1,3 +1,4 @@
+import { createReadStream } from "node:fs";
 import { extname } from "node:path";
 import {
   createChat,
@@ -9,6 +10,7 @@ import {
   sendChatMessage,
 } from "../../bot/lib/member-chat.js";
 import { listMemberLogs } from "../../bot/lib/member-logs.js";
+import { getMemberToolActivity } from "../../bot/lib/member-tool-activity.js";
 import { listSupportedModels, normalizeProvider } from "../../bot/lib/models.js";
 import {
   assignMemberApp,
@@ -24,8 +26,8 @@ import {
   listMemberWorkspaceFiles,
   listWorkflows,
   readMemberWorkspaceFile,
-  readMemberWorkspaceFileBytes,
   searchApps,
+  statMemberWorkspaceFile,
   searchSkills,
   setMemberDelegators,
   unassignMemberApp,
@@ -53,10 +55,46 @@ import {
   listMemberSchedules,
   updateSchedule,
 } from "../../bot/lib/schedules.js";
+import { createPromptSchedule } from "../../bot/lib/prompt-schedules.js";
+import { publicOriginFromHeaders } from "../../bot/lib/prompt-schedule-links.js";
 import { providerCatalog } from "../../bot/lib/team-settings.js";
-import { parsePaginationParams, readBody, sendJson, type RouteContext } from "../http.js";
+import {
+  MAX_CHAT_ATTACHMENT_BYTES,
+  saveChatImageAttachment,
+} from "../../bot/lib/chat-attachments.js";
+import {
+  parsePaginationParams,
+  readBody,
+  readRawBuffer,
+  safeErrorMessage,
+  sendJson,
+  type RouteContext,
+} from "../http.js";
 import { executeSchedule } from "../scheduler.js";
 import { enrichStoredExecutions } from "./executions.js";
+
+export function parseByteRange(
+  header: string | undefined,
+  size: number,
+): { start: number; end: number } | null | "invalid" {
+  if (!header) return null;
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(header.trim());
+  if (!match) return "invalid";
+  const rawStart = match[1] || "";
+  const rawEnd = match[2] || "";
+  if (!rawStart && !rawEnd) return "invalid";
+  if (!rawStart) {
+    const suffix = Number(rawEnd);
+    if (!Number.isFinite(suffix) || suffix <= 0 || size <= 0) return "invalid";
+    return { start: Math.max(0, size - suffix), end: size - 1 };
+  }
+  const start = Number(rawStart);
+  if (!Number.isFinite(start) || start < 0 || start >= size) return "invalid";
+  let end = rawEnd ? Number(rawEnd) : size - 1;
+  if (!Number.isFinite(end) || end < start) return "invalid";
+  end = Math.min(end, size - 1);
+  return { start, end };
+}
 
 export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteContext): Promise<boolean> {
   if (req.method === "GET" && pathname === "/api/members") {
@@ -71,13 +109,40 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
     return true;
   }
 
+  const chatAttachmentMatch = pathname.match(
+    /^\/api\/members\/([a-z0-9]+(?:-[a-z0-9]+)*)\/chats\/attachments$/,
+  );
+  if (req.method === "POST" && chatAttachmentMatch) {
+    const memberId = chatAttachmentMatch[1];
+    try {
+      getMemberDetail(memberId);
+      const filename =
+        url.searchParams.get("filename") ||
+        String(req.headers["x-filename"] || "") ||
+        "image";
+      const buffer = await readRawBuffer(req, MAX_CHAT_ATTACHMENT_BYTES + 1);
+      const attachment = saveChatImageAttachment(memberId, {
+        filename,
+        buffer,
+      });
+      sendJson(res, 201, { attachment });
+    } catch (err) {
+      const message = safeErrorMessage(err);
+      sendJson(res, /too large/i.test(message) ? 413 : 400, { error: message });
+    }
+    return true;
+  }
+
   const chatMessageMatch = pathname.match(
     /^\/api\/members\/([a-z0-9]+(?:-[a-z0-9]+)*)\/chats\/([^/]+)\/messages$/,
   );
   if (req.method === "POST" && chatMessageMatch) {
     const memberId = chatMessageMatch[1];
     const chatId = chatMessageMatch[2];
-    const body = (await readBody(req)) as { message?: string };
+    const body = (await readBody(req)) as {
+      message?: string;
+      attachments?: Array<{ path?: string; name?: string } | string>;
+    };
     const wantsStream =
       url.searchParams.get("stream") === "1" ||
       String(req.headers.accept || "").includes("text/event-stream");
@@ -101,12 +166,14 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
       req.on("close", cleanup);
       try {
         const chat = await sendChatMessage(memberId, chatId, body.message ?? "", {
+          attachments: body.attachments,
+          origin: publicOriginFromHeaders(req.headers),
           onEvent: (ev: { type: string }) => writeEvent(ev.type, ev),
         });
         writeEvent("done", { chat });
       } catch (err) {
         writeEvent("error", {
-          error: err instanceof Error ? err.message : String(err),
+          error: safeErrorMessage(err),
         });
       } finally {
         cleanup();
@@ -114,7 +181,10 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
       }
       return true;
     }
-    const chat = await sendChatMessage(memberId, chatId, body.message ?? "");
+    const chat = await sendChatMessage(memberId, chatId, body.message ?? "", {
+      attachments: body.attachments,
+      origin: publicOriginFromHeaders(req.headers),
+    });
     sendJson(res, 201, { chat });
     return true;
   }
@@ -167,35 +237,64 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
     getMemberDetail(memberId);
     const body = (await readBody(req)) as {
       workflow_id?: string;
+      prompt?: string;
+      prompt_title?: string;
       name?: string;
       mode?: "once" | "recurring";
       run_at?: string;
       interval_minutes?: number;
+      days_of_week?: number[] | null;
+      time_of_day?: string | null;
+      timezone_offset_minutes?: number | null;
       next_run_at?: string | null;
       input?: Record<string, unknown>;
     };
-    if (!body.workflow_id) {
-      sendJson(res, 400, { error: "workflow_id is required." });
+    const workflowId = typeof body.workflow_id === "string" ? body.workflow_id.trim() : "";
+    const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+    if (!workflowId && !prompt) {
+      sendJson(res, 400, { error: "workflow_id or prompt is required." });
       return true;
     }
-    if (!workflowExists(body.workflow_id)) {
-      sendJson(res, 404, { error: `Unknown workflow "${body.workflow_id}".` });
+    if (workflowId && !workflowExists(workflowId)) {
+      sendJson(res, 404, { error: `Unknown workflow "${workflowId}".` });
       return true;
     }
     try {
+      if (!workflowId) {
+        // Prompt schedules generate a one-step ai.run workflow and point the schedule at it.
+        const created = createPromptSchedule({
+          member_id: memberId,
+          prompt,
+          prompt_title: body.prompt_title,
+          name: body.name,
+          mode: body.mode === "recurring" ? "recurring" : "once",
+          run_at: body.run_at ?? null,
+          interval_minutes: body.interval_minutes ?? null,
+          days_of_week: body.days_of_week ?? null,
+          time_of_day: body.time_of_day ?? null,
+          timezone_offset_minutes: body.timezone_offset_minutes ?? null,
+          next_run_at: body.next_run_at ?? null,
+          input: body.input ?? {},
+        });
+        sendJson(res, 201, created);
+        return true;
+      }
       const schedule = createSchedule({
         member_id: memberId,
-        workflow_id: body.workflow_id,
+        workflow_id: workflowId,
         name: body.name,
         mode: body.mode === "recurring" ? "recurring" : "once",
         run_at: body.run_at ?? null,
         interval_minutes: body.interval_minutes ?? null,
+        days_of_week: body.days_of_week ?? null,
+        time_of_day: body.time_of_day ?? null,
+        timezone_offset_minutes: body.timezone_offset_minutes ?? null,
         next_run_at: body.next_run_at ?? null,
         input: body.input ?? {},
       });
       sendJson(res, 201, { schedule });
     } catch (err) {
-      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+      sendJson(res, 400, { error: safeErrorMessage(err) });
     }
     return true;
   }
@@ -236,6 +335,9 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
       mode?: "once" | "recurring";
       run_at?: string | null;
       interval_minutes?: number | null;
+      days_of_week?: number[] | null;
+      time_of_day?: string | null;
+      timezone_offset_minutes?: number | null;
       next_run_at?: string | null;
       input?: Record<string, unknown>;
     };
@@ -253,6 +355,11 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
         ...(body.mode === "once" || body.mode === "recurring" ? { mode: body.mode } : {}),
         ...(body.run_at !== undefined ? { run_at: body.run_at } : {}),
         ...(body.interval_minutes !== undefined ? { interval_minutes: body.interval_minutes } : {}),
+        ...(body.days_of_week !== undefined ? { days_of_week: body.days_of_week } : {}),
+        ...(body.time_of_day !== undefined ? { time_of_day: body.time_of_day } : {}),
+        ...(body.timezone_offset_minutes !== undefined
+          ? { timezone_offset_minutes: body.timezone_offset_minutes }
+          : {}),
         ...(body.next_run_at !== undefined ? { next_run_at: body.next_run_at } : {}),
         ...(body.input && typeof body.input === "object" && !Array.isArray(body.input)
           ? { input: body.input }
@@ -264,7 +371,7 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
       }
       sendJson(res, 200, { schedule: updated });
     } catch (err) {
-      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+      sendJson(res, 400, { error: safeErrorMessage(err) });
     }
     return true;
   }
@@ -298,7 +405,7 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
     const memberId = workspaceFileMatch[1];
     const filePath = url.searchParams.get("path") || "";
     if (url.searchParams.get("raw") === "1") {
-      const result = readMemberWorkspaceFileBytes(memberId, filePath);
+      const result = statMemberWorkspaceFile(memberId, filePath);
       const ext = extname(result.path).toLowerCase();
       const mimeMap: Record<string, string> = {
         ".pdf": "application/pdf",
@@ -308,16 +415,66 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
         ".gif": "image/gif",
         ".webp": "image/webp",
         ".svg": "image/svg+xml",
+        ".mp4": "video/mp4",
+        ".m4v": "video/x-m4v",
+        ".webm": "video/webm",
+        ".mov": "video/quicktime",
         ".html": "text/html; charset=utf-8",
         ".htm": "text/html; charset=utf-8",
       };
+      const contentType = mimeMap[ext] || "application/octet-stream";
+      // Raw workspace files are intentionally framed by the preview iframe, so
+      // allow same-origin framing. HTML previews get a CSP sandbox (opaque
+      // origin) so direct navigation cannot run scripts with portal cookies.
+      res.setHeader("x-frame-options", "SAMEORIGIN");
+      res.setHeader(
+        "content-security-policy",
+        contentType.toLowerCase().startsWith("text/html")
+          ? "sandbox allow-scripts allow-forms allow-popups allow-modals; frame-ancestors 'self'"
+          : "frame-ancestors 'self'",
+      );
+      const rangeHeader =
+        typeof req.headers.range === "string" ? req.headers.range : undefined;
+      const range = parseByteRange(rangeHeader, result.size);
+      if (range === "invalid") {
+        res.writeHead(416, {
+          "content-range": `bytes */${result.size}`,
+          "accept-ranges": "bytes",
+        });
+        res.end();
+        return true;
+      }
+      if (range) {
+        res.writeHead(206, {
+          "content-type": contentType,
+          "content-disposition": "inline",
+          "content-length": String(range.end - range.start + 1),
+          "content-range": `bytes ${range.start}-${range.end}/${result.size}`,
+          "accept-ranges": "bytes",
+          "cache-control": "no-store",
+        });
+        const stream = createReadStream(result.full, {
+          start: range.start,
+          end: range.end,
+        });
+        stream.on("error", () => res.destroy());
+        stream.pipe(res);
+        return true;
+      }
       res.writeHead(200, {
-        "content-type": mimeMap[ext] || "application/octet-stream",
+        "content-type": contentType,
         "content-disposition": "inline",
-        "content-length": String(result.bytes.length),
+        "content-length": String(result.size),
+        "accept-ranges": "bytes",
         "cache-control": "no-store",
       });
-      res.end(result.bytes);
+      if (result.size === 0) {
+        res.end();
+        return true;
+      }
+      const stream = createReadStream(result.full);
+      stream.on("error", () => res.destroy());
+      stream.pipe(res);
       return true;
     }
     sendJson(res, 200, readMemberWorkspaceFile(memberId, filePath));
@@ -339,6 +496,17 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
       member_id: memberId,
       logs: listMemberLogs(memberId, Number.isFinite(limit) ? limit : 100),
     });
+    return true;
+  }
+
+  const toolsMatch = pathname.match(/^\/api\/members\/([a-z0-9]+(?:-[a-z0-9]+)*)\/tools$/);
+  if (req.method === "GET" && toolsMatch) {
+    const memberId = toolsMatch[1];
+    try {
+      sendJson(res, 200, getMemberToolActivity(memberId));
+    } catch (err) {
+      sendJson(res, 400, { error: safeErrorMessage(err) });
+    }
     return true;
   }
 
@@ -370,6 +538,7 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
       name?: string;
       description?: string;
       category?: string;
+      language?: string;
       provider?: string;
       model?: string;
       autonomous?: boolean;
@@ -468,6 +637,7 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
       name?: string;
       description?: string;
       category?: string;
+      language?: string;
       provider?: string;
       model?: string;
       autonomous?: boolean;
@@ -486,6 +656,7 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
       name: body.name ?? "",
       description: body.description ?? "",
       category: body.category,
+      language: body.language,
       provider: body.provider,
       model: body.model ?? "auto",
       autonomous: body.autonomous,

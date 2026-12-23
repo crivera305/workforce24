@@ -30,6 +30,10 @@ start without it, and credentials are never stored in plaintext). See
 make secrets-init      # generates TEAMS_SECRETS_KEY in teams-app/.env.local (mode 0600)
 ```
 
+Also set `TEAMS_UI_USERNAME` and `TEAMS_UI_PASSWORD` in `teams-app/.env.local`:
+the portal refuses to start without them and every route requires signing in at
+`/login` first (webhooks and `/api/health` stay public with their own auth).
+
 From the repo root:
 
 ```bash
@@ -85,6 +89,7 @@ CONTEXT.md        # architecture map for coding agents and local LLMs
 
 | Document | Purpose |
 | --- | --- |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Visual high-level architecture across all levels (L0–L5) |
 | [`teams-app/README.md`](teams-app/README.md) | Human onboarding, products, commands |
 | [`CONTEXT.md`](CONTEXT.md) | Architecture map for coding agents and local LLMs |
 | [`teams-app/AGENTS.md`](teams-app/AGENTS.md) | Coding-agent loop, layout rules, what not to do |

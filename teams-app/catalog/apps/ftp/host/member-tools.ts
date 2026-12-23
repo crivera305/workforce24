@@ -2,7 +2,7 @@ import { appendMemberLog } from "../../../../bot/lib/member-logs.js";
 import { isAppEnabled } from "../../../../bot/lib/team-settings.js";
 import {
   getAppPerms,
-  hasAnyPerm,
+  hasCapability,
   type MemberAppTool,
   type MemberToolBuildContext,
 } from "../../../../bot/lib/app-plugin.js";
@@ -18,7 +18,7 @@ export function buildFtpMemberTools(ctx: MemberToolBuildContext): MemberAppTool[
   const ftpPerms = getAppPerms(ctx.apps, "ftp");
   if (!ftpPerms || !isAppEnabled("ftp")) return tools;
 
-  if (hasAnyPerm(ftpPerms, ["ftp.list"], ["ftp.list-remote-files"])) {
+  if (hasCapability(ftpPerms, "ftp.file.list")) {
     tools.push({
       name: "ftp_list",
       description: "List files in a folder on the team's FTP server.",
@@ -35,7 +35,7 @@ export function buildFtpMemberTools(ctx: MemberToolBuildContext): MemberAppTool[
         );
         appendMemberLog(ctx.memberId, {
           level: "action",
-          source: "ftp.list",
+          source: "ftp.file",
           message: `Listed ${result.entries.length} FTP entries in ${result.remote_path}`,
           details: { remote_path: result.remote_path, count: result.entries.length },
         });
@@ -44,7 +44,7 @@ export function buildFtpMemberTools(ctx: MemberToolBuildContext): MemberAppTool[
     });
   }
 
-  if (hasAnyPerm(ftpPerms, ["ftp.download"], ["ftp.download-remote-file"])) {
+  if (hasCapability(ftpPerms, "ftp.file.download")) {
     tools.push({
       name: "ftp_download",
       description: "Download a remote FTP file into this member's workspace.",
@@ -59,7 +59,7 @@ export function buildFtpMemberTools(ctx: MemberToolBuildContext): MemberAppTool[
         const result = await downloadToWorkspace(ctx.memberId, String(input.remote_path || "").trim());
         appendMemberLog(ctx.memberId, {
           level: "action",
-          source: "ftp.download",
+          source: "ftp.file",
           message: result.text,
           details: { remote_path: result.remote_path, local_path: result.local_path },
         });
@@ -68,7 +68,7 @@ export function buildFtpMemberTools(ctx: MemberToolBuildContext): MemberAppTool[
     });
   }
 
-  if (hasAnyPerm(ftpPerms, ["ftp.upload"], ["ftp.upload-file-to-remote"])) {
+  if (hasCapability(ftpPerms, "ftp.file.upload")) {
     tools.push({
       name: "ftp_upload",
       description: "Upload a workspace file to the team's FTP server.",
@@ -90,7 +90,7 @@ export function buildFtpMemberTools(ctx: MemberToolBuildContext): MemberAppTool[
         );
         appendMemberLog(ctx.memberId, {
           level: "action",
-          source: "ftp.upload",
+          source: "ftp.file",
           message: result.text,
           details: { remote_path: result.remote_path, local_path: result.local_path },
         });
@@ -99,7 +99,7 @@ export function buildFtpMemberTools(ctx: MemberToolBuildContext): MemberAppTool[
     });
   }
 
-  if (hasAnyPerm(ftpPerms, ["ftp.delete"])) {
+  if (hasCapability(ftpPerms, "ftp.file")) {
     tools.push({
       name: "ftp_delete",
       description: "Delete a remote file on the team's FTP server.",
@@ -114,7 +114,7 @@ export function buildFtpMemberTools(ctx: MemberToolBuildContext): MemberAppTool[
         const result = await deleteRemote(String(input.remote_path || "").trim(), ctx.memberId);
         appendMemberLog(ctx.memberId, {
           level: "action",
-          source: "ftp.delete",
+          source: "ftp.file",
           message: result.text,
           details: { remote_path: result.remote_path },
         });

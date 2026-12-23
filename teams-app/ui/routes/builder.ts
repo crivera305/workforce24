@@ -5,7 +5,7 @@ import {
   listBuilderSessions,
   sendBuilderMessage,
 } from "../../bot/lib/builder-agent.js";
-import { readBody, sendJson, type RouteContext } from "../http.js";
+import { readBody, safeErrorMessage, sendJson, type RouteContext } from "../http.js";
 
 export async function handleBuilderRoutes({ req, res, pathname }: RouteContext): Promise<boolean> {
   // In-app Teams Builder sessions (interview -> config -> self-test)
@@ -20,7 +20,7 @@ export async function handleBuilderRoutes({ req, res, pathname }: RouteContext):
       const session = createBuilderSession(body);
       sendJson(res, 201, { session });
     } catch (err) {
-      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+      sendJson(res, 400, { error: safeErrorMessage(err) });
     }
     return true;
   }
@@ -33,7 +33,7 @@ export async function handleBuilderRoutes({ req, res, pathname }: RouteContext):
         const session = getBuilderSession(sessionId);
         sendJson(res, 200, { session });
       } catch (err) {
-        sendJson(res, 404, { error: err instanceof Error ? err.message : String(err) });
+        sendJson(res, 404, { error: safeErrorMessage(err) });
       }
       return true;
     }
@@ -41,7 +41,7 @@ export async function handleBuilderRoutes({ req, res, pathname }: RouteContext):
       try {
         sendJson(res, 200, deleteBuilderSession(sessionId));
       } catch (err) {
-        sendJson(res, 404, { error: err instanceof Error ? err.message : String(err) });
+        sendJson(res, 404, { error: safeErrorMessage(err) });
       }
       return true;
     }
@@ -59,7 +59,7 @@ export async function handleBuilderRoutes({ req, res, pathname }: RouteContext):
       });
       sendJson(res, 200, result);
     } catch (err) {
-      sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+      sendJson(res, 400, { error: safeErrorMessage(err) });
     }
     return true;
   }

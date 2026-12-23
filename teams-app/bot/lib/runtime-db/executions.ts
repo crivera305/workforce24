@@ -301,6 +301,48 @@ export function queryEventsForExecutionsFromDb(
   }));
 }
 
+function escapeSqlLike(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
+}
+
+/**
+ * Find executions whose stored event payload contains a text fragment (for
+ * example a webhook conversation_id persisted on the execution-started event).
+ * Returns most recently active execution ids first.
+ */
+export function queryExecutionIdsByEventPayloadContains(
+  needle: string,
+  opts: { limit?: number; eventType?: string; eventId?: string; teamId?: string } = {},
+): string[] {
+  const text = String(needle || "").trim();
+  if (!text) return [];
+  const teamId = opts.teamId ?? currentTeamId();
+  const db = getRuntimeDb(teamId);
+  const limit = Math.max(1, Math.min(Math.floor(opts.limit ?? 20), 200));
+  const pattern = `%${escapeSqlLike(text)}%`;
+  const params: Array<string | number> = [pattern];
+  let filterClause = "";
+  if (opts.eventType?.trim()) {
+    filterClause += " AND type = ?";
+    params.push(opts.eventType.trim());
+  }
+  if (opts.eventId?.trim()) {
+    filterClause += " AND event_id = ?";
+    params.push(opts.eventId.trim());
+  }
+  const rows = db
+    .prepare(
+      `SELECT execution_id, MAX(at) AS latest_at
+       FROM execution_events
+       WHERE payload_json LIKE ? ESCAPE '\\'${filterClause}
+       GROUP BY execution_id
+       ORDER BY latest_at DESC, execution_id DESC
+       LIMIT ?`,
+    )
+    .all(...params, limit) as Array<{ execution_id: string }>;
+  return rows.map((r) => String(r.execution_id));
+}
+
 export function countExecutionsByWorkflowFromDb(
   teamId: string = currentTeamId(),
 ): Record<string, number> {

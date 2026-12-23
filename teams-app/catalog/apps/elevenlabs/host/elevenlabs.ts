@@ -61,6 +61,18 @@ export type ElevenLabsOutboundCallResult = {
   to_number: string;
 };
 
+export type ElevenLabsWebhookEndpoint = {
+  webhook_id: string;
+  name: string;
+  url: string;
+  disabled: boolean;
+};
+
+export type ElevenLabsWebhookSettings = {
+  post_call_webhook_id: string | null;
+  events: string[];
+};
+
 export type ElevenLabsTranscriptTurn = {
   role: string;
   message: string;
@@ -86,6 +98,16 @@ export type ElevenLabsConversationListItem = {
   termination_reason: string | null;
 };
 
+export type ElevenLabsConversationWebhookDelivery = {
+  event: string;
+  status: string;
+  reason: string | null;
+  http_status_code: number | null;
+  webhook_id: string | null;
+  attempts: number | null;
+  updated_at_unix_secs: number | null;
+};
+
 export type ElevenLabsConversationDetail = {
   conversation_id: string;
   agent_id: string | null;
@@ -107,6 +129,7 @@ export type ElevenLabsConversationDetail = {
   call_successful: string | null;
   cost_credits?: number | null;
   main_language?: string | null;
+  post_call_webhooks?: ElevenLabsConversationWebhookDelivery[];
   evaluation_criteria?: Array<{
     id: string;
     result: string;
@@ -285,6 +308,42 @@ export async function listElevenLabsVoices(): Promise<ElevenLabsVoice[]> {
         labels,
       };
     });
+}
+
+export async function listElevenLabsWebhooks(): Promise<ElevenLabsWebhookEndpoint[]> {
+  const data = await elevenLabsJson<{
+    webhooks?: Array<{
+      webhook_id?: string;
+      name?: string;
+      webhook_url?: string;
+      is_disabled?: boolean;
+    }>;
+  }>("/v1/workspace/webhooks");
+  return (data.webhooks ?? [])
+    .filter((w) => Boolean(w.webhook_id))
+    .map((w) => ({
+      webhook_id: String(w.webhook_id),
+      name: String(w.name || w.webhook_id),
+      url: String(w.webhook_url || ""),
+      disabled: Boolean(w.is_disabled),
+    }));
+}
+
+export async function getElevenLabsWebhookSettings(): Promise<ElevenLabsWebhookSettings> {
+  const data = await elevenLabsJson<{
+    webhooks?: {
+      post_call_webhook_id?: string | null;
+      events?: string[] | null;
+    };
+  }>("/v1/convai/settings");
+  return {
+    post_call_webhook_id: data.webhooks?.post_call_webhook_id
+      ? String(data.webhooks.post_call_webhook_id)
+      : null,
+    events: Array.isArray(data.webhooks?.events)
+      ? data.webhooks.events.map(String)
+      : [],
+  };
 }
 
 export async function listElevenLabsPhoneNumbers(): Promise<ElevenLabsPhoneNumber[]> {
@@ -539,6 +598,17 @@ export async function getElevenLabsConversation(
         external_number?: string;
         call_sid?: string;
       };
+      post_call_webhooks?: Record<
+        string,
+        {
+          status?: string;
+          reason?: string | null;
+          http_status_code?: number | null;
+          webhook_id?: string | null;
+          attempts?: number | null;
+          updated_at_unix_secs?: number | null;
+        }
+      >;
     };
     analysis?: {
       transcript_summary?: string;
@@ -590,6 +660,19 @@ export async function getElevenLabsConversation(
     call_successful: data.analysis?.call_successful ?? null,
     cost_credits: typeof data.metadata?.cost === "number" ? data.metadata.cost : null,
     main_language: data.metadata?.main_language ? String(data.metadata.main_language) : null,
+    post_call_webhooks: Object.entries(data.metadata?.post_call_webhooks ?? {}).map(
+      ([event, item]) => ({
+        event,
+        status: String(item?.status || "unknown"),
+        reason: typeof item?.reason === "string" ? item.reason : null,
+        http_status_code:
+          typeof item?.http_status_code === "number" ? item.http_status_code : null,
+        webhook_id: typeof item?.webhook_id === "string" ? item.webhook_id : null,
+        attempts: typeof item?.attempts === "number" ? item.attempts : null,
+        updated_at_unix_secs:
+          typeof item?.updated_at_unix_secs === "number" ? item.updated_at_unix_secs : null,
+      }),
+    ),
     evaluation_criteria: Object.entries(data.analysis?.evaluation_criteria_results ?? {}).map(
       ([key, item]) => ({
         id: String(item?.criteria_id || key),

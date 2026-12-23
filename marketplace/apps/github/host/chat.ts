@@ -22,17 +22,12 @@ import {
   resolveCapabilityActor,
 } from "../../../../bot/lib/member-chat-support.js";
 import type { HostChatArgs, HostChatResult } from "../../../../bot/lib/app-plugin.js";
-
-function githubSkillTools(memberId: string): Set<string> | null {
-  const app = memberAssignedApp(memberId, "github");
-  if (!app) return null;
-  const tools = app.assignment?.permissions?.tools || [];
-  return new Set(tools);
-}
+import { permissionAllows } from "../../../../bot/lib/app-plugin.js";
 
 function memberHasGitHubTool(memberId: string, tool: string): boolean {
-  const tools = githubSkillTools(memberId);
-  return Boolean(tools && tools.has(tool));
+  const app = memberAssignedApp(memberId, "github");
+  if (!app) return false;
+  return permissionAllows(app.assignment?.permissions, [tool]);
 }
 
 /** GitHub issue lists must name GitHub so other apps can own generic "issues" wording. */
@@ -77,7 +72,7 @@ export async function tryHostRepoClone(
   if (!wantsClone) return null;
 
   const actor = resolveCapabilityActor(memberId, (id) =>
-    memberHasGitHubTool(id, "github.repos") || memberHasGitHubTool(id, "github.pull_requests"),
+    memberHasGitHubTool(id, "github.repo") || memberHasGitHubTool(id, "github.pull-request"),
   );
   const prefix = actor ? formatDelegationPrefix(actor.actorId, actor.delegatedFrom) : "";
   const agentId = "host:repo_clone";
@@ -128,8 +123,8 @@ export async function tryHostGitHubFetch(
   );
   if (commentMatch) {
     const actor = resolveCapabilityActor(memberId, (id) =>
-      memberHasGitHubTool(id, "github.pull_requests") ||
-      memberHasGitHubTool(id, "github.issues"),
+      memberHasGitHubTool(id, "github.pull-request") ||
+      memberHasGitHubTool(id, "github.issue"),
     );
     if (!actor) {
       return {
@@ -168,7 +163,7 @@ export async function tryHostGitHubFetch(
   );
   if (branchMatch) {
     const actor = resolveCapabilityActor(memberId, (id) =>
-      memberHasGitHubTool(id, "github.repos"),
+      memberHasGitHubTool(id, "github.repo"),
     );
     if (!actor) {
       return {
@@ -205,7 +200,7 @@ export async function tryHostGitHubFetch(
   const prNumMatch = text.match(/\b(?:pr|pull\s+request)\s*#?(\d+)\b/i);
   if (prNumMatch) {
     const actor = resolveCapabilityActor(memberId, (id) =>
-      memberHasGitHubTool(id, "github.pull_requests"),
+      memberHasGitHubTool(id, "github.pull-request"),
     );
     if (!actor) {
       return {
@@ -247,7 +242,7 @@ export async function tryHostGitHubFetch(
   // 4) List pull requests
   if (/\b(open|closed|all|recent|latest|list|show)?\s*(prs|pull\s+requests)\b/i.test(text)) {
     const actor = resolveCapabilityActor(memberId, (id) =>
-      memberHasGitHubTool(id, "github.pull_requests"),
+      memberHasGitHubTool(id, "github.pull-request"),
     );
     if (!actor) {
       return {
@@ -279,7 +274,7 @@ export async function tryHostGitHubFetch(
   // 5) List GitHub issues
   if (wantsGitHubIssueList(text)) {
     const actor = resolveCapabilityActor(memberId, (id) =>
-      memberHasGitHubTool(id, "github.issues"),
+      memberHasGitHubTool(id, "github.issue"),
     );
     if (!actor) {
       return {
@@ -314,7 +309,7 @@ export async function tryHostGitHubFetch(
     text.match(/\bfind\s+["`']?([^"`'?\n]+?)["`']?\s+in\s+(?:the\s+)?(?:codebase|code|repo|github)\b/i);
   if (searchMatch) {
     const actor = resolveCapabilityActor(memberId, (id) =>
-      memberHasGitHubTool(id, "github.files") || memberHasGitHubTool(id, "github.repos"),
+      memberHasGitHubTool(id, "github.file") || memberHasGitHubTool(id, "github.repo"),
     );
     if (!actor) {
       return {
@@ -348,7 +343,7 @@ export async function tryHostGitHubFetch(
   );
   if (fileMatch) {
     const actor = resolveCapabilityActor(memberId, (id) =>
-      memberHasGitHubTool(id, "github.files"),
+      memberHasGitHubTool(id, "github.file"),
     );
     if (!actor) {
       return {
@@ -393,7 +388,7 @@ export async function tryHostGitHubFetch(
   const explicitCommits = /\b(list|show|get|what(?:'s| are| were))\b.*\bcommits?\b/i.test(text);
   if (wantsCommits || explicitCommits) {
     const actor = resolveCapabilityActor(memberId, (id) =>
-      memberHasGitHubTool(id, "github.repos"),
+      memberHasGitHubTool(id, "github.repo"),
     );
     if (!actor) {
       return {
@@ -450,7 +445,7 @@ export async function tryHostChat(args: HostChatArgs): Promise<HostChatResult | 
 }
 
 export function memberContextLines(memberId: string): string[] {
-  if (!memberHasGitHubTool(memberId, "github.repos")) return [];
+  if (!memberHasGitHubTool(memberId, "github.repo")) return [];
   const repo = resolveMemberGitHubRepo(memberId);
   return [
     `- GitHub is connected${repo ? ` (default repo: ${repo})` : ""}. You can answer questions about recent commits, pull requests, issues, code search, and file contents.`,

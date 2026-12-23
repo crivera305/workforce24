@@ -790,8 +790,20 @@ function resolveTeamFilePath(relPath: string): { safeRel: string; full: string; 
 }
 
 /**
+ * Runtime paths under `runtime/member/<id>/workspace` are per-member project
+ * workspaces (often huge repository checkouts) with their own Workspace page.
+ * They are excluded from the team File system listing so team config (including
+ * workflows) is never crowded out by workspace noise.
+ */
+function isExcludedTeamRuntimePath(relInside: string): boolean {
+  return /^member\/[^/]+\/workspace(?:\/|$)/.test(relInside);
+}
+
+/**
  * Lists team File system entries: committed config under `team/<id>/` plus
  * runtime state under `<state root>/team/<id>/` (shown with a `runtime/` prefix).
+ * Member workspaces (`runtime/member/<id>/workspace/`) are excluded, and config
+ * files are always listed before runtime files so they are never truncated.
  * Credential files are omitted from the listing and cannot be opened via
  * `readTeamConfigFile`.
  */
@@ -808,24 +820,26 @@ export function listTeamConfigFiles(
 } {
   const paths = teamPaths();
   const needle = query.trim().toLowerCase();
-  const files: TeamConfigFile[] = [];
+  const configFiles: TeamConfigFile[] = [];
+  const runtimeFiles: TeamConfigFile[] = [];
 
-  const walk = (absRoot: string, prefix: string) => {
+  const walk = (absRoot: string, prefix: string, out: TeamConfigFile[]) => {
     if (!existsSync(absRoot)) return;
-    const visit = (dir: string) => {
+    const visit = (dir: string, relDir: string) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
         if (entry.name.startsWith(".")) continue;
         const full = join(dir, entry.name);
+        const relInside = relDir ? `${relDir}/${entry.name}` : entry.name;
         if (entry.isDirectory()) {
-          visit(full);
+          if (prefix === "runtime" && isExcludedTeamRuntimePath(relInside)) continue;
+          visit(full, relInside);
         } else if (entry.isFile()) {
-          const relInside = full.slice(absRoot.length + 1).replace(/\\/g, "/");
           const relPath = prefix ? `${prefix}/${relInside}` : relInside;
           // Never list credential files (neither name nor metadata) in the Files UI/API.
           if (isBlockedTeamPreviewPath(relPath)) continue;
           if (needle && !relPath.toLowerCase().includes(needle)) continue;
           const st = statSync(full);
-          files.push({
+          out.push({
             path: relPath,
             size: st.size,
             modified_at: st.mtime.toISOString(),
@@ -833,12 +847,14 @@ export function listTeamConfigFiles(
         }
       }
     };
-    visit(absRoot);
+    visit(absRoot, "");
   };
 
-  walk(paths.root, "");
-  walk(paths.runtimeRoot, "runtime");
-  files.sort((a, b) => a.path.localeCompare(b.path));
+  walk(paths.root, "", configFiles);
+  walk(paths.runtimeRoot, "runtime", runtimeFiles);
+  configFiles.sort((a, b) => a.path.localeCompare(b.path));
+  runtimeFiles.sort((a, b) => a.path.localeCompare(b.path));
+  const files = [...configFiles, ...runtimeFiles];
   return {
     root: paths.root,
     runtime_root: paths.runtimeRoot,

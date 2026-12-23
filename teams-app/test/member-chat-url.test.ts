@@ -39,10 +39,10 @@ describe("member chat URLs", () => {
     const memberRoute = adminJs.slice(memberRouteStart, memberRouteEnd);
     assert.match(memberRoute, /chat\(\?:\\\/\(\[A-Za-z0-9\]\[A-Za-z0-9_-\]\*\)\)\?/);
     assert.match(adminJs, /const chatId = memberMatch\[2\] \|\| null;/);
-    assert.match(adminJs, /await showMember\(memberId, section, chatId\)/);
+    assert.match(adminJs, /await showMember\(memberId, section, chatId, appId\)/);
 
     const providersJs = read("ui/client/app/13-providers-and-team-settings.js");
-    assert.match(providersJs, /async function showMember\(id, section = "chat", chatId = null\)/);
+    assert.match(providersJs, /async function showMember\(id, section = "chat", chatId = null, appId = ""\)/);
     assert.match(providersJs, /activeChatId = chatId;[\s\S]{0,80}memberChatViewMode = "thread";/);
   });
 

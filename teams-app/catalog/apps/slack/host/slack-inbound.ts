@@ -57,6 +57,7 @@ export type SlackInboundHealth = {
   lastEventAt: string | null;
   lastError: string | null;
   filesRead: boolean | null;
+  filesWrite: boolean | null;
   detail: string;
 };
 
@@ -67,6 +68,7 @@ type SlackInboundRuntime = {
   lastEventAt: string | null;
   lastError: string | null;
   filesRead: boolean | null;
+  filesWrite: boolean | null;
   filesReadCheckedAt: number | null;
 };
 
@@ -86,6 +88,7 @@ function ensureRuntime(teamId: string): SlackInboundRuntime {
       lastEventAt: null,
       lastError: null,
       filesRead: null,
+      filesWrite: null,
       filesReadCheckedAt: null,
     };
     inboundRuntime.set(teamId, state);
@@ -115,6 +118,29 @@ async function probeFilesReadScope(botToken: string): Promise<boolean> {
   }
 }
 
+async function probeSlackBotScopes(botToken: string): Promise<Set<string> | null> {
+  try {
+    const res = await fetch("https://slack.com/api/auth.test", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${botToken}`,
+        "content-type": "application/json; charset=utf-8",
+      },
+      body: "{}",
+    });
+    const raw = res.headers.get("x-oauth-scopes");
+    if (!raw) return null;
+    return new Set(
+      raw
+        .split(",")
+        .map((scope) => scope.trim())
+        .filter(Boolean),
+    );
+  } catch {
+    return null;
+  }
+}
+
 export async function getSlackInboundHealth(teamId: string): Promise<SlackInboundHealth> {
   return withTeam(teamId, async () => {
     const bot = Boolean(resolveSecret("SLACK_BOT_TOKEN"));
@@ -123,12 +149,23 @@ export async function getSlackInboundHealth(teamId: string): Promise<SlackInboun
     const state = ensureRuntime(teamId);
 
     if (botToken && (state.filesRead == null || !state.filesReadCheckedAt || Date.now() - state.filesReadCheckedAt > 60_000)) {
-      state.filesRead = await probeFilesReadScope(botToken);
+      const scopes = await probeSlackBotScopes(botToken);
+      if (scopes) {
+        state.filesRead = scopes.has("files:read");
+        state.filesWrite = scopes.has("files:write");
+      } else {
+        state.filesRead = await probeFilesReadScope(botToken);
+        state.filesWrite = null;
+      }
       state.filesReadCheckedAt = Date.now();
     }
 
     let level: SlackInboundHealth["level"] = "down";
     let detail = "Slack is not connected.";
+
+    const missingScopes: string[] = [];
+    if (state.filesRead === false) missingScopes.push("files:read");
+    if (state.filesWrite === false) missingScopes.push("files:write");
 
     if (!bot && !app) {
       detail = "Slack tokens are not configured.";
@@ -140,9 +177,14 @@ export async function getSlackInboundHealth(teamId: string): Promise<SlackInboun
       detail = state.lastError
         ? `Socket Mode down: ${state.lastError}`
         : "Socket Mode is not connected. Is the Team UI server running?";
-    } else if (state.filesRead === false) {
+    } else if (missingScopes.length) {
       level = "warn";
-      detail = "Socket Mode connected, but files:read is missing — attachments won't download.";
+      const problems: string[] = [];
+      if (state.filesRead === false) problems.push("Slack attachments won't download");
+      if (state.filesWrite === false) {
+        problems.push("generated images/videos won't upload to Slack");
+      }
+      detail = `Socket Mode connected, but the bot token is missing ${missingScopes.join(" and ")} — ${problems.join("; ")}.`;
     } else {
       level = "ok";
       detail = state.botUserId
@@ -162,6 +204,7 @@ export async function getSlackInboundHealth(teamId: string): Promise<SlackInboun
       lastEventAt: state.lastEventAt,
       lastError: state.lastError,
       filesRead: state.filesRead,
+      filesWrite: state.filesWrite,
       detail,
     };
   });
@@ -484,6 +527,7 @@ async function replyAsMember(args: {
   const posted = await postSlackMessage({
     channel: args.channel,
     text,
+    memberId: args.memberId,
     ...(postInThread ? { thread_ts: args.threadTs } : {}),
   });
   appendMemberLog(args.memberId, {

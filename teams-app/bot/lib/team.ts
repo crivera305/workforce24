@@ -84,4 +84,5 @@ export {
   listMemberWorkspaceFiles,
   readMemberWorkspaceFile,
   readMemberWorkspaceFileBytes,
+  statMemberWorkspaceFile,
 } from "./team/member-workspace.js";

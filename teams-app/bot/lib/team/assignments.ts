@@ -30,15 +30,17 @@ function normalizeSkillPermissions(
   skill: SkillSummary,
   input?: Partial<SkillPermissions> | null,
 ): SkillPermissions {
-  const allowedTools = new Set(skill.tools);
-  const allowedProcedures = new Set(skill.procedures);
-  const tools = Array.isArray(input?.tools)
-    ? input!.tools.map(String).filter((t) => allowedTools.has(t))
-    : [];
-  const procedures = Array.isArray(input?.procedures)
-    ? input!.procedures.map(String).filter((p) => allowedProcedures.has(p))
-    : [];
-  return { tools, procedures };
+  // Tools are `<app>.<resource>` scopes. Procedures accept exact declared
+  // action ids plus resource-scope tokens declared as tools; a concrete
+  // procedure grant is never widened into a resource scope on read/write.
+  const allowedTools = new Set<string>(skill.tools);
+  const allowedProcedures = new Set<string>([...skill.procedures, ...skill.tools]);
+  const pick = (values: unknown, allowed: Set<string>): string[] =>
+    Array.isArray(values) ? values.map(String).filter((id) => allowed.has(id)) : [];
+  return {
+    tools: pick(input?.tools, allowedTools),
+    procedures: pick(input?.procedures, allowedProcedures),
+  };
 }
 
 export function readAssignedSkill(memberId: string, skillId: string): AssignedSkill | null {

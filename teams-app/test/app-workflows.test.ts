@@ -22,7 +22,7 @@ import { isKnownWorkflowStepType } from "../bot/lib/app-metadata.js";
 import { createMaterializedTempTeam, removeTempTeam } from "./temp-team.js";
 
 const FIXTURE_ID = "zipflow-fixture";
-const FIXTURE_WORKFLOW_ID = "zipflow-ping";
+const FIXTURE_WORKFLOW_ID = "zipflow-ping-fixture";
 
 function fixtureFiles(): Record<string, string> {
   return {
@@ -204,6 +204,8 @@ describe("app workflow package integrity", () => {
     const appIds = readdirSync(catalogAppsRoot, { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && existsSync(join(catalogAppsRoot, entry.name, "app.yaml")))
       .map((entry) => entry.name)
+      // Parallel suites install transient "*-fixture" apps into catalog/apps.
+      .filter((id) => !id.endsWith("-fixture"))
       .sort();
     for (const appId of appIds) {
       const workflowIds = listAppWorkflowIds(appId);
@@ -238,6 +240,9 @@ describe("app workflow package integrity", () => {
       ["slack", "slack-channel-thread"],
       ["twilio", "twilio-number-inventory"],
       ["elevenlabs", "elevenlabs-text-to-speech"],
+      ["openai", "openai-generate-image"],
+      ["openai", "openai-generate-high-detail-image"],
+      ["openai", "openai-generate-transparent-graphic"],
     ];
     const missing = expected.filter(([appId, workflowId]) => {
       const listed = listCatalogWorkflows().find((workflow) => workflow.id === workflowId);

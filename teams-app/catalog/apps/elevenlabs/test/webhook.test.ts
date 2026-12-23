@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { describe, it } from "node:test";
 import {
+  buildConversationWebhookInfo,
   extractElevenLabsWebhookInput,
   isElevenLabsWebhookRequest,
   verifyElevenLabsSignature,
@@ -96,5 +97,120 @@ describe("ElevenLabs post-call webhook helpers", () => {
       },
     });
     assert.equal(audioEvent.shouldTrigger, false);
+  });
+
+  it("builds end-to-end conversation webhook info with delivery, endpoint and executions", () => {
+    const info = buildConversationWebhookInfo({
+      deliveries: [
+        {
+          event: "transcript",
+          status: "failed",
+          reason: "configuration_error",
+          http_status_code: null,
+          webhook_id: "wh_old",
+          attempts: 0,
+          updated_at_unix_secs: 1797963870,
+        },
+      ],
+      configuredWebhookId: "wh_new",
+      events: ["transcript"],
+      webhooks: [
+        {
+          webhook_id: "wh_old",
+          name: "Old endpoint",
+          url: "https://old.example.test/webhook",
+          disabled: true,
+        },
+        {
+          webhook_id: "wh_new",
+          name: "New endpoint",
+          url: "https://new.example.test/webhook",
+          disabled: false,
+        },
+      ],
+      executions: [
+        {
+          id: "EX-00002",
+          workflow_id: "wf-support",
+          workflow_name: "Support Call",
+          status: "completed",
+          created_at: "2026-12-22T18:30:00.000Z",
+          updated_at: "2026-12-22T18:30:05.000Z",
+          duration_ms: 5000,
+          steps: { total: 3, succeeded: 3, failed: 0, skipped: 0 },
+        },
+        {
+          id: "EX-00001",
+          workflow_id: "wf-support",
+          workflow_name: "Support Call",
+          status: "failed",
+          created_at: "2026-12-22T18:00:00.000Z",
+          updated_at: "2026-12-22T18:00:05.000Z",
+          duration_ms: 5000,
+          steps: { total: 3, succeeded: 1, failed: 2, skipped: 0 },
+        },
+      ],
+    });
+
+    assert.equal(info.configured, true);
+    assert.equal(info.configured_webhook_id, "wh_new");
+    assert.equal(info.configured_webhook?.name, "New endpoint");
+    assert.equal(info.delivery?.status, "failed");
+    assert.equal(info.delivery?.reason, "configuration_error");
+    assert.equal(info.delivery?.webhook_id, "wh_old");
+    assert.equal(info.delivery?.webhook_name, "Old endpoint");
+    assert.equal(info.delivery?.webhook_url, "https://old.example.test/webhook");
+    assert.equal(info.delivery?.webhook_disabled, true);
+    assert.deepEqual(
+      info.executions.map((e) => e.id),
+      ["EX-00002", "EX-00001"],
+    );
+  });
+
+  it("reports webhook delivered status and handles unconfigured conversations", () => {
+    const delivered = buildConversationWebhookInfo({
+      deliveries: [
+        {
+          event: "transcript",
+          status: "delivered",
+          reason: null,
+          http_status_code: 200,
+          webhook_id: "wh_new",
+          attempts: 1,
+          updated_at_unix_secs: 1797547276,
+        },
+      ],
+      configuredWebhookId: "wh_new",
+      webhooks: [
+        {
+          webhook_id: "wh_new",
+          name: "New endpoint",
+          url: "https://new.example.test/webhook",
+          disabled: false,
+        },
+      ],
+    });
+    assert.equal(delivered.delivery?.status, "delivered");
+    assert.equal(delivered.delivery?.http_status_code, 200);
+    assert.equal(delivered.delivery?.webhook_disabled, false);
+
+    const unconfigured = buildConversationWebhookInfo({
+      deliveries: [
+        {
+          event: "transcript",
+          status: "skipped",
+          reason: "not_configured",
+          http_status_code: null,
+          webhook_id: null,
+          attempts: 0,
+          updated_at_unix_secs: 1797546359,
+        },
+      ],
+      configuredWebhookId: null,
+    });
+    assert.equal(unconfigured.configured, false);
+    assert.equal(unconfigured.delivery?.reason, "not_configured");
+    assert.equal(unconfigured.delivery?.webhook_name, null);
+    assert.deepEqual(unconfigured.executions, []);
   });
 });
