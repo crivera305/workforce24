@@ -2,7 +2,8 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { currentTeamId, teamPaths } from "../paths.js";
 import type { EventRecord, ExecutionRecord, ExecutionState, TaskRecord } from "../types.js";
-import { readYamlFile } from "../yaml.js";
+import { readField } from "../data-crypto.js";
+import { readStateYamlFile } from "../yaml.js";
 import { computeExecutionMetrics } from "./metrics.js";
 import { getRuntimeDb, upsertExecutionRow, upsertEventRow, upsertTaskRow } from "./store.js";
 import type { ExecutionModelUsage, StoredExecutionSummary } from "../types.js";
@@ -69,15 +70,15 @@ export function syncExecutionFromDisk(
   const execPath = join(dir, "execution.yaml");
   if (!existsSync(execPath)) return null;
 
-  const execution = readYamlFile<ExecutionRecord>(execPath);
+  const execution = readStateYamlFile<ExecutionRecord>(execPath);
   const statePath = join(dir, "state.yaml");
-  const state = existsSync(statePath) ? readYamlFile<ExecutionState>(statePath) : null;
+  const state = existsSync(statePath) ? readStateYamlFile<ExecutionState>(statePath) : null;
   const eventsDir = join(dir, "events");
   const events: EventRecord[] = existsSync(eventsDir)
     ? readdirSync(eventsDir)
         .filter((f) => f.endsWith(".yaml"))
         .sort()
-        .map((f) => readYamlFile<EventRecord>(join(eventsDir, f)))
+        .map((f) => readStateYamlFile<EventRecord>(join(eventsDir, f)))
     : [];
 
   const summary = computeExecutionMetrics({
@@ -253,7 +254,7 @@ export function queryRecentEventsForExecutions(
       type: r.type,
       execution_id: r.execution_id,
       at: r.at,
-      payload: JSON.parse(r.payload_json || "{}") as EventRecord["payload"],
+      payload: JSON.parse(readField(r.payload_json) || "{}") as EventRecord["payload"],
     }));
 }
 
@@ -297,12 +298,8 @@ export function queryEventsForExecutionsFromDb(
     type: r.type,
     execution_id: r.execution_id,
     at: r.at,
-    payload: JSON.parse(r.payload_json || "{}") as EventRecord["payload"],
+    payload: JSON.parse(readField(r.payload_json) || "{}") as EventRecord["payload"],
   }));
-}
-
-function escapeSqlLike(value: string): string {
-  return value.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
 }
 
 /**
@@ -312,35 +309,49 @@ function escapeSqlLike(value: string): string {
  */
 export function queryExecutionIdsByEventPayloadContains(
   needle: string,
-  opts: { limit?: number; eventType?: string; eventId?: string; teamId?: string } = {},
+  opts: { limit?: number; eventType?: string; teamId?: string } = {},
 ): string[] {
   const text = String(needle || "").trim();
   if (!text) return [];
   const teamId = opts.teamId ?? currentTeamId();
   const db = getRuntimeDb(teamId);
   const limit = Math.max(1, Math.min(Math.floor(opts.limit ?? 20), 200));
-  const pattern = `%${escapeSqlLike(text)}%`;
-  const params: Array<string | number> = [pattern];
+  // Payloads are encrypted at rest, so the substring match runs against the
+  // decrypted JSON in application memory (still case-insensitive like LIKE).
+  const params: Array<string | number> = [];
   let filterClause = "";
   if (opts.eventType?.trim()) {
-    filterClause += " AND type = ?";
+    filterClause = " WHERE type = ?";
     params.push(opts.eventType.trim());
-  }
-  if (opts.eventId?.trim()) {
-    filterClause += " AND event_id = ?";
-    params.push(opts.eventId.trim());
   }
   const rows = db
     .prepare(
-      `SELECT execution_id, MAX(at) AS latest_at
-       FROM execution_events
-       WHERE payload_json LIKE ? ESCAPE '\\'${filterClause}
-       GROUP BY execution_id
-       ORDER BY latest_at DESC, execution_id DESC
-       LIMIT ?`,
+      `SELECT execution_id, at, payload_json
+       FROM execution_events${filterClause}
+       ORDER BY at DESC, event_id DESC`,
     )
-    .all(...params, limit) as Array<{ execution_id: string }>;
-  return rows.map((r) => String(r.execution_id));
+    .all(...params) as Array<{ execution_id: string; at: string; payload_json: string }>;
+  const needleLower = text.toLowerCase();
+  const latestByExecution = new Map<string, string>();
+  for (const row of rows) {
+    let payloadText: string;
+    try {
+      payloadText = readField(row.payload_json);
+    } catch {
+      continue;
+    }
+    if (!payloadText.toLowerCase().includes(needleLower)) continue;
+    const executionId = String(row.execution_id);
+    const at = String(row.at || "");
+    const existing = latestByExecution.get(executionId);
+    if (existing === undefined || at > existing) {
+      latestByExecution.set(executionId, at);
+    }
+  }
+  return [...latestByExecution.entries()]
+    .sort((a, b) => b[1].localeCompare(a[1]) || b[0].localeCompare(a[0]))
+    .slice(0, limit)
+    .map(([executionId]) => executionId);
 }
 
 export function countExecutionsByWorkflowFromDb(
@@ -434,7 +445,7 @@ export function queryTasksFromDb(
     id: String(r.id),
     execution_id: String(r.execution_id),
     member_id: String(r.member_id),
-    title: String(r.title),
+    title: readField(String(r.title)),
     status: String(r.status) as TaskRecord["status"],
     delegate_to: typeof r.delegate_to === "string" ? r.delegate_to : null,
     requested_by: typeof r.requested_by === "string" ? r.requested_by : null,

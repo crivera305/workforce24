@@ -33,3 +33,11 @@ export {
   syncChatTurnsToDb,
 } from "./runtime-db/ai-turns.js";
 export type { StoredAiTurn } from "./runtime-db/ai-turns.js";
+export {
+  deleteExecutionFromDb,
+  deleteMemberDataFromDb,
+  deleteUsageBeforeFromDb,
+  encryptLegacyRuntimeDbFields,
+  listExecutionIdsForMemberFromDb,
+} from "./runtime-db/maintenance.js";
+export type { MemberDataErasureCounts } from "./runtime-db/maintenance.js";

@@ -545,6 +545,8 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
       local_backend?: string;
       agents_md?: string;
       instructions?: string;
+      memory_enabled?: boolean;
+      webhook_enabled?: boolean;
       voice?: Record<string, unknown>;
     };
     const member = await updateMember(memberId, body);
@@ -643,6 +645,8 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
       autonomous?: boolean;
       apps?: string[];
       skills?: string[];
+      memory_enabled?: boolean;
+      webhook_enabled?: boolean;
       template?: string;
     };
     if (!body.id || (!body.template && (!body.name || !body.description))) {
@@ -662,6 +666,8 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
       autonomous: body.autonomous,
       apps: body.apps,
       skills: body.skills,
+      memory_enabled: body.memory_enabled,
+      webhook_enabled: body.webhook_enabled,
       template: body.template,
     });
     sendJson(res, 201, { member });

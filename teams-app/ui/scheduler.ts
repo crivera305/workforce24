@@ -1,5 +1,5 @@
 import type { KvStore } from "../bot/lib/runtime.js";
-import { safeLogError } from "./http.js";
+import { captureError, withSpan } from "../bot/lib/observability/index.js";
 import { withTeam } from "../bot/lib/paths.js";
 import {
   finishExecution,
@@ -39,11 +39,29 @@ function recordScheduleFailure(sch: WorkflowSchedule): void {
       ...(sch.mode === "once" ? { enabled: false } : {}),
     });
   } catch (err) {
-    console.error(`[scheduler] could not update failed schedule=${sch.id}:`, safeLogError(err));
+    captureError(err, {
+      component: "scheduler",
+      message: "Could not update failed schedule",
+      schedule_id: sch.id,
+      workflow_id: sch.workflow_id,
+    });
   }
 }
 
-export async function executeSchedule(kv: KvStore, sch: WorkflowSchedule) {
+export function executeSchedule(kv: KvStore, sch: WorkflowSchedule) {
+  return withSpan(
+    "scheduler.execute_schedule",
+    () => executeScheduleInner(kv, sch),
+    {
+      "schedule.id": sch.id,
+      "workflow.id": sch.workflow_id,
+      "member.id": sch.member_id ?? "",
+      "schedule.mode": sch.mode,
+    },
+  );
+}
+
+async function executeScheduleInner(kv: KvStore, sch: WorkflowSchedule) {
   try {
     const started = await startExecution(kv, sch.workflow_id, {
       memberId: sch.member_id,
@@ -105,10 +123,13 @@ export function startSchedulerLoop(kv: KvStore): void {
             try {
               await executeSchedule(kv, sch);
             } catch (err) {
-              console.error(
-                `[scheduler] team=${team.id} schedule=${sch.id} failed:`,
-                safeLogError(err),
-              );
+              captureError(err, {
+                component: "scheduler",
+                message: "Schedule execution failed",
+                team_id: team.id,
+                schedule_id: sch.id,
+                workflow_id: sch.workflow_id,
+              });
             }
           }
         });

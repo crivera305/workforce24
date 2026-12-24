@@ -3,8 +3,9 @@ import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { currentTeamId, teamPaths } from "../paths.js";
 import { readTeamSchedules } from "../schedules.js";
+import { encryptField } from "../data-crypto.js";
 import type { EventRecord, ExecutionRecord, ExecutionState, TaskRecord } from "../types.js";
-import { readYamlFile } from "../yaml.js";
+import { readStateYamlFile } from "../yaml.js";
 import { computeExecutionMetrics } from "./metrics.js";
 import { SCHEMA_SQL, getMeta, setMeta } from "./schema.js";
 import type { StoredExecutionSummary } from "../types.js";
@@ -88,7 +89,7 @@ export function upsertEventRow(db: DatabaseSync, event: EventRecord): void {
     event.id,
     event.type,
     event.at,
-    JSON.stringify(event.payload ?? {}),
+    encryptField(JSON.stringify(event.payload ?? {})),
   );
 }
 
@@ -107,7 +108,7 @@ export function upsertTaskRow(db: DatabaseSync, task: TaskRecord): void {
     task.id,
     task.execution_id,
     task.member_id,
-    task.title,
+    encryptField(task.title),
     task.status,
     task.delegate_to ?? null,
     task.requested_by ?? null,
@@ -153,7 +154,7 @@ function backfillExecutionsAndTasksFromDiskIfNeeded(db: DatabaseSync, teamId: st
       if (!existsSync(execPath)) continue;
       let execution: ExecutionRecord;
       try {
-        execution = readYamlFile<ExecutionRecord>(execPath);
+        execution = readStateYamlFile<ExecutionRecord>(execPath);
       } catch {
         continue;
       }
@@ -161,7 +162,7 @@ function backfillExecutionsAndTasksFromDiskIfNeeded(db: DatabaseSync, teamId: st
       let state: ExecutionState | null = null;
       if (existsSync(statePath)) {
         try {
-          state = readYamlFile<ExecutionState>(statePath);
+          state = readStateYamlFile<ExecutionState>(statePath);
         } catch {
           state = null;
         }
@@ -174,7 +175,7 @@ function backfillExecutionsAndTasksFromDiskIfNeeded(db: DatabaseSync, teamId: st
           .filter((name) => name.endsWith(".yaml"))
           .sort()) {
           try {
-            const ev = readYamlFile<EventRecord>(join(eventsDir, f));
+            const ev = readStateYamlFile<EventRecord>(join(eventsDir, f));
             if (ev && ev.id) {
               events.push({ ...ev, execution_id: ev.execution_id || id });
             }
@@ -202,7 +203,7 @@ function backfillExecutionsAndTasksFromDiskIfNeeded(db: DatabaseSync, teamId: st
           const taskPath = join(tasksRoot, ent.name, "task.yaml");
           if (!existsSync(taskPath)) continue;
           try {
-            const task = readYamlFile<TaskRecord>(taskPath);
+            const task = readStateYamlFile<TaskRecord>(taskPath);
             if (task && task.id) upsertTaskRow(db, task);
           } catch {
             // Skip unreadable task file.

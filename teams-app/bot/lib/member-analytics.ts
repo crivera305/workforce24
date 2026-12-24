@@ -5,7 +5,7 @@ import { listAiTurnsFromDb, syncChatTurnsToDb, type StoredAiTurn } from "./runti
 import { listExecutionDirs, readExecution } from "./runtime.js";
 import { getMemberDetail } from "./team.js";
 import { teamPaths } from "./paths.js";
-import { readYamlFile } from "./yaml.js";
+import { readStateYamlFile } from "./yaml.js";
 
 function resolveStoredTurnAttribution(
   row: StoredAiTurn,
@@ -175,7 +175,7 @@ export function getMemberAnalytics(memberId: string, opts?: { since?: string }) 
       for (const file of readdirSync(eventsDir)) {
         if (!file.endsWith(".yaml")) continue;
         try {
-          const ev = readYamlFile<{ payload?: Record<string, unknown> }>(join(eventsDir, file));
+          const ev = readStateYamlFile<{ payload?: Record<string, unknown> }>(join(eventsDir, file));
           const payload = (ev.payload || {}) as Record<string, unknown>;
           const chatId = typeof payload.chat_id === "string" ? payload.chat_id : null;
           if (!chatId || chatExecutionIndex.has(chatId)) continue;

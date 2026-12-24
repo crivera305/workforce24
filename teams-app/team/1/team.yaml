@@ -14,7 +14,6 @@ settings:
   enabled_apps:
     - slack
     - hubspot
-    - notion
     - github
     - ftp
     - elevenlabs
@@ -31,7 +30,6 @@ settings:
     - ftp
     - github
     - hubspot
-    - notion
     - slack
     - twilio
     - openai

@@ -11,6 +11,5 @@ delegation:
 apps:
   - github
   - hubspot
-  - notion
   - ftp
 skills: []

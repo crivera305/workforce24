@@ -11,15 +11,25 @@
     "marketplace:sync": "node --import tsx scripts/marketplace-sync.ts",
     "tokens:measure": "node --import tsx scripts/measure-tokens.ts",
     "compare:runtimes": "node --import tsx scripts/compare-runtimes.ts",
+    "backup": "node --import ./scripts/load-env.mjs --import tsx scripts/backup.ts",
+    "backup:verify": "node --import ./scripts/load-env.mjs --import tsx scripts/restore-backup.ts --verify-only",
+    "backup:restore": "node --import ./scripts/load-env.mjs --import tsx scripts/restore-backup.ts",
+    "backup:drill": "node --import ./scripts/load-env.mjs --import tsx scripts/restore-backup.ts --drill",
     "verify": "npm run check && npm test",
     "dev": "agent-sdk dev",
     "ui": "node --import ./scripts/load-env.mjs --import tsx ui/server.ts",
-    "ui:open": "node --import ./scripts/load-env.mjs ui/open.mjs"
+    "ui:open": "node --import ./scripts/load-env.mjs ui/open.mjs",
+    "key:rotate": "node --import ./scripts/load-env.mjs --import tsx scripts/rotate-key.ts",
+    "scan:secrets": "node scripts/secret-scan.mjs",
+    "scan:deps": "npm audit --audit-level=high",
+    "scan": "npm run scan:secrets && npm run scan:deps",
+    "access:review": "node --import ./scripts/load-env.mjs --import tsx scripts/access-review.ts"
   },
   "dependencies": {
     "@cursor/sdk": "^1.6.1",
     "@earendil-works/pi-coding-agent": "^1.10.0",
     "@grok/agent-sdk": "^0.8.5",
+    "@simplewebauthn/server": "^14.2.1",
     "js-yaml": "^5.5.1",
     "ws": "^8.23.4",
     "zod": "^4.6.5"

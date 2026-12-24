@@ -113,6 +113,55 @@ CREATE INDEX IF NOT EXISTS idx_ai_turns_member_at
 
 CREATE INDEX IF NOT EXISTS idx_ai_turns_member_chat
   ON ai_turns(member_id, chat_id);
+
+CREATE TABLE IF NOT EXISTS usage_searches (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL,
+  resource_type TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'agent',
+  actor_member_id TEXT,
+  query TEXT NOT NULL DEFAULT '',
+  search_scope TEXT NOT NULL DEFAULT 'all',
+  result_count INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_usage_searches_type_at
+  ON usage_searches(resource_type, at DESC);
+
+CREATE TABLE IF NOT EXISTS usage_search_hits (
+  search_id INTEGER NOT NULL,
+  rank INTEGER NOT NULL,
+  resource_type TEXT NOT NULL,
+  target_scope TEXT NOT NULL,
+  target_member_id TEXT,
+  target_path TEXT,
+  target_id TEXT,
+  target_name TEXT,
+  score REAL NOT NULL DEFAULT 0,
+  PRIMARY KEY (search_id, rank)
+);
+
+CREATE INDEX IF NOT EXISTS idx_usage_search_hits_target
+  ON usage_search_hits(resource_type, target_scope, target_member_id, target_path, target_id);
+
+CREATE TABLE IF NOT EXISTS usage_references (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT NOT NULL,
+  resource_type TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'agent',
+  actor_member_id TEXT,
+  target_scope TEXT NOT NULL,
+  target_member_id TEXT,
+  target_path TEXT,
+  target_id TEXT,
+  target_name TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_usage_references_type_at
+  ON usage_references(resource_type, at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_usage_references_target
+  ON usage_references(resource_type, target_scope, target_member_id, target_path, target_id);
 `;
 
 export function getMeta(db: DatabaseSync, key: string): string | null {

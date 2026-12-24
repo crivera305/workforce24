@@ -1,19 +1,15 @@
 import { readBody, safeErrorMessage, sendJson, type RouteContext } from "../http.js";
 import {
-  listTtsVoices,
   resolveTtsVoice,
   synthesizeSpeech,
   synthesizeSpeechStream,
+  ttsProviderInfo,
   type SpeechStreamEvent,
-} from "../tts/edge-tts.js";
+} from "../tts/index.js";
 
 export async function handleTtsRoutes({ req, res, pathname }: RouteContext): Promise<boolean> {
   if (req.method === "GET" && pathname === "/api/tts/voices") {
-    sendJson(res, 200, {
-      provider: "edge-neural",
-      free: true,
-      voices: listTtsVoices(),
-    });
+    sendJson(res, 200, ttsProviderInfo());
     return true;
   }
 
@@ -57,15 +53,19 @@ export async function handleTtsRoutes({ req, res, pathname }: RouteContext): Pro
         "x-accel-buffering": "no",
       });
       if (typeof res.flushHeaders === "function") res.flushHeaders();
+      const controller = new AbortController();
+      const onClose = () => controller.abort();
+      res.on("close", onClose);
       const emit = (event: SpeechStreamEvent | { type: "error"; message: string }) => {
-        if (res.writableEnded || res.destroyed) return;
+        if (res.writableEnded || res.destroyed || controller.signal.aborted) return;
         res.write(`${JSON.stringify(event)}\n`);
       };
       try {
-        await synthesizeSpeechStream(options, emit);
+        await synthesizeSpeechStream(options, emit, controller.signal);
       } catch (err) {
         emit({ type: "error", message: safeErrorMessage(err) });
       } finally {
+        res.off("close", onClose);
         if (!res.writableEnded && !res.destroyed) res.end();
       }
       return true;

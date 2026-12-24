@@ -1,0 +1,415 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-24",
+  "owner": "Security Owner",
+  "criteria_scope": [
+    "CC1", "CC2", "CC3", "CC4", "CC5", "CC6", "CC7", "CC8", "CC9",
+    "A1", "C1", "PI1",
+    "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"
+  ],
+  "controls": [
+    {
+      "id": "GOV-01",
+      "title": "Information security governance and policy set",
+      "description": "Management-approved policy set mapped to Trust Services Criteria, reviewed at least annually.",
+      "criteria": ["CC1", "CC2", "CC5"],
+      "owner": "Security Owner",
+      "policies": ["policies/information-security-policy.md", "policies/risk-management-policy.md"],
+      "evidence": [
+        "Approval record in compliance/approvals.md with effective date",
+        "Annual policy review and version history in git",
+        "Policy attestation records"
+      ],
+      "cadence": "Annual",
+      "automated": false
+    },
+    {
+      "id": "GOV-02",
+      "title": "Roles, responsibilities, and control ownership",
+      "description": "Named role owners for each control, with a documented RACI and security contact roster.",
+      "criteria": ["CC1", "CC5"],
+      "owner": "Security Owner",
+      "policies": ["policies/information-security-policy.md"],
+      "evidence": [
+        "compliance/roles-and-responsibilities.md",
+        "compliance/control-matrix.md and controls.json",
+        "Named personnel roster (kept in controlled contacts document)"
+      ],
+      "cadence": "Annual and on change",
+      "automated": true
+    },
+    {
+      "id": "GOV-03",
+      "title": "Human resources security lifecycle",
+      "description": "Background checks, confidentiality agreements, security/privacy training, policy attestations, and offboarding access revocation.",
+      "criteria": ["CC1"],
+      "owner": "Operations Lead",
+      "policies": ["policies/human-resources-security-policy.md"],
+      "evidence": [
+        "Signed NDAs and policy acknowledgments",
+        "Onboarding/offboarding checklists with timestamps (compliance/templates/hr-*.md)",
+        "Annual training completion records in compliance/evidence/hr-training-log.md"
+      ],
+      "cadence": "On hire/exit and annual",
+      "automated": false
+    },
+    {
+      "id": "GOV-04",
+      "title": "Risk assessment and treatment",
+      "description": "Annual and quarterly risk assessment methodology, scored register, treatment plans, and management acceptance of residual risk.",
+      "criteria": ["CC3", "CC9"],
+      "owner": "Security Owner",
+      "policies": ["policies/risk-management-policy.md"],
+      "evidence": [
+        "compliance/risk-register.json",
+        "compliance/risk-assessment.md",
+        "Risk review meeting notes and approval records"
+      ],
+      "cadence": "Annual and quarterly",
+      "automated": true
+    },
+    {
+      "id": "GOV-05",
+      "title": "Vendor and subprocessor risk management",
+      "description": "Due diligence, DPAs, subprocessor register, and annual vendor reviews for AI providers, hosting, and app integrations.",
+      "criteria": ["CC9", "P6"],
+      "owner": "Security Owner",
+      "policies": ["policies/vendor-management-policy.md"],
+      "evidence": [
+        "compliance/subprocessor-register.md (repository-derived inventory; complete DPAs/attestations)",
+        "Published subprocessor list in compliance/privacy-notice.md",
+        "Vendor SOC 2/ISO reports and security reviews",
+        "Executed DPAs and contract records",
+        "Vendor review templates completed per vendor"
+      ],
+      "cadence": "Annual and on vendor change",
+      "automated": false
+    },
+    {
+      "id": "GOV-06",
+      "title": "Policy exceptions and review",
+      "description": "Documented, time-bound, approved exceptions with compensating controls and annual review.",
+      "criteria": ["CC1", "CC5"],
+      "owner": "Security Owner",
+      "policies": ["policies/information-security-policy.md"],
+      "evidence": [
+        "compliance/exceptions.md",
+        "Exception approval records"
+      ],
+      "cadence": "Annual and per exception",
+      "automated": false
+    },
+    {
+      "id": "ACC-01",
+      "title": "Unique identity and authentication",
+      "description": "Encrypted per-user portal accounts with scrypt password hashes, rate-limited login, and no shared interactive accounts.",
+      "criteria": ["CC6"],
+      "owner": "Engineering Lead",
+      "policies": ["policies/access-control-policy.md"],
+      "evidence": [
+        "Automated tests: portal-users, portal-sessions, ui-auth, security",
+        "Structured auth event logs",
+        "Access request/onboarding records"
+      ],
+      "cadence": "Continuous",
+      "automated": true
+    },
+    {
+      "id": "ACC-02",
+      "title": "Multi-factor authentication and SSO",
+      "description": "TOTP MFA with hashed single-use recovery codes and OIDC SSO relying party; MFA required for production administrators.",
+      "criteria": ["CC6"],
+      "owner": "Engineering Lead",
+      "policies": ["policies/access-control-policy.md"],
+      "evidence": [
+        "Automated tests: totp, oidc, ui-auth",
+        "TEAMS_REQUIRE_MFA_FOR_ADMINS enforcement option and break-glass security event",
+        "MFA enrollment/usage report for production accounts (npm run access:review)",
+        "SSO configuration review"
+      ],
+      "cadence": "Quarterly",
+      "automated": true
+    },
+    {
+      "id": "ACC-03",
+      "title": "Role-based least-privilege authorization",
+      "description": "Centralized deny-by-default policy enforcing team_admin vs member permissions on every portal API route.",
+      "criteria": ["CC6", "PI1"],
+      "owner": "Engineering Lead",
+      "policies": ["policies/access-control-policy.md"],
+      "evidence": [
+        "ui/rbac.ts and test/rbac.test.ts",
+        "RBAC denial events in structured logs",
+        "Quarterly access review records"
+      ],
+      "cadence": "Continuous",
+      "automated": true
+    },
+    {
+      "id": "ACC-04",
+      "title": "Session management and revocation",
+      "description": "Server-side sessions with absolute TTL, idle timeout, HMAC-signed HttpOnly/SameSite cookies, and immediate revocation on logout/password/disable/delete.",
+      "criteria": ["CC6"],
+      "owner": "Engineering Lead",
+      "policies": ["policies/access-control-policy.md"],
+      "evidence": [
+        "Automated tests: portal-sessions, ui-auth, ui-security",
+        "Session configuration in environment",
+        "Revocation event logs"
+      ],
+      "cadence": "Continuous",
+      "automated": true
+    },
+    {
+      "id": "ACC-05",
+      "title": "Access reviews and termination",
+      "description": "Quarterly access review of portal and infrastructure accounts and timely revocation on termination or role change.",
+      "criteria": ["CC6", "CC9"],
+      "owner": "Security Owner",
+      "policies": ["policies/access-control-policy.md", "policies/human-resources-security-policy.md"],
+      "evidence": [
+        "Completed templates/access-review.md per quarter",
+        "Offboarding checklists with revocation timestamps",
+        "Account list exports"
+      ],
+      "cadence": "Quarterly and on termination",
+      "automated": false
+    },
+    {
+      "id": "ACC-06",
+      "title": "Secrets and key custody",
+      "description": "Credentials and customer data encrypted with AES-256-GCM envelopes; master key stored outside state root; rotation and recovery documented.",
+      "criteria": ["CC6", "C1"],
+      "owner": "Security Owner",
+      "policies": ["policies/access-control-policy.md", "policies/asset-data-classification-policy.md"],
+      "evidence": [
+        "Automated tests: secrets-store, data-protection, key-rotation",
+        "npm run key:rotate (dry-run/preflight, encrypted backup, new-key verification, post-rotation backup)",
+        "compliance/runbooks/key-rotation.md and compliance/evidence/key-custody-log.md",
+        "Backup key fingerprint recovery check"
+      ],
+      "cadence": "Annual and on incident",
+      "automated": true
+    },
+    {
+      "id": "OPS-01",
+      "title": "Customer data encryption at rest and in transit",
+      "description": "AES-256-GCM envelopes for runtime DB fields, chats, executions, logs, memories, knowledge, builder sessions, and schedules; legacy migration; TLS/HTTPS for external traffic.",
+      "criteria": ["C1", "P4", "P8"],
+      "owner": "Engineering Lead",
+      "policies": ["policies/asset-data-classification-policy.md", "policies/monitoring-logging-policy.md"],
+      "evidence": [
+        "bot/lib/data-crypto.ts, state-encryption.ts, docs/data-protection.md",
+        "test/data-protection.test.ts passing in npm run verify",
+        "Startup migration/encryption status logs and /api/data-protection/status"
+      ],
+      "cadence": "Continuous",
+      "automated": true
+    },
+    {
+      "id": "OPS-02",
+      "title": "Logging, monitoring, and alerting",
+      "description": "Redacted structured logs, security events, Prometheus metrics, Sentry/OTLP hooks, encrypted privacy audit log, and alert routing.",
+      "criteria": ["CC4", "CC7"],
+      "owner": "Operations Lead",
+      "policies": ["policies/monitoring-logging-policy.md"],
+      "evidence": [
+        "Structured auth/RBAC/webhook/data-protection events",
+        "Encrypted HMAC hash-chained security event store (bot/lib/security-events.ts); GET /api/team/<id>/data-protection/security/events",
+        "TEAMS_SECURITY_ALERT_WEBHOOK routing and teams-app/ops/alert-rules.yml",
+        "compliance/slo-and-alerting.md thresholds and /api/metrics",
+        "Monthly log review records (compliance/templates/log-review.md)"
+      ],
+      "cadence": "Continuous and monthly review",
+      "automated": true
+    },
+    {
+      "id": "OPS-03",
+      "title": "Incident response and breach notification",
+      "description": "IR policy, runbook, severity matrix, on-call roles, breach notification procedure, incident register, post-incident reviews, and annual tabletop.",
+      "criteria": ["CC7", "CC9", "P8"],
+      "owner": "Security Owner",
+      "policies": ["policies/incident-response-policy.md", "runbooks/incident-response.md", "runbooks/breach-notification.md"],
+      "evidence": [
+        "compliance/incident-register.md",
+        "Annual tabletop exercise record (compliance/tabletop/)",
+        "Post-incident reviews and tracked corrective actions",
+        "Notification records where applicable"
+      ],
+      "cadence": "Annual tabletop and per incident",
+      "automated": false
+    },
+    {
+      "id": "OPS-04",
+      "title": "Backups, restore testing, and disaster recovery",
+      "description": "Encrypted daily backups of state root and consistent SQLite snapshots, offsite copy, documented RPO/RTO and DR runbook, monthly verification/drill and quarterly restore test.",
+      "criteria": ["A1", "CC9"],
+      "owner": "Operations Lead",
+      "policies": ["policies/business-continuity-dr-policy.md", "runbooks/backup-and-restore.md", "runbooks/dr-runbook.md"],
+      "evidence": [
+        "bot/lib/backup.ts, scripts/backup.ts, scripts/restore-backup.ts, test/backup.test.ts",
+        "Backup job logs and offsite copy inventory",
+        "compliance/evidence/restore-test-log.md entries",
+        "Annual DR tabletop record"
+      ],
+      "cadence": "Daily backups, monthly drill, quarterly restore test, annual DR test",
+      "automated": true
+    },
+    {
+      "id": "OPS-05",
+      "title": "Vulnerability and patch management",
+      "description": "Dependency/image/secret scanning, severity-based patch SLAs, tracked remediation, and annual external penetration test.",
+      "criteria": ["CC4", "CC7"],
+      "owner": "Engineering Lead",
+      "policies": ["policies/secure-development-policy.md"],
+      "evidence": [
+        "Dependency scan reports and remediation tickets (npm run scan:deps / Dependabot)",
+        "Secret scan results (npm run scan:secrets / CI verify workflow)",
+        "Container image scan results",
+        "Annual penetration test report and retest evidence",
+        "Patch SLA tracking"
+      ],
+      "cadence": "Weekly scans, annual pentest",
+      "automated": true
+    },
+    {
+      "id": "CHG-01",
+      "title": "Change management and code review",
+      "description": "Tracked changes with peer review, CI gates (npm run verify), protected branches where available, release records, rollback plans, and emergency change follow-up.",
+      "criteria": ["CC8"],
+      "owner": "Engineering Lead",
+      "policies": ["policies/change-management-policy.md"],
+      "evidence": [
+        "Pull requests with approvals and linked tickets (.github/pull_request_template.md)",
+        "CI verification and security scan results (.github/workflows/verify.yml)",
+        "Release records in compliance/evidence/release-log.md and rollback plans",
+        "Emergency change records"
+      ],
+      "cadence": "Per change",
+      "automated": true
+    },
+    {
+      "id": "CHG-02",
+      "title": "Secure SDLC and automated testing",
+      "description": "Threat modeling for trust-boundary changes, secure coding standards, negative/security tests, and merge-gate typecheck + test suite.",
+      "criteria": ["CC8", "PI1"],
+      "owner": "Engineering Lead",
+      "policies": ["policies/secure-development-policy.md", "policies/change-management-policy.md"],
+      "evidence": [
+        "test/ suite results via npm run verify",
+        "Threat model records for major features",
+        "Security review notes on auth/webhook/sandbox/plugin changes"
+      ],
+      "cadence": "Per change",
+      "automated": true
+    },
+    {
+      "id": "CHG-03",
+      "title": "Environment separation and configuration security",
+      "description": "Separate production/staging/dev environments, no production secrets in development, secret scanning on export/import, and annual environment/access inventory review.",
+      "criteria": ["CC8", "CC6"],
+      "owner": "Operations Lead",
+      "policies": ["policies/change-management-policy.md", "policies/asset-data-classification-policy.md"],
+      "evidence": [
+        "Environment inventory and access review",
+        "Secret scanning/team export tests",
+        "Configuration change records"
+      ],
+      "cadence": "Annual and per change",
+      "automated": true
+    },
+    {
+      "id": "DATA-01",
+      "title": "Data classification, retention, and disposal",
+      "description": "Data map, classification scheme, per-team configurable retention policy, automated purge with encrypted audit trail, and secure backup disposal.",
+      "criteria": ["C1", "P4", "P5"],
+      "owner": "Security Owner",
+      "policies": ["policies/asset-data-classification-policy.md", "policies/privacy-policy.md"],
+      "evidence": [
+        "compliance/data-map.md",
+        "bot/lib/data-retention.ts and test/data-protection.test.ts",
+        "Retention purge audit entries in data-protection/audit.ndjson",
+        "Backup retention/prune logs"
+      ],
+      "cadence": "Continuous and quarterly review",
+      "automated": true
+    },
+    {
+      "id": "DATA-02",
+      "title": "Data-subject access and erasure (DSAR)",
+      "description": "Admin-only member DSAR export/erasure API with explicit confirmation, full-store coverage, encrypted privacy audit trail, and response SLA.",
+      "criteria": ["P1", "P2", "P5", "P6", "P7"],
+      "owner": "Privacy Owner",
+      "policies": ["policies/privacy-policy.md"],
+      "evidence": [
+        "compliance/dsar-register.md",
+        "Privacy audit trail entries (dsar.export / dsar.erase)",
+        "test/data-protection.test.ts DSAR tests",
+        "Response time records"
+      ],
+      "cadence": "Per request and quarterly review",
+      "automated": true
+    },
+    {
+      "id": "DATA-03",
+      "title": "Privacy notice, choice, and consent",
+      "description": "Published customer-facing privacy notice, lawful basis/consent records, customer control over AI provider/app data flows, and subprocessor disclosure list.",
+      "criteria": ["P1", "P2", "P3", "P6"],
+      "owner": "Privacy Owner",
+      "policies": ["policies/privacy-policy.md"],
+      "evidence": [
+        "Published privacy notice URL and archived copy (draft: compliance/privacy-notice.md)",
+        "Consent records (where applicable)",
+        "Subprocessor list in notice matches subprocessor-register.md",
+        "Records of processing/data map and DSAR trail"
+      ],
+      "cadence": "Annual and on change",
+      "automated": false
+    },
+    {
+      "id": "DATA-04",
+      "title": "Processing integrity and data quality",
+      "description": "Input validation, database constraints, execution event history, error tracking, automated tests, and output reconciliation checks.",
+      "criteria": ["PI1", "P7"],
+      "owner": "Engineering Lead",
+      "policies": ["policies/secure-development-policy.md", "policies/monitoring-logging-policy.md"],
+      "evidence": [
+        "Automated test results including workflow/execution tests",
+        "Error tracking and metrics review",
+        "Execution event history records"
+      ],
+      "cadence": "Continuous",
+      "automated": true
+    },
+    {
+      "id": "BCP-01",
+      "title": "Availability, capacity, and resilience",
+      "description": "Health checks, process supervision/restart, metrics monitoring, capacity/dependency review, and documented RTO/RPO.",
+      "criteria": ["A1"],
+      "owner": "Operations Lead",
+      "policies": ["policies/business-continuity-dr-policy.md", "policies/monitoring-logging-policy.md"],
+      "evidence": [
+        "/api/health and /api/metrics configuration",
+        "Quarterly capacity and dependency review notes",
+        "Incident/outage records with availability impact"
+      ],
+      "cadence": "Continuous and quarterly review",
+      "automated": true
+    },
+    {
+      "id": "BCP-02",
+      "title": "Security and incident communications",
+      "description": "Customer/regulator notification procedures, notice templates, status updates, and documented communication decisions.",
+      "criteria": ["CC2", "CC7"],
+      "owner": "Communications Lead",
+      "policies": ["policies/incident-response-policy.md", "runbooks/breach-notification.md"],
+      "evidence": [
+        "Notification templates in compliance/templates/",
+        "Incident communication records and notice copies",
+        "Published security/trust contact and status channel"
+      ],
+      "cadence": "Per incident and annual review",
+      "automated": false
+    }
+  ]
+}

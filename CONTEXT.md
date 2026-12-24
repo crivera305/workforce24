@@ -71,6 +71,8 @@ teams-app/
       team-settings.ts    # team.yaml/settings, users, providers; secrets-store.ts encrypts credentials
       models.ts providers.ts local-backends.ts ai-analytics.ts
       schedules.ts member-logs.ts builder-agent.ts
+      observability/      # JSON logger + redaction, Prometheus registry, W3C/OTLP tracing,
+                          # Sentry-compatible error tracking, request-id HTTP wrapper
   ui/
     server.ts             # HTTP server: /api, /team pages, /marketplace/v1, static assets
     http.ts               # route context, JSON/text/static/gzip helpers
@@ -111,7 +113,9 @@ checkout; Docker mounts it at `/state`; per-team under `team/<teamId>/`):
     handlers (`ui/routes/{marketplace,team,members,tts,workflows,builder,executions}.ts`
     plus app route handlers declared on each app's `plugin.ts`).
   - Global routes: `ui/routes/webhooks.ts`, `ui/routes/catalog.ts`;
-    plus `/api/health`, `/api/integrations/manifest`.
+    plus `/api/health`, `/api/metrics` (session or `TEAMS_METRICS_TOKEN`),
+    `/api/integrations/manifest`. Every request gets `x-request-id` and an
+    HTTP span via `bot/lib/observability/request.ts`.
   - `/marketplace/v1/*` serves `marketplace/` templates
     (`ui/routes/marketplace.ts`, via its service-route handler).
    - Slack Socket Mode attaches here; `ui/scheduler.ts` starts alongside.
@@ -129,7 +133,7 @@ checkout; Docker mounts it at `/state`; per-team under `team/<teamId>/`):
 | Marketplace install/zip | `bot/lib/marketplace-store.ts`, `marketplace-catalog.ts`, `app-marketplace.ts` (staged app plugins are validated against the `app-plugin.ts` contract before install), `ui/routes/marketplace.ts` |
 | Executions / events / tasks | `bot/lib/runtime.ts`, `bot/lib/runtime-db/executions.ts`, `ui/routes/executions.ts`, client `21-execution-detail-and-scheduler.js` |
 | Member chat / models | `bot/lib/member-chat.ts`, `member-chat-runtime.ts`, `member-prompt.ts`, `harness/`, `ui/routes/members.ts`, client `09-member-chat-and-logs.js` |
-| Workflow builder / steps | `bot/lib/workflow-steps.ts`, `bot/lib/team/workflows.ts`, client `07-workflow-builder.js` + `08-workflow-run-and-legacy.js` |
+| Workflow builder / steps | `bot/lib/workflow-steps.ts`, `bot/lib/team/workflows.ts`, client `07-workflow-builder.js` + `08-workflow-run.js` |
 | Schedules | `bot/lib/schedules.ts`, `ui/scheduler.ts`, client `21-execution-detail-and-scheduler.js` |
 | Team settings / secrets / providers | `bot/lib/team-settings.ts`, `app-credentials.ts`, `models.ts`, `providers.ts`, `ui/routes/team.ts`, client `13-providers-and-team-settings.js` |
 | Builder Studio | `bot/lib/builder-agent.ts`, `ui/routes/builder.ts`, `ui/public/builder.js` |

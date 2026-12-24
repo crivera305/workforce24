@@ -66,6 +66,7 @@ teams-app/
   test/           # platform tests
   docs/           # contributor guides
 marketplace/      # installable package templates
+compliance/       # SOC 2 policies, risk register, control matrix, runbooks
 CONTEXT.md        # architecture map for coding agents and local LLMs
 ```
 
@@ -91,6 +92,7 @@ CONTEXT.md        # architecture map for coding agents and local LLMs
 | --- | --- |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Visual high-level architecture across all levels (L0–L5) |
 | [`teams-app/README.md`](teams-app/README.md) | Human onboarding, products, commands |
+| [`compliance/README.md`](compliance/README.md) | SOC 2 policy suite, risk assessment, control ownership, incident response, and backup/DR program |
 | [`CONTEXT.md`](CONTEXT.md) | Architecture map for coding agents and local LLMs |
 | [`teams-app/AGENTS.md`](teams-app/AGENTS.md) | Coding-agent loop, layout rules, what not to do |
 | [`teams-app/docs/adding-skills-apps-workflows.md`](teams-app/docs/adding-skills-apps-workflows.md) | How to add skills, apps, and workflows |

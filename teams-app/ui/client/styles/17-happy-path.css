@@ -1321,9 +1321,6 @@
 .lander-how-app-mark.is-hubspot {
   background: linear-gradient(140deg, #ff9a6b 0%, #e6603d 100%);
 }
-.lander-how-app-mark.is-notion {
-  background: linear-gradient(140deg, #4b5563 0%, #1f2937 100%);
-}
 .lander-how-app-mark.is-github {
   background: linear-gradient(140deg, #4b5563 0%, #111827 100%);
 }
@@ -1365,9 +1362,6 @@
 }
 .lander-how-app-pane.is-hubspot {
   --app-accent: #e6603d;
-}
-.lander-how-app-pane.is-notion {
-  --app-accent: #1f2937;
 }
 .lander-how-app-pane.is-github {
   --app-accent: #111827;

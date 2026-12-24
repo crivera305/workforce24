@@ -70,6 +70,16 @@ export type MemberDef = {
   apps: string[];
   /** Assigned procedural / SkillMD skills (`catalog/skills`). */
   skills: string[];
+  /**
+   * Whether this member may use persistent Memory (Team + Member tiers) in
+   * chat and workflows. Unset or `true` means enabled.
+   */
+  memory_enabled?: boolean;
+  /**
+   * Whether inbound Member Webhook requests (chat + workflow endpoints) are
+   * accepted. Disabled by default; an operator must explicitly enable it.
+   */
+  webhook_enabled?: boolean;
   /** Optional per-member voice reply configuration. */
   voice?: MemberVoiceConfig;
 };
@@ -392,10 +402,13 @@ export type TeamUserRole = "team_admin" | "member";
 
 export type TeamUser = {
   id: string;
+  username?: string;
   name: string;
   email: string;
   role: TeamUserRole;
   created_at: string;
+  disabled?: boolean;
+  mfa_enabled?: boolean;
 };
 
 export type TeamConfigFile = {

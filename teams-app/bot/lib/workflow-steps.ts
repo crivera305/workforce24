@@ -12,6 +12,9 @@ import {
   type WorkflowAnalyticsSummary,
 } from "./ai-analytics.js";
 import { createChat, sendChatMessage } from "./member-chat.js";
+import { withObservabilityContext } from "./observability/context.js";
+import { metrics } from "./observability/metrics.js";
+import { finishSpan, startSpan, withSpan } from "./observability/tracing.js";
 import { memberExists, readWorkflow, workflowExists } from "./team.js";
 import {
   executePluginWorkflowStep,
@@ -287,9 +290,6 @@ function withWhenField<T extends { fields: WorkflowStepField[] }>(def: T): T {
 export function workflowStepTypes(): WorkflowStepTypeDef[] {
   return [...WORKFLOW_STEP_TYPES_BASE, ...listPluginWorkflowStepTypes()].map(withWhenField);
 }
-
-/** Snapshot kept for callers that import a constant; dynamic consumers call workflowStepTypes(). */
-export const WORKFLOW_STEP_TYPES = workflowStepTypes();
 
 /** A value a workflow needs before it can run. */
 export function stepTypeDefinition(type: string) {
@@ -823,7 +823,7 @@ export async function testWorkflowStep(args: {
   return executeWorkflowStep(step, ctx);
 }
 
-export async function runWorkflowSteps(args: {
+type RunWorkflowStepsArgs = {
   workflowId: string;
   input?: Record<string, unknown>;
   /** When set, stop after this step (inclusive). */
@@ -837,7 +837,9 @@ export async function runWorkflowSteps(args: {
   executionId?: string | null;
   /** Member who started the run (schedule, member API, webhook). */
   executingMemberId?: string | null;
-}): Promise<{
+};
+
+type RunWorkflowStepsResult = {
   workflow_id: string;
   ok: boolean;
   /** Non-empty when the run was refused; nothing was executed. */
@@ -847,7 +849,72 @@ export async function runWorkflowSteps(args: {
   from_step_index: number;
   output: unknown;
   analytics: WorkflowAnalyticsSummary;
-}> {
+};
+
+async function executeWorkflowStepTraced(
+  step: WorkflowStep,
+  ctx: StepRunContext,
+  workflowId: string,
+): Promise<StepRunResult> {
+  const stepType = String(step.type || "unknown");
+  const span = startSpan(`workflow.step ${stepType}`, {
+    "workflow.id": workflowId,
+    "workflow.step.id": String(step.id || ""),
+    "workflow.step.type": stepType,
+  });
+  const spanContext = {
+    traceId: span.traceId,
+    spanId: span.spanId,
+    traceFlags: span.traceFlags,
+  };
+  try {
+    const result = await withObservabilityContext(spanContext, () =>
+      executeWorkflowStep(step, ctx),
+    );
+    const status = !result.ok
+      ? "failed"
+      : isStepSkipped(result)
+        ? "skipped"
+        : isStepExited(result)
+          ? "exited"
+          : "succeeded";
+    metrics.workflowStepsTotal.inc({ type: stepType, status });
+    if (typeof result.duration_ms === "number" && Number.isFinite(result.duration_ms)) {
+      metrics.workflowStepDurationSeconds.observe(
+        Math.max(0, result.duration_ms) / 1000,
+        { type: stepType, status },
+      );
+    }
+    finishSpan(
+      span,
+      result.ok ? "ok" : "error",
+      result.ok ? undefined : new Error(result.error || `Workflow step "${step.id}" failed`),
+      { "workflow.step.status": status },
+    );
+    return result;
+  } catch (err) {
+    metrics.workflowStepsTotal.inc({ type: stepType, status: "error" });
+    finishSpan(span, "error", err, { "workflow.step.status": "error" });
+    throw err;
+  }
+}
+
+export function runWorkflowSteps(args: RunWorkflowStepsArgs): Promise<RunWorkflowStepsResult> {
+  return withSpan(
+    "workflow.run",
+    () => runWorkflowStepsInner(args),
+    {
+      "workflow.id": args.workflowId,
+      ...(args.executionId ? { "execution.id": args.executionId } : {}),
+      ...(args.executingMemberId ? { "member.id": args.executingMemberId } : {}),
+      ...(args.fromStepId ? { "workflow.from_step_id": args.fromStepId } : {}),
+    },
+  );
+}
+
+async function runWorkflowStepsInner(
+  args: RunWorkflowStepsArgs,
+): Promise<RunWorkflowStepsResult> {
   if (!workflowExists(args.workflowId)) {
     throw new Error(`Unknown workflow "${args.workflowId}".`);
   }
@@ -892,7 +959,7 @@ export async function runWorkflowSteps(args: {
   // Rebuild {{steps.N}} / {{previous}} for a mid-run retry without re-recording
   // those earlier steps on the execution timeline.
   for (let i = 0; i < startIndex; i += 1) {
-    const prior = await executeWorkflowStep(steps[i], ctx);
+    const prior = await executeWorkflowStepTraced(steps[i], ctx, args.workflowId);
     if (!prior.ok) {
       throw new Error(
         `Could not rebuild context for retry: step "${prior.step_id}" failed (${prior.error || "unknown error"}).`,
@@ -917,7 +984,7 @@ export async function runWorkflowSteps(args: {
 
   for (let i = startIndex; i < steps.length; i += 1) {
     const step = steps[i];
-    const result = await executeWorkflowStep(step, ctx);
+    const result = await executeWorkflowStepTraced(step, ctx, args.workflowId);
     results.push(result);
     if (!result.ok) {
       return {

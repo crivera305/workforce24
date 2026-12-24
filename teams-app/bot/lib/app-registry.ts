@@ -32,10 +32,7 @@ let invalidationEpoch = 0;
 
 function pluginFile(appId: string): string | null {
   const tsPath = join(catalogAppsRoot, appId, "plugin.ts");
-  const jsPath = join(catalogAppsRoot, appId, "plugin.js");
-  if (existsSync(tsPath)) return tsPath;
-  if (existsSync(jsPath)) return jsPath;
-  return null;
+  return existsSync(tsPath) ? tsPath : null;
 }
 
 function errorMessage(err: unknown): string {

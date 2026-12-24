@@ -14,11 +14,9 @@ apps:
   - elevenlabs
   - slack
   - hubspot
-  - notion
   - openai
   - browser
-skills:
-  - memory-notion
+skills: []
 voice:
   enabled: true
   auto_speak: true

@@ -339,7 +339,18 @@ describe("Member harness eval contract (Pi + Cursor runtime)", () => {
         deps,
       });
       const cursorCustomToolNames = [...seenCustomTools];
-      assert.deepEqual(cursorCustomToolNames, ["fixture_echo", "fixture_secret"]);
+      assert.deepEqual(cursorCustomToolNames, [
+        "fixture_echo",
+        "fixture_secret",
+        "knowledge_base_list",
+        "knowledge_base_read",
+        "knowledge_base_search",
+        "memory_delete",
+        "memory_list",
+        "memory_read",
+        "memory_save",
+        "memory_search",
+      ]);
       assert.equal(cursorEcho.reply, "Cursor done.");
       assert.equal(cursorEcho.toolCalls.length, 1);
       assert.equal(cursorEcho.toolCalls[0].name, "fixture_echo");
@@ -400,7 +411,10 @@ describe("Member harness eval contract (Pi + Cursor runtime)", () => {
       });
       const piEcho = getChat(ASSIGNED_MEMBER, piEchoChat.id);
       const piEchoCall = piEcho.messages[piEcho.messages.length - 1].tool_calls?.[0];
-      assert.deepEqual(fixtureToolNames(llm.requests[0].offeredTools), cursorCustomToolNames);
+      assert.deepEqual(
+        fixtureToolNames(llm.requests[0].offeredTools),
+        cursorCustomToolNames.filter((name) => name.startsWith("fixture_")),
+      );
 
       const piSecretChat = createChat(ASSIGNED_MEMBER);
       llm.reset();

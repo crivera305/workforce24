@@ -70,6 +70,32 @@ describe("members page quick-view column", () => {
     assert.equal(quickView.includes("memberCategoryForMember(e)"), true);
   });
 
+  it("lists the member's recent chats in the quick-view column", () => {
+    const quickView = read("ui/client/app/16b-members-quick-view.js");
+    assert.equal(quickView.includes('key: "recent-chats"'), true);
+    assert.equal(quickView.includes('title: "Recent chats"'), true);
+    assert.equal(quickView.includes("const recentChats = rawChats"), true);
+    assert.equal(quickView.includes("!isExecChat(chat)"), true);
+    assert.equal(quickView.includes(".slice(0, 5)"), true);
+    assert.equal(quickView.includes('data-mqv-chat="${escapeHtml(chat.id)}"'), true);
+    assert.equal(quickView.includes("mqv-chat-row"), true);
+    assert.equal(quickView.includes("formatRelativeWhen(chat.updated_at)"), true);
+    assert.equal(quickView.includes("No chats yet. Start a conversation with"), true);
+    assert.equal(
+      quickView.includes("`${memberBasePath()}/${encodeURIComponent(memberId)}/chat/${encodeURIComponent(chatId)}`"),
+      true,
+    );
+    assert.ok(
+      quickView.indexOf('key: "quick-links"') < quickView.indexOf('key: "recent-chats"') &&
+        quickView.indexOf('key: "recent-chats"') < quickView.indexOf('key: "apps"'),
+      "Recent chats should appear after Quick links and before Apps & tools",
+    );
+
+    const css = read("ui/client/styles/18-members-quick-view.css");
+    assert.match(css, /\.mqv-chat-title\s*\{[^}]*-webkit-line-clamp:\s*2;/s);
+    assert.match(css, /\.mqv-chat-row:hover\s*\{/);
+  });
+
   it("presents apps as tabs that reveal a tree of tools with their actions beneath", () => {
     const catalog = read("ui/client/app/00-member-apps-tools-catalog.js");
     assert.equal(catalog.includes("const MEMBER_PROCEDURE_TOOL_MAP = {};"), true);

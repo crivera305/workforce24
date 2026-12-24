@@ -195,41 +195,6 @@ const MEMBER_SLASH_ACTION_OVERRIDES = {
     description: "Log notes on HubSpot records",
     prompt: "Log a HubSpot activity note on ",
   },
-  "notion.search.query": {
-    label: "Search knowledge",
-    description: "Search Notion pages and databases",
-    prompt: "Search Notion for ",
-  },
-  "notion.page.read": {
-    label: "Read page",
-    description: "Open and read a Notion page",
-    prompt: "Read the Notion page ",
-  },
-  "notion.page.capture": {
-    label: "Capture knowledge",
-    description: "Save a learning to Notion team memory",
-    prompt: "Save this to Notion team memory: ",
-  },
-  "notion.page.update": {
-    label: "Update knowledge page",
-    description: "Edit an existing Notion knowledge page",
-    prompt: "Update a Notion knowledge page: ",
-  },
-  "notion.search": {
-    label: "Search",
-    description: "Search Notion pages and databases",
-    prompt: "Search Notion for ",
-  },
-  "notion.page": {
-    label: "Read pages",
-    description: "Read Notion pages",
-    prompt: "Read the Notion page ",
-  },
-  "notion.database": {
-    label: "Databases",
-    description: "Query Notion databases",
-    prompt: "List the Notion databases I can access.",
-  },
   "github.repo.read": {
     label: "Read codebase",
     description: "Read code from a GitHub repository",

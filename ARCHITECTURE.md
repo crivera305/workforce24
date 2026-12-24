@@ -31,7 +31,7 @@ flowchart LR
   teams["Teams control plane<br/>(teams-app, Node 22 + TypeScript)"]
   state[("Runtime state<br/>~/.local/state/teams-app<br/>or /state")]
   llm["Model providers<br/>Cursor SDK · OpenAI · Anthropic<br/>DeepSeek · local LLM"]
-  apps["External products<br/>HubSpot · GitHub · Slack<br/>Notion · Twilio · ElevenLabs<br/>OpenAI · Browser (CDP) · FTP"]
+  apps["External products<br/>HubSpot · GitHub · Slack<br/>Twilio · ElevenLabs<br/>OpenAI · Browser (CDP) · FTP"]
 
   operator -->|"HTTP UI :3924"| teams
   slack -->|"webhooks / Socket Mode"| teams
@@ -507,6 +507,7 @@ files in `0700` directories, always encrypted envelopes, fail-closed without
 | **Member sandbox** | Host filesystem, state, checkout, secrets | Pi workspace tools are replaced with confined equivalents; `bash` runs under `bubblewrap` (Linux) or `sandbox-exec` (macOS) with only the member workspace writable; fails closed if no sandbox is available |
 | **Plugin trust** | Control-plane process integrity | Installed `plugin.ts` runs in-process with full privileges. Only install trusted packages; app code cannot import another app |
 | **Secrets at rest** | Credentials on disk/backups | AES-256-GCM envelopes with `key_id`; master key required at startup; no plaintext fallback |
+| **Backups & recovery** | Customer state loss/corruption | Encrypted `TMDATA01` archives of state root + consistent SQLite snapshots (`bot/lib/backup.ts`); restore drills + DR runbook in `compliance/runbooks/`; monitoring/alerting runbooks and incident process in `compliance/` |
 | **Network surface** | Control API + portal | Portal login (`TEAMS_UI_USERNAME` / `TEAMS_UI_PASSWORD`, fail-closed startup, HMAC-signed `HttpOnly` `SameSite=Lax` session cookie, login rate limit); unauthenticated requests get 401 JSON for `/api/*` and `/marketplace/*` or redirect to `/login`; UI port bound to `127.0.0.1` only; browser CDP sidecar only on the compose network |
 | **Team isolation** | Cross-team config/runtime reads | `withTeam(teamId, fn)` + `teamPaths()` via `AsyncLocalStorage`; team-scoped API routes only |
 

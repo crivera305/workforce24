@@ -85,24 +85,30 @@ export const webhookAdapter: AppWebhookAdapter = {
 
       if (sig) {
         const candidateSecrets = [configuredSecret, configuredBearerSecret].filter(Boolean);
-        if (candidateSecrets.length > 0) {
-          let sigOk = false;
-          let lastSigErr = "Invalid ElevenLabs-Signature header.";
-          for (const sec of candidateSecrets) {
-            const check = verifyElevenLabsSignature(rawBody, sig, sec);
-            if (check.ok) {
-              sigOk = true;
-              break;
-            }
-            lastSigErr = check.error;
+        if (candidateSecrets.length === 0) {
+          return {
+            ok: false,
+            status: 401,
+            error:
+              "Unauthorized ElevenLabs webhook: webhook authentication is not configured.",
+          };
+        }
+        let sigOk = false;
+        let lastSigErr = "Invalid ElevenLabs-Signature header.";
+        for (const sec of candidateSecrets) {
+          const check = verifyElevenLabsSignature(rawBody, sig, sec);
+          if (check.ok) {
+            sigOk = true;
+            break;
           }
-          if (!sigOk && !bearerValid) {
-            return {
-              ok: false,
-              status: 401,
-              error: `Unauthorized ElevenLabs webhook: ${lastSigErr}`,
-            };
-          }
+          lastSigErr = check.error;
+        }
+        if (!sigOk && !bearerValid) {
+          return {
+            ok: false,
+            status: 401,
+            error: `Unauthorized ElevenLabs webhook: ${lastSigErr}`,
+          };
         }
         return { ok: true };
       }
@@ -119,6 +125,14 @@ export const webhookAdapter: AppWebhookAdapter = {
           ok: false,
           status: 401,
           error: "Unauthorized webhook request. Send Authorization: Bearer <token>.",
+        };
+      }
+      if (!configuredSecret && !configuredBearerSecret) {
+        return {
+          ok: false,
+          status: 401,
+          error:
+            "Unauthorized ElevenLabs webhook: webhook authentication is not configured.",
         };
       }
       return { ok: true };
@@ -194,19 +208,11 @@ async function loadConversationWebhookInfo(conversation: ElevenLabsConversationD
   const workflowNames = new Map(listWorkflows().map((w) => [w.id, w.name]));
   let executionIds: string[] = [];
   if (conversation.conversation_id) {
-    // New runs persist the webhook input on execution-started.
+    // Runs persist the webhook input on execution-started.
     executionIds = queryExecutionIdsByEventPayloadContains(
       `"conversation_id":"${conversation.conversation_id}"`,
       { eventType: "execution-started", limit: 20 },
     );
-    // Legacy runs (before input persistence) can be identified by their first
-    // conversation step (e.g. elevenlabs.get_conversation/list_conversations).
-    if (!executionIds.length) {
-      executionIds = queryExecutionIdsByEventPayloadContains(conversation.conversation_id, {
-        eventId: "000002",
-        limit: 20,
-      });
-    }
   }
   const executions = executionIds
     .map((id) => queryExecutionByIdFromDb(id))

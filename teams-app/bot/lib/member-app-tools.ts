@@ -3,6 +3,8 @@ import { getMemberDetail } from "./team.js";
 import { redactSecrets } from "./app-credentials.js";
 import { getSecretStatus } from "./team-settings.js";
 import { buildPluginMemberTools, buildPluginPiExtensions } from "./app-registry.js";
+import { buildKnowledgeMemberTools } from "./knowledge-base.js";
+import { buildMemoryMemberTools, isMemberMemoryEnabled } from "./memory.js";
 import {
   coerceE164PhoneNumber,
   type MemberAppTool,
@@ -47,6 +49,10 @@ export async function buildMemberAppTools(memberId: string): Promise<MemberAppTo
     apps: detail.apps,
     secrets,
   });
+  tools.push(...buildKnowledgeMemberTools(memberId));
+  if (isMemberMemoryEnabled(detail.member)) {
+    tools.push(...buildMemoryMemberTools(memberId));
+  }
   return tools.map(withRedactedErrors);
 }
 

@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { memberExists, workflowConfigRef, workflowExists } from "./team.js";
+import { metrics } from "./observability/metrics.js";
 import { teamPaths } from "./paths.js";
 import {
   countExecutionsByMemberWorkflowFromDb,
@@ -22,7 +23,7 @@ import type {
   JsonObject,
   TaskRecord,
 } from "./types.js";
-import { readYamlFile, writeYamlFile } from "./yaml.js";
+import { readStateYamlFile, writeStateYamlFile } from "./yaml.js";
 
 /** Subset of Agent SDK `ctx.host.kv` used by runtime helpers. */
 export type KvStore = {
@@ -107,8 +108,8 @@ export async function startExecution(
   const dir = join(teamPaths().executionsRoot, id);
   mkdirSync(join(dir, "events"), { recursive: true });
   mkdirSync(join(dir, "tasks"), { recursive: true });
-  writeYamlFile(join(dir, "execution.yaml"), execution);
-  writeYamlFile(join(dir, "state.yaml"), state);
+  writeStateYamlFile(join(dir, "execution.yaml"), execution);
+  writeStateYamlFile(join(dir, "state.yaml"), state);
 
   const index = asIndex(await kv.get("executions:index"));
   if (!index.ids.includes(id)) {
@@ -132,9 +133,10 @@ export async function startExecution(
       ...(input ? { input } : {}),
     },
   };
-  writeYamlFile(join(dir, "events", "000001-execution-started.yaml"), event);
+  writeStateYamlFile(join(dir, "events", "000001-execution-started.yaml"), event);
   await kv.put(`event:${id}:000001`, { recorded: true });
   syncExecutionFromDisk(id);
+  metrics.executionsStartedTotal.inc({ trigger: opts?.trigger?.trim() || "manual" });
 
   return { execution, state };
 }
@@ -161,8 +163,8 @@ export async function startWebhookExecution(
   const dir = join(teamPaths().executionsRoot, id);
   mkdirSync(join(dir, "events"), { recursive: true });
   mkdirSync(join(dir, "tasks"), { recursive: true });
-  writeYamlFile(join(dir, "execution.yaml"), execution);
-  writeYamlFile(join(dir, "state.yaml"), state);
+  writeStateYamlFile(join(dir, "execution.yaml"), execution);
+  writeStateYamlFile(join(dir, "state.yaml"), state);
 
   const index = asIndex(await kv.get("executions:index"));
   if (!index.ids.includes(id)) {
@@ -184,9 +186,10 @@ export async function startWebhookExecution(
       chat_id: input.chatId,
     },
   };
-  writeYamlFile(join(dir, "events", "000001-execution-started.yaml"), event);
+  writeStateYamlFile(join(dir, "events", "000001-execution-started.yaml"), event);
   await kv.put(`event:${id}:000001`, { recorded: true });
   syncExecutionFromDisk(id);
+  metrics.executionsStartedTotal.inc({ trigger: "webhook" });
 
   return { execution, state };
 }
@@ -200,19 +203,19 @@ export async function reopenExecution(
   const execPath = join(dir, "execution.yaml");
   if (!existsSync(execPath)) return null;
   const updatedAt = new Date().toISOString();
-  const execution = readYamlFile<ExecutionRecord>(execPath);
+  const execution = readStateYamlFile<ExecutionRecord>(execPath);
   const updatedExecution: ExecutionRecord = { ...execution, status: "running" };
   const statePath = join(dir, "state.yaml");
   const prevState = existsSync(statePath)
-    ? readYamlFile<ExecutionState>(statePath)
+    ? readStateYamlFile<ExecutionState>(statePath)
     : { status: "running", current_task: null, updated_at: updatedAt };
   const updatedState: ExecutionState = {
     ...prevState,
     status: "running",
     updated_at: updatedAt,
   };
-  writeYamlFile(execPath, updatedExecution);
-  writeYamlFile(statePath, updatedState);
+  writeStateYamlFile(execPath, updatedExecution);
+  writeStateYamlFile(statePath, updatedState);
   const summary: ExecutionSummary = { ...updatedExecution, updated_at: updatedAt };
   await kv.put(`execution:${executionId}`, summary);
   syncExecutionFromDisk(executionId);
@@ -290,12 +293,12 @@ export async function finishExecution(
   const execPath = join(dir, "execution.yaml");
   if (!existsSync(execPath)) return null;
   const updatedAt = new Date().toISOString();
-  const execution = readYamlFile<ExecutionRecord>(execPath);
+  const execution = readStateYamlFile<ExecutionRecord>(execPath);
   // Already terminal with the same status — keep the original updated_at.
   if (execution.status === status) {
     const statePath = join(dir, "state.yaml");
     const state = existsSync(statePath)
-      ? readYamlFile<ExecutionState>(statePath)
+      ? readStateYamlFile<ExecutionState>(statePath)
       : { status, current_task: null, updated_at: execution.created_at };
     const summary: ExecutionSummary = {
       ...execution,
@@ -308,18 +311,26 @@ export async function finishExecution(
   const updatedExecution: ExecutionRecord = { ...execution, status };
   const statePath = join(dir, "state.yaml");
   const prevState = existsSync(statePath)
-    ? readYamlFile<ExecutionState>(statePath)
+    ? readStateYamlFile<ExecutionState>(statePath)
     : { status, current_task: null, updated_at: updatedAt };
   const updatedState: ExecutionState = {
     ...prevState,
     status,
     updated_at: updatedAt,
   };
-  writeYamlFile(execPath, updatedExecution);
-  writeYamlFile(statePath, updatedState);
+  writeStateYamlFile(execPath, updatedExecution);
+  writeStateYamlFile(statePath, updatedState);
   const summary: ExecutionSummary = { ...updatedExecution, updated_at: updatedAt };
   await kv.put(`execution:${executionId}`, summary);
   syncExecutionFromDisk(executionId);
+  metrics.executionsFinishedTotal.inc({ status });
+  const createdAtMs = Date.parse(execution.created_at);
+  if (Number.isFinite(createdAtMs)) {
+    metrics.executionDurationSeconds.observe(
+      Math.max(0, Date.now() - createdAtMs) / 1000,
+      { status },
+    );
+  }
   return summary;
 }
 
@@ -329,7 +340,7 @@ export function listExecutionEvents(executionId: string): EventRecord[] {
   return readdirSync(eventsDir)
     .filter((f) => f.endsWith(".yaml"))
     .sort()
-    .map((f) => readYamlFile<EventRecord>(join(eventsDir, f)));
+    .map((f) => readStateYamlFile<EventRecord>(join(eventsDir, f)));
 }
 
 function isActiveExecutionStatus(status: string | undefined): boolean {
@@ -374,11 +385,11 @@ export async function reconcileExecutionStatus(
 ): Promise<ExecutionSummary | null> {
   const execPath = join(teamPaths().executionsRoot, executionId, "execution.yaml");
   if (!existsSync(execPath)) return null;
-  const execution = readYamlFile<ExecutionRecord>(execPath);
+  const execution = readStateYamlFile<ExecutionRecord>(execPath);
   if (!isActiveExecutionStatus(execution.status)) {
     const statePath = join(teamPaths().executionsRoot, executionId, "state.yaml");
     const state = existsSync(statePath)
-      ? readYamlFile<ExecutionState>(statePath)
+      ? readStateYamlFile<ExecutionState>(statePath)
       : { status: execution.status, current_task: null, updated_at: execution.created_at };
     return { ...execution, updated_at: state.updated_at };
   }
@@ -387,7 +398,7 @@ export async function reconcileExecutionStatus(
   if (!derived) {
     const statePath = join(teamPaths().executionsRoot, executionId, "state.yaml");
     const state = existsSync(statePath)
-      ? readYamlFile<ExecutionState>(statePath)
+      ? readStateYamlFile<ExecutionState>(statePath)
       : { status: execution.status, current_task: null, updated_at: execution.created_at };
     return { ...execution, updated_at: state.updated_at };
   }
@@ -439,7 +450,7 @@ export function readExecution(executionId: string): ExecutionRecord {
   if (!existsSync(path)) {
     throw new Error(`Unknown execution "${executionId}".`);
   }
-  return readYamlFile<ExecutionRecord>(path);
+  return readStateYamlFile<ExecutionRecord>(path);
 }
 
 export async function assignTask(
@@ -478,7 +489,7 @@ export async function assignTask(
 
   const executionsRoot = teamPaths().executionsRoot;
   const taskDir = join(executionsRoot, input.execution_id, "tasks", id);
-  writeYamlFile(join(taskDir, "task.yaml"), task);
+  writeStateYamlFile(join(taskDir, "task.yaml"), task);
 
   const taskIndex = asIndex(await kv.get(`execution:${input.execution_id}:tasks`));
   if (!taskIndex.ids.includes(id)) {
@@ -492,7 +503,7 @@ export async function assignTask(
     current_task: id,
     updated_at: createdAt,
   };
-  writeYamlFile(statePath, state);
+  writeStateYamlFile(statePath, state);
 
   const summary = (await kv.get(`execution:${input.execution_id}`)) as ExecutionSummary | undefined;
   if (summary) {
@@ -532,7 +543,7 @@ export async function recordEvent(
 
   if (existing || existsSync(filePath)) {
     const event = existsSync(filePath)
-      ? readYamlFile<EventRecord>(filePath)
+      ? readStateYamlFile<EventRecord>(filePath)
       : {
           id: input.event_id,
           type: input.type,
@@ -551,7 +562,7 @@ export async function recordEvent(
     payload: input.payload ?? {},
   };
   mkdirSync(eventsDir, { recursive: true });
-  writeYamlFile(filePath, event);
+  writeStateYamlFile(filePath, event);
   await kv.put(markerKey, { recorded: true });
   indexExecutionEvent(event);
 

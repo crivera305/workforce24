@@ -44,8 +44,7 @@ export function getLocalBaseUrlForBackend(backend: LocalBackend): string {
   if (backend === "splash") {
     const fromSettings = settings?.local?.splash?.base_url?.trim();
     if (fromSettings) return rewriteLoopbackForDocker(fromSettings.replace(/\/$/, ""));
-    const fromEnv =
-      process.env.LOCAL_SPLASH_BASE_URL?.trim() || process.env.SPLASH_BASE_URL?.trim();
+    const fromEnv = process.env.LOCAL_SPLASH_BASE_URL?.trim();
     if (fromEnv) return rewriteLoopbackForDocker(fromEnv.replace(/\/$/, ""));
     return rewriteLoopbackForDocker(SPLASH_DEFAULT_BASE_URL);
   }

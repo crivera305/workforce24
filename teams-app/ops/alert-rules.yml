@@ -1,0 +1,104 @@
+groups:
+  - name: teams-availability
+    rules:
+      - alert: TeamsUiDown
+        expr: up{job="teams-ui"} == 0 or absent(up{job="teams-ui"})
+        for: 2m
+        labels:
+          severity: critical
+          service: teams-ui
+        annotations:
+          summary: "Teams UI scrape target is down"
+          description: "The Prometheus scrape target for /api/metrics has been unavailable for 2 minutes. Check process/container health and follow the incident-response runbook."
+
+      - alert: TeamsHigh5xxRate
+        expr: |
+          sum(rate(teams_http_requests_total{job="teams-ui",status=~"5.."}[5m]))
+            /
+          clamp_min(sum(rate(teams_http_requests_total{job="teams-ui"}[5m])), 0.001)
+          > 0.02
+        for: 5m
+        labels:
+          severity: high
+          service: teams-ui
+        annotations:
+          summary: "HTTP 5xx rate above 2% for 5 minutes"
+          description: "Investigate recent deploys/logs via Sentry/OTLP and the release log; consider rollback."
+
+      - alert: TeamsApiLatencyP95High
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum(rate(teams_http_request_duration_seconds_bucket{job="teams-ui"}[5m])) by (le)
+          ) > 1.5
+        for: 10m
+        labels:
+          severity: medium
+          service: teams-ui
+        annotations:
+          summary: "API p95 latency above 1.5s for 10 minutes"
+          description: "Check model/provider latency, runtime DB lock contention, and host CPU/memory."
+
+      - alert: TeamsProcessRestartLoop
+        expr: changes(teams_process_start_time_seconds{job="teams-ui"}[15m]) > 2
+        labels:
+          severity: high
+          service: teams-ui
+        annotations:
+          summary: "Teams UI process restarted more than twice in 15 minutes"
+          description: "Inspect container/host logs for crash loops or OOM kills."
+
+      - alert: TeamsExecutionFailureRateHigh
+        expr: |
+          sum(rate(teams_executions_finished_total{job="teams-ui",status="failed"}[15m]))
+            /
+          clamp_min(
+            sum(rate(teams_executions_finished_total{job="teams-ui",status=~"completed|failed"}[15m])),
+            0.001
+          ) > 0.10
+        for: 15m
+        labels:
+          severity: medium
+          service: teams-ui
+        annotations:
+          summary: "Workflow execution failure rate above 10% for 15 minutes"
+          description: "Review failed executions and provider/app errors; check processing-integrity thresholds in compliance/slo-and-alerting.md."
+
+  - name: teams-backup-and-security
+    rules:
+      - alert: TeamsBackupFailed
+        expr: increase(teams_backup_runs_total{job="teams-ui",status="failure"}[15m]) > 0
+        labels:
+          severity: high
+          service: teams-ui
+        annotations:
+          summary: "Scheduled encrypted backup failed"
+          description: "Check disk space, key availability, and backup logs. Restore capability is at risk; follow the backup-and-restore runbook."
+
+      - alert: TeamsBackupStale
+        expr: time() - max(teams_backup_last_success_timestamp_seconds{job="teams-ui"}) > 93600
+        for: 15m
+        labels:
+          severity: high
+          service: teams-ui
+        annotations:
+          summary: "No successful backup in over 26 hours"
+          description: "Verify TEAMS_BACKUP_DIR, scheduler logs, and backup retention. Escalate if RPO is at risk."
+
+      - alert: TeamsSecurityHighSeverityEvent
+        expr: increase(teams_security_events_total{job="teams-ui",severity=~"high|critical"}[5m]) > 0
+        labels:
+          severity: high
+          service: teams-ui
+        annotations:
+          summary: "High/critical security event recorded"
+          description: "Query /api/team/<id>/data-protection/security/events and the alert payload to triage."
+
+      - alert: TeamsSecurityAlertDeliveryFailed
+        expr: increase(teams_security_alert_deliveries_total{job="teams-ui",status="failed"}[15m]) > 0
+        labels:
+          severity: high
+          service: teams-ui
+        annotations:
+          summary: "Security alert webhook delivery failed"
+          description: "The centralized security event store recorded an event but TEAMS_SECURITY_ALERT_WEBHOOK could not be delivered. Check webhook URL/network and review the event log."

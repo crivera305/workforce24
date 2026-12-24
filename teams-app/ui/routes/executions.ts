@@ -31,7 +31,7 @@ import {
   runWorkflowSteps,
   stepEventType,
 } from "../../bot/lib/workflow-steps.js";
-import { readYamlFile } from "../../bot/lib/yaml.js";
+import { readStateYamlFile } from "../../bot/lib/yaml.js";
 import { parsePaginationParams, readBody, sendJson, type RouteContext } from "../http.js";
 
 /**
@@ -109,13 +109,13 @@ export async function handleExecutionRoutes({ req, res, url, pathname, kv }: Rou
     const execution = readExecution(executionId);
     const dir = join(teamPaths().executionsRoot, executionId);
     const statePath = join(dir, "state.yaml");
-    const state = existsSync(statePath) ? readYamlFile<Record<string, unknown>>(statePath) : null;
+    const state = existsSync(statePath) ? readStateYamlFile<Record<string, unknown>>(statePath) : null;
     const eventsDir = join(dir, "events");
     const events = existsSync(eventsDir)
       ? readdirSync(eventsDir)
           .filter((f) => f.endsWith(".yaml"))
           .sort()
-          .map((f) => readYamlFile<Record<string, unknown>>(join(eventsDir, f)))
+          .map((f) => readStateYamlFile<Record<string, unknown>>(join(eventsDir, f)))
       : [];
 
     // AI step replies live in chat (source of truth). Resolve Event detail from

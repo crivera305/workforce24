@@ -33,6 +33,12 @@
   opacity: 0.5;
 }
 
+.member-voice-settings input[readonly] {
+  background: #f3f4f6;
+  color: #4b5563;
+  cursor: default;
+}
+
 .member-voice-settings .form-actions {
   margin-top: 8px;
 }

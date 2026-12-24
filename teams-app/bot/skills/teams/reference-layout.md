@@ -31,8 +31,6 @@ catalog/
     <workflow-id>/
       workflow.yaml
       instructions.md          # optional
-      tasks/
-        <task-key>.yaml
 ```
 
 Installed member packages live in `catalog/members/<template-id>/`
@@ -166,15 +164,6 @@ workflow ids are generated UUIDs). Quote names containing a colon in YAML.
 `POST /api/workflows/:id/run` returns `400` with a `blocked` array while
 anything is missing, and no execution is allocated. Each step is also checked
 on its own, so `Test this step` refuses a step with a blank required field.
-
-### workflow task file (`tasks/<task-key>.yaml`)
-
-```yaml
-key: triage-request
-title: Triage inbound Zendesk request
-member: support-specialist
-skill: zendesk-support
-```
 
 ### assigned skill stub (`assigned-skills/<skill-id>.yaml`)
 

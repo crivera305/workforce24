@@ -15,7 +15,7 @@ import {
   buildTeamUsageReport,
 } from "../bot/lib/team-actions.js";
 import { createTeam, deleteTeam } from "../bot/lib/team-settings.js";
-import { runWorkflowSteps, WORKFLOW_STEP_TYPES } from "../bot/lib/workflow-steps.js";
+import { runWorkflowSteps, workflowStepTypes } from "../bot/lib/workflow-steps.js";
 
 function analyticsMessage(opts: {
   at: string;
@@ -49,7 +49,7 @@ function analyticsMessage(opts: {
 
 describe("team reporting actions", () => {
   it("exposes member roster, usage report, execution lookup, and schedule health step types", () => {
-    const byType = new Map(WORKFLOW_STEP_TYPES.map((def) => [def.type, def]));
+    const byType = new Map(workflowStepTypes().map((def) => [def.type, def]));
     for (const type of [
       "team.member_roster",
       "team.usage_report",

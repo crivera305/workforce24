@@ -69,9 +69,11 @@ describe("reply TL;DR derivation", () => {
     assert.ok(tldr.length > 0);
     assert.ok(tldr.length <= SUMMARY_MAX_CHARS, `summary too long: ${tldr.length}`);
     assert.match(tldr, /^Test Plan — PR #32/);
-    assert.equal(tldr.includes("Happy paths"), false);
-    assert.equal(tldr.includes("Edge cases"), false);
+    assert.ok(tldr.length > 300, `summary should cover more than the intro: ${tldr.length}`);
     assert.equal(tldr.includes("|"), false);
+    // Draws from later sections too, not only the first paragraph.
+    assert.match(tldr, /Company CRUD|Broadcast messages/);
+    assert.match(tldr, /Participant with no documents|Graph report/);
 
     assert.equal(summarizeReplyText("Short answer."), "Short answer.");
     assert.equal(isLongReply("Short answer."), false);
@@ -79,7 +81,57 @@ describe("reply TL;DR derivation", () => {
     assert.equal(buildReplyTldr(""), "");
   });
 
-  it("persists TL;DR on assistant messages, backfills older chats, and renders the card", () => {
+  it("strips emojis from explicit and derived TL;DR text", () => {
+    assert.equal(
+      buildReplyTldr("**TL;DR:** Ship it today 🎉🚀 — tests are green ✅.\n\n## Details\nMore."),
+      "Ship it today — tests are green.",
+    );
+    const reply = [
+      "Ah, great question! 😄 While I'm flattered you're thinking big, I should be upfront: I'm really just a customer support assistant, not a world-domination strategist. 👋 But if we're talking about taking over customer support instead, here are five things you could do to help me be the best I can be:",
+      "",
+      "1. **Grant me tool access** — Enable support platform integrations 🔌 so I can look up tickets, respond to customers, and keep records up to date without asking you to copy everything over.",
+      "2. **Connect me to your knowledge base** — Upload support playbooks, product guides, and fresh FAQ updates 📚 so I can give accurate answers instead of guessing.",
+      "3. **Define clear escalation workflows** — Set up automatic handoffs for complex cases, billing issues, and technical problems so the right humans get pulled in quickly.",
+      "4. **Give me a delegation roster** — Add other team members or specialized assistants so I can triage and route work to them.",
+      "5. **Set me up with Slack or email** — Keep things moving with the team 💬 so I can monitor inboxes, respond promptly, and flag urgent issues.",
+    ].join("\n");
+    const tldr = buildReplyTldr(reply);
+    assert.ok(tldr.length > 0);
+    assert.equal(/\p{Extended_Pictographic}/u.test(tldr), false, `emoji leaked: ${tldr}`);
+    assert.equal(tldr.includes("😄"), false);
+    assert.match(tldr, /customer support assistant/);
+    assert.match(tldr, /Grant me tool access/);
+    assert.match(tldr, /Connect me to your knowledge base/);
+    assert.match(tldr, /Set me up with Slack or email/);
+  });
+
+  it("summarizes key points across the whole reply, not only the first paragraph", () => {
+    const reply = [
+      "Ah, great question! While I'm flattered you're thinking big, I should be upfront: I'm really just a customer support assistant, not a world-domination strategist. But if we're talking about taking over customer support instead, here are 5 things you could do:",
+      "",
+      "1. **Grant me tool access** — I don't have direct access to your helpdesk, email, or chat tools yet.",
+      "2. **Connect me to your knowledge base** — Uploading more support playbooks would make me more effective.",
+      "3. **Define clear escalation workflows** — Automated workflows for complex cases would help.",
+      "4. **Give me a delegation roster** — I could triage and route work to specialists.",
+      "5. **Set me up with Slack or email** — So I can monitor inboxes and respond to customers.",
+    ].join("\n");
+    const tldr = buildReplyTldr(reply);
+    assert.ok(tldr.length > 0);
+    assert.ok(tldr.length <= SUMMARY_MAX_CHARS, `summary too long: ${tldr.length}`);
+    assert.ok(tldr.length > 250, `summary too short: ${tldr.length}`);
+    assert.match(tldr, /customer support assistant/);
+    for (const label of [
+      "tool access",
+      "knowledge base",
+      "escalation workflows",
+      "delegation roster",
+      "Slack or email",
+    ]) {
+      assert.ok(tldr.includes(label), `summary missing "${label}": ${tldr}`);
+    }
+  });
+
+  it("persists TL;DR on assistant messages and renders the card", () => {
     const chatSource = [
       "member-chat.ts",
       "member-chat-types.ts",
@@ -93,7 +145,6 @@ describe("reply TL;DR derivation", () => {
     assert.match(chatSource, /tldr\?: string;/);
     assert.match(chatSource, /const replyTldr = buildReplyTldr\(reply\);/);
     assert.match(chatSource, /\.\.\.\(replyTldr \? \{ tldr: replyTldr \} : \{\}\),/);
-    assert.match(chatSource, /Backfill TL;DRs for older long assistant replies/);
     assert.match(chatSource, /Write the spoken TL;DR like a person talking, not a technical summary/);
     assert.match(chatSource, /use first person/);
     assert.match(chatSource, /Spoken TL;DR example:/);
@@ -110,7 +161,7 @@ describe("reply TL;DR derivation", () => {
     const voiceScript = readFileSync(join(ROOT, "ui/client/app/19-member-voice.js"), "utf8");
     assert.match(voiceScript, /function memberVoiceMessageTldr/);
     assert.match(voiceScript, /function memberVoiceMessageBodyForDisplay/);
-    assert.match(voiceScript, /memberVoiceSpeak\(config, msg\.content, \{ key: `msg:\$\{idx\}`, tldr: msg\.tldr \}\);/);
+    assert.match(voiceScript, /memberVoiceSpeak\(config, msg\.content, \{ key: `msg:\$\{idx\}`, tldr: memberVoiceMessageTldr\(msg\) \}\);/);
 
     const css = readFileSync(join(ROOT, "ui/client/styles/15-member-voice.css"), "utf8");
     assert.match(css, /\.chat-tldr \{/);

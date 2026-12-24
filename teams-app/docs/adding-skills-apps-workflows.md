@@ -176,7 +176,7 @@ Do not add catalog entries for products we have not integrated yet.
 5. Reference the id from member templates only after the app exists.
 6. Install from **Apps → Apps for Install** (or drop the folder in `catalog/apps/<id>/`), then enable it under **Team Settings → Apps** before assign. Installed packages show on **Apps → Installed Apps**.
 7. Assignment optionally narrows `tools` / `procedures` via
-   `team/<id>/member/<emp>/assigned-apps/<id>.yaml`.
+   `team/<id>/member/<member-id>/assigned-apps/<id>.yaml`.
 
 ### Team override
 
@@ -195,8 +195,6 @@ Shared, often multi-app workflows:
 catalog/workflows/<workflow-id>/
   workflow.yaml       # required
   instructions.md     # optional
-  tasks/              # optional legacy task stubs
-    <task-key>.yaml
 ```
 
 App-specific workflows ship with the app package:
@@ -271,7 +269,7 @@ Prefer `ai.run` for judgment; prefer host steps for side effects that must not b
 1. Create `catalog/workflows/<id>/workflow.yaml`, or `catalog/apps/<app-id>/workflows/<id>/workflow.yaml` when the workflow belongs to one app.
 2. Name it `"<App>: <Action>"` using a real app display name (e.g. `HubSpot: Create Ticket`), or `"Team: <Action>"` when it uses only core steps.
 3. Declare `inputs` for anything a run must supply.
-4. Use only registered step types (see `bot/lib/workflow-steps.ts` / `WORKFLOW_STEP_TYPES`).
+4. Use only registered step types (see `bot/lib/workflow-steps.ts` / `workflowStepTypes()`).
 5. Keep catalog `members: []`; teams assign who runs it.
 6. If steps need a new integration, add the skill/app **and** register the step type first.
 7. Wire into member docs when it is a recommended path.

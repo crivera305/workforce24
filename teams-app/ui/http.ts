@@ -3,9 +3,37 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { redactSecrets } from "../bot/lib/app-credentials.js";
+import type { PortalUserStore } from "../bot/lib/portal-users.js";
 import type { KvStore } from "../bot/lib/runtime.js";
+import type { ComplianceRuntime } from "./compliance-runtime.js";
 
 export type Json = Record<string, unknown> | unknown[] | string | number | boolean | null;
+
+export type RouteRole = "team_admin" | "member";
+
+/** A user's role inside one team (mirrors PortalTeamMembership). */
+export type RouteTeamMembership = {
+  team_id: string;
+  role: RouteRole;
+};
+
+/** Authenticated portal session attached to route contexts by the server. */
+export type RouteSession = {
+  sessionId: string;
+  userId: string;
+  username: string;
+  name: string;
+  email: string;
+  /** Effective role for the current request/team scope. */
+  role: RouteRole;
+  /** Platform super admin: manages teams and the shared library across teams. */
+  superAdmin: boolean;
+  /** Explicit team memberships; team routes require a matching entry. */
+  teams: RouteTeamMembership[];
+  issuedAt: number;
+  lastSeenAt: number;
+  expiresAt: number;
+};
 
 export type RouteContext = {
   req: IncomingMessage;
@@ -15,6 +43,11 @@ export type RouteContext = {
   kv: KvStore;
   port: number;
   publicDir: string;
+  session?: RouteSession;
+  /** Portal account store for live admin-compliance checks (optional). */
+  portalUsers?: PortalUserStore;
+  /** Platform compliance settings runtime (admin MFA, alert routing, backups). */
+  compliance?: ComplianceRuntime;
 };
 
 export type RouteHandler = (ctx: RouteContext) => Promise<boolean>;
@@ -81,7 +114,9 @@ export function applySecurityHeaders(req: IncomingMessage, res: ServerResponse):
   res.setHeader("x-content-type-options", "nosniff");
   res.setHeader("x-frame-options", "DENY");
   res.setHeader("referrer-policy", "no-referrer");
-  res.setHeader("permissions-policy", "camera=(), geolocation=(), microphone=()");
+  // Microphone is allowed for the portal itself so browser speech-to-text
+  // dictation works in the member chat composer (Web Speech API).
+  res.setHeader("permissions-policy", "camera=(), geolocation=(), microphone=(self)");
   res.setHeader("content-security-policy", API_CSP);
   if (requestIsHttps(req)) {
     res.setHeader("strict-transport-security", "max-age=31536000; includeSubDomains");
@@ -396,7 +431,8 @@ export function serveStatic(
     return;
   }
   // Page URLs such as /team/1/admin load the app shell; the client router takes over.
-  if (!extname(pathname) && !pathname.startsWith("/api/")) {
+  // The public landing asset namespace never falls back to the portal shell.
+  if (!extname(pathname) && !pathname.startsWith("/api/") && !pathname.startsWith("/landing/")) {
     serveStaticFile(req, res, join(publicDir, "index.html"));
     return;
   }

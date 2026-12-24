@@ -165,20 +165,6 @@
     ]
   },
   {
-    "id": "ops-notion-recent",
-    "title": "What changed in Notion this week?",
-    "prompt": "Review recent Notion updates and summarize what changed and what needs a follow-up.",
-    "category": "Operations",
-    "tags": [
-      "notion",
-      "changes",
-      "summary"
-    ],
-    "apps": [
-      "notion"
-    ]
-  },
-  {
     "id": "eng-pr-risk-brief",
     "title": "PR review and risk brief",
     "prompt": "Review open pull requests and give me a risk-ranked brief with what to review first and why.",
@@ -542,16 +528,14 @@
   {
     "id": "support-kb-gaps",
     "title": "Find knowledge base gaps",
-    "prompt": "Review recent support questions and identify gaps in our Notion knowledge base, then draft the missing articles.",
+    "prompt": "Review recent support questions and identify gaps in our Knowledge Base, then draft the missing articles.",
     "category": "Support",
     "tags": [
-      "notion",
       "knowledge base",
       "content"
     ],
     "apps": [
-      "hubspot",
-      "notion"
+      "hubspot"
     ]
   },
   {
@@ -659,15 +643,12 @@
   {
     "id": "marketing-competitor-scan",
     "title": "Run a competitor scan",
-    "prompt": "Scan the Notion knowledge base for competitor notes, then summarize recent positioning changes and opportunities for us.",
+    "prompt": "Search the team's Knowledge Base for competitor notes, then summarize recent positioning changes and opportunities for us.",
     "category": "Marketing",
     "tags": [
       "competitors",
-      "notion",
+      "knowledge base",
       "research"
-    ],
-    "apps": [
-      "notion"
     ]
   },
   {
@@ -833,9 +814,6 @@
       "meetings",
       "actions",
       "notes"
-    ],
-    "apps": [
-      "notion"
     ]
   },
   {
@@ -880,9 +858,6 @@
       "process",
       "documentation",
       "ops"
-    ],
-    "apps": [
-      "notion"
     ]
   },
   {
@@ -968,15 +943,12 @@
   {
     "id": "data-workspace-audit",
     "title": "Audit workspace documents for gaps",
-    "prompt": "Audit the workspace files and Notion pages for outdated or missing documents and suggest what to update first.",
+    "prompt": "Audit the workspace files and Knowledge Base documents for outdated or missing documents and suggest what to update first.",
     "category": "Data",
     "tags": [
       "workspace",
-      "notion",
+      "knowledge base",
       "audit"
-    ],
-    "apps": [
-      "notion"
     ]
   },
   {
@@ -1047,20 +1019,6 @@
     ],
     "apps": [
       "ftp"
-    ]
-  },
-  {
-    "id": "app-notion-knowledge-audit",
-    "title": "Find outdated Notion pages",
-    "prompt": "Search the Notion knowledge base for outdated pages or conflicting instructions and recommend updates.",
-    "category": "Operations",
-    "tags": [
-      "notion",
-      "knowledge",
-      "audit"
-    ],
-    "apps": [
-      "notion"
     ]
   },
   {

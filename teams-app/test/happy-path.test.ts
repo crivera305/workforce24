@@ -12,8 +12,8 @@ describe("happy path: connect AI + App then run proactivity prompts", () => {
     assert.match(page, /class="lander-panel lander-full" id="team-lander-panel"/);
     assert.match(page, /<div class="lander-inner">/);
     assert.match(page, /<h2 id="team-onboarding-title">Build your AI workforce<\/h2>/);
-    assert.match(page, /class="lander-tagline">Create teams of AI employees that get real work done</);
-    assert.match(page, /Give your employees responsibilities, connect the tools they need/i);
+    assert.match(page, /class="lander-tagline">Create teams of AI members that get real work done</);
+    assert.match(page, /Give your members responsibilities, connect the tools they need/i);
     assert.equal(page.includes('class="lander-pillars"'), false);
     assert.equal(page.includes("People have roles"), false);
     assert.equal(page.includes("Teams have apps"), false);

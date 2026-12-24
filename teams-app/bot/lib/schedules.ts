@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { readEncryptedTextFile, writeEncryptedTextFile } from "./data-crypto.js";
 import { teamPaths } from "./paths.js";
 import type { ScheduleMode, WorkflowSchedule } from "./types.js";
 
@@ -69,7 +70,7 @@ function readRawTeamSchedules(): unknown[] {
   const path = schedulesFilePath();
   if (!existsSync(path)) return [];
   try {
-    const parsed = JSON.parse(readFileSync(path, "utf8"));
+    const parsed = JSON.parse(readEncryptedTextFile(path));
     return Array.isArray(parsed) ? parsed : [];
   } catch (err) {
     console.warn(
@@ -241,13 +242,21 @@ export function readTeamSchedules(): WorkflowSchedule[] {
 }
 
 function writeTeamSchedules(items: WorkflowSchedule[]): void {
-  const path = schedulesFilePath();
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify(items, null, 2) + "\n", "utf8");
+  // Schedule names/inputs can contain customer data: encrypted at rest.
+  writeEncryptedTextFile(schedulesFilePath(), JSON.stringify(items, null, 2) + "\n");
 }
 
 export function listMemberSchedules(memberId: string): WorkflowSchedule[] {
   return readTeamSchedules().filter((s) => s.member_id === memberId);
+}
+
+/** Remove every schedule owned by a member (used by DSAR erasure). */
+export function deleteSchedulesForMember(memberId: string): number {
+  const all = readTeamSchedules();
+  const kept = all.filter((s) => s.member_id !== memberId);
+  const removed = all.length - kept.length;
+  if (removed > 0) writeTeamSchedules(kept);
+  return removed;
 }
 
 function parseScheduleDateTime(raw: string | null | undefined, label: string): string {

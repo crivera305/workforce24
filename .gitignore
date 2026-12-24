@@ -3,9 +3,12 @@ node_modules/
 *.log
 
 # Runtime state and local config stay out of git
-teams-app/runtime/
 teams-app/.agent-serve/
 teams-app/memory/
 teams-app/.env
 teams-app/.env.local
 **/secrets.json
+
+# Python bytecode (self-hosted TTS sidecar)
+__pycache__/
+*.pyc

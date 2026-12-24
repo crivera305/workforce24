@@ -12,10 +12,11 @@ const MEMBER_VOICE_DEFAULTS = {
   volume: 1,
 };
 
-// Curated free neural voices synthesized by the server (/api/tts): the top 5
-// female and top 5 male Microsoft neural voices — natural and clear on every
-// browser/OS without installing voice packs. Keep in sync with EDGE_TTS_VOICES
-// in ui/tts/edge-tts.ts.
+// Fallback list of curated free neural voices synthesized by the server
+// (/api/tts). The active provider and its voices are loaded from
+// /api/tts/voices (self-hosted Kokoro); this list keeps the picker usable
+// before that request resolves. Keep in sync with TTS_VOICES in
+// ui/tts/voices.ts.
 const MEMBER_VOICE_NEURAL = [
   { id: "en-US-AvaMultilingualNeural", name: "Ava", gender: "female", locale: "en-US" },
   { id: "en-US-EmmaMultilingualNeural", name: "Emma", gender: "female", locale: "en-US" },
@@ -125,6 +126,10 @@ const memberVoiceState = {
   activeAudio: null,
   activeAudioUrl: null,
   activeAbort: null,
+  provider: "",
+  providerLabel: "",
+  neuralVoices: [],
+  providerLoaded: false,
 };
 
 function memberVoiceSupported() {
@@ -225,8 +230,61 @@ function memberVoiceBrowserIsGood(voice) {
   return /\b(natural|premium|enhanced|siri|google)\b/.test(name);
 }
 
+function memberVoiceTtsVoicesUrl() {
+  if (typeof activeTeamId !== "undefined" && activeTeamId) {
+    return `/api/team/${encodeURIComponent(activeTeamId)}/tts/voices`;
+  }
+  return "/api/tts/voices";
+}
+
+function memberVoiceProviderLabel() {
+  if (memberVoiceState.providerLabel) return memberVoiceState.providerLabel;
+  const provider = String(memberVoiceState.provider || "").toLowerCase();
+  if (provider.includes("kokoro")) return "Kokoro";
+  return "Neural";
+}
+
+function memberVoiceNeuralList() {
+  return Array.isArray(memberVoiceState.neuralVoices) && memberVoiceState.neuralVoices.length
+    ? memberVoiceState.neuralVoices
+    : MEMBER_VOICE_NEURAL;
+}
+
+function memberVoiceLoadProviderInfo() {
+  if (typeof fetch !== "function" || memberVoiceState.providerLoaded) {
+    return Promise.resolve();
+  }
+  memberVoiceState.providerLoaded = true;
+  return fetch(memberVoiceTtsVoicesUrl(), { headers: { accept: "application/json" } })
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      if (!data || typeof data !== "object") {
+        memberVoiceState.providerLoaded = false;
+        return;
+      }
+      if (typeof data.provider === "string" && data.provider.trim()) {
+        memberVoiceState.provider = data.provider.trim();
+      }
+      if (typeof data.providerLabel === "string" && data.providerLabel.trim()) {
+        memberVoiceState.providerLabel = data.providerLabel.trim();
+      }
+      if (Array.isArray(data.voices) && data.voices.length) {
+        memberVoiceState.neuralVoices = data.voices.filter(
+          (voice) => voice && typeof voice.id === "string" && typeof voice.name === "string",
+        );
+      }
+      // Re-render the picker with the active provider's labels/voices.
+      if (memberVoiceState.activeMemberId) {
+        memberVoicePopulateSelect(memberVoiceReadFormConfig());
+      }
+    })
+    .catch(() => {
+      memberVoiceState.providerLoaded = false;
+    });
+}
+
 function memberVoiceNeuralById(id) {
-  return MEMBER_VOICE_NEURAL.find((voice) => voice.id === id) || null;
+  return memberVoiceNeuralList().find((voice) => voice.id === id) || null;
 }
 
 function memberVoiceNeuralMatchesLang(voice, lang) {
@@ -244,14 +302,14 @@ function memberVoiceNeuralMatchesLang(voice, lang) {
 
 /** Top 5 curated neural voices for a gender, preferring the configured language. */
 function memberVoiceNeuralForGender(gender, lang) {
-  const all = MEMBER_VOICE_NEURAL.filter((voice) => voice.gender === gender);
+  const all = memberVoiceNeuralList().filter((voice) => voice.gender === gender);
   const matching = all.filter((voice) => memberVoiceNeuralMatchesLang(voice, lang));
   const rest = all.filter((voice) => !memberVoiceNeuralMatchesLang(voice, lang));
   return [...matching, ...rest].slice(0, 5);
 }
 
 function memberVoiceBestNeural(lang) {
-  return memberVoiceNeuralForGender("female", lang)[0] || MEMBER_VOICE_NEURAL[0] || null;
+  return memberVoiceNeuralForGender("female", lang)[0] || memberVoiceNeuralList()[0] || null;
 }
 
 function memberVoiceLoadVoices(force = false) {
@@ -395,12 +453,19 @@ function memberVoicePopulateSelect(preferred) {
   const wantNameLower = wantName.toLowerCase();
   const lang = preferred?.lang || MEMBER_VOICE_DEFAULTS.lang;
 
-  const toNeuralOpt = (voice) => ({
-    value: `${MEMBER_VOICE_NEURAL_PREFIX}${voice.id}`,
-    name: voice.name,
-    lang: voice.locale,
-    label: `${voice.name} — Neural · ${voice.locale}`,
-  });
+  const providerLabel = memberVoiceProviderLabel();
+  const toNeuralOpt = (voice) => {
+    const backendVoice =
+      voice.providerVoiceId && voice.providerVoiceId !== voice.id
+        ? ` (${voice.providerVoiceId})`
+        : "";
+    return {
+      value: `${MEMBER_VOICE_NEURAL_PREFIX}${voice.id}`,
+      name: voice.name,
+      lang: voice.locale,
+      label: `${voice.name} — ${providerLabel}${backendVoice} · ${voice.locale}`,
+    };
+  };
   const top = memberVoiceTopByGender(lang);
   const toOpt = (voice) => {
     const uri = String(voice.voiceURI || voice.name || "");
@@ -445,7 +510,7 @@ function memberVoicePopulateSelect(preferred) {
     list
       .map(
         (o) =>
-          `<option value="${escapeHtml(o.value)}" data-voice-name="${escapeHtml(o.name)}" data-voice-lang="${escapeHtml(o.lang)}" data-voice-engine="${o.value.startsWith(MEMBER_VOICE_NEURAL_PREFIX) ? "edge" : "browser"}">${escapeHtml(o.label)}</option>`,
+          `<option value="${escapeHtml(o.value)}" data-voice-name="${escapeHtml(o.name)}" data-voice-lang="${escapeHtml(o.lang)}" data-voice-engine="${o.value.startsWith(MEMBER_VOICE_NEURAL_PREFIX) ? "edge" : "browser"}" data-voice-provider="${escapeHtml(o.value.startsWith(MEMBER_VOICE_NEURAL_PREFIX) ? providerLabel : "Browser")}">${escapeHtml(o.label)}</option>`,
       )
       .join("");
 
@@ -458,8 +523,13 @@ function memberVoicePopulateSelect(preferred) {
   }
 
   const bestNeural = memberVoiceBestNeural(lang);
-  const autoLabel = bestNeural ? `Auto — ${bestNeural.name} (Neural)` : "Auto — best available voice";
-  const parts = [`<option value=""${selected === "" ? " selected" : ""}>${escapeHtml(autoLabel)}</option>`];
+  const autoLabel = bestNeural
+    ? `Auto — ${bestNeural.name} (${providerLabel})`
+    : "Auto — best available voice";
+  const autoLang = bestNeural?.locale || lang;
+  const parts = [
+    `<option value="" data-voice-lang="${escapeHtml(autoLang)}"${selected === "" ? " selected" : ""}>${escapeHtml(autoLabel)}</option>`,
+  ];
   if (wantNameLower && selected === "") {
     parts.push(
       `<option value="${escapeHtml(wantUri || wantName)}" data-voice-name="${escapeHtml(wantName)}" data-voice-lang="" selected>${escapeHtml(wantName)} (not available)</option>`,
@@ -467,12 +537,12 @@ function memberVoicePopulateSelect(preferred) {
   }
   if (neuralFemale.length) {
     parts.push(
-      `<optgroup label="Female — Neural voices (best 5)">${optionsHtml(neuralFemale)}</optgroup>`,
+      `<optgroup label="Female — ${escapeHtml(providerLabel)} voices (best 5)">${optionsHtml(neuralFemale)}</optgroup>`,
     );
   }
   if (neuralMale.length) {
     parts.push(
-      `<optgroup label="Male — Neural voices (best 5)">${optionsHtml(neuralMale)}</optgroup>`,
+      `<optgroup label="Male — ${escapeHtml(providerLabel)} voices (best 5)">${optionsHtml(neuralMale)}</optgroup>`,
     );
   }
   if (female.length) {
@@ -488,6 +558,12 @@ function memberVoicePopulateSelect(preferred) {
   select.innerHTML = parts.join("");
   if (selected) select.value = selected;
 
+  // Language follows the selected voice; the field is read-only.
+  const selectedOption = select.selectedOptions?.[0] || select.options?.[select.selectedIndex];
+  const selectedLang = String(selectedOption?.dataset?.voiceLang || "").trim();
+  const langInput = document.getElementById("settings-voice-lang");
+  if (langInput && selectedLang) langInput.value = selectedLang;
+
   const hint = document.getElementById("settings-voice-hint");
   if (hint) {
     const neuralCount = neuralFemale.length + neuralMale.length;
@@ -495,12 +571,12 @@ function memberVoicePopulateSelect(preferred) {
     const best = memberVoicePick(memberVoiceReadFormConfig());
     if (neuralCount) {
       const autoNote = best
-        ? ` Auto picks ${best.name}${best.engine === "edge" ? " (Neural)" : ""}.`
+        ? ` Auto picks ${best.name}${best.engine === "edge" ? ` (${providerLabel})` : ""}.`
         : "";
       const browserNote = browserCount
         ? ` ${browserCount} natural browser voice(s) available as offline fallback.`
         : "";
-      hint.textContent = `${neuralCount} free neural voices shown (best 5 female / best 5 male).${autoNote}${browserNote}`;
+      hint.textContent = `${neuralCount} free ${providerLabel} voices shown (best 5 female / best 5 male).${autoNote}${browserNote}`;
     } else if (!memberVoiceSupported()) {
       hint.textContent = "This browser does not support speech synthesis (Web Speech API).";
     } else if (!browserCount) {
@@ -550,6 +626,7 @@ function renderMemberVoiceSettings(member) {
   setRange("settings-voice-volume", config.volume);
   memberVoiceUpdateRangeLabels();
   memberVoicePopulateSelect(config);
+  void memberVoiceLoadProviderInfo();
   if (memberVoiceSupported()) {
     window.speechSynthesis.addEventListener("voiceschanged", memberVoiceOnVoicesChanged);
   }
@@ -568,13 +645,14 @@ function memberVoiceReadFormConfig() {
   const selectedOption = select?.selectedOptions?.[0] || null;
   const selectedValue = String(select?.value || "").trim();
   const voiceName = String(selectedOption?.dataset?.voiceName || "").trim();
+  const voiceLang = String(selectedOption?.dataset?.voiceLang || "").trim();
   const langInput = document.getElementById("settings-voice-lang");
   return {
     enabled: checked("settings-voice-enabled", false),
     auto_speak: checked("settings-voice-auto", true),
     voice_uri: selectedValue,
     voice_name: voiceName,
-    lang: String(langInput?.value || "").trim() || MEMBER_VOICE_DEFAULTS.lang,
+    lang: voiceLang || String(langInput?.value || "").trim() || MEMBER_VOICE_DEFAULTS.lang,
     rate: num("settings-voice-rate", 1, 0.5, 2),
     pitch: num("settings-voice-pitch", 1, 0, 2),
     volume: num("settings-voice-volume", 1, 0, 1),
@@ -641,6 +719,16 @@ function memberVoiceStop() {
   memberVoiceSetSpeakingUi(null);
 }
 
+const MEMBER_VOICE_EMOJI_SEQUENCE_RE =
+  /(?:[\u{1F1E6}-\u{1F1FF}]{2}|[#*0-9]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:\uFE0F|\u20E3)?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F)?)*)[\uFE0F\u200D\u20E3\u{1F3FB}-\u{1F3FF}]*/gu;
+const MEMBER_VOICE_EMOJI_LEFTOVER_RE = /[\uFE0E\uFE0F\u200D\u20E3\u{1F3FB}-\u{1F3FF}]/gu;
+
+/** Remove pictographic emojis so TL;DR text stays clean when shown or spoken. */
+function memberVoiceStripEmojis(rawText) {
+  const withoutSequences = String(rawText || "").replace(MEMBER_VOICE_EMOJI_SEQUENCE_RE, " ");
+  return withoutSequences.replace(MEMBER_VOICE_EMOJI_LEFTOVER_RE, "").replace(/[ \t]+/g, " ");
+}
+
 function memberVoiceMarkdownToSpeech(rawText) {
   let text = String(rawText || "");
   // Remove fenced code blocks but note them so a code-heavy reply still says something.
@@ -681,7 +769,17 @@ function memberVoiceMarkdownToSpeech(rawText) {
     .replace(/(\*|_)(.*?)\1/g, "$2")
     .replace(/~~(.*?)~~/g, "$1")
     .replace(/[\u2022]/g, "");
-  text = text.replace(/[ \t]+/g, " ").replace(/\n+/g, "\n").trim();
+  text = memberVoiceStripEmojis(text)
+    .split("\n")
+    .map((line) =>
+      line
+        .replace(/[ \t]+/g, " ")
+        .replace(/ +([.,!?;:])/g, "$1")
+        .trim(),
+    )
+    .filter(Boolean)
+    .join("\n")
+    .trim();
   if (!text) {
     if (hadCode) return "Code block omitted.";
     return "";
@@ -1095,9 +1193,13 @@ function memberVoiceSpeakBrowser(config, speakable, key) {
 // Long replies are spoken as a short TL;DR so voice stays quick; the full
 // detailed write-up stays in the chat bubble for reading.
 const MEMBER_VOICE_LONG_REPLY_CHARS = 420;
-const MEMBER_VOICE_SUMMARY_MAX_CHARS = 300;
-const MEMBER_VOICE_SUMMARY_MAX_SENTENCES = 2;
-const MEMBER_VOICE_SUMMARY_MAX_WORDS = 50;
+const MEMBER_VOICE_SUMMARY_MAX_CHARS = 460;
+const MEMBER_VOICE_SUMMARY_MAX_SENTENCES = 4;
+const MEMBER_VOICE_SUMMARY_MAX_WORDS = 75;
+const MEMBER_VOICE_SUMMARY_LEAD_MAX_SENTENCES = 2;
+const MEMBER_VOICE_SUMMARY_LEAD_MAX_CHARS = 220;
+const MEMBER_VOICE_SUMMARY_POINT_MAX_CHARS = 84;
+const MEMBER_VOICE_SUMMARY_MAX_POINTS = 5;
 const MEMBER_VOICE_TLDR_MAX_CHARS = 520;
 
 const MEMBER_VOICE_TLDR_LINE_RE =
@@ -1138,39 +1240,162 @@ function memberVoiceIsLongReply(rawText, cleanText) {
   return clean.split(/\s+/).filter(Boolean).length >= 75;
 }
 
-/** Best-effort short spoken summary when a long reply has no explicit TL;DR. */
-function memberVoiceSummarizeSpokenText(cleanText) {
-  const text = String(cleanText || "").replace(/\s+/g, " ").trim();
-  if (!text) return "";
-  const words = text.split(/\s+/).filter(Boolean);
-  if (text.length <= MEMBER_VOICE_SUMMARY_MAX_CHARS && words.length <= MEMBER_VOICE_SUMMARY_MAX_WORDS) {
-    return text;
-  }
+function memberVoiceCountWords(text) {
+  const trimmed = String(text || "").trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).length;
+}
+
+function memberVoiceSplitSentences(text) {
   // Split only at punctuation followed by whitespace so decimals (2.6K) and
   // version numbers stay inside their sentence.
-  const sentences = text.split(/(?<=[.!?])\s+/).filter(Boolean);
+  return String(text || "")
+    .split(/(?<=[.!?])\s+/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean);
+}
+
+function memberVoiceTruncateAtWord(text, maxChars) {
+  const value = String(text || "");
+  if (value.length <= maxChars) return value;
+  const slice = value.slice(0, maxChars);
+  const lastSpace = slice.lastIndexOf(" ");
+  const cut = slice.slice(0, lastSpace > 80 ? lastSpace : maxChars).trim();
+  return `${cut.replace(/[.,;:]+$/, "")}…`;
+}
+
+function memberVoiceCondensePoint(rawText) {
+  const text = String(rawText || "").replace(/\s+/g, " ").trim().replace(/[:;]+$/, "");
+  if (!text) return "";
+  const labelMatch = /^(.{2,64}?)(?:\s+[—–-]\s+|:\s+)/.exec(text);
+  let point = text;
+  if (labelMatch) {
+    const label = labelMatch[1].trim();
+    const labelWords = memberVoiceCountWords(label);
+    if (labelWords >= 2 && labelWords <= 9) point = label;
+  }
+  point = memberVoiceSplitSentences(point)[0] || point;
+  if (point.length > MEMBER_VOICE_SUMMARY_POINT_MAX_CHARS) {
+    const withoutParens = point.replace(/\s*\([^)]*\)/g, "").trim();
+    if (withoutParens && withoutParens.length <= MEMBER_VOICE_SUMMARY_POINT_MAX_CHARS) {
+      point = withoutParens;
+    }
+  }
+  if (point.length > MEMBER_VOICE_SUMMARY_POINT_MAX_CHARS) {
+    point = memberVoiceTruncateAtWord(point, MEMBER_VOICE_SUMMARY_POINT_MAX_CHARS);
+  }
+  return point.replace(/[.;,:]+$/, "").trim();
+}
+
+function memberVoicePickEvenly(items, max) {
+  if (items.length <= max) return items.slice();
+  if (max <= 1) return items.length ? [items[0]] : [];
   const picked = [];
-  let length = 0;
-  for (const rawSentence of sentences) {
-    const sentence = rawSentence.trim();
-    if (!sentence) continue;
-    if (picked.length >= MEMBER_VOICE_SUMMARY_MAX_SENTENCES) break;
-    if (picked.length && length + sentence.length > MEMBER_VOICE_SUMMARY_MAX_CHARS) break;
-    picked.push(sentence);
-    length += sentence.length + 1;
+  let lastIndex = -1;
+  for (let i = 0; i < max; i += 1) {
+    let idx = Math.round((i * (items.length - 1)) / (max - 1));
+    if (idx <= lastIndex) idx = lastIndex + 1;
+    if (idx >= items.length) break;
+    picked.push(items[idx]);
+    lastIndex = idx;
   }
-  let summary = (picked.join(" ") || text).trim();
-  if (summary.length > MEMBER_VOICE_SUMMARY_MAX_CHARS) {
-    const slice = summary.slice(0, MEMBER_VOICE_SUMMARY_MAX_CHARS);
-    const lastSpace = slice.lastIndexOf(" ");
-    summary = `${slice.slice(0, lastSpace > 80 ? lastSpace : MEMBER_VOICE_SUMMARY_MAX_CHARS).trim()}…`;
+  return picked;
+}
+
+function memberVoiceComposeSummary(lead, points) {
+  const leadText = String(lead || "").trim();
+  if (!points.length) return leadText;
+  const joined = points.join("; ");
+  const suffix = /[.!?]$/.test(joined) ? "" : ".";
+  if (!leadText) return `${joined}${suffix}`;
+  const sep = /[:：]$/.test(leadText) || /[.!?]$/.test(leadText) ? " " : ". ";
+  return `${leadText}${sep}${joined}${suffix}`;
+}
+
+/**
+ * Best-effort spoken summary when a long reply has no explicit TL;DR.
+ * Takes the opening takeaway, then samples key points from across the whole
+ * reply so the TL;DR covers every section instead of just the first paragraph.
+ */
+function memberVoiceSummarizeSpokenText(cleanText) {
+  const text = String(cleanText || "").replace(/[ \t]+/g, " ").trim();
+  if (!text) return "";
+  if (text.length <= MEMBER_VOICE_SUMMARY_MAX_CHARS && memberVoiceCountWords(text) <= MEMBER_VOICE_SUMMARY_MAX_WORDS) {
+    return text;
   }
-  return summary;
+  const lines = text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (!lines.length) return memberVoiceTruncateAtWord(text, MEMBER_VOICE_SUMMARY_MAX_CHARS);
+
+  const leadSentences = [];
+  let leadChars = 0;
+  let leadBlockIndex = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const sentences = memberVoiceSplitSentences(lines[i]);
+    for (const sentence of sentences) {
+      if (leadSentences.length >= MEMBER_VOICE_SUMMARY_LEAD_MAX_SENTENCES) break;
+      if (leadSentences.length && leadChars + sentence.length + 1 > MEMBER_VOICE_SUMMARY_LEAD_MAX_CHARS) {
+        break;
+      }
+      leadSentences.push(sentence);
+      leadChars += sentence.length + 1;
+    }
+    leadBlockIndex = i;
+    if (leadSentences.length >= MEMBER_VOICE_SUMMARY_LEAD_MAX_SENTENCES) break;
+  }
+  let lead = leadSentences.join(" ").trim();
+  if (lead.length > MEMBER_VOICE_SUMMARY_LEAD_MAX_CHARS) {
+    lead = memberVoiceTruncateAtWord(lead, MEMBER_VOICE_SUMMARY_LEAD_MAX_CHARS);
+  }
+
+  const leadSentenceSet = new Set(
+    leadSentences.map((sentence) => sentence.toLowerCase().replace(/\s+/g, " ")),
+  );
+  const seen = new Set();
+  const candidates = [];
+  for (let i = leadBlockIndex + 1; i < lines.length; i += 1) {
+    const line = lines[i];
+    const first = memberVoiceSplitSentences(line)[0] || "";
+    if (leadSentenceSet.has(first.toLowerCase().replace(/\s+/g, " "))) continue;
+    // Skip section headings (short lines ending with a colon) as standalone points.
+    if (line.length <= 48 && /:$/.test(line)) continue;
+    const point = memberVoiceCondensePoint(line);
+    if (!point || /[?]$/.test(point)) continue;
+    const key = point.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    if (!key || key.length < 4 || seen.has(key)) continue;
+    seen.add(key);
+    candidates.push(point);
+  }
+
+  const spread = memberVoicePickEvenly(candidates, MEMBER_VOICE_SUMMARY_MAX_POINTS);
+  const points = [];
+  for (const point of spread) {
+    const trial = memberVoiceComposeSummary(lead, [...points, point]);
+    if (
+      trial.length > MEMBER_VOICE_SUMMARY_MAX_CHARS ||
+      memberVoiceCountWords(trial) > MEMBER_VOICE_SUMMARY_MAX_WORDS
+    ) {
+      continue;
+    }
+    points.push(point);
+  }
+
+  const summary =
+    memberVoiceComposeSummary(lead, points) ||
+    memberVoiceTruncateAtWord(text, MEMBER_VOICE_SUMMARY_MAX_CHARS);
+  return summary.length > MEMBER_VOICE_SUMMARY_MAX_CHARS
+    ? memberVoiceTruncateAtWord(summary, MEMBER_VOICE_SUMMARY_MAX_CHARS)
+    : summary;
 }
 
 /** Keep an explicit spoken TL;DR intact (only clean markdown), clipping only if huge. */
 function memberVoiceCleanSpokenTldr(cleanText) {
-  const clean = String(cleanText || "").replace(/\s+/g, " ").trim();
+  const clean = memberVoiceStripEmojis(String(cleanText || ""))
+    .replace(/\s+/g, " ")
+    .replace(/ +([.,!?;:])/g, "$1")
+    .trim();
   if (!clean) return "";
   if (clean.length <= MEMBER_VOICE_TLDR_MAX_CHARS) return clean;
   const slice = clean.slice(0, MEMBER_VOICE_TLDR_MAX_CHARS);
@@ -1216,18 +1441,24 @@ function memberVoiceStripTldr(rawText) {
   return text;
 }
 
-/** The TL;DR shown/spoken for a chat message: stored tldr, explicit, or long-reply summary. */
+/** The TL;DR shown/spoken for a chat message: explicit TL;DR, derived summary, or stored tldr. */
 function memberVoiceMessageTldr(msg) {
   if (!msg || msg.role !== "assistant") return "";
-  if (typeof msg.tldr === "string" && msg.tldr.trim()) return msg.tldr.trim();
   const raw = String(msg.content || "");
   const explicit = memberVoiceExtractTldr(raw);
   if (explicit) {
     return memberVoiceCleanSpokenTldr(memberVoiceMarkdownToSpeech(explicit));
   }
+  // Re-derive long-reply summaries so older stored TL;DRs get the full-reply summary too.
   const clean = memberVoiceMarkdownToSpeech(raw);
-  if (!clean || !memberVoiceIsLongReply(raw, clean)) return "";
-  return memberVoiceSummarizeSpokenText(clean);
+  if (clean && memberVoiceIsLongReply(raw, clean)) {
+    const derived = memberVoiceSummarizeSpokenText(clean);
+    if (derived) return derived;
+  }
+  if (typeof msg.tldr === "string" && msg.tldr.trim()) {
+    return memberVoiceCleanSpokenTldr(msg.tldr);
+  }
+  return "";
 }
 
 /** Message body for display: drops an explicit TL;DR already shown in the TL;DR card. */
@@ -1239,7 +1470,8 @@ function memberVoiceMessageBodyForDisplay(msg) {
 }
 
 function memberVoiceSpeak(config, rawText, opts = {}) {
-  const storedTldr = typeof opts.tldr === "string" ? opts.tldr.trim() : "";
+  const storedTldr =
+    typeof opts.tldr === "string" ? memberVoiceCleanSpokenTldr(opts.tldr) : "";
   const speechText =
     storedTldr || memberVoiceSpeechText(rawText, { summarizeLong: opts.summarizeLong });
   const speakable = memberVoiceMarkdownToSpeech(speechText);
@@ -1268,7 +1500,7 @@ function memberVoiceSpeakMessageAt(idx) {
   const member = memberVoiceActiveMember();
   const config = memberVoiceConfigFor(member);
   const key = `msg:${idx}`;
-  memberVoiceSpeak(config, msg.content, { key, tldr: msg.tldr });
+  memberVoiceSpeak(config, msg.content, { key, tldr: memberVoiceMessageTldr(msg) });
 }
 
 function memberVoiceMaybeAutoSpeakReply(memberId, messages) {
@@ -1288,7 +1520,7 @@ function memberVoiceMaybeAutoSpeakReply(memberId, messages) {
   if (idx < 0) return;
   const msg = list[idx];
   if (!String(msg?.content || "").trim()) return;
-  memberVoiceSpeak(config, msg.content, { key: `msg:${idx}`, tldr: msg.tldr });
+  memberVoiceSpeak(config, msg.content, { key: `msg:${idx}`, tldr: memberVoiceMessageTldr(msg) });
 }
 
 function memberVoicePreview() {
@@ -1325,7 +1557,7 @@ document.getElementById("settings-voice-select")?.addEventListener("change", (ev
     if (best) {
       hint.textContent =
         best.engine === "edge"
-          ? `Selected neural voice: ${best.name} (${best.lang}) — clear, natural speech.`
+          ? `Selected ${memberVoiceProviderLabel()} voice: ${best.name} (${best.lang}) — clear, natural speech.`
           : `Selected browser voice: ${best.name} (${best.lang}) — offline fallback.`;
     }
   }

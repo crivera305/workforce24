@@ -90,6 +90,19 @@
             </svg>
             <span>Schedules</span>
           </a>
+          <a href="#" class="hs-nav-item" id="hs-nav-knowledge">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
+              <path d="M9 4.804A7.968 7.968 0 005.5 4c-1.255 0-2.443.29-3.5.804v10A7.969 7.969 0 015.5 14c1.669 0 3.218.51 4.5 1.385A7.962 7.962 0 0114.5 14c1.255 0 2.443.29 3.5.804v-10A7.968 7.968 0 0014.5 4c-1.255 0-2.443.29-3.5.804V12a1 1 0 11-2 0V4.804z"/>
+            </svg>
+            <span>Knowledge Base</span>
+          </a>
+          <a href="#" class="hs-nav-item" id="hs-nav-memory">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M10 3.2a3.4 3.4 0 00-3.4 3.4c0 .3.04.6.11.88A2.9 2.9 0 004.5 10c0 1.06.57 1.99 1.42 2.5a2.9 2.9 0 002.68 3.8c.35 0 .69-.06 1-.18V3.2H10z" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M10 3.2a3.4 3.4 0 013.4 3.4c0 .3-.04.6-.11.88A2.9 2.9 0 0115.5 10c0 1.06-.57 1.99-1.42 2.5a2.9 2.9 0 01-2.68 3.8c-.35 0-.69-.06-1-.18V3.2H10z" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span>Memory</span>
+          </a>
           <div class="hs-nav-group" id="hs-nav-apps-group">
             <a href="#" class="hs-nav-item hs-nav-parent" id="hs-nav-apps" aria-expanded="false" aria-controls="hs-workspace-apps-subnav">
               <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor">
@@ -136,6 +149,16 @@
           <a href="/admin/workflows" class="hs-nav-item" data-super-admin-page="workflows"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Workflows</span></a>
           <a href="/admin/apps" class="hs-nav-item" data-super-admin-page="apps"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Apps</span></a>
           <a href="/admin/skills" class="hs-nav-item" data-super-admin-page="skills"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Skills</span></a>
+          <div class="hs-nav-group" id="hs-nav-compliance-group" data-super-admin-group="compliance">
+            <a href="/admin/compliance/soc2" class="hs-nav-item hs-nav-parent is-expanded" id="hs-nav-compliance" aria-expanded="true" aria-controls="hs-compliance-subnav">
+              <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M10 1.5l6 2.2v5.1c0 4.1-2.5 7.6-6 9.2-3.5-1.6-6-5.1-6-9.2V3.7l6-2.2zm0 2.2L6 5.1v3.7c0 3 1.7 5.6 4 6.9 2.3-1.3 4-3.9 4-6.9V5.1L10 3.7zm-.7 7.8l3.2-3.2-1.1-1.1-2.1 2.1-1-1-1.1 1.1 2.1 2.1z"/></svg>
+              <span>Compliance</span>
+              <span class="hs-nav-caret" aria-hidden="true">▸</span>
+            </a>
+            <div class="hs-nav-sublist" id="hs-compliance-subnav" role="group" aria-label="Compliance">
+              <a href="/admin/compliance/soc2" class="hs-nav-item hs-nav-subitem" data-super-admin-page="soc2"><span>SOC 2</span></a>
+            </div>
+          </div>
         </nav>
 
         </div>
@@ -331,6 +354,20 @@
         </div>
         <div id="admin-skillmd-list" class="stack"></div>
       </section>
+
+      <section id="admin-soc2-panel" class="admin-library-page panel hidden" aria-labelledby="admin-soc2-title">
+        <div class="panel-head">
+          <div>
+            <p class="eyebrow">Compliance</p>
+            <h2 id="admin-soc2-title">SOC 2 readiness</h2>
+            <p class="meta">What is already in place and what still needs to be done before a SOC 2 Type II audit.</p>
+          </div>
+          <button type="button" class="ghost compact-btn" id="soc2-refresh-btn">Refresh</button>
+        </div>
+        <div id="soc2-content" class="soc2-content">
+          <p class="meta">Loading SOC 2 readiness…</p>
+        </div>
+      </section>
     </main>
 
     <main id="team-settings-view" class="detail-layout hidden">
@@ -359,6 +396,10 @@
               <label>Name<input id="team-user-name" name="name" placeholder="Jane Doe" required /></label>
               <label>Email<input id="team-user-email" name="email" type="email" placeholder="jane@company.com" required /></label>
             </div>
+            <div class="grid-2">
+              <label>Username<input id="team-user-username" name="username" placeholder="jane" autocomplete="off" autocapitalize="none" spellcheck="false" required /></label>
+              <label>Temporary password<input id="team-user-password" name="password" type="password" minlength="12" autocomplete="new-password" required /></label>
+            </div>
             <label>Role
               <select id="team-user-role" name="role">
                 <option value="member">Workspace Member (members &amp; workflows)</option>
@@ -374,6 +415,22 @@
             <span class="meta" id="team-users-count"></span>
           </div>
           <div id="team-users-list" class="stack settings-list"></div>
+
+          <div class="settings-section-head">
+            <h3>Your sign-in &amp; passkeys</h3>
+            <span class="meta" id="account-passkeys-count"></span>
+          </div>
+          <p class="meta settings-lede">Passkeys let you sign in with Face ID, Touch ID, Windows Hello, or a security key — and count as a second factor with your password. Only the public key is stored (encrypted); private keys stay on your devices.</p>
+          <div id="account-passkeys-list" class="stack settings-list"></div>
+          <form id="account-passkey-add-form" class="form settings-form" autocomplete="off">
+            <div class="grid-2">
+              <label>Passkey name<input id="account-passkey-name" name="name" placeholder="e.g. MacBook Touch ID" maxlength="60" /></label>
+              <label>Confirm password<input id="account-passkey-password" name="password" type="password" autocomplete="current-password" required /></label>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="primary" id="account-passkey-add-btn">Add passkey</button>
+            </div>
+          </form>
         </section>
 
         <section class="panel settings-panel" id="team-profile-panel" aria-labelledby="team-profile-title">
@@ -450,9 +507,9 @@
           <div class="lander-inner">
             <p class="lander-eyebrow">Welcome to Teams</p>
             <h2 id="team-onboarding-title">Build your AI workforce</h2>
-            <p class="lander-tagline">Create teams of AI employees that get real work done</p>
+            <p class="lander-tagline">Create teams of AI members that get real work done</p>
             <p class="lander-lede">
-              Give your employees responsibilities, connect the tools they need, and define how work gets done.
+              Give your members responsibilities, connect the tools they need, and define how work gets done.
               Your team handles everything from individual tasks to coordinated workflows.
             </p>
 
@@ -475,7 +532,7 @@
                     <span class="lander-step-num" aria-hidden="true">1</span>
                     <span class="lander-how-tab-copy">
                       <span class="lander-how-tab-title">Assign Members</span>
-                      <span class="lander-how-tab-desc">Give each employee a role, skills, responsibilities, and instructions.</span>
+                      <span class="lander-how-tab-desc">Give each member a role, skills, responsibilities, and instructions.</span>
                     </span>
                   </button>
                   <button
@@ -491,7 +548,7 @@
                     <span class="lander-step-num" aria-hidden="true">2</span>
                     <span class="lander-how-tab-copy">
                       <span class="lander-how-tab-title">Enable Access</span>
-                      <span class="lander-how-tab-desc">Give employees access to the applications and tools they need.</span>
+                      <span class="lander-how-tab-desc">Give members access to the applications and tools they need.</span>
                     </span>
                   </button>
                   <button
@@ -523,7 +580,7 @@
                     <span class="lander-step-num" aria-hidden="true">4</span>
                     <span class="lander-how-tab-copy">
                       <span class="lander-how-tab-title">Run Executions</span>
-                      <span class="lander-how-tab-desc">Employees perform work. Track activity, review results, and improve.</span>
+                      <span class="lander-how-tab-desc">Members perform work. Track activity, review results, and improve.</span>
                     </span>
                   </button>
                 </div>
@@ -1781,7 +1838,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>HubSpot</span>
                                 <span>Slack</span>
                               </div>
@@ -1877,7 +1933,6 @@
                               <div class="lander-how-resume-tags is-apps">
                                 <span>HubSpot</span>
                                 <span>Slack</span>
-                                <span>Notion</span>
                               </div>
                             </section>
                           </div>
@@ -1969,7 +2024,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>GitHub</span>
                               </div>
@@ -2064,7 +2118,6 @@
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
                                 <span>Browser</span>
-                                <span>Notion</span>
                                 <span>Slack</span>
                               </div>
                             </section>
@@ -2158,7 +2211,6 @@
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
                                 <span>Slack</span>
-                                <span>Notion</span>
                                 <span>Browser</span>
                               </div>
                             </section>
@@ -2253,7 +2305,6 @@
                               <div class="lander-how-resume-tags is-apps">
                                 <span>HubSpot</span>
                                 <span>Slack</span>
-                                <span>Notion</span>
                               </div>
                             </section>
                           </div>
@@ -2423,7 +2474,7 @@
                               <ul class="lander-how-resume-list is-guardrails">
                                 <li>Don’t commit dates without owner agreement</li>
                                 <li>Escalate slipped milestones within 24 hours</li>
-                                <li>Keep decisions in Notion, not only chat</li>
+                                <li>Keep decisions in Memory, not only chat</li>
                               </ul>
                             </section>
                           </div>
@@ -2439,7 +2490,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>HubSpot</span>
                               </div>
@@ -2535,7 +2585,6 @@
                               <div class="lander-how-resume-tags is-apps">
                                 <span>HubSpot</span>
                                 <span>Slack</span>
-                                <span>Notion</span>
                               </div>
                             </section>
                           </div>
@@ -2628,7 +2677,6 @@
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
                                 <span>GitHub</span>
-                                <span>Notion</span>
                                 <span>Slack</span>
                               </div>
                             </section>
@@ -2722,7 +2770,6 @@
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
                                 <span>Browser</span>
-                                <span>Notion</span>
                                 <span>Slack</span>
                               </div>
                             </section>
@@ -2815,7 +2862,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>Browser</span>
                               </div>
@@ -2911,7 +2957,6 @@
                               <div class="lander-how-resume-tags is-apps">
                                 <span>HubSpot</span>
                                 <span>Slack</span>
-                                <span>Notion</span>
                               </div>
                             </section>
                           </div>
@@ -3099,7 +3144,6 @@
                               <div class="lander-how-resume-tags is-apps">
                                 <span>HubSpot</span>
                                 <span>Slack</span>
-                                <span>Notion</span>
                               </div>
                             </section>
                           </div>
@@ -3193,7 +3237,6 @@
                               <div class="lander-how-resume-tags is-apps">
                                 <span>HubSpot</span>
                                 <span>Slack</span>
-                                <span>Notion</span>
                               </div>
                             </section>
                           </div>
@@ -3285,7 +3328,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>HubSpot</span>
                                 <span>Slack</span>
                               </div>
@@ -3381,7 +3423,6 @@
                               <div class="lander-how-resume-tags is-apps">
                                 <span>HubSpot</span>
                                 <span>Slack</span>
-                                <span>Notion</span>
                               </div>
                             </section>
                           </div>
@@ -3569,7 +3610,6 @@
                               <div class="lander-how-resume-tags is-apps">
                                 <span>GitHub</span>
                                 <span>Slack</span>
-                                <span>Notion</span>
                               </div>
                             </section>
                           </div>
@@ -3757,7 +3797,6 @@
                               <div class="lander-how-resume-tags is-apps">
                                 <span>GitHub</span>
                                 <span>Slack</span>
-                                <span>Notion</span>
                               </div>
                             </section>
                           </div>
@@ -3850,7 +3889,6 @@
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
                                 <span>GitHub</span>
-                                <span>Notion</span>
                                 <span>Slack</span>
                               </div>
                             </section>
@@ -4037,7 +4075,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>HubSpot</span>
                               </div>
@@ -4131,7 +4168,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>Browser</span>
                               </div>
@@ -4226,7 +4262,6 @@
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
                                 <span>Slack</span>
-                                <span>Notion</span>
                                 <span>Browser</span>
                               </div>
                             </section>
@@ -4319,7 +4354,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>HubSpot</span>
                               </div>
@@ -4413,7 +4447,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>Browser</span>
                               </div>
@@ -4603,7 +4636,6 @@
                               <div class="lander-how-resume-tags is-apps">
                                 <span>HubSpot</span>
                                 <span>Slack</span>
-                                <span>Notion</span>
                               </div>
                             </section>
                           </div>
@@ -4697,7 +4729,6 @@
                               <div class="lander-how-resume-tags is-apps">
                                 <span>HubSpot</span>
                                 <span>Slack</span>
-                                <span>Notion</span>
                               </div>
                             </section>
                           </div>
@@ -4791,7 +4822,6 @@
                               <div class="lander-how-resume-tags is-apps">
                                 <span>HubSpot</span>
                                 <span>Slack</span>
-                                <span>Notion</span>
                               </div>
                             </section>
                           </div>
@@ -4884,7 +4914,6 @@
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
                                 <span>HubSpot</span>
-                                <span>Notion</span>
                                 <span>Slack</span>
                               </div>
                             </section>
@@ -4979,7 +5008,6 @@
                               <div class="lander-how-resume-tags is-apps">
                                 <span>HubSpot</span>
                                 <span>Slack</span>
-                                <span>Notion</span>
                               </div>
                             </section>
                           </div>
@@ -5165,7 +5193,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>GitHub</span>
                               </div>
@@ -5259,7 +5286,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>Browser</span>
                               </div>
@@ -5353,7 +5379,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>HubSpot</span>
                               </div>
@@ -5447,7 +5472,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>GitHub</span>
                                 <span>Slack</span>
                               </div>
@@ -5541,7 +5565,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>GitHub</span>
                                 <span>Slack</span>
                               </div>
@@ -5635,7 +5658,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>HubSpot</span>
                                 <span>Slack</span>
                               </div>
@@ -5729,7 +5751,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>Browser</span>
                               </div>
@@ -5824,7 +5845,6 @@
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
                                 <span>HubSpot</span>
-                                <span>Notion</span>
                                 <span>Slack</span>
                               </div>
                             </section>
@@ -5917,7 +5937,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>Browser</span>
                               </div>
@@ -6011,7 +6030,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>Browser</span>
                               </div>
@@ -6105,7 +6123,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Browser</span>
                                 <span>Slack</span>
                               </div>
@@ -6199,7 +6216,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>Browser</span>
                               </div>
@@ -6293,7 +6309,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>Browser</span>
                               </div>
@@ -6387,7 +6402,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>Browser</span>
                               </div>
@@ -6481,7 +6495,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>Browser</span>
                               </div>
@@ -6575,7 +6588,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>Browser</span>
                               </div>
@@ -6669,7 +6681,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>Browser</span>
                               </div>
@@ -6763,7 +6774,6 @@
                             <section class="lander-how-resume-section">
                               <h5>Apps</h5>
                               <div class="lander-how-resume-tags is-apps">
-                                <span>Notion</span>
                                 <span>Slack</span>
                                 <span>Browser</span>
                               </div>
@@ -6848,22 +6858,6 @@
                           <span class="lander-how-app-copy">
                             <strong>HubSpot</strong>
                             <span class="lander-how-app-role">CRM</span>
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          role="tab"
-                          class="lander-how-app"
-                          id="lander-how-app-tab-notion"
-                          aria-selected="false"
-                          aria-controls="lander-how-app-notion"
-                          tabindex="-1"
-                          data-lander-app-tab="notion"
-                        >
-                          <span class="lander-how-app-mark is-notion" aria-hidden="true">NO</span>
-                          <span class="lander-how-app-copy">
-                            <strong>Notion</strong>
-                            <span class="lander-how-app-role">Docs</span>
                           </span>
                         </button>
                         <button
@@ -7143,105 +7137,6 @@
                                   <span>Schedule · Fridays 4:00 · Business Analyst</span>
                                 </span>
                                 <span class="lander-how-app-workflow-status is-paused">Paused</span>
-                              </li>
-                            </ul>
-                          </section>
-                        </div>
-                        <div
-                          class="lander-how-app-pane is-notion"
-                          id="lander-how-app-notion"
-                          role="tabpanel"
-                          aria-labelledby="lander-how-app-tab-notion"
-                          data-lander-app-panel="notion"
-                          hidden
-                        >
-                          <header class="lander-how-app-hero">
-                            <span class="lander-how-app-mark is-notion is-xl" aria-hidden="true">NO</span>
-                            <div class="lander-how-app-hero-copy">
-                              <span class="lander-how-app-category">Docs</span>
-                              <strong class="lander-how-app-title">Notion</strong>
-                              <p class="lander-how-app-desc">Search, read, and update team documentation and shared knowledge.</p>
-                            </div>
-                            <span class="lander-how-app-status"><i aria-hidden="true"></i>Connected</span>
-                          </header>
-                          <div class="lander-how-app-facts">
-                            <span class="lander-how-app-fact"><strong>3</strong> capabilities</span>
-                            <span class="lander-how-app-fact"><strong>2</strong> members</span>
-                            <span class="lander-how-app-fact"><strong>3</strong> workflows</span>
-                          </div>
-                          <div class="lander-how-app-grid">
-                            <section class="lander-how-app-block">
-                              <div class="lander-how-app-block-head">
-                                <h5>Capabilities</h5>
-                                <span class="lander-how-app-block-count">3</span>
-                              </div>
-                              <ul class="lander-how-app-caps">
-                              <li>
-                                <span class="lander-how-app-cap-dot" aria-hidden="true"></span>
-                                <span>Search docs</span>
-                              </li>
-                              <li>
-                                <span class="lander-how-app-cap-dot" aria-hidden="true"></span>
-                                <span>Create pages</span>
-                              </li>
-                              <li>
-                                <span class="lander-how-app-cap-dot" aria-hidden="true"></span>
-                                <span>Update docs</span>
-                              </li>
-                              </ul>
-                            </section>
-                            <section class="lander-how-app-block">
-                              <div class="lander-how-app-block-head">
-                                <h5>Assigned members</h5>
-                                <span class="lander-how-app-block-count">2</span>
-                              </div>
-                              <div class="lander-how-app-members">
-                              <span class="lander-how-app-member">
-                                <i aria-hidden="true">SE</i>
-                                <span>Software Engineer</span>
-                              </span>
-                              <span class="lander-how-app-member">
-                                <i aria-hidden="true">SS</i>
-                                <span>Support Specialist</span>
-                              </span>
-                              </div>
-                            </section>
-                          </div>
-                          <section class="lander-how-app-block is-workflows">
-                            <div class="lander-how-app-block-head">
-                              <h5>Workflows</h5>
-                              <span class="lander-how-app-block-count">3</span>
-                            </div>
-                            <ul class="lander-how-app-workflows">
-                              <li class="lander-how-app-workflow">
-                                <span class="lander-how-app-workflow-icon" aria-hidden="true">
-                                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                                </span>
-                                <span class="lander-how-app-workflow-copy">
-                                  <strong>Runbook update</strong>
-                                  <span>Ticket resolved · Support Specialist</span>
-                                </span>
-                                <span class="lander-how-app-workflow-status is-active">Active</span>
-                              </li>
-                              <li class="lander-how-app-workflow">
-                                <span class="lander-how-app-workflow-icon" aria-hidden="true">
-                                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                                </span>
-                                <span class="lander-how-app-workflow-copy">
-                                  <strong>Weekly summary doc</strong>
-                                  <span>Schedule · Mondays 9:00 · Business Analyst</span>
-                                </span>
-                                <span class="lander-how-app-workflow-status is-active">Active</span>
-                              </li>
-                              <li class="lander-how-app-workflow">
-                                <span class="lander-how-app-workflow-icon" aria-hidden="true">
-                                  <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                                </span>
-                                <span class="lander-how-app-workflow-copy">
-                                  <strong>PR documentation</strong>
-                                  <span>PR merged · Software Engineer</span>
-                                </span>
-                                <span class="lander-how-app-workflow-status is-active">Active</span>
                               </li>
                             </ul>
                           </section>
@@ -10277,7 +10172,7 @@
                 </div>
                 <div class="lander-example-grid">
                   <div class="lander-example-block">
-                    <h4>Employees</h4>
+                    <h4>Members</h4>
                     <ul>
                       <li><strong>Support Specialist</strong> — handles incoming customer requests.</li>
                       <li><strong>Business Analyst</strong> — investigates issues and identifies solutions.</li>
@@ -10289,7 +10184,6 @@
                     <div class="lander-example-apps">
                       <span>Slack</span>
                       <span>HubSpot</span>
-                      <span>Notion</span>
                     </div>
                   </div>
                   <div class="lander-example-block">
@@ -10320,7 +10214,7 @@
                 </div>
                 <div class="lander-example-grid">
                   <div class="lander-example-block">
-                    <h4>Employees</h4>
+                    <h4>Members</h4>
                     <ul>
                       <li><strong>Code Reviewer</strong> — reviews pull requests and flags risky changes.</li>
                       <li><strong>Triage Engineer</strong> — investigates failing checks and reproduces bugs.</li>
@@ -10363,7 +10257,7 @@
                 </div>
                 <div class="lander-example-grid">
                   <div class="lander-example-block">
-                    <h4>Employees</h4>
+                    <h4>Members</h4>
                     <ul>
                       <li><strong>Prospecting Agent</strong> — finds and enriches new leads.</li>
                       <li><strong>Research Analyst</strong> — summarizes company fit and recent signals.</li>
@@ -10651,6 +10545,216 @@
         <aside id="members-quick-panel" class="panel members-quick-panel hidden" aria-label="Member quick view" aria-live="polite"></aside>
       </div>
     </main>
+
+    <main id="knowledge-base-view" class="kb-view hidden" aria-label="Knowledge Base">
+      <section class="kb-shell">
+        <header class="kb-head">
+          <div class="kb-head-row">
+            <div class="kb-head-copy">
+              <h2 class="kb-title">
+                Knowledge Base
+                <svg class="kb-title-icon" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M10 5.25C8.6 4.35 6.75 4 5 4c-.9 0-1.75.12-2.5.35v10.4c.75-.23 1.6-.35 2.5-.35 1.75 0 3.6.35 5 1.25m0-10.4c1.4-.9 3.25-1.25 5-1.25.9 0 1.75.12 2.5.35v10.4c-.75-.23-1.6-.35-2.5-.35-1.75 0-3.6.35-5 1.25m0-10.4v10.4" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </h2>
+              <p class="meta kb-sub">Team-level documents are shared with every member. Member-level documents stay private to one member and are available to their agent.</p>
+            </div>
+            <div class="kb-head-actions">
+              <button type="button" class="ghost" id="kb-test-retrieval-btn">Test retrieval</button>
+              <button type="button" class="primary" id="kb-add-document-btn">Add document</button>
+            </div>
+          </div>
+          <div class="kb-tabs" role="tablist" aria-label="Knowledge Base sections">
+            <button type="button" class="kb-tab is-active" id="kb-tab-sources" role="tab" aria-selected="true" aria-controls="kb-sources-panel">Sources</button>
+            <button type="button" class="kb-tab" id="kb-tab-retrieval" role="tab" aria-selected="false" aria-controls="kb-retrieval-panel">Retrieval</button>
+            <button type="button" class="kb-tab" id="kb-tab-usage" role="tab" aria-selected="false" aria-controls="kb-usage-panel">Usage</button>
+          </div>
+        </header>
+
+        <div id="kb-sources-panel" class="kb-panel" role="tabpanel" aria-labelledby="kb-tab-sources">
+          <div class="kb-scope-row">
+            <div class="kb-scope-tabs" id="kb-scope-tabs" role="tablist" aria-label="Knowledge base tier">
+              <button type="button" class="kb-scope-tab is-active" data-kb-scope="all" aria-selected="true">All</button>
+              <button type="button" class="kb-scope-tab" data-kb-scope="team" aria-selected="false">Team</button>
+              <button type="button" class="kb-scope-tab" data-kb-scope="member" aria-selected="false">Member</button>
+            </div>
+            <label class="kb-member-picker hidden" id="kb-member-picker">
+              <span class="meta">Member</span>
+              <select id="kb-member-select" aria-label="Choose member"></select>
+            </label>
+            <span class="kb-counts meta" id="kb-counts"></span>
+          </div>
+
+          <div class="kb-layout">
+            <aside class="kb-dir-panel" id="kb-dir-panel" aria-label="Directories">
+              <div class="kb-dir-head">
+                <span class="kb-dir-title">Directories</span>
+                <button type="button" class="ghost small" id="kb-new-folder-btn">New folder</button>
+              </div>
+              <div class="kb-dir-tree" id="kb-dir-tree"></div>
+            </aside>
+
+            <div class="kb-main-col">
+              <div class="kb-toolbar">
+                <div class="kb-search">
+                  <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                    <circle cx="9" cy="9" r="5.5"/>
+                    <path d="M13.2 13.2L17 17" stroke-linecap="round"/>
+                  </svg>
+                  <input type="search" id="kb-search-input" placeholder="Search attached documents..." aria-label="Search attached documents" autocomplete="off" />
+                </div>
+                <select id="kb-type-filter" class="kb-filter-select" aria-label="Filter by document type">
+                  <option value="">All types</option>
+                  <option value="txt">Text / Markdown</option>
+                  <option value="csv">CSV</option>
+                  <option value="excel">Excel</option>
+                  <option value="doc">Word</option>
+                  <option value="pdf">PDF</option>
+                </select>
+              </div>
+
+              <div class="kb-crumb-row" id="kb-crumb-row"></div>
+
+              <div class="kb-dropzone" id="kb-dropzone" role="button" tabindex="0" aria-label="Upload documents by drag and drop or browse">
+                <input type="file" id="kb-file-input" multiple accept=".txt,.md,.markdown,.csv,.tsv,.xlsx,.xlsm,.xlsb,.xls,.docx,.doc,.rtf,.pdf,.zip" hidden />
+                <div class="kb-dropzone-icon" aria-hidden="true">
+                  <svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6">
+                    <path d="M10 13V4m0 0L6.5 7.5M10 4l3.5 3.5M4 13.5v1.25A1.25 1.25 0 005.25 16h9.5A1.25 1.25 0 0016 14.75V13.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+                <div class="kb-dropzone-text">
+                  <strong>Drag and drop files here</strong>
+                  <span id="kb-dropzone-hint">or click to browse. Supports txt, csv, excel, doc, pdf, and ZIP archives.</span>
+                </div>
+              </div>
+
+              <div class="kb-upload-status hidden" id="kb-upload-status" aria-live="polite"></div>
+
+              <div class="kb-selection-bar hidden" id="kb-selection-bar">
+                <span class="kb-selection-count" id="kb-selection-count">0 selected</span>
+                <div class="kb-selection-actions">
+                  <button type="button" class="primary small" id="kb-move-selected-btn" data-kb-move-selected>Move to…</button>
+                  <button type="button" class="ghost small" id="kb-clear-selection-btn" data-kb-clear-selection>Clear selection</button>
+                </div>
+              </div>
+
+              <div class="kb-table-wrap">
+                <div class="kb-table-head">
+                  <span class="kb-col-select"><input type="checkbox" id="kb-select-all" aria-label="Select all documents" /></span>
+                  <span class="kb-col-name">Name</span>
+                  <span class="kb-col-tier">Tier</span>
+                  <span class="kb-col-owner">Created by</span>
+                  <span class="kb-col-updated">Last updated</span>
+                  <span class="kb-col-available">Available in</span>
+                  <span class="kb-col-actions"></span>
+                </div>
+                <div id="kb-doc-list" class="kb-doc-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="kb-retrieval-panel" class="kb-panel hidden" role="tabpanel" aria-labelledby="kb-tab-retrieval">
+          <section class="kb-retrieval-card">
+            <div class="kb-retrieval-copy">
+              <h3>Test retrieval</h3>
+              <p class="meta">Query the knowledge base the same way an agent does. Choose which member's access to test: Team searches shared documents, Member searches that member's private documents, and All searches both.</p>
+            </div>
+            <form class="kb-retrieval-form" id="kb-retrieval-form">
+              <div class="kb-retrieval-controls">
+                <select id="kb-retrieval-scope" aria-label="Retrieval scope">
+                  <option value="all">All (team + selected member)</option>
+                  <option value="team">Team only</option>
+                  <option value="member">Member only</option>
+                </select>
+                <select id="kb-retrieval-member" aria-label="Member access to test"></select>
+                <input type="search" id="kb-retrieval-query" placeholder="Ask a question or enter keywords, e.g. refund policy" autocomplete="off" />
+                <button type="submit" class="primary" id="kb-retrieval-run">Retrieve</button>
+              </div>
+            </form>
+            <div id="kb-retrieval-results" class="kb-retrieval-results"></div>
+          </section>
+        </div>
+
+        <div id="kb-usage-panel" class="kb-panel hidden" role="tabpanel" aria-labelledby="kb-tab-usage">
+          <div class="usage-panel-toolbar">
+            <p class="meta">See which knowledge base documents members actually search for and reference, so you know what is most useful.</p>
+            <button type="button" class="ghost small" id="kb-usage-refresh-btn">Refresh usage</button>
+          </div>
+          <div id="kb-usage-summary" class="usage-host"></div>
+        </div>
+      </section>
+    </main>
+
+    <main id="memory-view" class="kb-view hidden" aria-label="Memory">
+      <section class="kb-shell">
+        <header class="kb-head">
+          <div class="kb-head-row">
+            <div class="kb-head-copy">
+              <h2 class="kb-title">
+                Memory
+                <svg class="kb-title-icon" viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                  <path d="M10 3.2a3.4 3.4 0 00-3.4 3.4c0 .3.04.6.11.88A2.9 2.9 0 004.5 10c0 1.06.57 1.99 1.42 2.5a2.9 2.9 0 002.68 3.8c.35 0 .69-.06 1-.18V3.2H10z" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M10 3.2a3.4 3.4 0 013.4 3.4c0 .3-.04.6-.11.88A2.9 2.9 0 0115.5 10c0 1.06-.57 1.99-1.42 2.5a2.9 2.9 0 01-2.68 3.8c-.35 0-.69-.06-1-.18V3.2H10z" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </h2>
+              <p class="meta kb-sub">Memory is written and read by your members. Team memory is shared with every member; member memory is private to one member's agent. Promote a member memory to Team so every member can use it.</p>
+            </div>
+            <div class="kb-head-actions">
+              <button type="button" class="ghost" id="mem-refresh-btn">Refresh</button>
+            </div>
+          </div>
+          <div class="kb-tabs" role="tablist" aria-label="Memory sections">
+            <button type="button" class="kb-tab is-active" id="mem-tab-memories" role="tab" aria-selected="true" aria-controls="mem-memories-panel">Memories</button>
+            <button type="button" class="kb-tab" id="mem-tab-usage" role="tab" aria-selected="false" aria-controls="mem-usage-panel">Usage</button>
+          </div>
+        </header>
+        <div id="mem-memories-panel" class="kb-panel" role="tabpanel" aria-labelledby="mem-tab-memories">
+          <div class="kb-scope-row">
+            <div class="kb-scope-tabs" id="mem-scope-tabs" role="tablist" aria-label="Memory tier">
+              <button type="button" class="kb-scope-tab is-active" data-mem-scope="all" aria-selected="true">All</button>
+              <button type="button" class="kb-scope-tab" data-mem-scope="team" aria-selected="false">Team</button>
+              <button type="button" class="kb-scope-tab" data-mem-scope="member" aria-selected="false">Member</button>
+            </div>
+            <label class="kb-member-picker hidden" id="mem-member-picker">
+              <span class="meta">Member</span>
+              <select id="mem-member-select" aria-label="Choose member"></select>
+            </label>
+            <span class="kb-counts meta" id="mem-counts"></span>
+          </div>
+          <div class="kb-search mem-search">
+            <input type="search" id="mem-search-input" placeholder="Search memory titles, content, and tags..." aria-label="Search memories" autocomplete="off" />
+          </div>
+          <div class="kb-selection-bar hidden" id="mem-selection-bar">
+            <span class="kb-selection-count" id="mem-selection-count">0 selected</span>
+            <div class="kb-selection-actions">
+              <button type="button" class="primary small" id="mem-move-team-btn" disabled>Move to Team Memory</button>
+              <button type="button" class="ghost small" id="mem-clear-selection-btn">Clear selection</button>
+            </div>
+          </div>
+          <div class="mem-table-wrap">
+            <div class="mem-table-head" aria-hidden="true">
+              <span class="mem-col-select"><input type="checkbox" id="mem-select-all" aria-label="Select all member memories" /></span>
+              <span class="mem-col-title">Memory</span>
+              <span class="mem-col-tier">Tier</span>
+              <span class="mem-col-author">Author</span>
+              <span class="mem-col-updated">Last updated</span>
+              <span class="mem-col-actions"></span>
+            </div>
+            <div id="mem-list" class="mem-list"></div>
+          </div>
+        </div>
+        <div id="mem-usage-panel" class="kb-panel hidden" role="tabpanel" aria-labelledby="mem-tab-usage">
+          <div class="usage-panel-toolbar">
+            <p class="meta">See which memories members actually search for and reference, so you know what is most useful.</p>
+            <button type="button" class="ghost small" id="mem-usage-refresh-btn">Refresh usage</button>
+          </div>
+          <div id="mem-usage-summary" class="usage-host"></div>
+        </div>
+      </section>
+    </main>
+    <div id="mem-modal-root"></div>
+    <div id="kb-modal-root"></div>
 
     <main id="workflows-view" class="dash-view hidden">
       <section class="panel" aria-labelledby="workflows-title">
@@ -11093,6 +11197,22 @@
                   </span>
                 </button>
 
+                <button type="button" class="section-link mw-nav-item" data-section-link="knowledge">
+                  <span class="mw-nav-item-left">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                    <span>Knowledge Base</span>
+                  </span>
+                  <span class="mw-nav-count" id="mw-nav-knowledge-count">0</span>
+                </button>
+
+                <button type="button" class="section-link mw-nav-item" data-section-link="memory">
+                  <span class="mw-nav-item-left">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 4.5a4 4 0 0 0-4 4c0 .35.05.7.14 1.03A3.5 3.5 0 0 0 6 12.5c0 1.25.67 2.35 1.67 2.96A3.5 3.5 0 0 0 11 19.5c.35 0 .68-.05 1-.14V4.5Z"/><path d="M12 4.5a4 4 0 0 1 4 4c0 .35-.05.7-.14 1.03A3.5 3.5 0 0 1 18 12.5c0 1.25-.67 2.35-1.67 2.96A3.5 3.5 0 0 1 13 19.5c-.35 0-.68-.05-1-.14V4.5Z"/></svg>
+                    <span>Memory</span>
+                  </span>
+                  <span class="mw-nav-count" id="mw-nav-memory-count">0</span>
+                </button>
+
                 <div class="mw-nav-apps-group" id="mw-nav-apps-group">
                   <button type="button" class="section-link mw-nav-item mw-nav-apps-toggle admin-only" id="mw-nav-apps-toggle" data-section-link="apps" aria-expanded="false" aria-controls="mw-side-apps-panel">
                     <span class="mw-nav-item-left">
@@ -11219,6 +11339,13 @@
             <div class="mw-topbar-right">
               <div class="mw-topbar-actions">
                 <button type="button" class="mw-pill-btn hidden" id="mw-topbar-new-chat-btn">+ New chat</button>
+                <button type="button" class="mw-icon-btn hidden" id="mw-topbar-popout-chat-btn" title="Open chat in a floating window" aria-label="Open chat in a floating window" aria-pressed="false">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M14 4h6v6"></path>
+                    <path d="m20 4-9 9"></path>
+                    <path d="M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5"></path>
+                  </svg>
+                </button>
                 <button type="button" class="mw-icon-btn" id="mw-topbar-history-btn" title="Jump to recent chats" aria-label="Jump to recent chats">
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                     <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
@@ -11241,6 +11368,8 @@
               <select id="detail-section-select" class="hs-section-select">
                 <option value="chat">✦ Home / Chat</option>
                 <option value="workspace">📁 Workspace</option>
+                <option value="knowledge">📚 Knowledge Base</option>
+                <option value="memory">🧠 Memory</option>
                 <option value="apps">🧩 Apps &amp; Tools</option>
                 <option value="workflows">⚡ Workflows</option>
                 <option value="executions">▶ Executions</option>
@@ -11285,6 +11414,10 @@
                             <span>Image</span>
                           </button>
                           <input type="file" id="mw-hero-file-input" class="chat-file-input" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden />
+                          <button type="button" class="mw-tool-chip mw-dictate-chip" id="mw-hero-dictate-btn" data-dictate-scope="hero" title="Dictate a message with your voice" aria-label="Start dictation" aria-pressed="false">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>
+                            <span class="mw-dictate-label">Dictate</span>
+                          </button>
                           <button type="button" class="mw-tool-chip" id="mw-hero-apps-chip" title="View connected apps and tools">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="m9 12 2 2 4-4"/></svg>
                             <span id="mw-hero-apps-label">Live tools</span>
@@ -11340,6 +11473,23 @@
 
               <!-- ACTIVE CONVERSATION THREAD VIEW -->
               <div class="mw-chat-thread" id="mw-chat-thread">
+                <div class="mw-chat-thread-head">
+                  <div class="mw-chat-thread-heading">
+                    <span class="mw-chat-thread-dot" aria-hidden="true"></span>
+                    <div class="mw-chat-thread-heading-copy">
+                      <strong id="mw-thread-title">Chat</strong>
+                      <span class="meta" id="mw-thread-subtitle"></span>
+                    </div>
+                  </div>
+                  <button type="button" class="ghost small mw-chat-popout-trigger" id="mw-chat-popout-btn" title="Open chat in a floating window so you can keep chatting while browsing">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M14 4h6v6"></path>
+                      <path d="m20 4-9 9"></path>
+                      <path d="M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5"></path>
+                    </svg>
+                    <span>Pop out</span>
+                  </button>
+                </div>
                 <div class="chat-messages mw-thread-messages" id="chat-messages"></div>
                 <div class="mw-thread-composer-dock">
                   <form id="chat-form" class="mw-composer-card mw-thread-composer" autocomplete="off">
@@ -11358,6 +11508,10 @@
                           <span>Image</span>
                         </button>
                         <input type="file" id="chat-file-input" class="chat-file-input" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden />
+                        <button type="button" class="mw-tool-chip mw-dictate-chip" id="chat-dictate-btn" data-dictate-scope="thread" title="Dictate a message with your voice" aria-label="Start dictation" aria-pressed="false">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>
+                          <span class="mw-dictate-label">Dictate</span>
+                        </button>
                         <span class="meta chat-hint mw-composer-hint" id="chat-hint">Replies use this member's live pages and model.</span>
                       </div>
                       <div class="mw-composer-right">
@@ -11370,6 +11524,24 @@
                       </div>
                     </div>
                   </form>
+                </div>
+              </div>
+
+              <div class="mw-chat-popout-placeholder hidden" id="mw-chat-popout-placeholder">
+                <div class="mw-chat-popout-placeholder-card">
+                  <div class="mw-chat-popout-placeholder-icon" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M14 4h6v6"></path>
+                      <path d="m20 4-9 9"></path>
+                      <path d="M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5"></path>
+                    </svg>
+                  </div>
+                  <h3>Chat is open in a floating window</h3>
+                  <p class="meta">Keep chatting while you browse around. Focus the floating window or dock the conversation back here.</p>
+                  <div class="form-actions">
+                    <button type="button" class="ghost small" id="mw-chat-popout-focus-btn">Focus floating chat</button>
+                    <button type="button" class="primary small" id="mw-chat-popout-dock-inline-btn">Dock chat here</button>
+                  </div>
                 </div>
               </div>
                 </div>
@@ -11437,92 +11609,125 @@
 
           <section class="panel detail-page hidden" data-section-page="settings" aria-labelledby="settings-title">
             <div class="panel-head"><h2 id="settings-title">Settings</h2></div>
-            <div class="member-settings-tabs" role="tablist" aria-label="Member settings">
-              <button type="button" class="mw-instr-tab active" data-member-settings-tab="general" role="tab" aria-selected="true">General</button>
-              <button type="button" class="mw-instr-tab" data-member-settings-tab="instructions" role="tab" aria-selected="false">Instructions</button>
-              <button type="button" class="mw-instr-tab" data-member-settings-tab="apps" role="tab" aria-selected="false">Apps</button>
+            <div class="team-settings-tabbar" id="member-settings-tabs" role="tablist" aria-label="Member settings">
+              <button type="button" class="team-settings-tab is-active" data-member-settings-tab="general" role="tab" aria-selected="true">General</button>
+              <button type="button" class="team-settings-tab" data-member-settings-tab="instructions" role="tab" aria-selected="false">Instructions</button>
+              <button type="button" class="team-settings-tab" data-member-settings-tab="apps" role="tab" aria-selected="false">Apps</button>
+              <button type="button" class="team-settings-tab" data-member-settings-tab="ai" role="tab" aria-selected="false">AI</button>
+              <button type="button" class="team-settings-tab" data-member-settings-tab="memory" role="tab" aria-selected="false">Memory</button>
+              <button type="button" class="team-settings-tab" data-member-settings-tab="voice" role="tab" aria-selected="false">Voice</button>
             </div>
-            <div class="member-settings-pane" data-member-settings-panel="general">
             <form id="member-settings-form" class="settings-form" autocomplete="off">
-              <div class="grid-2">
-                <label>Provider
-                  <select id="settings-provider" name="provider" required></select>
-                </label>
-                <label>Name<input id="settings-name" name="name" required /></label>
-                <label>Category
-                  <select id="settings-category" name="category" required></select>
-                </label>
-                <label>Model
-                  <select id="settings-model" name="model" required>
-                    <option value="auto">Auto</option>
-                  </select>
-                </label>
-                <label>Default language
-                  <select id="settings-language" name="language" required></select>
-                </label>
-              </div>
-              <p class="meta" id="settings-provider-hint"></p>
-              <p class="meta">Replies default to this language or cross-language mix (like Spanglish). Users can still ask the member to switch languages in chat.</p>
-              <label>Description<textarea id="settings-description" name="description" rows="3" required></textarea></label>
-              <fieldset class="member-voice-settings" id="member-voice-settings">
-                <legend>Voice replies</legend>
-                <p class="meta">Read chat replies aloud with free neural voices (clear, natural, no install) or your browser's built-in voices. Saved per member.</p>
-                <label class="check">
-                  <input id="settings-voice-enabled" type="checkbox" name="voice_enabled" />
-                  Speak replies aloud
-                </label>
-                <label class="check">
-                  <input id="settings-voice-auto" type="checkbox" name="voice_auto_speak" checked />
-                  Automatically read new replies
-                </label>
+              <div class="member-settings-pane" data-member-settings-panel="general" role="tabpanel">
                 <div class="grid-2">
-                  <label>Voice
-                    <select id="settings-voice-select" name="voice_voice"></select>
-                  </label>
-                  <label>Language
-                    <input id="settings-voice-lang" name="voice_lang" placeholder="en-US" autocomplete="off" />
-                  </label>
-                  <label>Rate <span class="meta" id="settings-voice-rate-val">1.00</span>
-                    <input id="settings-voice-rate" type="range" min="0.5" max="2" step="0.05" value="1" />
-                  </label>
-                  <label>Pitch <span class="meta" id="settings-voice-pitch-val">1.00</span>
-                    <input id="settings-voice-pitch" type="range" min="0" max="2" step="0.05" value="1" />
-                  </label>
-                  <label>Volume <span class="meta" id="settings-voice-volume-val">1.00</span>
-                    <input id="settings-voice-volume" type="range" min="0" max="1" step="0.05" value="1" />
+                  <label>Name<input id="settings-name" name="name" required /></label>
+                  <label>Category
+                    <select id="settings-category" name="category" required></select>
                   </label>
                 </div>
-                <p class="meta" id="settings-voice-hint"></p>
+                <label>Description<textarea id="settings-description" name="description" rows="3" required></textarea></label>
                 <div class="form-actions">
-                  <button type="button" class="ghost" id="settings-voice-preview">▶ Preview voice</button>
+                  <button type="submit" class="primary member-settings-save" id="settings-save">Save settings</button>
                 </div>
-              </fieldset>
-              <label class="check hidden">
-                <input id="settings-autonomous" type="checkbox" name="autonomous" disabled />
-                Autonomous delegation
-              </label>
-              <div class="form-actions">
-                <button type="submit" class="primary" id="settings-save">Save settings</button>
+                <div class="member-settings-actions admin-only">
+                  <button type="button" class="ghost" id="duplicate-member-btn">Duplicate</button>
+                </div>
+                <div class="danger-zone">
+                  <h3>Danger Zone</h3>
+                  <p class="meta">Permanently delete this member. You can choose whether to keep or purge the workspace directory.</p>
+                  <div class="danger-actions">
+                    <label class="check">
+                      <input type="checkbox" id="member-delete-purge-check" />
+                      Also purge workspace files, chats, and logs
+                    </label>
+                    <button type="button" class="danger" id="member-delete-btn">Delete member</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="member-settings-pane hidden" data-member-settings-panel="ai" role="tabpanel">
+                <div class="grid-2">
+                  <label>Provider
+                    <select id="settings-provider" name="provider" required></select>
+                  </label>
+                  <label>Model
+                    <select id="settings-model" name="model" required>
+                      <option value="auto">Auto</option>
+                    </select>
+                  </label>
+                  <label>Default language
+                    <select id="settings-language" name="language" required></select>
+                  </label>
+                </div>
+                <p class="meta" id="settings-provider-hint"></p>
+                <p class="meta">Replies default to this language or cross-language mix (like Spanglish). Users can still ask the member to switch languages in chat.</p>
+                <label class="check hidden">
+                  <input id="settings-autonomous" type="checkbox" name="autonomous" disabled />
+                  Autonomous delegation
+                </label>
+                <div class="form-actions">
+                  <button type="submit" class="primary member-settings-save">Save settings</button>
+                </div>
+              </div>
+
+              <div class="member-settings-pane hidden" data-member-settings-panel="memory" role="tabpanel">
+                <div class="member-settings-instructions-head">
+                  <div>
+                    <h3 id="member-settings-memory-title">Memory</h3>
+                    <p class="meta" style="margin:4px 0 0;">Control whether this member can use persistent Memory across chats, workflows, and tasks.</p>
+                  </div>
+                </div>
+                <label class="check">
+                  <input id="settings-memory-enabled" type="checkbox" name="memory_enabled" checked />
+                  Let this member use memory
+                </label>
+                <p class="meta">When enabled, the member can search, read, save, and delete Team Memory and its own private Member Memory. Turn this off to stop the member from accessing memory; existing memories stay stored.</p>
+                <p class="meta" id="settings-memory-hint"></p>
+                <div class="form-actions">
+                  <button type="submit" class="primary member-settings-save">Save settings</button>
+                </div>
+              </div>
+
+              <div class="member-settings-pane hidden" data-member-settings-panel="voice" role="tabpanel">
+                <fieldset class="member-voice-settings" id="member-voice-settings">
+                  <legend>Voice replies</legend>
+                  <p class="meta">Read chat replies aloud with free neural voices (clear, natural, no install) or your browser's built-in voices. Saved per member.</p>
+                  <label class="check">
+                    <input id="settings-voice-enabled" type="checkbox" name="voice_enabled" />
+                    Speak replies aloud
+                  </label>
+                  <label class="check">
+                    <input id="settings-voice-auto" type="checkbox" name="voice_auto_speak" checked />
+                    Automatically read new replies
+                  </label>
+                  <div class="grid-2">
+                    <label>Voice
+                      <select id="settings-voice-select" name="voice_voice"></select>
+                    </label>
+                    <label>Language <span class="meta">(from voice)</span>
+                      <input id="settings-voice-lang" name="voice_lang" placeholder="en-US" autocomplete="off" readonly />
+                    </label>
+                    <label>Rate <span class="meta" id="settings-voice-rate-val">1.00</span>
+                      <input id="settings-voice-rate" type="range" min="0.5" max="2" step="0.05" value="1" />
+                    </label>
+                    <label>Pitch <span class="meta" id="settings-voice-pitch-val">1.00</span>
+                      <input id="settings-voice-pitch" type="range" min="0" max="2" step="0.05" value="1" />
+                    </label>
+                    <label>Volume <span class="meta" id="settings-voice-volume-val">1.00</span>
+                      <input id="settings-voice-volume" type="range" min="0" max="1" step="0.05" value="1" />
+                    </label>
+                  </div>
+                  <p class="meta" id="settings-voice-hint"></p>
+                  <div class="form-actions">
+                    <button type="button" class="ghost" id="settings-voice-preview">▶ Preview voice</button>
+                  </div>
+                </fieldset>
+                <div class="form-actions">
+                  <button type="submit" class="primary member-settings-save">Save settings</button>
+                </div>
               </div>
             </form>
-
-            <div class="member-settings-actions admin-only">
-              <button type="button" class="ghost" id="duplicate-member-btn">Duplicate</button>
-            </div>
-
-            <div class="danger-zone">
-              <h3>Danger Zone</h3>
-              <p class="meta">Permanently delete this member. You can choose whether to keep or purge the workspace directory.</p>
-              <div class="danger-actions">
-                <label class="check">
-                  <input type="checkbox" id="member-delete-purge-check" />
-                  Also purge workspace files, chats, and logs
-                </label>
-                <button type="button" class="danger" id="member-delete-btn">Delete member</button>
-              </div>
-            </div>
-            </div>
-            <div class="member-settings-pane hidden" data-member-settings-panel="instructions">
+            <div class="member-settings-pane hidden" data-member-settings-panel="instructions" role="tabpanel">
               <div class="mw-instr-head member-settings-instructions-head">
                 <div>
                   <h3 id="instructions-title">Instructions &amp; AGENTS.md</h3>
@@ -11544,7 +11749,7 @@
                 </div>
               </form>
             </div>
-            <div class="member-settings-pane hidden" data-member-settings-panel="apps">
+            <div class="member-settings-pane hidden" data-member-settings-panel="apps" role="tabpanel">
               <div class="member-settings-instructions-head">
                 <div>
                   <h3 id="member-settings-apps-title">Apps</h3>
@@ -11575,6 +11780,71 @@
               Toggle team-enabled SkillMD skills on or off for this member.
             </p>
             <div id="detail-skillmd-skills" class="stack skill-toggle-list"></div>
+          </section>
+
+          <section class="panel detail-page hidden" data-section-page="knowledge" id="member-knowledge-page" aria-labelledby="detail-member-kb-title">
+            <div class="panel-head">
+              <div>
+                <h2 id="detail-member-kb-title">Knowledge Base</h2>
+                <p class="meta" id="detail-member-kb-subtitle">Private documents available only to this member's agent.</p>
+              </div>
+              <div class="mkb-head-actions">
+                <button type="button" class="ghost small" id="mkb-refresh-btn">Refresh</button>
+              </div>
+            </div>
+            <div class="mkb-toolbar">
+              <label class="mkb-select-all">
+                <input type="checkbox" id="mkb-select-all" aria-label="Select all private documents" />
+                <span>Select all</span>
+              </label>
+              <span class="mkb-selection-count meta" id="mkb-selection-count">0 selected</span>
+              <div class="mkb-toolbar-actions">
+                <button type="button" class="primary small" id="mkb-move-team-btn" disabled>Move to Team</button>
+                <button type="button" class="ghost small hidden" id="mkb-clear-btn">Clear selection</button>
+              </div>
+            </div>
+            <div class="mkb-table-wrap">
+              <div class="mkb-table-head" aria-hidden="true">
+                <span class="mkb-col-select"></span>
+                <span class="mkb-col-name">Name</span>
+                <span class="mkb-col-size">Size</span>
+                <span class="mkb-col-updated">Last updated</span>
+                <span class="mkb-col-actions"></span>
+              </div>
+              <div id="mkb-doc-list" class="mkb-doc-list"></div>
+            </div>
+          </section>
+
+          <section class="panel detail-page hidden" data-section-page="memory" id="member-memory-page" aria-labelledby="detail-member-memory-title">
+            <div class="panel-head">
+              <div>
+                <h2 id="detail-member-memory-title">Memory</h2>
+                <p class="meta" id="detail-member-memory-subtitle">Private memories saved by this member's agent.</p>
+              </div>
+              <div class="mkb-head-actions">
+                <button type="button" class="ghost small" id="mmem-refresh-btn">Refresh</button>
+              </div>
+            </div>
+            <div class="mkb-toolbar">
+              <label class="mkb-select-all">
+                <input type="checkbox" id="mmem-select-all" aria-label="Select all private memories" />
+                <span>Select all</span>
+              </label>
+              <span class="mkb-selection-count meta" id="mmem-selection-count">0 selected</span>
+              <div class="mkb-toolbar-actions">
+                <button type="button" class="primary small" id="mmem-move-team-btn" disabled>Move to Team Memory</button>
+                <button type="button" class="ghost small hidden" id="mmem-clear-btn">Clear selection</button>
+              </div>
+            </div>
+            <div class="mkb-table-wrap">
+              <div class="mkb-table-head mem-member-head" aria-hidden="true">
+                <span class="mkb-col-select"></span>
+                <span class="mkb-col-name">Memory</span>
+                <span class="mkb-col-updated">Last updated</span>
+                <span class="mkb-col-actions"></span>
+              </div>
+              <div id="mmem-list" class="mkb-doc-list"></div>
+            </div>
           </section>
 
           <section class="panel detail-page hidden" data-section-page="workflows" aria-labelledby="detail-workflows-title">
@@ -11677,10 +11947,20 @@
           <section class="panel detail-page hidden" data-section-page="webhook" aria-labelledby="detail-webhook-title">
             <div class="wh-tabs" role="tablist" aria-label="Webhook views">
               <button type="button" class="wh-tab is-active" role="tab" aria-selected="true" data-wh-tab="api" id="detail-webhook-title">Webhook API</button>
+              <button type="button" class="wh-tab" role="tab" aria-selected="false" data-wh-tab="sdk">SDK</button>
               <button type="button" class="wh-tab" role="tab" aria-selected="false" data-wh-tab="docs">Webhook Documentation</button>
             </div>
 
             <div data-wh-panel="api">
+              <div class="wh-doc-card wh-enabled-card">
+                <div class="wh-enabled-copy">
+                  <h3>Member Webhook <span id="emp-wh-enabled-status" class="wh-enabled-pill">Disabled</span></h3>
+                  <p class="meta" id="emp-wh-enabled-hint">Disabled by default. Click the toggle to allow inbound webhook requests to this member's Chat and Workflow endpoints.</p>
+                </div>
+                <button type="button" class="wh-enabled-toggle" id="emp-wh-enabled" role="switch" aria-checked="false" aria-label="Enable Member Webhook">
+                  <span class="wh-enabled-track" aria-hidden="true"></span>
+                </button>
+              </div>
               <div class="wh-doc-card wh-secret-card">
                 <div class="wf-field-head">
                   <div>
@@ -11725,7 +12005,7 @@
                       </label>
                     </div>
                     <div class="form-actions">
-                      <button type="submit" class="primary" id="emp-wh-send-btn">Send</button>
+                      <button type="submit" class="primary" id="emp-wh-send-btn" disabled>Send</button>
                     </div>
                   </form>
 
@@ -11771,7 +12051,7 @@
                       <textarea id="emp-wh-wf-body" rows="3" placeholder='{"ticket_id":"27460501123"}'>{}</textarea>
                     </label>
                     <div class="form-actions">
-                      <button type="submit" class="primary" id="emp-wh-wf-send-btn">Run</button>
+                      <button type="submit" class="primary" id="emp-wh-wf-send-btn" disabled>Run</button>
                     </div>
                   </form>
 
@@ -11797,12 +12077,97 @@
               </details>
             </div>
 
+            <div data-wh-panel="sdk" class="hidden">
+              <div class="wh-doc-card wh-sdk-hero">
+                <div class="wh-sdk-hero-copy">
+                  <h3>Build with this member in the middle</h3>
+                  <p class="meta">Use this member's brain, memory, knowledge, and workflows from your own app, website, or backend. Copy the lightweight SDK for your language — no package install required.</p>
+                </div>
+                <button type="button" class="ghost wf-add-input-btn" id="emp-wh-sdk-open-api">Open Webhook API</button>
+              </div>
+
+              <div class="wh-sdk-steps">
+                <div class="wh-doc-card wh-sdk-step">
+                  <span class="wh-sdk-step-num" aria-hidden="true">1</span>
+                  <h3>Enable the webhook</h3>
+                  <p class="meta">Turn on Member Webhook so this member accepts requests from your app.</p>
+                  <span id="emp-wh-sdk-enabled-state" class="wh-enabled-pill">Disabled</span>
+                </div>
+                <div class="wh-doc-card wh-sdk-step">
+                  <span class="wh-sdk-step-num" aria-hidden="true">2</span>
+                  <h3>Set a bearer token</h3>
+                  <p class="meta">Generate or save a team token, then send it as <code>Authorization: Bearer &lt;TOKEN&gt;</code>.</p>
+                </div>
+                <div class="wh-doc-card wh-sdk-step">
+                  <span class="wh-sdk-step-num" aria-hidden="true">3</span>
+                  <h3>Call your member</h3>
+                  <p class="meta">Use <code>chat()</code> for conversations or <code>runWorkflow()</code> for assigned workflows.</p>
+                </div>
+              </div>
+
+              <div class="wh-doc-card wh-sdk-code-card">
+                <div class="wh-sdk-code-head">
+                  <div>
+                    <h3>Your member SDK</h3>
+                    <p class="meta">Pre-filled with this member's endpoint. Replace the bearer token and call it from your backend (keep tokens server-side).</p>
+                  </div>
+                  <div class="wh-code-bar wh-sdk-code-bar">
+                    <label>Language <select id="emp-wh-sdk-lang" class="wh-code-lang" aria-label="SDK language"></select></label>
+                    <button type="button" class="ghost wf-add-input-btn" id="emp-wh-sdk-copy">Copy SDK</button>
+                  </div>
+                </div>
+                <pre class="wh-response-pre wh-code-pre wh-sdk-code-pre"><code id="emp-wh-sdk-code"></code></pre>
+              </div>
+
+              <div class="wh-sdk-grid">
+                <div class="wh-doc-card">
+                  <h3>Chat endpoint</h3>
+                  <div class="wh-endpoint-bar">
+                    <span class="wh-method-badge">POST</span>
+                    <code id="emp-wh-sdk-chat-url" class="wh-endpoint-url"></code>
+                  </div>
+                  <ul class="wh-doc-list">
+                    <li><code>message</code> <span class="meta">(string, required) — prompt for the member</span></li>
+                    <li><code>chat_id</code> <span class="meta">(string, optional) — continue an existing conversation</span></li>
+                    <li><code>reply</code> and <code>chat_id</code> <span class="meta">come back in the JSON response</span></li>
+                  </ul>
+                </div>
+                <div class="wh-doc-card">
+                  <h3>Workflow endpoint</h3>
+                  <div class="wh-endpoint-bar">
+                    <span class="wh-method-badge">POST</span>
+                    <code id="emp-wh-sdk-workflow-url" class="wh-endpoint-url"></code>
+                  </div>
+                  <p class="meta" id="emp-wh-sdk-workflow-note">Uses the workflow selected on the Webhook API tab.</p>
+                  <ul class="wh-doc-list">
+                    <li><span class="meta">Send any JSON input object (or <code>{ "input": { ... } }</code>)</span></li>
+                    <li><span class="meta">Add <code>?async=1</code> to get an accepted execution immediately</span></li>
+                  </ul>
+                </div>
+              </div>
+
+              <div class="wh-sdk-grid">
+                <div class="wh-doc-card">
+                  <h3>Website chat widget</h3>
+                  <p class="meta">Proxy <code>chat()</code> through your backend to power a support assistant that knows your member's memory and knowledge base.</p>
+                </div>
+                <div class="wh-doc-card">
+                  <h3>Multi-turn assistants</h3>
+                  <p class="meta">Store <code>reply.chat_id</code> and pass it as <code>chat_id</code> on the next call to continue the conversation.</p>
+                </div>
+                <div class="wh-doc-card">
+                  <h3>Workflow automation</h3>
+                  <p class="meta">Call <code>runWorkflow({ ... })</code> from forms, CRMs, or event handlers to put this member to work in your stack.</p>
+                </div>
+              </div>
+            </div>
+
             <div data-wh-panel="docs" class="hidden">
               <div class="wh-doc-card">
                 <h3>Authentication</h3>
-                <p class="meta">When a Bearer token is set for your team, send it in the <code>Authorization</code> header on every webhook request:</p>
+                <p class="meta">Configure a Bearer token for your team and send it in the <code>Authorization</code> header on every webhook request:</p>
                 <pre class="wh-response-pre"><code>Authorization: Bearer &lt;TOKEN&gt;</code></pre>
-                <p class="meta" style="margin-top:8px;">If no token is set, webhook endpoints accept unauthenticated requests.</p>
+                <p class="meta" style="margin-top:8px;">Webhooks fail closed: if no Bearer token (or app-specific signing secret) is configured, every request is rejected with <code>401</code>.</p>
               </div>
 
               <div class="wh-doc-card" style="margin-top:14px;">
@@ -11811,9 +12176,10 @@
                   <span class="wh-method-badge">POST</span>
                   <code class="wh-endpoint-url">/api/webhooks/team/:teamId/members/:memberId</code>
                 </div>
+                <p class="meta">Disabled by default — enable Member Webhook on the Webhook API tab before calling this endpoint.</p>
                 <ul class="wh-doc-list">
                   <li><code>Content-Type</code>: <code>application/json</code> <span class="meta">(required)</span></li>
-                  <li><code>Authorization</code>: <code>Bearer &lt;TOKEN&gt;</code> <span class="meta">(required when a token is set)</span></li>
+                  <li><code>Authorization</code>: <code>Bearer &lt;TOKEN&gt;</code> <span class="meta">(required)</span></li>
                   <li><code>message</code> <span class="meta">(string, required) — prompt to send to the member (also accepts <code>prompt</code> or <code>text</code>)</span></li>
                   <li><code>chat_id</code> <span class="meta">(string, optional) — continue an existing chat session instead of starting a new one</span></li>
                 </ul>
@@ -11825,7 +12191,7 @@
                   <span class="wh-method-badge">POST</span>
                   <code class="wh-endpoint-url">/api/webhooks/team/:teamId/members/:memberId/workflows/:workflowId</code>
                 </div>
-                <p class="meta">POST any JSON key/value object (or <code>{ "input": { ... } }</code>) to pass inputs to the workflow.</p>
+                <p class="meta">POST any JSON key/value object (or <code>{ "input": { ... } }</code>) to pass inputs to the workflow. Disabled by default — enable Member Webhook on the Webhook API tab before calling this endpoint.</p>
               </div>
 
               <div class="wh-doc-card" style="margin-top:14px;">
@@ -11833,8 +12199,8 @@
                 <ul class="wh-doc-list">
                   <li><code>200</code> <span class="meta">— request succeeded; body contains the reply or workflow result</span></li>
                   <li><code>400</code> <span class="meta">— invalid JSON or missing required fields</span></li>
-                  <li><code>401</code> <span class="meta">— missing or invalid Bearer token</span></li>
-                  <li><code>404</code> <span class="meta">— team, member, or workflow not found</span></li>
+                  <li><code>401</code> <span class="meta">— missing or invalid Bearer token, or webhook authentication is not configured</span></li>
+                  <li><code>404</code> <span class="meta">— team, member, or workflow not found, or Member Webhook is disabled</span></li>
                   <li><code>500</code> <span class="meta">— unexpected server error</span></li>
                 </ul>
               </div>
@@ -11940,6 +12306,34 @@
       </div>
     </main>
       </div>
+    </div>
+
+    <div class="mw-chat-popout" id="mw-chat-popout" role="dialog" aria-label="Floating chat window" hidden>
+      <div class="mw-chat-popout-head" id="mw-chat-popout-drag">
+        <div class="mw-chat-popout-title-wrap">
+          <span class="mw-chat-popout-badge" aria-hidden="true">✦</span>
+          <div class="mw-chat-popout-title-copy">
+            <strong id="mw-chat-popout-title">Chat</strong>
+            <span class="meta" id="mw-chat-popout-subtitle"></span>
+          </div>
+        </div>
+        <div class="mw-chat-popout-actions">
+          <button type="button" class="mw-chat-popout-iconbtn" id="mw-chat-popout-dock-btn" title="Dock chat back into the member page" aria-label="Dock chat back into the member page">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12"></path>
+              <path d="m7 10 5 5 5-5"></path>
+              <path d="M5 21h14"></path>
+            </svg>
+          </button>
+          <button type="button" class="mw-chat-popout-iconbtn" id="mw-chat-popout-close-btn" title="Close floating chat" aria-label="Close floating chat">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="mw-chat-popout-body" id="mw-chat-popout-body"></div>
     </div>
 
     <p id="toast" class="toast hidden" role="status"></p>

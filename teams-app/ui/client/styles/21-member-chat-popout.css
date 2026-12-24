@@ -1,0 +1,410 @@
+/* 21-member-chat-popout.css — Floating chat window ("pop out") and in-page placeholder. */
+
+/* Chat thread header (visible in the docked thread view) ------------------- */
+.mw-chat-thread-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 16px 10px 28px;
+  border-bottom: 1px solid #eef0f3;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+
+.mw-chat-thread-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mw-chat-thread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  flex-shrink: 0;
+}
+
+.mw-chat-thread-heading-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+#mw-thread-title {
+  font-size: 13px;
+  font-weight: 650;
+  color: #111827;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mw-chat-thread-heading-copy .meta {
+  margin: 0;
+  font-size: 11.5px;
+  color: #6b7280;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mw-chat-popout-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+#member-view .mw-icon-btn.active {
+  background: #eef2f7;
+  color: #111827;
+}
+
+/* Placeholder shown in the member page while the chat is popped out -------- */
+.mw-chat-page.chat-popped .mw-chat-home,
+.mw-chat-page.chat-popped .mw-prompt-sidebar,
+.mw-chat-page.chat-popped .mw-chat-thread {
+  display: none !important;
+}
+
+.mw-chat-popout-placeholder {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  background: #fafbfc;
+}
+
+.mw-chat-popout-placeholder.hidden {
+  display: none;
+}
+
+.mw-chat-popout-placeholder-card {
+  max-width: 420px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
+}
+
+.mw-chat-popout-placeholder-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #4b5563;
+}
+
+.mw-chat-popout-placeholder-card h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  color: #111827;
+}
+
+.mw-chat-popout-placeholder-card p {
+  margin: 0;
+  max-width: 38ch;
+  line-height: 1.5;
+  color: #6b7280;
+}
+
+.mw-chat-popout-placeholder-card .form-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+/* Floating window ---------------------------------------------------------- */
+.mw-chat-popout {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 900;
+  width: min(420px, calc(100vw - 32px));
+  height: min(600px, calc(100vh - 48px));
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border: 1px solid #d2d2d7;
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24), 0 4px 14px rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+
+.mw-chat-popout[hidden] {
+  display: none;
+}
+
+.mw-chat-popout.is-pulse {
+  animation: mwChatPopoutPulse 0.48s ease;
+}
+
+@keyframes mwChatPopoutPulse {
+  50% {
+    box-shadow: 0 0 0 4px rgba(0, 113, 227, 0.28), 0 24px 60px rgba(15, 23, 42, 0.24);
+  }
+}
+
+.mw-chat-popout.is-dragging {
+  user-select: none;
+}
+
+.mw-chat-popout-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 10px 10px 14px;
+  border-bottom: 1px solid #eef0f3;
+  background: #ffffff;
+  cursor: grab;
+  touch-action: none;
+  flex-shrink: 0;
+}
+
+.mw-chat-popout.is-dragging .mw-chat-popout-head {
+  cursor: grabbing;
+}
+
+.mw-chat-popout-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mw-chat-popout-badge {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 60%, #2563eb 100%);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.mw-chat-popout-title-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.mw-chat-popout-title-copy strong {
+  font-size: 13px;
+  font-weight: 650;
+  color: #111827;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mw-chat-popout-title-copy .meta {
+  margin: 0;
+  font-size: 11px;
+  color: #6b7280;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mw-chat-popout-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.mw-chat-popout-iconbtn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #4b5563;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.mw-chat-popout-iconbtn:hover {
+  background: #f3f4f6;
+  color: #111827;
+}
+
+.mw-chat-popout-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Chat thread rendered inside the floating window -------------------------- */
+.mw-chat-popout .mw-chat-thread {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.mw-chat-popout .mw-chat-thread-head {
+  display: none;
+}
+
+.mw-chat-popout .mw-thread-messages.chat-messages {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px;
+  background: #fafbfc;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.mw-chat-popout .mw-thread-messages > * {
+  width: 100%;
+  max-width: 100%;
+}
+
+.mw-chat-popout .mw-thread-composer-dock {
+  padding: 10px 12px 12px;
+  display: flex;
+  justify-content: center;
+  background: #ffffff;
+  border-top: 1px solid #eef0f3;
+  flex-shrink: 0;
+}
+
+.mw-chat-popout .mw-thread-composer-dock .mw-composer-card {
+  width: 100%;
+  max-width: 100%;
+  border-radius: 14px;
+  padding: 10px 12px 8px;
+}
+
+.mw-chat-popout .mw-composer-textarea {
+  width: 100%;
+  min-height: 38px;
+  max-height: 140px;
+  border: none;
+  outline: none;
+  box-shadow: none;
+  resize: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #111827;
+  background: transparent;
+}
+
+.mw-chat-popout .mw-composer-textarea::placeholder {
+  color: #9ca3af;
+}
+
+.mw-chat-popout .mw-tool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  min-height: 0;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #4b5563;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background 0.12s, color 0.12s;
+}
+
+.mw-chat-popout .mw-tool-chip:hover {
+  background: #f3f4f6;
+  color: #111827;
+}
+
+.mw-chat-popout .mw-send-circle {
+  width: 34px;
+  height: 34px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: none;
+  background: #b8bcc4;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background 0.15s, transform 0.1s;
+}
+
+.mw-chat-popout .mw-send-circle.ready {
+  background: #111827;
+}
+
+.mw-chat-popout .mw-send-circle.ready:hover:not(:disabled) {
+  background: #000000;
+  transform: translateY(-1px);
+}
+
+.mw-chat-popout .mw-send-circle:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.mw-chat-popout .mw-attach-chip {
+  color: #4b5563;
+}
+
+.mw-chat-popout .mw-attach-chip:hover {
+  background: #f3f4f6;
+  color: #111827;
+}
+
+.mw-chat-popout .mw-composer-hint {
+  display: none;
+}
+
+.mw-chat-popout .mw-thread-messages .bubble {
+  font-size: 0.9rem;
+  padding: 10px 12px;
+}
+
+@media (max-width: 640px) {
+  .mw-chat-popout {
+    right: 8px;
+    bottom: 8px;
+    width: calc(100vw - 16px);
+    height: min(72vh, 560px);
+  }
+
+  .mw-chat-thread-head {
+    padding: 10px 12px;
+  }
+}

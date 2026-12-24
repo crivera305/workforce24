@@ -1,0 +1,54 @@
+/* 24-member-dictation.css — Speech-to-text dictation button and listening state for member chat composers. */
+#member-view .mw-dictate-chip,
+.mw-chat-popout .mw-dictate-chip {
+  color: #4b5563;
+}
+
+#member-view .mw-dictate-chip:hover,
+.mw-chat-popout .mw-dictate-chip:hover {
+  background: #f3f4f6;
+  color: #111827;
+}
+
+#member-view .mw-dictate-chip.is-listening,
+#member-view .mw-dictate-chip.is-listening:hover,
+.mw-chat-popout .mw-dictate-chip.is-listening,
+.mw-chat-popout .mw-dictate-chip.is-listening:hover {
+  color: #b91c1c;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.mw-dictate-chip .mw-dictate-label {
+  white-space: nowrap;
+}
+
+#member-view .mw-dictate-chip.is-listening svg,
+.mw-chat-popout .mw-dictate-chip.is-listening svg {
+  animation: mw-dictate-pulse 1.15s ease-in-out infinite;
+}
+
+#member-view .mw-composer-card.is-dictating,
+.mw-chat-popout .mw-composer-card.is-dictating {
+  border-color: #fca5a5;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1), 0 6px 20px rgba(15, 23, 42, 0.07);
+}
+
+@keyframes mw-dictate-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.55;
+    transform: scale(0.88);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #member-view .mw-dictate-chip.is-listening svg,
+  .mw-chat-popout .mw-dictate-chip.is-listening svg {
+    animation: none;
+  }
+}

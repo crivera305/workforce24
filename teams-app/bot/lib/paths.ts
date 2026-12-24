@@ -74,8 +74,6 @@ export type TeamPaths = {
   teamPath: string;
   /** Config root: `team/<id>/member` (singular). */
   membersRoot: string;
-  /** Alias for `membersRoot`. */
-  memberRoot: string;
   workflowsRoot: string;
   appsRoot: string;
   skillsRoot: string;
@@ -94,7 +92,6 @@ export function teamPaths(teamId: string = currentTeamId()): TeamPaths {
     root,
     teamPath: join(root, "team.yaml"),
     membersRoot: memberRoot,
-    memberRoot,
     workflowsRoot: join(root, "workflows"),
     appsRoot: join(root, "apps"),
     skillsRoot: join(root, "skills"),
@@ -136,6 +133,26 @@ export function memberLogsPath(memberId: string, teamId: string = currentTeamId(
   return join(memberRuntimeRoot(memberId, teamId), "logs.ndjson");
 }
 
+/** Team-level Knowledge Base root: shared by all members of the team. */
+export function teamKnowledgeDir(teamId: string = currentTeamId()): string {
+  return join(teamPaths(teamId).runtimeRoot, "knowledge");
+}
+
+/** Member-level Knowledge Base root: private to one member. */
+export function memberKnowledgeDir(memberId: string, teamId: string = currentTeamId()): string {
+  return join(memberRuntimeRoot(memberId, teamId), "knowledge");
+}
+
+/** Team-level Memory root: shared by all members of the team. */
+export function teamMemoryDir(teamId: string = currentTeamId()): string {
+  return join(teamPaths(teamId).runtimeRoot, "memory");
+}
+
+/** Member-level Memory root: private to one member and their agent. */
+export function memberMemoryDir(memberId: string, teamId: string = currentTeamId()): string {
+  return join(memberRuntimeRoot(memberId, teamId), "memory");
+}
+
 /**
  * Ensures the persistent workspace directory exists for the member.
  */
@@ -150,9 +167,9 @@ export function ensureMemberWorkspace(memberId: string, teamId: string = current
  */
 export function listMemberConfigIds(teamId: string = currentTeamId()): string[] {
   const paths = teamPaths(teamId);
-  if (!existsSync(paths.memberRoot)) return [];
-  return readdirSync(paths.memberRoot, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && memberIdPattern.test(d.name) && existsSync(join(paths.memberRoot, d.name, "member.yaml")))
+  if (!existsSync(paths.membersRoot)) return [];
+  return readdirSync(paths.membersRoot, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && memberIdPattern.test(d.name) && existsSync(join(paths.membersRoot, d.name, "member.yaml")))
     .map((d) => d.name)
     .sort();
 }

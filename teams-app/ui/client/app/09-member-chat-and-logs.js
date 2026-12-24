@@ -54,16 +54,17 @@ function syncComposerSendReady(inputEl, btnEl, hasAttachments) {
   btnEl.classList.toggle("ready", inputEl.value.trim().length > 0 || hasReadyAttachment);
 }
 
-function chatAttachmentFileUrl(relPath, teamId = activeTeamId, memberId = activeMemberId) {
+function chatAttachmentFileUrl(relPath, teamId = activeTeamId, memberId = chatCurrentMemberId()) {
   if (!relPath || !teamId || !memberId) return "";
   return `/api/team/${encodeURIComponent(teamId)}/members/${encodeURIComponent(memberId)}/workspace/file?path=${encodeURIComponent(relPath)}&raw=1`;
 }
 
 async function discardUploadedChatAttachment(attachment) {
-  if (!attachment?.path || !activeTeamId || !activeMemberId) return;
+  const memberId = chatCurrentMemberId();
+  if (!attachment?.path || !activeTeamId || !memberId) return;
   try {
     await fetch(
-      `/api/team/${encodeURIComponent(activeTeamId)}/members/${encodeURIComponent(activeMemberId)}/workspace/file?path=${encodeURIComponent(attachment.path)}`,
+      `/api/team/${encodeURIComponent(activeTeamId)}/members/${encodeURIComponent(memberId)}/workspace/file?path=${encodeURIComponent(attachment.path)}`,
       { method: "DELETE" },
     );
   } catch {}
@@ -132,11 +133,12 @@ function addPendingChatFiles(scope, fileList) {
     list.push(item);
     item.promise = (async () => {
       try {
-        if (!activeTeamId || !activeMemberId) {
+        const memberId = chatCurrentMemberId();
+        if (!activeTeamId || !memberId) {
           throw new Error("Open a member before attaching images.");
         }
         const res = await fetch(
-          `/api/team/${encodeURIComponent(activeTeamId)}/members/${encodeURIComponent(activeMemberId)}/chats/attachments?filename=${encodeURIComponent(item.name)}`,
+          `/api/team/${encodeURIComponent(activeTeamId)}/members/${encodeURIComponent(memberId)}/chats/attachments?filename=${encodeURIComponent(item.name)}`,
           {
             method: "POST",
             headers: { "content-type": file.type || "application/octet-stream" },
@@ -308,7 +310,16 @@ function renderChatMessageAttachments(message) {
 
 function syncMemberWorkspaceTopbar() {
   const newChatBtn = document.getElementById("mw-topbar-new-chat-btn");
+  const popoutBtn = document.getElementById("mw-topbar-popout-chat-btn");
   const homeNavBtn = document.querySelector('#mw-sidebar [data-section-link="chat"]');
+
+  if (popoutBtn) {
+    popoutBtn.classList.toggle("hidden", activeMemberSection !== "chat");
+    const isOpen = typeof memberChatPopout !== "undefined" && memberChatPopout.open;
+    popoutBtn.classList.toggle("active", isOpen);
+    popoutBtn.setAttribute("aria-pressed", isOpen ? "true" : "false");
+    popoutBtn.title = isOpen ? "Focus floating chat window" : "Open chat in a floating window";
+  }
 
   if (activeMemberSection === "chat" && memberChatViewMode === "home") {
     newChatBtn?.classList.add("hidden");
@@ -322,6 +333,7 @@ function syncMemberWorkspaceTopbar() {
 }
 
 function setMemberChatViewMode(mode) {
+  if (typeof memberDictationCancel === "function") memberDictationCancel();
   memberChatViewMode = mode === "thread" ? "thread" : "home";
   const page = document.getElementById("member-chat-page");
   if (page) page.dataset.chatMode = memberChatViewMode;
@@ -507,6 +519,7 @@ async function deleteMemberChat(chatId, chatTitle) {
       renderChatMessages([]);
       syncMemberChatUrl(null, { replace: true });
     }
+    if (typeof resetChatPopoutAfterDelete === "function") resetChatPopoutAfterDelete(chatId);
     renderChatList();
     toast("Chat deleted");
   } catch (err) {
@@ -641,6 +654,7 @@ async function openMemberChatThread(chatId, highlightAt = null) {
   memberChatLastError = null;
   memberChatLiveTools = [];
   if (typeof clearChatPendingAttachments === "function") clearChatPendingAttachments("hero");
+  if (typeof syncChatPopoutThread === "function") syncChatPopoutThread(activeMemberId, chatId);
 
   if (activeMemberSection !== "chat") {
     setActiveMemberSection("chat");
@@ -696,7 +710,7 @@ async function startChatFromHome(rawPrompt, pendingAttachments = []) {
 
 function chatSpeakerLabel(role) {
   if (role === "assistant") {
-    return activeMemberName || "Member";
+    return chatCurrentMemberName() || "Member";
   }
   if (role === "user") return "You";
   return role;
@@ -1148,6 +1162,7 @@ function resolveChatWorkspaceImages(markdown, teamId, memberId) {
 function renderChatMessages(messages, highlightAt = null) {
   const box = document.getElementById("chat-messages");
   if (!box) return;
+  if (typeof syncChatPopoutHeader === "function") syncChatPopoutHeader();
   memberChatMessagesCache = Array.isArray(messages) ? messages : [];
   if (!memberChatMessagesCache.length && !memberChatLastError) {
     box.innerHTML = `<p class="empty">Start a conversation with this member.</p>`;
@@ -1178,7 +1193,7 @@ function renderChatMessages(messages, highlightAt = null) {
       </div>
       ${tldrHtml}
       ${attachmentHtml}
-      <div class="chat-msg-body">${renderMarkdown(resolveChatWorkspaceImages(displayBody, activeTeamId, activeMemberId))}</div>
+      <div class="chat-msg-body">${renderMarkdown(resolveChatWorkspaceImages(displayBody, activeTeamId, chatCurrentMemberId()))}</div>
       ${toolHtml}
     </div>`;
     })
@@ -1224,7 +1239,7 @@ function appendOptimisticChatTurn(message, attachments = []) {
         <span class="meta" title="${escapeHtml(now)}">${escapeHtml(formatChatTime(now))}</span>
       </div>
       ${attachmentHtml}
-      <div class="chat-msg-body">${renderMarkdown(resolveChatWorkspaceImages(message, activeTeamId, activeMemberId))}</div>
+      <div class="chat-msg-body">${renderMarkdown(resolveChatWorkspaceImages(message, activeTeamId, chatCurrentMemberId()))}</div>
     </div>
     <div class="bubble assistant thinking" data-thinking="1" aria-live="polite" aria-busy="true">
       <div class="chat-thinking-header">
@@ -1305,6 +1320,8 @@ function setActiveMemberSection(section) {
   const allowed = new Set([
     "chat",
     "workspace",
+    "knowledge",
+    "memory",
     "settings",
     "apps",
     "skills",
@@ -1317,6 +1334,8 @@ function setActiveMemberSection(section) {
     "scheduler",
   ]);
   activeMemberSection = allowed.has(section) ? section : "chat";
+  if (typeof mkbSyncMemberForActiveMember === "function") mkbSyncMemberForActiveMember();
+  if (typeof mmemSyncMemberForActiveMember === "function") mmemSyncMemberForActiveMember();
 
   // Instructions and Apps live inside Settings (Settings → Instructions / Apps).
   const pageSection = activeMemberSection === "instructions" ? "settings" : activeMemberSection;
@@ -1360,6 +1379,18 @@ function setActiveMemberSection(section) {
 
   if (activeMemberSection === "workspace" && activeMemberId) {
     loadMemberWorkspace().catch((err) => toast(err.message, true));
+  }
+  if (
+    activeMemberId &&
+    (activeMemberSection === "knowledge" || (!mkbState.listing && !mkbState.loading))
+  ) {
+    loadMemberKnowledgeBase(activeMemberId).catch((err) => toast(err.message, true));
+  }
+  if (
+    activeMemberId &&
+    (activeMemberSection === "memory" || (!mmemState.listing && !mmemState.loading))
+  ) {
+    loadMemberMemory(activeMemberId).catch((err) => toast(err.message, true));
   }
   if (activeMemberSection === "skills" && activeMemberId) {
     renderMemberSkillToggles().catch((err) => toast(err.message, true));

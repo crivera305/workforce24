@@ -1,0 +1,359 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-24",
+  "next_review": "2027-03-24",
+  "methodology": {
+    "scale": "Likelihood (1-5) x Impact (1-5) = Score",
+    "ratings": {
+      "low": [1, 4],
+      "medium": [5, 9],
+      "high": [10, 14],
+      "critical": [15, 25]
+    },
+    "treatments": ["mitigate", "transfer", "avoid", "accept"]
+  },
+  "risks": [
+    {
+      "id": "RISK-01",
+      "title": "Privileged portal account compromise",
+      "category": "Security",
+      "description": "Credential theft or phishing of a team_admin or operator account leads to unauthorized access to customer data or secrets.",
+      "likelihood": 3,
+      "impact": 5,
+      "treatment": "mitigate",
+      "owner": "Security Owner",
+      "status": "In progress",
+      "due_date": "2027-02-28",
+      "residual_rating": "medium",
+      "controls": ["ACC-01", "ACC-02", "ACC-03", "ACC-04", "ACC-05", "OPS-02"],
+      "actions": [
+        "Require MFA for all production administrators",
+        "Run quarterly access reviews",
+        "Alert on repeated authentication/RBAC failures"
+      ]
+    },
+    {
+      "id": "RISK-02",
+      "title": "Master encryption key exposure or loss",
+      "category": "Security",
+      "description": "TEAMS_SECRETS_KEY is leaked, or an unavailable copy prevents decryption of customer data and backups.",
+      "likelihood": 2,
+      "impact": 5,
+      "treatment": "mitigate",
+      "owner": "Security Owner",
+      "status": "In progress",
+      "due_date": "2027-02-28",
+      "residual_rating": "medium",
+      "controls": ["ACC-06", "OPS-01", "OPS-04"],
+      "actions": [
+        "Store master key in a managed secrets manager outside the state root",
+        "Keep an offline recovery copy with restricted access",
+        "Rotate keys with npm run key:rotate (documented and tested); record fingerprints in evidence/key-custody-log.md"
+      ]
+    },
+    {
+      "id": "RISK-03",
+      "title": "Customer data loss or corruption",
+      "category": "Availability",
+      "description": "Host failure, storage corruption, ransomware, or accidental deletion results in loss of customer chats, executions, memories, or knowledge.",
+      "likelihood": 3,
+      "impact": 5,
+      "treatment": "mitigate",
+      "owner": "Operations Lead",
+      "status": "In progress",
+      "due_date": "2027-01-31",
+      "residual_rating": "medium",
+      "controls": ["OPS-04", "BCP-01"],
+      "actions": [
+        "Schedule daily encrypted backups with offsite copy",
+        "Run monthly backup verify/restore drills and quarterly restore tests",
+        "Record results in compliance/evidence/restore-test-log.md"
+      ]
+    },
+    {
+      "id": "RISK-04",
+      "title": "Security incident handled late or notifications missed",
+      "category": "Operations",
+      "description": "Lack of a rehearsed incident response and breach notification process delays containment or misses contractual/regulatory deadlines (e.g., GDPR 72 hours).",
+      "likelihood": 3,
+      "impact": 5,
+      "treatment": "mitigate",
+      "owner": "Security Owner",
+      "status": "In progress",
+      "due_date": "2027-03-31",
+      "residual_rating": "medium",
+      "controls": ["OPS-03", "BCP-02"],
+      "actions": [
+        "Maintain and review the IR runbook and notification matrix",
+        "Run an annual incident-response tabletop",
+        "Track post-incident actions to closure"
+      ]
+    },
+    {
+      "id": "RISK-05",
+      "title": "Vulnerable or malicious dependency/plugin",
+      "category": "Supply chain",
+      "description": "A compromised or vulnerable npm dependency, AI provider, or marketplace/catalog plugin executes in-process with full privileges.",
+      "likelihood": 3,
+      "impact": 5,
+      "treatment": "mitigate",
+      "owner": "Engineering Lead",
+      "status": "In progress",
+      "due_date": "2027-03-31",
+      "residual_rating": "high",
+      "controls": ["OPS-05", "CHG-01", "CHG-02", "GOV-05"],
+      "actions": [
+        "Run secret/dependency scans (npm run scan + CI workflow + Dependabot) and container image scans with patch SLAs",
+        "Review marketplace plugin packages and pin versions before install",
+        "Book an annual external penetration test"
+      ]
+    },
+    {
+      "id": "RISK-06",
+      "title": "Insufficient change review or untested release",
+      "category": "Change management",
+      "description": "An unreviewed change introduces a regression or security weakness into production.",
+      "likelihood": 2,
+      "impact": 4,
+      "treatment": "mitigate",
+      "owner": "Engineering Lead",
+      "status": "In progress",
+      "due_date": "2027-01-31",
+      "residual_rating": "low",
+      "controls": ["CHG-01", "CHG-02", "CHG-03"],
+      "actions": [
+        "Require passing npm run verify and peer approval before merge",
+        "Use the CI verify/scan workflow and PR template; enable branch protection requiring passing checks and peer review",
+        "Retain release records and rollback plans"
+      ]
+    },
+    {
+      "id": "RISK-07",
+      "title": "Stale or excessive access",
+      "category": "Access control",
+      "description": "Former personnel or role-changed users keep access to production, source code, or customer data.",
+      "likelihood": 2,
+      "impact": 4,
+      "treatment": "mitigate",
+      "owner": "Security Owner",
+      "status": "In progress",
+      "due_date": "2027-03-31",
+      "residual_rating": "low",
+      "controls": ["ACC-05", "GOV-03"],
+      "actions": [
+        "Run quarterly access reviews with retained evidence",
+        "Revoke access within 24 hours of separation using offboarding checklist",
+        "Enforce MFA/SSO for production accounts"
+      ]
+    },
+    {
+      "id": "RISK-08",
+      "title": "Subprocessor data protection failure",
+      "category": "Third party",
+      "description": "An AI provider, hosting provider, or app integration processes customer personal data without adequate security, contractual, or transfer safeguards.",
+      "likelihood": 3,
+      "impact": 4,
+      "treatment": "mitigate",
+      "owner": "Security Owner",
+      "status": "In progress",
+      "due_date": "2027-02-28",
+      "residual_rating": "medium",
+      "controls": ["GOV-05", "DATA-03"],
+      "actions": [
+        "Complete DPAs/attestations and annual reviews for vendors in compliance/subprocessor-register.md",
+        "Publish the subprocessor list in the privacy notice",
+        "Review provider SOC 2/ISO reports and breach notification terms"
+      ]
+    },
+    {
+      "id": "RISK-09",
+      "title": "Incomplete privacy notice, consent, or data map",
+      "category": "Privacy",
+      "description": "Customers and data subjects lack clear notice of data processing, choices, retention, and rights; records of processing are incomplete.",
+      "likelihood": 3,
+      "impact": 4,
+      "treatment": "mitigate",
+      "owner": "Privacy Owner",
+      "status": "In progress",
+      "due_date": "2027-02-28",
+      "residual_rating": "medium",
+      "controls": ["DATA-01", "DATA-02", "DATA-03"],
+      "actions": [
+        "Finalize and publish compliance/privacy-notice.md after legal review",
+        "Complete and review compliance/data-map.md",
+        "Maintain DSAR register and response SLA evidence"
+      ]
+    },
+    {
+      "id": "RISK-10",
+      "title": "Host disk not encrypted for workspace/harness files",
+      "category": "Confidentiality",
+      "description": "Agent workspace scratchpads (workspace/) and harness session files (*.pi.jsonl) rely on host/EBS full-disk encryption rather than application envelopes.",
+      "likelihood": 2,
+      "impact": 4,
+      "treatment": "mitigate",
+      "owner": "Operations Lead",
+      "status": "In progress",
+      "due_date": "2027-02-28",
+      "residual_rating": "low",
+      "controls": ["OPS-01", "CHG-03"],
+      "actions": [
+        "Attest FileVault/LUKS/EBS encryption on all production hosts and volumes",
+        "Monitor host inventory for unencrypted volumes",
+        "Evaluate extending app-level encryption to workspace files"
+      ]
+    },
+    {
+      "id": "RISK-11",
+      "title": "Webhook spoofing or abuse",
+      "category": "Security",
+      "description": "An attacker calls webhook endpoints to trigger workflows or inject content.",
+      "likelihood": 2,
+      "impact": 4,
+      "treatment": "mitigate",
+      "owner": "Engineering Lead",
+      "status": "Mitigated",
+      "due_date": "2026-12-23",
+      "residual_rating": "low",
+      "controls": ["ACC-01", "ACC-06", "OPS-02"],
+      "actions": [
+        "Fail closed without a configured webhook secret/provider signature",
+        "Log webhook auth failures and startup warnings",
+        "Rotate secrets on exposure"
+      ]
+    },
+    {
+      "id": "RISK-12",
+      "title": "Prompt injection or unsafe agent tool use",
+      "category": "Security",
+      "description": "A malicious prompt causes a member agent to access unauthorized files or execute harmful commands.",
+      "likelihood": 3,
+      "impact": 4,
+      "treatment": "mitigate",
+      "owner": "Engineering Lead",
+      "status": "In progress",
+      "due_date": "2027-03-31",
+      "residual_rating": "medium",
+      "controls": ["CHG-02", "ACC-03", "OPS-01"],
+      "actions": [
+        "Maintain confined workspace tools and bubblewrap/sandbox-exec shell confinement",
+        "Review plugin trust boundary and capability scopes",
+        "Include agent sandbox tests in npm run verify"
+      ]
+    },
+    {
+      "id": "RISK-13",
+      "title": "No centralized alerting for security events",
+      "category": "Monitoring",
+      "description": "Security events are emitted to stdout/audit logs but may not trigger timely alerts.",
+      "likelihood": 3,
+      "impact": 3,
+      "treatment": "mitigate",
+      "owner": "Operations Lead",
+      "status": "In progress",
+      "due_date": "2027-02-28",
+      "residual_rating": "medium",
+      "controls": ["OPS-02", "OPS-05"],
+      "actions": [
+        "Configure TEAMS_SECURITY_ALERT_WEBHOOK and load ops/alert-rules.yml with on-call routing; verify chain daily",
+        "Review alert rules and acknowledgements monthly",
+        "Run monthly log review and document findings"
+      ]
+    },
+    {
+      "id": "RISK-14",
+      "title": "Single-node availability limitation",
+      "category": "Availability",
+      "description": "The control plane is single-node self-hosted; a host or database failure causes downtime until restored.",
+      "likelihood": 2,
+      "impact": 4,
+      "treatment": "mitigate",
+      "owner": "Operations Lead",
+      "status": "In progress",
+      "due_date": "2027-03-31",
+      "residual_rating": "medium",
+      "controls": ["OPS-04", "BCP-01"],
+      "actions": [
+        "Maintain healthchecks, process restart, and documented 4-hour RTO",
+        "Exercise DR runbook and restore tests",
+        "Assess warm standby/managed hosting for critical deployments"
+      ]
+    },
+    {
+      "id": "RISK-15",
+      "title": "Insider data misuse",
+      "category": "Security",
+      "description": "An authorized operator copies or misuses customer data or secrets.",
+      "likelihood": 2,
+      "impact": 4,
+      "treatment": "mitigate",
+      "owner": "Security Owner",
+      "status": "In progress",
+      "due_date": "2027-03-31",
+      "residual_rating": "low",
+      "controls": ["ACC-03", "ACC-05", "GOV-03", "OPS-02"],
+      "actions": [
+        "Enforce least privilege and quarterly access reviews",
+        "Keep redacted/encrypted audit trails of privacy operations",
+        "Include confidentiality obligations and offboarding controls"
+      ]
+    },
+    {
+      "id": "RISK-16",
+      "title": "Data retention or DSAR obligations missed",
+      "category": "Privacy",
+      "description": "Expired customer data is kept too long or a data-subject request is not fulfilled within the required window.",
+      "likelihood": 2,
+      "impact": 3,
+      "treatment": "mitigate",
+      "owner": "Privacy Owner",
+      "status": "Mitigated",
+      "due_date": "2026-12-24",
+      "residual_rating": "low",
+      "controls": ["DATA-01", "DATA-02"],
+      "actions": [
+        "Automated hourly retention purges with per-team policy",
+        "Admin-only DSAR export/erasure with confirmation and audit trail",
+        "Track requests in compliance/dsar-register.md with SLAs"
+      ]
+    },
+    {
+      "id": "RISK-17",
+      "title": "Insufficient security awareness or policy acknowledgment",
+      "category": "People",
+      "description": "Personnel are unaware of policies or security responsibilities, increasing human-error risk.",
+      "likelihood": 3,
+      "impact": 3,
+      "treatment": "mitigate",
+      "owner": "Operations Lead",
+      "status": "In progress",
+      "due_date": "2027-02-28",
+      "residual_rating": "medium",
+      "controls": ["GOV-03", "GOV-01"],
+      "actions": [
+        "Collect policy acknowledgments at onboarding and annually",
+        "Deliver annual security and privacy awareness training",
+        "Record completion evidence"
+      ]
+    },
+    {
+      "id": "RISK-18",
+      "title": "Unencrypted or unmanaged endpoint/backup media",
+      "category": "Confidentiality",
+      "description": "A lost device or backup copy exposes customer data due to missing encryption or access controls.",
+      "likelihood": 2,
+      "impact": 4,
+      "treatment": "mitigate",
+      "owner": "Operations Lead",
+      "status": "In progress",
+      "due_date": "2027-02-28",
+      "residual_rating": "low",
+      "controls": ["OPS-04", "ACC-06", "GOV-03"],
+      "actions": [
+        "Require full-disk encryption and screen lock on managed devices",
+        "Encrypt backup archives and restrict storage access",
+        "Document remote wipe and incident procedure"
+      ]
+    }
+  ]
+}

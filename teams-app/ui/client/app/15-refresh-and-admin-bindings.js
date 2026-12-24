@@ -30,12 +30,14 @@ document.getElementById("team-user-add-form")?.addEventListener("submit", async 
       body: JSON.stringify({
         name: String(fd.get("name") || "").trim(),
         email: String(fd.get("email") || "").trim(),
+        username: String(fd.get("username") || "").trim(),
+        password: String(fd.get("password") || ""),
         role: String(fd.get("role") || "member"),
       }),
     });
     event.target.reset();
     renderTeamUsers(payload.users || []);
-    toast(`Added ${payload.user.email}`);
+    toast(`Added ${payload.user.username}`);
   } catch (err) {
     toast(err.message, true);
   }
@@ -62,6 +64,24 @@ document.getElementById("team-users-list")?.addEventListener("change", async (ev
 });
 
 document.getElementById("team-users-list")?.addEventListener("click", async (event) => {
+  const toggle = event.target.closest("[data-toggle-team-user-disabled]");
+  if (toggle) {
+    const userId = toggle.dataset.toggleTeamUserDisabled;
+    const currentlyDisabled = toggle.dataset.teamUserDisabled === "true";
+    toggle.disabled = true;
+    try {
+      const payload = await api(`/api/team-settings/users/${encodeURIComponent(userId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ disabled: !currentlyDisabled }),
+      });
+      renderTeamUsers(payload.users || []);
+      toast(currentlyDisabled ? "User enabled" : "User disabled");
+    } catch (err) {
+      toast(err.message, true);
+      toggle.disabled = false;
+    }
+    return;
+  }
   const btn = event.target.closest("[data-remove-team-user]");
   if (!btn) return;
   const userId = btn.dataset.removeTeamUser;

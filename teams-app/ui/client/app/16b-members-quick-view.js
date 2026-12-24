@@ -414,6 +414,17 @@ function renderMembersQuickView(detail) {
   const apps = Array.isArray(detail?.apps) ? detail.apps : [];
   const workflows = Array.isArray(detail?.workflows) ? detail.workflows : [];
   const executions = Array.isArray(detail?.executions) ? detail.executions : [];
+  const rawChats = Array.isArray(detail?.chats) ? detail.chats : [];
+  const isExecChat =
+    typeof isExecutionChat === "function"
+      ? isExecutionChat
+      : (chat) =>
+          Boolean(chat?.execution_id) ||
+          ["workflow", "webhook"].includes(String(chat?.source || "").toLowerCase());
+  const recentChats = rawChats
+    .filter((chat) => !isExecChat(chat))
+    .sort((a, b) => String(b.updated_at || "").localeCompare(String(a.updated_at || "")))
+    .slice(0, 5);
   const totalRuns = Number.isFinite(Number(detail?.executions_total))
     ? Number(detail.executions_total)
     : executions.length;
@@ -462,6 +473,27 @@ function renderMembersQuickView(detail) {
         )
         .join("")}</div>`
     : `<p class="mqv-empty">No runs yet. Chat with ${escapeHtml(name)} or run a workflow to see results here.</p>`;
+  const chatsHtml = recentChats.length
+    ? `<div class="mqv-list">${recentChats
+        .map((chat) => {
+          const title = chat.title || "Untitled chat";
+          const count = Number(chat.message_count);
+          const countLabel = Number.isFinite(count) && count > 0
+            ? `${count} message${count === 1 ? "" : "s"}`
+            : "Conversation";
+          const when = formatRelativeWhen(chat.updated_at);
+          const meta = when ? `${countLabel} · ${when}` : countLabel;
+          return `
+            <button type="button" class="mqv-row mqv-chat-row" data-mqv-chat="${escapeHtml(chat.id)}" data-mqv-member="${escapeHtml(memberId)}" title="Open chat: ${escapeHtml(title)}">
+              <span class="mqv-row-main">
+                <strong class="mqv-chat-title">${escapeHtml(title)}</strong>
+                <span class="meta">${escapeHtml(meta)}</span>
+              </span>
+              <span class="mqv-chevron" aria-hidden="true">→</span>
+            </button>`;
+        })
+        .join("")}</div>`
+    : `<p class="mqv-empty">No chats yet. Start a conversation with ${escapeHtml(name)}.</p>`;
   const quickLinks = [
     { section: "chat", title: "Chat", sub: "Ask a question or pick up a thread" },
     { section: "executions", title: "Executions", sub: `${totalRuns} run${totalRuns === 1 ? "" : "s"} · results & logs` },
@@ -510,6 +542,14 @@ function renderMembersQuickView(detail) {
       title: "Quick links",
       memberId,
       body: `<div class="mqv-links">${linksHtml}</div>`,
+    })}
+
+    ${membersQuickViewSectionHtml({
+      key: "recent-chats",
+      title: "Recent chats",
+      memberId,
+      action: { section: "chat", label: "View all →" },
+      body: chatsHtml,
     })}
 
     ${membersQuickViewSectionHtml({
@@ -665,6 +705,15 @@ document.getElementById("members-quick-panel")?.addEventListener("click", (event
     if (!memberId || !appId || typeof memberAppsToolsAppPath !== "function") return;
     closeMembersQuickView();
     navigate(teamHash(memberAppsToolsAppPath(memberId, appId)));
+    return;
+  }
+  const chatBtn = event.target.closest?.("[data-mqv-chat]");
+  if (chatBtn) {
+    const memberId = membersQuickView.memberId || chatBtn.dataset.mqvMember;
+    const chatId = String(chatBtn.dataset.mqvChat || "");
+    if (!memberId || !chatId) return;
+    closeMembersQuickView();
+    navigate(teamHash(`${memberBasePath()}/${encodeURIComponent(memberId)}/chat/${encodeURIComponent(chatId)}`));
     return;
   }
   const link = event.target.closest?.("[data-mqv-link]");

@@ -61,6 +61,11 @@ function parseKeyMaterial(raw: string, source: string): Buffer {
   );
 }
 
+/** Parse 32-byte key material (base64 or hex) for rotation/CLI tooling. */
+export function parseSecretsKeyMaterial(raw: string, source = "key"): Buffer {
+  return parseKeyMaterial(raw, source);
+}
+
 export class SecretsKeyMissingError extends Error {
   constructor() {
     super(
@@ -147,6 +152,20 @@ function decryptSecretJson(envelope: SecretEnvelope, key: Buffer, path: string):
       `Cannot decrypt ${path}: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
+}
+
+/** Encrypt a secrets JSON object with an explicit master key (key-rotation tooling). */
+export function encryptSecretValuesWithKey(value: SecretJson, key: Buffer): SecretEnvelope {
+  return encryptSecretJson(value, key);
+}
+
+/** Decrypt a secrets envelope with an explicit master key (key-rotation tooling). */
+export function decryptSecretValuesWithKey(
+  envelope: SecretEnvelope,
+  key: Buffer,
+  path = "secrets envelope",
+): SecretJson {
+  return decryptSecretJson(envelope, key, path);
 }
 
 export function isEncryptedSecretEnvelope(value: unknown): value is SecretEnvelope {

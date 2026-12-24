@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { buildReplyTldr } from "./reply-tldr.js";
+import { existsSync, readdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { readEncryptedJsonFile, writeEncryptedJsonFile } from "./data-crypto.js";
 import { ensureMemberWorkspace, memberChatsDir } from "./paths.js";
 import { getMemberDetail } from "./team.js";
 import {
@@ -26,10 +26,8 @@ export function piSessionPath(memberId: string, chatId: string): string {
 }
 
 function writeJson(path: string, value: unknown): void {
-  mkdirSync(dirname(path), { recursive: true });
-  const tmp = `${path}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify(value, null, 2), "utf8");
-  renameSync(tmp, path);
+  // Chat transcripts are customer data: always encrypted at rest.
+  writeEncryptedJsonFile(path, value);
 }
 
 function newChatId(): string {
@@ -43,7 +41,7 @@ export function listChats(memberId: string): ChatSession[] {
   if (!existsSync(root)) return [];
   return readdirSync(root)
     .filter((f) => f.endsWith(".json"))
-    .map((f) => JSON.parse(readFileSync(join(root, f), "utf8")) as ChatSession)
+    .map((f) => readEncryptedJsonFile<ChatSession>(join(root, f)))
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 }
 
@@ -56,14 +54,7 @@ export function getChat(memberId: string, chatId: string): ChatSession {
   if (!existsSync(path)) {
     throw new Error(`Unknown chat "${chatId}" for member "${memberId}".`);
   }
-  const chat = JSON.parse(readFileSync(path, "utf8")) as ChatSession;
-  // Backfill TL;DRs for older long assistant replies saved before voice TL;DRs.
-  for (const message of chat.messages || []) {
-    if (message.role !== "assistant" || typeof message.tldr === "string") continue;
-    const tldr = buildReplyTldr(message.content);
-    if (tldr) message.tldr = tldr;
-  }
-  return chat;
+  return readEncryptedJsonFile<ChatSession>(path);
 }
 
 /** Validate a chat id so deletes/reads cannot escape the member chats directory. */
@@ -88,7 +79,7 @@ export function deleteChat(memberId: string, chatId: string): { deleted: true; i
   // Capture any turns saved before the ledger existed (or by older code)
   // before removing the transcript.
   try {
-    const chat = JSON.parse(readFileSync(path, "utf8")) as ChatSession;
+    const chat = readEncryptedJsonFile<ChatSession>(path);
     syncChatTurnsToDb(memberId, chat);
   } catch {
     // Best-effort: an unreadable transcript has no recoverable analytics.

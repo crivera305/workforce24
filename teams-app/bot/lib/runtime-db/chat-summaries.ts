@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { encryptField, readEncryptedJsonFile, readField } from "../data-crypto.js";
 import { currentTeamId, memberChatsDir } from "../paths.js";
 import { getDbEntry } from "./store.js";
 import type { ChatSummaryRow } from "../types.js";
@@ -69,7 +70,7 @@ export function upsertChatSummaryInDb(
     .run(
       memberId,
       summary.id,
-      summary.title,
+      encryptField(summary.title),
       summary.created_at,
       summary.updated_at,
       summary.message_count,
@@ -143,7 +144,7 @@ export function listChatSummariesFromDb(
           diskIds.add(chatId);
           if (knownMtime.get(chatId) === stMtime) continue;
           try {
-            const parsed = JSON.parse(readFileSync(full, "utf8")) as ChatSessionLike;
+            const parsed = readEncryptedJsonFile<ChatSessionLike>(full);
             if (!parsed?.id) continue;
             const summary = extractChatSummary(parsed);
             entry.db
@@ -165,7 +166,7 @@ export function listChatSummariesFromDb(
               .run(
                 memberId,
                 summary.id,
-                summary.title,
+                encryptField(summary.title),
                 summary.created_at,
                 summary.updated_at,
                 summary.message_count,
@@ -217,7 +218,7 @@ export function listChatSummariesFromDb(
 
   return rows.map((r) => ({
     id: r.chat_id,
-    title: r.title,
+    title: readField(r.title),
     created_at: r.created_at,
     updated_at: r.updated_at,
     message_count: Number(r.message_count) || 0,

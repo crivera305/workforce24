@@ -113,8 +113,11 @@ export function apiRateLimitRules(env: NodeJS.ProcessEnv = process.env): RateLim
       id: "api",
       limit: apiMax,
       windowMs: RATE_LIMIT_WINDOW_MS,
-      // Health checks are polled by Docker and must never be throttled.
-      matches: (_method, pathname) => pathname.startsWith("/api/") && pathname !== "/api/health",
+      // Health checks and Prometheus scrapes must never be throttled.
+      matches: (_method, pathname) =>
+        pathname.startsWith("/api/") &&
+        pathname !== "/api/health" &&
+        pathname !== "/api/metrics",
     },
   ];
 }

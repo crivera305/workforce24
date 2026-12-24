@@ -103,16 +103,20 @@ function normalizeMemberAssignments(raw: Partial<MemberDef>): MemberDef {
     delegation: { autonomous: Boolean(raw.delegation?.autonomous) },
     apps: [...apps],
     skills: [...new Set(skills)],
+    ...(typeof raw.memory_enabled === "boolean"
+      ? { memory_enabled: raw.memory_enabled }
+      : {}),
+    ...(typeof raw.webhook_enabled === "boolean"
+      ? { webhook_enabled: raw.webhook_enabled }
+      : {}),
     ...(hasVoice ? { voice: normalizeMemberVoiceConfig(raw.voice) } : {}),
   };
 }
 
 export function readMember(id: string): MemberDef {
-  const raw = readYamlFile<MemberDef & { role?: string }>(
+  const raw = readYamlFile<MemberDef>(
     join(teamPaths().membersRoot, id, "member.yaml"),
   );
-  // `role` is no longer part of the member model; drop it from older files.
-  delete raw.role;
   return normalizeMemberAssignments(raw);
 }
 
@@ -226,6 +230,8 @@ export async function updateMember(
     autonomous?: boolean;
     agents_md?: string;
     instructions?: string;
+    memory_enabled?: boolean;
+    webhook_enabled?: boolean;
     voice?: Partial<MemberVoiceConfig> | Record<string, unknown>;
   },
 ): Promise<MemberDef> {
@@ -273,6 +279,12 @@ export async function updateMember(
   }
   if (typeof patch.autonomous === "boolean") {
     member.delegation = { autonomous: patch.autonomous };
+  }
+  if (typeof patch.memory_enabled === "boolean") {
+    member.memory_enabled = patch.memory_enabled;
+  }
+  if (typeof patch.webhook_enabled === "boolean") {
+    member.webhook_enabled = patch.webhook_enabled;
   }
   if (patch.voice && typeof patch.voice === "object") {
     member.voice = normalizeMemberVoiceConfig(
@@ -331,6 +343,8 @@ export async function duplicateMember(
     ...source,
     id,
     name,
+    // Inbound webhooks stay off on a fresh duplicate until explicitly enabled.
+    webhook_enabled: false,
   };
   writeYamlFile(join(destDir, "member.yaml"), member);
   ensureMemberWorkspace(id);
@@ -348,6 +362,8 @@ export async function createMember(input: {
   autonomous?: boolean;
   apps?: string[];
   skills?: string[];
+  memory_enabled?: boolean;
+  webhook_enabled?: boolean;
   /** Optional per-member voice reply configuration. */
   voice?: Partial<MemberVoiceConfig>;
   /** Copy instructions, permissions, and assigned apps/skills from a shared catalog template. */
@@ -407,6 +423,13 @@ export async function createMember(input: {
     delegation: { autonomous: input.autonomous ?? template?.delegation?.autonomous ?? false },
     apps,
     skills,
+    ...(input.memory_enabled !== undefined
+      ? { memory_enabled: input.memory_enabled }
+      : template?.memory_enabled !== undefined
+        ? { memory_enabled: template.memory_enabled }
+        : {}),
+    // Member webhooks are opt-in; templates never enable them by default.
+    ...(input.webhook_enabled !== undefined ? { webhook_enabled: input.webhook_enabled } : {}),
     ...(input.voice || template?.voice
       ? { voice: normalizeMemberVoiceConfig(input.voice ?? template?.voice) }
       : {}),

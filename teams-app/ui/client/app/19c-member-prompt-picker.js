@@ -13,7 +13,6 @@ const MEMBER_PROMPT_APP_LABELS = {
   slack: "Slack",
   hubspot: "HubSpot",
   github: "GitHub",
-  notion: "Notion",
   twilio: "Twilio",
   elevenlabs: "ElevenLabs",
   ftp: "FTP",

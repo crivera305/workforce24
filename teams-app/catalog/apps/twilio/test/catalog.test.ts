@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { getCatalogApp, readCatalogAppInstructions } from "../../../../bot/lib/catalog.js";
-import { WORKFLOW_STEP_TYPES, stepTypeDefinition } from "../../../../bot/lib/workflow-steps.js";
+import { stepTypeDefinition, workflowStepTypes } from "../../../../bot/lib/workflow-steps.js";
 
 describe("Twilio catalog app", () => {
   it("loads twilio catalog definitions and instructions", () => {
@@ -24,7 +24,7 @@ describe("Twilio catalog app", () => {
     for (const type of expected) {
       const def = stepTypeDefinition(type);
       assert.ok(def, `expected step type ${type}`);
-      assert.ok(WORKFLOW_STEP_TYPES.some((t) => t.type === type));
+      assert.ok(workflowStepTypes().some((t) => t.type === type));
     }
   });
 });

@@ -399,6 +399,154 @@ function memberAppsToolsFormatValue(value) {
   }
 }
 
+function memberAppsToolsParseToolJson(value) {
+  if (value && typeof value === "object") return value;
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = JSON.parse(trimmed);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function memberAppsToolsIsImageReference(url, path) {
+  const explicitPath = String(path || "").trim();
+  if (/\.(?:png|jpe?g|webp|gif)$/i.test(explicitPath)) return true;
+  let decoded = String(url || "");
+  try {
+    decoded = decodeURIComponent(decoded);
+  } catch {
+    // Keep the raw value when the URL contains a literal percent sign.
+  }
+  return /\.(?:png|jpe?g|webp|gif)(?:[?&#]|$)/i.test(decoded);
+}
+
+function memberAppsToolsSafeImageUrl(rawUrl, fallbackPath, teamId, memberId) {
+  const value = typeof rawUrl === "string" ? rawUrl.trim() : "";
+  if (value.startsWith("/api/") && !/[\s"'<>\\]/.test(value)) {
+    return value;
+  }
+  const rel = String(fallbackPath || "")
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/^\.\//, "")
+    .replace(/^workspace\//, "");
+  if (!rel || rel.startsWith("/") || rel.includes("..") || rel.includes("?")) return "";
+  if (!/^[A-Za-z0-9._/-]+\.(?:png|jpe?g|webp|gif)$/i.test(rel)) return "";
+  const tid = typeof teamId === "string" ? teamId.trim() : "";
+  const mid = typeof memberId === "string" ? memberId.trim() : "";
+  if (!tid || !mid) return "";
+  return `/api/team/${encodeURIComponent(tid)}/members/${encodeURIComponent(mid)}/workspace/file?path=${encodeURIComponent(rel)}&raw=1`;
+}
+
+function memberAppsToolsExtractImages(call, context) {
+  const currentContext = context || {};
+  const teamId = typeof currentContext.teamId === "string" ? currentContext.teamId : "";
+  const memberId = typeof currentContext.memberId === "string" ? currentContext.memberId : "";
+  const images = [];
+  const seen = new Set();
+  const pushImage = (entry) => {
+    if (!entry) return;
+    let rawUrl = "";
+    let path = "";
+    let label = "";
+    let bytes = 0;
+    let revisedPrompt = "";
+    if (typeof entry === "string") {
+      rawUrl = entry;
+    } else if (typeof entry === "object") {
+      rawUrl = typeof entry.embed_url === "string" ? entry.embed_url : "";
+      if (!rawUrl && typeof entry.url === "string") rawUrl = entry.url;
+      path = typeof entry.path === "string" ? entry.path : "";
+      label = typeof entry.label === "string" ? entry.label : "";
+      bytes = typeof entry.bytes === "number" ? entry.bytes : 0;
+      revisedPrompt = typeof entry.revised_prompt === "string" ? entry.revised_prompt : "";
+    }
+    if (!rawUrl && !path) return;
+    if (!memberAppsToolsIsImageReference(rawUrl || path, path)) return;
+    const url = memberAppsToolsSafeImageUrl(rawUrl, path, teamId, memberId);
+    if (!url || seen.has(url)) return;
+    seen.add(url);
+    const fileName = path ? path.split("/").pop() || path : `Image ${images.length + 1}`;
+    images.push({
+      url,
+      path,
+      label: label || fileName,
+      bytes,
+      revised_prompt: revisedPrompt,
+    });
+  };
+
+  const rawOutput = call?.output;
+  const output = memberAppsToolsParseToolJson(rawOutput);
+  if (output) {
+    if (Array.isArray(output.images)) output.images.forEach(pushImage);
+    if (Array.isArray(output.screenshots)) output.screenshots.forEach(pushImage);
+    if (output.embed_url || output.path) {
+      pushImage({ embed_url: output.embed_url, path: output.path, bytes: output.bytes });
+    }
+    if (typeof output.markdown === "string") {
+      const mdPattern = /!\[([^\]]*)\]\(([^)\s]+)\)/g;
+      let mdMatch;
+      while ((mdMatch = mdPattern.exec(output.markdown))) {
+        if (!memberAppsToolsIsImageReference(mdMatch[2], "")) continue;
+        pushImage({ embed_url: mdMatch[2], label: mdMatch[1] });
+      }
+    }
+  }
+  if (typeof rawOutput === "string" && !output) {
+    // Recover image embeds when a long multi-image output was truncated mid-JSON.
+    const urlPattern = /"(?:embed_url|url)"\s*:\s*"((?:[^"\\]|\\.)*)"/g;
+    let match;
+    while ((match = urlPattern.exec(rawOutput))) {
+      let decoded = match[1];
+      try {
+        decoded = JSON.parse(`"${match[1]}"`);
+      } catch {
+        // Keep the raw fragment when it cannot be decoded as a JSON string.
+      }
+      if (!memberAppsToolsIsImageReference(decoded, "")) continue;
+      pushImage(decoded);
+    }
+  }
+  return images;
+}
+
+function memberAppsToolsFormatBytes(bytes) {
+  const value = typeof bytes === "number" && Number.isFinite(bytes) ? bytes : 0;
+  if (value <= 0) return "";
+  if (value >= 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+  if (value >= 1024) return `${Math.round(value / 1024)} KB`;
+  return `${Math.round(value)} B`;
+}
+
+function memberAppsToolsCallImagesHtml(images, call) {
+  if (!Array.isArray(images) || !images.length) return "";
+  const input = memberAppsToolsParseToolJson(call?.input);
+  const prompt = input && typeof input.prompt === "string" ? input.prompt.trim() : "";
+  const cards = images
+    .map((image, index) => {
+      const alt =
+        image.revised_prompt ||
+        (prompt ? prompt.slice(0, 140) : "") ||
+        `Generated image ${index + 1}`;
+      const meta = [image.label, memberAppsToolsFormatBytes(image.bytes)]
+        .filter(Boolean)
+        .join(" · ");
+      return `<figure class="mta-call-image-card">
+      <a class="mta-call-image-link" href="${escapeHtml(image.url)}" target="_blank" rel="noopener" title="Open ${escapeHtml(image.label)} full size">
+        <img class="mta-call-image" src="${escapeHtml(image.url)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async" />
+      </a>
+      ${meta ? `<figcaption class="mta-call-image-meta" title="${escapeHtml(meta)}">${escapeHtml(meta)}</figcaption>` : ""}
+    </figure>`;
+    })
+    .join("");
+  return `<div class="mta-call-images" data-mta-images="${images.length}">${cards}</div>`;
+}
+
 function memberAppsToolsCallHtml(call) {
   const inputText = memberAppsToolsFormatValue(call.input);
   const outputText = memberAppsToolsFormatValue(call.output);
@@ -407,6 +555,13 @@ function memberAppsToolsCallHtml(call) {
   const chatButton = call.chat_id
     ? `<button type="button" class="mta-link-btn" data-mta-open-chat="${escapeHtml(call.chat_id)}">${escapeHtml(chatTitle)} →</button>`
     : `<span class="meta">${escapeHtml(chatTitle)}</span>`;
+  const imagesHtml = memberAppsToolsCallImagesHtml(
+    memberAppsToolsExtractImages(call, {
+      teamId: typeof activeTeamId === "string" ? activeTeamId : "",
+      memberId: typeof activeMemberId === "string" ? activeMemberId : "",
+    }),
+    call,
+  );
   const ioBlock =
     inputText || outputText
       ? `<details class="mta-call-details">
@@ -424,6 +579,7 @@ function memberAppsToolsCallHtml(call) {
       <span class="mta-call-time" title="${escapeHtml(call.at)}">${escapeHtml(when)}</span>
       ${chatButton}
     </div>
+    ${imagesHtml}
     ${ioBlock}
   </article>`;
 }

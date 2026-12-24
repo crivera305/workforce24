@@ -59,10 +59,14 @@ Add `TEAMS_UI_USERNAME` and `TEAMS_UI_PASSWORD` to `teams-app/.env.local`
 (loaded by `npm run ui` / Docker `env_file`). The UI server **refuses to start**
 without both values. Visitors must sign in at `/login`; the session is kept in
 an `HttpOnly`, `SameSite=Lax`, HMAC-signed cookie (`TEAMS_UI_SESSION_SECRET`
-optional; `TEAMS_UI_SESSION_TTL_HOURS`, default 168; `TEAMS_UI_COOKIE_SECURE=1`
-for HTTPS). `/api/webhooks/*` and `/api/health` remain public — webhooks keep
-their own bearer/provider authentication. The top bar has a **Sign out** button
-(`POST /logout`).
+optional; `TEAMS_UI_SESSION_TTL_HOURS`, default 12; `TEAMS_UI_IDLE_TIMEOUT_MINUTES`,
+default 30; `TEAMS_UI_COOKIE_SECURE=1` for HTTPS). `/api/webhooks/*` and
+`/api/health` are reachable without a portal login, but webhooks **fail closed**:
+they require a configured team `WEBHOOK_SECRET` bearer token or an app-specific
+provider signing secret (for example `ELEVENLABS_WEBHOOK_SECRET`), and are
+rejected with `401` when no webhook auth is configured. The server logs a startup
+warning when webhook-enabled members lack webhook authentication. The top bar has
+a **Sign out** button (`POST /logout`).
 
 ## Run with Docker (recommended)
 
@@ -146,6 +150,74 @@ encryption (FileVault/LUKS) or container isolation, since code running as the
 same user/container can read the key too.
 
 Slack Socket Mode attaches to **`ui/server.ts`**, not `bot/channels/`.
+
+### Customer data at rest, retention, and DSAR
+
+All app-managed customer data is encrypted at rest with AES-256-GCM envelopes
+derived from `TEAMS_SECRETS_KEY`: SQLite runtime DB fields (KV, event payloads,
+task/chat titles, usage queries), chats, execution/event/task YAML, member logs,
+memories, knowledge-base documents and text indexes, builder sessions, and
+schedules. Legacy plaintext state is migrated in place on server startup; read
+paths accept legacy plaintext until then. Agent workspace scratchpads
+(`workspace/`) and harness session files (`chats/*.pi.jsonl`) stay under host
+disk encryption (FileVault/LUKS) by design.
+
+Per-team retention covers chats, executions, logs, builder sessions, and usage
+analytics (`TEAMS_RETENTION_*_DAYS` defaults; `0` disables a category). The UI
+server purges expired state hourly, and `team_admin` endpoints under
+`/api/team/<id>/data-protection/*` expose status, policy updates, dry-run/manual
+purges, member DSAR export/erasure, and an encrypted append-only privacy audit
+trail. See [`docs/data-protection.md`](docs/data-protection.md) for the store
+list, API payloads, host-disk boundary, and DSAR behavior.
+
+### Encrypted backups, restore testing, and disaster recovery
+
+`bot/lib/backup.ts` creates AES-256-GCM encrypted backups (`TMDATA01`
+envelope) of the runtime state root plus consistent SQLite `VACUUM INTO`
+snapshots and an optional committed team-config snapshot. Archives are written
+atomically with mode `0600` and a `.sha256` sidecar.
+
+```bash
+npm run backup                               # -> <state root>/backups (TEAMS_BACKUP_DIR overrides)
+npm run backup:verify -- --archive <file>    # decrypt + manifest/checksum validation
+npm run backup:drill  -- --archive <file>    # restore to temp dir + PRAGMA integrity_check
+npm run backup:restore -- --archive <file> --target /empty/state [--force]
+```
+
+Set `TEAMS_BACKUP_DIR` (and optionally `TEAMS_BACKUP_INTERVAL_MS` /
+`TEAMS_BACKUP_KEEP`) to have the UI server run scheduled backups, or schedule
+`npm run backup` from cron/systemd and ship archives offsite. The master key
+(`TEAMS_SECRETS_KEY`) is **not** stored in archives — back it up separately.
+See [`../compliance/runbooks/backup-and-restore.md`](../compliance/runbooks/backup-and-restore.md)
+and [`../compliance/runbooks/dr-runbook.md`](../compliance/runbooks/dr-runbook.md)
+for RPO/RTO, key custody, restore drills, and DR procedures.
+
+## Compliance and security program
+
+Governance actions (policy sign-off, role assignments, risk acceptance,
+vendor reviews, privacy notice publication, operational task evidence, and
+restore-drill results) are recorded from the Super Admin SOC 2 page
+(`/admin/compliance/soc2` → **What still needs to be done**) and stored encrypted at rest
+under the state root; no repository edits are required. SOC 2 governance
+artifacts live in [`../compliance/`](../compliance/README.md):
+TSC-mapped policy suite, risk register/assessment, control ownership matrix,
+evidence calendar, incident-response and breach-notification runbooks,
+tabletop scenario, and backup/DR runbooks. `test/compliance.test.ts` validates
+policy metadata, TSC coverage, risk/control links, required artifacts, and
+relative links; `test/backup.test.ts` covers backup encryption, verification,
+restore, pruning, tamper/wrong-key rejection, and restore drills.
+
+## Observability
+
+Teams emits structured observability with no extra runtime dependencies:
+
+- **Structured logging** — JSON log lines to stdout/stderr (`ts`, `level`, `service`, `msg`, `request_id`, `trace_id`, `span_id`, `team_id`, `user_id`, plus fields). Control verbosity with `TEAMS_LOG_LEVEL` (`debug` | `info` | `warn` | `error` | `silent`, default `info`). Sensitive keys (authorization, cookies, passwords, tokens, API keys) are redacted, and known runtime secrets are scrubbed from error messages/stacks before logging.
+- **Request & trace correlation** — every HTTP request gets an `x-request-id` response header (an inbound `x-request-id` is preserved when valid) and a W3C `traceparent` is honored for trace correlation. HTTP requests, webhook/scheduled workflow runs, workflow steps, and member chat turns emit spans; nested async logs inherit the request/trace/span context.
+- **Prometheus metrics** — `GET /api/metrics` serves Prometheus text format (`text/plain; version=0.0.4`). It requires a portal session unless `TEAMS_METRICS_TOKEN` is set, in which case `Authorization: Bearer <token>` allows scraping. Metrics cover HTTP traffic/latency, workflow executions, workflow steps, captured errors, and Node process gauges. Route path parameters are normalized (`:id`) to keep label cardinality bounded; `/api/health` and `/api/metrics` are exempt from rate limiting.
+- **Error tracking** — unexpected errors are captured with `captureError` (error counter + structured error log) and forwarded as Sentry envelopes when `SENTRY_DSN` is set (works with Sentry SaaS and self-hosted/Community Edition). `uncaughtException` and `unhandledRejection` are captured at process level. Secrets are redacted before events are sent.
+- **Tracing export** — set `OTEL_EXPORTER_OTLP_ENDPOINT` or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` to export spans as OTLP/HTTP JSON (`/v1/traces`) to an OpenTelemetry collector; optional auth headers via `OTEL_EXPORTER_OTLP_HEADERS`. Spans are also emitted as `debug`-level structured logs when `TEAMS_LOG_LEVEL=debug`.
+
+See [`.env.example`](.env.example) for all observability variables.
 
 ## Checks
 

@@ -17,7 +17,7 @@ describe("member prompt context", () => {
     const eligible = eligibleProactivityPrompts(["slack", "hubspot"]);
     assert.equal(eligible.some((item) => item.id === "ops-slack-updates"), true);
     assert.equal(eligible.some((item) => item.id === "app-twilio-callbacks"), false);
-    assert.equal(eligible.some((item) => item.id === "app-notion-knowledge-audit"), false);
+    assert.equal(all.some((item) => (item.apps ?? []).includes("notion")), false);
 
     const withTwilio = eligibleProactivityPrompts(["slack", "hubspot", "twilio"]);
     assert.equal(withTwilio.some((item) => item.id === "app-twilio-callbacks"), true);
@@ -41,7 +41,7 @@ describe("member prompt context", () => {
     assert.match(text, /GitHub: "Check open GitHub PRs"/);
     assert.equal(text.includes('Empty:'), false);
     assert.match(text, /### Workspace actions/);
-    assert.equal(text.includes("Find outdated Notion pages"), false, "notion prompts require a connected app");
+    assert.equal(text.includes("Notion"), false, "notion prompts were removed");
     assert.match(text, /Summarize recent Slack updates/);
   });
 

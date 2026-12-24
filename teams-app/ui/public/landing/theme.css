@@ -1,0 +1,68 @@
+/* Agent24 landing theme — shared tokens for the landing page and its supporting pages. */
+:root {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial,
+    sans-serif;
+  --font-serif: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  --page-bg: #fcfcfc;
+  --page-ink: #101010;
+  --page-ink-strong: #050505;
+  --page-muted: #6e7770;
+  --page-muted-2: #7d827e;
+  --page-line: #e9ebe6;
+  --page-surface: #ffffff;
+  --page-surface-2: #f4f6f2;
+  --page-surface-3: #eef1ec;
+  --page-code-bg: #f1f3ef;
+  --page-code-ink: #2c352c;
+  --page-accent: #3f6148;
+  --page-accent-soft: #e8f1e9;
+  --page-success: #2a6a4a;
+  --page-success-bg: #e7f4ec;
+  --page-coral: #bb633b;
+  --page-pill-bg: #eef0ec;
+  --page-shadow: 0 1px 2px rgba(16, 24, 16, 0.04), 0 14px 40px rgba(16, 24, 16, 0.06);
+  --page-shadow-soft: 0 8px 24px rgba(16, 24, 16, 0.05);
+
+  --theme-icon-display: inline-flex;
+  color-scheme: light;
+}
+
+:root[data-color-scheme="dark"] {
+  --page-bg: #141714;
+  --page-ink: #eef0ec;
+  --page-ink-strong: #ffffff;
+  --page-muted: #9aa39a;
+  --page-muted-2: #8f978e;
+  --page-line: #2a3129;
+  --page-surface: #1a1f1a;
+  --page-surface-2: #222922;
+  --page-surface-3: #2a322a;
+  --page-code-bg: #1b211b;
+  --page-code-ink: #d7e2d4;
+  --page-accent: #9fd0a8;
+  --page-accent-soft: #223328;
+  --page-success: #8ed3a6;
+  --page-success-bg: #1f3428;
+  --page-coral: #e39a78;
+  --page-pill-bg: #252d25;
+  --page-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 18px 50px rgba(0, 0, 0, 0.4);
+  --page-shadow-soft: 0 10px 28px rgba(0, 0, 0, 0.32);
+
+  color-scheme: dark;
+}
+
+/* Theme toggle shows one glyph at a time: the stored preference (system by default). */
+:root[data-theme-pref="system"] .theme-icon--light,
+:root[data-theme-pref="system"] .theme-icon--dark {
+  display: none;
+}
+:root[data-theme-pref="light"] .theme-icon--system,
+:root[data-theme-pref="light"] .theme-icon--dark {
+  display: none;
+}
+:root[data-theme-pref="dark"] .theme-icon--system,
+:root[data-theme-pref="dark"] .theme-icon--light {
+  display: none;
+}

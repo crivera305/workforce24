@@ -8,7 +8,7 @@ import { startExecution } from "../lib/runtime.js";
 export default defineTool({
   description: prompt`
     Start a workflow execution in the current team. Allocates
-    EX-##### under that team's runtime folder and indexes it in host kv.
+    EX-##### under that team's runtime folder and indexes it in runtime.db.
   `,
   inputSchema: z
     .object({

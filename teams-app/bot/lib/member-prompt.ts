@@ -1,4 +1,6 @@
 import { buildMemberAppTools } from "./member-app-tools.js";
+import { knowledgeBasePromptContextLines } from "./knowledge-base.js";
+import { isMemberMemoryEnabled, memoryPromptContextLines } from "./memory.js";
 import { normalizeMemberCategory } from "./member-categories.js";
 import {
   memberLanguageLabel,
@@ -69,6 +71,7 @@ export async function buildMemberContext(
   const appTools = await buildMemberAppTools(memberId);
   const detail = getMemberDetail(memberId);
   const e = detail.member;
+  const memoryEnabled = isMemberMemoryEnabled(e);
   const memberCategory = normalizeMemberCategory(e.category, "Operations");
   const memberLanguage = normalizeMemberLanguage(e.language);
   const memberLanguageName = memberLanguageLabel(memberLanguage);
@@ -130,6 +133,7 @@ export async function buildMemberContext(
     `- Description: ${e.description}`,
     `- Provider: ${normalizeProvider(e.provider)}`,
     `- Model: ${e.model}`,
+    `- Memory: ${memoryEnabled ? "enabled" : "disabled"}`,
     `- Autonomous delegation: ${e.delegation?.autonomous ? "enabled" : "disabled"}`,
     "",
     "## Language",
@@ -183,6 +187,14 @@ export async function buildMemberContext(
     "- Keep any scripts, generated code, repositories, reports, and working files here so they are preserved.",
     "- When asked where your files are or to create/inspect local files, use this directory.",
     "",
+    ...knowledgeBasePromptContextLines(memberId),
+    ...(memoryEnabled
+      ? memoryPromptContextLines(memberId)
+      : [
+          "## Memory",
+          "- Persistent Memory is disabled for you by an operator. Do not use memory tools and do not claim to remember information from memory.",
+          "",
+        ]),
     ...(detail.agents_md.trim()
       ? ["## AGENTS.md", detail.agents_md.trim(), ""]
       : []),
@@ -254,8 +266,10 @@ export async function buildMemberContext(
     "- If another specialty is needed, the host may auto-delegate to someone on your Delegation roster who has the required app — do not refuse when a capable delegate is listed.",
     "- If the Delegation roster is empty and you lack the app, say an operator must grant Members permission (or enable the app on your Apps page).",
     "- Be concise unless the user asks for detail.",
-    "- When your reply is long or detailed (roughly over 600 characters, multiple sections, or tables), start with a spoken TL;DR: write `**TL;DR:** ` followed by 2–4 short sentences (about 40–70 words) in your own voice, as if you were explaining the takeaway to a colleague out loud, then continue with the full detailed write-up below.",
+    "- When your reply is long or detailed (roughly over 600 characters, multiple sections, or tables), start with a spoken TL;DR: write `**TL;DR:** ` followed by 2–4 sentences (about 40–75 words) in your own voice, as if you were explaining the takeaway to a colleague out loud, then continue with the full detailed write-up below.",
+    "- The TL;DR must summarize the whole reply, not just the first paragraph or greeting: state the main takeaway and then cover the key points from every section, list item, or table that follows so someone who reads only the TL;DR knows everything important in the answer.",
     "- Write the spoken TL;DR like a person talking, not a technical summary: lead with the bottom line in plain language, use first person (\"I\", \"we\") and contractions (\"can't\", \"I'd\"), and say what you would do next. Avoid jargon dumps, code identifiers, file paths, markdown tables, code blocks, and links in the TL;DR.",
+    "- Do not use emojis or emoticons in the TL;DR; keep it plain text so it reads cleanly and sounds natural when spoken aloud.",
     "- Spoken TL;DR example: \"We still have 20 open Dependabot alerts. The JavaScript fixes are ready to go, but we have two Symfony CVEs that we can't address without upgrading from Symfony 4.4. There's also a mitigation that's currently turned off in the production config that we need to look at. Once those are addressed, I'd move on to the Crypto/WebSocket items and cleaning up the remaining secrets.\"",
     "- Chat voice reads only the TL;DR aloud for long replies, so keep it self-contained and easy to speak.",
     ...pluginLines,

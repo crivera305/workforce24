@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getCatalogApp, readCatalogAppInstructions } from "../../../../bot/lib/catalog.js";
 import { catalogAppsRoot } from "../../../../bot/lib/paths.js";
-import { WORKFLOW_STEP_TYPES, stepTypeDefinition } from "../../../../bot/lib/workflow-steps.js";
+import { stepTypeDefinition, workflowStepTypes } from "../../../../bot/lib/workflow-steps.js";
 import { workflowSteps } from "../host/workflow.js";
 
 describe("ElevenLabs catalog app", () => {
@@ -28,7 +28,7 @@ describe("ElevenLabs catalog app", () => {
     for (const type of expected) {
       const def = stepTypeDefinition(type);
       assert.ok(def, `expected step type ${type}`);
-      assert.ok(WORKFLOW_STEP_TYPES.some((t) => t.type === type));
+      assert.ok(workflowStepTypes().some((t) => t.type === type));
     }
   });
 

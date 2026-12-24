@@ -10,7 +10,6 @@ import { listAvailableHarnessIds } from "../../bot/lib/harness/registry.js";
 import type { ProviderRuntimeOverrides, ProviderRuntimeSettings } from "../../bot/lib/types.js";
 import { currentTeamId, projectRoot } from "../../bot/lib/paths.js";
 import {
-  addTeamUser,
   allProvidersCatalog,
   getSecretStatus,
   listTeamConfigFiles,
@@ -18,10 +17,8 @@ import {
   providerCatalog,
   readTeamConfigFile,
   readTeam,
-  removeTeamUser,
   resolveSecret,
   updateTeamSecrets,
-  updateTeamUserRole,
   updateTeam,
 } from "../../bot/lib/team-settings.js";
 import { ensureEnabledAppWorkflows } from "../../bot/lib/app-workflow-starters.js";
@@ -137,33 +134,6 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
       sendJson(res, status, { error: message });
     }
     return true;
-  }
-
-  if (req.method === "POST" && pathname === "/api/team-settings/users") {
-    const body = (await readBody(req)) as {
-      name?: string;
-      email?: string;
-      role?: string;
-    };
-    const user = addTeamUser(body);
-    sendJson(res, 201, { user, users: listTeamUsers() });
-    return true;
-  }
-
-  const teamUserMatch = pathname.match(/^\/api\/team-settings\/users\/([a-z0-9]+(?:-[a-z0-9]+)*)$/);
-  if (teamUserMatch) {
-    const userId = teamUserMatch[1];
-    if (req.method === "PATCH") {
-      const body = (await readBody(req)) as { role?: string };
-      const user = updateTeamUserRole(userId, body.role ?? "member");
-      sendJson(res, 200, { user, users: listTeamUsers() });
-      return true;
-    }
-    if (req.method === "DELETE") {
-      const users = removeTeamUser(userId);
-      sendJson(res, 200, { users });
-      return true;
-    }
   }
 
   if (req.method === "PATCH" && pathname === "/api/team-settings") {

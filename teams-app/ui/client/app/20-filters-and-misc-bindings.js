@@ -58,6 +58,13 @@ try {
     console.warn("[ui] health check failed:", err?.message || err);
     return undefined;
   });
+  try {
+    const me = await api("/api/auth/me");
+    currentUser = me.user || null;
+  } catch {
+    currentUser = null;
+  }
+  if (typeof applyRoleUi === "function") applyRoleUi();
   await loadTeams();
   // The root goes to Team Admin.
   if (currentPath() === "/") {
@@ -113,7 +120,6 @@ try {
 /* ==========================================================================
    Webhook code samples (language dropdown)
    ========================================================================== */
-const WH_SECRET_PLACEHOLDER = "YOUR_BEARER_TOKEN";
 
 const pyLiteral = (value, indent = 0) => {
   const pad = "    ".repeat(indent + 1);

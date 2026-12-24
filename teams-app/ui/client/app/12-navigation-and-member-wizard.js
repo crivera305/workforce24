@@ -25,6 +25,8 @@ function hideAllViews() {
   workflowNewView?.classList.add("hidden");
   memberNewView?.classList.add("hidden");
   teamSettingsView.classList.add("hidden");
+  document.getElementById("knowledge-base-view")?.classList.add("hidden");
+  document.getElementById("memory-view")?.classList.add("hidden");
 }
 
 function setChromeMode(mode) {
@@ -36,6 +38,7 @@ function setChromeMode(mode) {
 }
 
 function showAdmin() {
+  if (typeof closeMemberChatPopout === "function") closeMemberChatPopout({ restoreDom: true });
   hideAllViews();
   adminView.classList.remove("hidden");
   setChromeMode("admin");

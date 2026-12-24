@@ -2,11 +2,41 @@
 function adminRouteFromHash() {
   const wfMatch = currentPath().match(/^\/admin\/workflows\/([a-z0-9]+(?:-[a-z0-9]+)*)$/);
   if (wfMatch) return { section: "workflow-edit", workflowId: wfMatch[1] };
+  const complianceMatch = currentPath().match(/^\/admin\/compliance\/soc2$/);
+  if (complianceMatch) return { section: "soc2" };
+  if (currentPath() === "/admin/compliance" || currentPath() === "/admin/soc2") {
+    return { section: "soc2", canonicalPath: "/admin/compliance/soc2" };
+  }
   const match = currentPath().match(/^\/admin(?:\/(members|workflows|skills|apps))?$/);
   if (!match) return null;
   const section = match[1] || "home";
   return { section };
 }
+
+function setComplianceNavExpanded(expanded) {
+  const parent = document.getElementById("hs-nav-compliance");
+  const sublist = document.getElementById("hs-compliance-subnav");
+  if (parent) {
+    parent.setAttribute("aria-expanded", expanded ? "true" : "false");
+    parent.classList.toggle("is-expanded", Boolean(expanded));
+  }
+  if (sublist) sublist.classList.toggle("hidden", !expanded);
+}
+
+function complianceNavExpanded() {
+  const parent = document.getElementById("hs-nav-compliance");
+  return Boolean(parent && parent.getAttribute("aria-expanded") === "true");
+}
+
+document.getElementById("hs-nav-compliance")?.addEventListener("click", (event) => {
+  event.preventDefault();
+  if (adminSection === "soc2") {
+    setComplianceNavExpanded(!complianceNavExpanded());
+    return;
+  }
+  setComplianceNavExpanded(true);
+  navigate("/admin/compliance/soc2");
+});
 
 function setAdminSection(section) {
   adminSection = section || "home";
@@ -15,9 +45,14 @@ function setAdminSection(section) {
   document.getElementById("admin-workflows-panel").classList.toggle("hidden", adminSection !== "workflows");
   document.getElementById("admin-skills-panel").classList.toggle("hidden", adminSection !== "apps");
   document.getElementById("admin-skillmd-panel")?.classList.toggle("hidden", adminSection !== "skills");
+  document.getElementById("admin-soc2-panel")?.classList.toggle("hidden", adminSection !== "soc2");
   document.querySelectorAll("#hs-super-admin-nav [data-super-admin-page]").forEach((el) => {
     el.classList.toggle("active", el.dataset.superAdminPage === adminSection);
   });
+  const complianceParent = document.getElementById("hs-nav-compliance");
+  const onCompliance = adminSection === "soc2";
+  complianceParent?.classList.toggle("active", onCompliance);
+  if (onCompliance) setComplianceNavExpanded(true);
 
   if (adminSection === "home") {
     document.getElementById("team-name").textContent = "Teams";
@@ -39,6 +74,11 @@ function setAdminSection(section) {
     document.getElementById("team-description").textContent =
       "Procedural SKILL.md knowledge imported from SkillMD.";
     document.title = "Skills · Team";
+  } else if (adminSection === "soc2") {
+    document.getElementById("team-name").textContent = "SOC 2 readiness";
+    document.getElementById("team-description").textContent =
+      "Track implemented controls and the human actions remaining for a SOC 2 Type II audit.";
+    document.title = "SOC 2 readiness · Team";
   } else {
     document.getElementById("team-name").textContent = "Apps";
     document.getElementById("team-description").textContent =
@@ -58,10 +98,25 @@ function teamInitials(name) {
   return (words.length > 1 ? words[0][0] + words[1][0] : String(name).slice(0, 2)).toUpperCase();
 }
 
+function applyRoleUi() {
+  const isSuper = Boolean(currentUser?.super_admin);
+  document.getElementById("new-team-btn")?.classList.toggle("hidden", !isSuper);
+  document.querySelector(".admin-library")?.classList.toggle("hidden", !isSuper);
+  document
+    .querySelectorAll('#hs-super-admin-nav [data-super-admin-page]:not([data-super-admin-page="home"])')
+    .forEach((el) => el.classList.toggle("hidden", !isSuper));
+  document
+    .querySelectorAll("#hs-super-admin-nav [data-super-admin-group]")
+    .forEach((el) => el.classList.toggle("hidden", !isSuper));
+}
+
 function renderAdminTeams() {
   const root = document.getElementById("admin-teams");
+  const isSuper = Boolean(currentUser?.super_admin);
   if (!teamList.length) {
-    root.innerHTML = `<p class="meta">No teams yet. Create one to get started.</p>`;
+    root.innerHTML = isSuper
+      ? `<p class="meta">No teams yet. Create one to get started.</p>`
+      : `<p class="meta">You do not belong to any teams yet. Ask a platform administrator to add you.</p>`;
     return;
   }
   root.innerHTML = teamList
@@ -79,7 +134,7 @@ function renderAdminTeams() {
         </button>
         <div class="crud-actions">
           <button type="button" class="ghost" data-edit-team="${escapeHtml(team.id)}">Edit</button>
-          <button type="button" class="ghost danger" data-delete-team="${escapeHtml(team.id)}">Delete</button>
+          ${isSuper ? `<button type="button" class="ghost danger" data-delete-team="${escapeHtml(team.id)}">Delete</button>` : ""}
         </div>
       </article>`,
     )
@@ -413,9 +468,13 @@ async function refreshAdmin(section = adminSection) {
   renderAdminSkills();
   showAdmin();
   setAdminSection(section);
+  if (section === "soc2") {
+    await loadSoc2Readiness(true);
+  }
 }
 
 async function switchTeam(teamId) {
+  if (typeof closeMemberChatPopout === "function") closeMemberChatPopout({ restoreDom: true });
   activeTeamId = teamId;
   activeMemberId = null;
   activeMemberName = null;
@@ -431,6 +490,13 @@ async function routeFromHash() {
   const hash = currentPath() || "/admin";
   const adminRoute = adminRouteFromHash();
   if (adminRoute) {
+    if (adminRoute.section !== "home" && currentUser && !currentUser.super_admin) {
+      navigate("/admin");
+      return;
+    }
+    if (adminRoute.canonicalPath && location.pathname !== adminRoute.canonicalPath) {
+      history.replaceState(null, "", adminRoute.canonicalPath);
+    }
     activeTeamId = null;
     loadedTeamId = null;
     if (adminRoute.section === "workflow-edit" && adminRoute.workflowId) {
@@ -496,6 +562,16 @@ async function routeFromHash() {
       navigate(teamHash("/home"));
       showHome();
     });
+    return;
+  }
+
+  if (rest === "/knowledge" || rest === "/knowledge-base") {
+    showKnowledgeBasePage();
+    return;
+  }
+
+  if (rest === "/memory") {
+    showMemoryPage();
     return;
   }
 
@@ -590,7 +666,7 @@ async function routeFromHash() {
   }
 
   const memberMatch = rest.match(
-    /^\/members\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/(?:chat(?:\/([A-Za-z0-9][A-Za-z0-9_-]*))?|(workspace|settings(?:\/apps)?|skills|apps(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?|app\/([a-z0-9]+(?:-[a-z0-9]+)*)|workflows|executions|instructions|logs|analytics|webhook|scheduler)))?$/,
+    /^\/members\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/(?:chat(?:\/([A-Za-z0-9][A-Za-z0-9_-]*))?|(workspace|knowledge|settings(?:\/(?:ai|memory|voice|apps))?|memory|skills|apps(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?|app\/([a-z0-9]+(?:-[a-z0-9]+)*)|workflows|executions|instructions|logs|analytics|webhook|scheduler)))?$/,
   );
   if (memberMatch) {
     const memberId = memberMatch[1];

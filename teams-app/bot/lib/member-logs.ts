@@ -1,5 +1,6 @@
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { encryptField, readField, writePrivateTextFile } from "./data-crypto.js";
 import { assertTeamPresent, memberLogsPath, teamPaths } from "./paths.js";
 
 export type MemberLogLevel = "info" | "action" | "error";
@@ -47,7 +48,7 @@ export function appendMemberLog(
     message: input.message,
     details: input.details,
   };
-  appendFileSync(path, `${JSON.stringify(entry)}\n`, "utf8");
+  appendFileSync(path, `${encryptField(JSON.stringify(entry))}\n`, "utf8");
   return entry;
 }
 
@@ -66,13 +67,60 @@ export function listMemberLogs(
   const slice = lines.slice(-capped);
   const entries: MemberLogEntry[] = [];
   for (const line of slice) {
-    try {
-      entries.push(JSON.parse(line) as MemberLogEntry);
-    } catch {
-      // skip corrupt lines
-    }
+    const parsed = parseLogLine(line);
+    if (parsed) entries.push(parsed);
   }
   return entries.reverse();
+}
+
+/** Decode one log line: encrypted envelope for new writes, legacy JSON plaintext otherwise. */
+function parseLogLine(line: string): MemberLogEntry | null {
+  try {
+    return JSON.parse(readField(line)) as MemberLogEntry;
+  } catch {
+    return null;
+  }
+}
+
+/** Every persisted log entry for a member (decrypted), oldest first. Used by DSAR export. */
+export function readAllMemberLogs(memberId: string): MemberLogEntry[] {
+  return readAllLogEntries(memberId);
+}
+
+/**
+ * Retention purge for one member's log: drop entries older than `cutoffIso`
+ * and rewrite the file with encrypted lines. Returns the number removed.
+ */
+export function pruneMemberLogsBefore(
+  memberId: string,
+  cutoffIso: string,
+  opts: { dryRun?: boolean } = {},
+): number {
+  const path = logPath(memberId);
+  if (!existsSync(path)) return 0;
+  const rawLines = readFileSync(path, "utf8")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const kept: string[] = [];
+  let removed = 0;
+  for (const line of rawLines) {
+    const entry = parseLogLine(line);
+    const at = typeof entry?.at === "string" ? entry.at : "";
+    if (entry && at && at < cutoffIso) {
+      removed += 1;
+      continue;
+    }
+    kept.push(entry ? encryptField(JSON.stringify(entry)) : line);
+  }
+  if (removed > 0 && !opts.dryRun) {
+    if (kept.length) {
+      writePrivateTextFile(path, `${kept.join("\n")}\n`);
+    } else {
+      rmSync(path, { force: true });
+    }
+  }
+  return removed;
 }
 
 function readAllLogEntries(memberId: string): MemberLogEntry[] {
@@ -82,11 +130,8 @@ function readAllLogEntries(memberId: string): MemberLogEntry[] {
   for (const line of readFileSync(path, "utf8").split("\n")) {
     const trimmed = line.trim();
     if (!trimmed) continue;
-    try {
-      entries.push(JSON.parse(trimmed) as MemberLogEntry);
-    } catch {
-      // skip corrupt lines
-    }
+    const parsed = parseLogLine(trimmed);
+    if (parsed) entries.push(parsed);
   }
   return entries;
 }

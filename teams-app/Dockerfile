@@ -8,6 +8,7 @@ RUN apt-get update \
     curl \
     git \
     openssh-client \
+    tar \
     tini \
   && rm -rf /var/lib/apt/lists/*
 

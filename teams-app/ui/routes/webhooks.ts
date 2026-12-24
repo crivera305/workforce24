@@ -1,7 +1,13 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createChat, sendChatMessage } from "../../bot/lib/member-chat.js";
-import { linkedWorkflowIds, listMembers, workflowExists } from "../../bot/lib/team.js";
-import { teamExists, withTeam } from "../../bot/lib/paths.js";
+import {
+  linkedWorkflowIds,
+  listMembers,
+  memberExists,
+  readMember,
+  workflowExists,
+} from "../../bot/lib/team.js";
+import { listTeamIds, teamExists, withTeam } from "../../bot/lib/paths.js";
 import {
   finishExecution,
   recordEvent,
@@ -18,10 +24,10 @@ import {
 import {
   readRawBody,
   safeErrorMessage,
-  safeLogError,
   sendJson,
   type RouteContext,
 } from "../http.js";
+import { captureError, logger } from "../../bot/lib/observability/index.js";
 import { findIntegrationWebhookAdapter } from "../../bot/lib/app-registry.js";
 
 /** Compare bearer tokens in constant time without leaking length via digesting first. */
@@ -30,6 +36,61 @@ function secretMatches(supplied: string, expected: string): boolean {
   const a = createHash("sha256").update(supplied, "utf8").digest();
   const b = createHash("sha256").update(expected, "utf8").digest();
   return timingSafeEqual(a, b);
+}
+
+function sendUnauthorized(res: RouteContext["res"], message: string, code?: string): void {
+  res.setHeader("WWW-Authenticate", 'Bearer realm="webhook"');
+  sendJson(res, 401, { error: message, ...(code ? { code } : {}) });
+}
+
+/**
+ * Startup check: inbound webhooks fail closed, so warn operators when a team
+ * exposes webhook-enabled members without any webhook authentication configured.
+ */
+export function warnAboutUnauthenticatedWebhooks(): void {
+  for (const teamId of listTeamIds()) {
+    try {
+      const webhookMembers = withTeam(teamId, () =>
+        listMembers().filter((member) => member.webhook_enabled === true),
+      );
+      if (webhookMembers.length === 0) continue;
+      const hasGenericSecret = Boolean(
+        withTeam(teamId, () => resolveSecret("WEBHOOK_SECRET")?.trim()),
+      );
+      const hasProviderSecret = Boolean(
+        withTeam(teamId, () => resolveSecret("ELEVENLABS_WEBHOOK_SECRET")?.trim()),
+      );
+      if (!hasGenericSecret && !hasProviderSecret) {
+        logger.warn(
+          "Inbound webhooks are enabled but no webhook authentication is configured; requests will be rejected",
+          {
+            component: "ui.webhooks",
+            event: "webhook.auth_unconfigured",
+            team_id: teamId,
+            member_count: webhookMembers.length,
+          },
+        );
+      } else if (!hasGenericSecret) {
+        logger.warn(
+          "WEBHOOK_SECRET is not configured; generic member and workflow webhooks will be rejected",
+          {
+            component: "ui.webhooks",
+            event: "webhook.auth_unconfigured",
+            team_id: teamId,
+            member_count: webhookMembers.length,
+            provider_secret_configured: true,
+          },
+        );
+      }
+    } catch (err) {
+      logger.warn("Unable to audit webhook authentication configuration", {
+        component: "ui.webhooks",
+        event: "webhook.auth_audit_failed",
+        team_id: teamId,
+        error: safeErrorMessage(err),
+      });
+    }
+  }
 }
 
 export async function handleWebhookRoutes({ req, res, url, pathname, kv }: RouteContext): Promise<boolean> {
@@ -89,11 +150,24 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
       sendJson(res, auth.status, { error: safeErrorMessage(auth.error) });
       return true;
     }
-  } else if (configuredBearerSecret && !bearerValid) {
-    res.setHeader("WWW-Authenticate", 'Bearer realm="webhook"');
-    sendJson(res, 401, {
-      error: "Unauthorized webhook request. Send Authorization: Bearer <token>.",
+  } else if (!configuredBearerSecret) {
+    // Fail closed: never allow an unauthenticated webhook through when no
+    // secret is configured for the team.
+    logger.warn("Rejected webhook request because webhook authentication is not configured", {
+      component: "ui.webhooks",
+      event: "webhook.auth_unconfigured",
+      team_id: targetTeamId,
+      method: req.method,
+      route: pathname,
     });
+    sendUnauthorized(
+      res,
+      "Unauthorized webhook request. Webhook authentication is not configured.",
+      "webhook_auth_not_configured",
+    );
+    return true;
+  } else if (!bearerValid) {
+    sendUnauthorized(res, "Unauthorized webhook request. Send Authorization: Bearer <token>.");
     return true;
   }
 
@@ -141,12 +215,13 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
 
     return withTeam(teamId, async () => {
       if (
-        !listMembers().some((e) => e.id === memberId) ||
+        !memberExists(memberId) ||
+        readMember(memberId).webhook_enabled !== true ||
         !workflowExists(workflowId) ||
         !linkedWorkflowIds(memberId).includes(workflowId)
       ) {
-        // Same generic response for missing and unassigned targets so webhook
-        // callers cannot enumerate member or workflow ids.
+        // Same generic response for missing, disabled, and unassigned targets
+        // so webhook callers cannot enumerate member or workflow ids.
         sendJson(res, 404, { error: "Not found." });
         return true;
       }
@@ -205,10 +280,14 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
           execution: started.execution,
         });
         void withTeam(teamId, executeAndRecord).catch((err) => {
-          console.error(
-            `[webhook async] workflow=${workflowId} execution=${started.execution.id} failed:`,
-            safeLogError(err),
-          );
+          captureError(err, {
+            component: "webhooks",
+            message: "Async webhook execution failed",
+            team_id: teamId,
+            member_id: memberId,
+            workflow_id: workflowId,
+            execution_id: started.execution.id,
+          });
         });
         return true;
       }
@@ -241,7 +320,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
       return true;
     }
     return withTeam(teamId, async () => {
-      if (!listMembers().some((e) => e.id === memberId)) {
+      if (!memberExists(memberId) || readMember(memberId).webhook_enabled !== true) {
         sendJson(res, 404, { error: "Not found." });
         return true;
       }

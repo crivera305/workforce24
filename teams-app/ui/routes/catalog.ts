@@ -38,9 +38,25 @@ import { assistWorkflow } from "../../bot/lib/workflow-assist.js";
 import { workflowStepTypes } from "../../bot/lib/workflow-steps.js";
 import { readBody, safeErrorMessage, sendJson, type RouteContext } from "../http.js";
 
-export async function handleCatalogAndTeamRoutes({ req, res, url, pathname }: RouteContext): Promise<boolean> {
+export async function handleCatalogAndTeamRoutes({
+  req,
+  res,
+  url,
+  pathname,
+  session,
+}: RouteContext): Promise<boolean> {
   if (req.method === "GET" && pathname === "/api/team") {
-    sendJson(res, 200, { teams: listTeams(), default: DEFAULT_TEAM_ID });
+    // Team isolation: non-super users only ever see teams they belong to.
+    const allTeams = listTeams();
+    const accessible = session?.superAdmin
+      ? allTeams
+      : allTeams.filter((team) =>
+          session?.teams.some((membership) => membership.team_id === team.id),
+        );
+    const defaultTeam = accessible.some((team) => team.id === DEFAULT_TEAM_ID)
+      ? DEFAULT_TEAM_ID
+      : accessible[0]?.id ?? null;
+    sendJson(res, 200, { teams: accessible, default: defaultTeam });
     return true;
   }
 
@@ -356,6 +372,13 @@ export async function handleCatalogAndTeamRoutes({ req, res, url, pathname }: Ro
   }
 
   if (req.method === "POST" && pathname === "/api/team") {
+    if (!session?.superAdmin) {
+      sendJson(res, 403, {
+        error: "Only a platform administrator can create teams.",
+        code: "forbidden",
+      });
+      return true;
+    }
     const body = (await readBody(req)) as { id?: string; name?: string; description?: string };
     if (!body.id || !body.name) {
       sendJson(res, 400, { error: "id and name are required" });
@@ -385,6 +408,13 @@ export async function handleCatalogAndTeamRoutes({ req, res, url, pathname }: Ro
       return true;
     }
     if (req.method === "DELETE") {
+      if (!session?.superAdmin) {
+        sendJson(res, 403, {
+          error: "Only a platform administrator can delete teams.",
+          code: "forbidden",
+        });
+        return true;
+      }
       sendJson(res, 200, deleteTeam(teamId));
       return true;
     }

@@ -1,4 +1,5 @@
 import { currentTeamId } from "../paths.js";
+import { encryptField, readField } from "../data-crypto.js";
 import { getRuntimeDb } from "./store.js";
 
 // ---------------------------------------------------------------------------
@@ -12,7 +13,7 @@ export function runtimeKvGet(key: string, teamId: string = currentTeamId()): unk
     | undefined;
   if (typeof row?.value !== "string") return undefined;
   try {
-    return JSON.parse(row.value);
+    return JSON.parse(readField(row.value));
   } catch {
     return undefined;
   }
@@ -23,5 +24,5 @@ export function runtimeKvPut(key: string, value: unknown, teamId: string = curre
   db.prepare(
     `INSERT INTO kv (key, value, updated_at) VALUES (?, ?, ?)
      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-  ).run(key, JSON.stringify(value), new Date().toISOString());
+  ).run(key, encryptField(JSON.stringify(value)), new Date().toISOString());
 }

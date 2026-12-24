@@ -574,6 +574,7 @@ function renderMemberDetail(detail) {
     if (empWhUrl) {
       empWhUrl.textContent = `${location.origin}/api/webhooks/team/${encodeURIComponent(activeTeamId)}/members/${encodeURIComponent(e.id)}`;
     }
+    syncMemberWebhookToggleUi(e.webhook_enabled === true);
     document.getElementById("emp-wh-response-wrap")?.classList.add("hidden");
     document.getElementById("emp-wh-new-secret-box")?.classList.add("hidden");
     document.getElementById("emp-wh-wf-response-wrap")?.classList.add("hidden");
@@ -615,6 +616,8 @@ function renderMemberDetail(detail) {
     const settingsCategory = document.getElementById("settings-category");
     const settingsLanguage = document.getElementById("settings-language");
     const settingsAutonomous = document.getElementById("settings-autonomous");
+    const settingsMemoryEnabled = document.getElementById("settings-memory-enabled");
+    const settingsMemoryHint = document.getElementById("settings-memory-hint");
     const settingsProviderHint = document.getElementById("settings-provider-hint");
     if (settingsName) settingsName.value = e.name || "";
     fillMemberCategorySelect(settingsCategory, memberCategory);
@@ -630,6 +633,12 @@ function renderMemberDetail(detail) {
     }
     if (settingsDescription) settingsDescription.value = e.description || "";
     if (settingsAutonomous) settingsAutonomous.checked = !!e.delegation?.autonomous;
+    if (settingsMemoryEnabled) settingsMemoryEnabled.checked = e.memory_enabled !== false;
+    if (settingsMemoryHint) {
+      settingsMemoryHint.textContent = e.memory_enabled === false
+        ? "Memory is off for this member: memory tools and memory context are withheld from every chat."
+        : "Memory is on for this member: Team Memory and private Member Memory are available in chats and workflows.";
+    }
     renderMemberVoiceSettings(e);
 
     const apps = detail.apps || [];

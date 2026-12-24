@@ -3,6 +3,7 @@ import {
   normalizeTokenUsage,
   type TokenUsageCounts,
 } from "../ai-analytics.js";
+import { encryptField, readField } from "../data-crypto.js";
 import { currentTeamId } from "../paths.js";
 import { getDbEntry } from "./store.js";
 import type { ChatSession } from "../member-chat-types.js";
@@ -145,7 +146,7 @@ export function syncChatTurnsToDb(
         memberId,
         `${chat.id}:${index}`,
         chat.id,
-        chatTitle,
+        encryptField(chatTitle),
         chatCreatedAt,
         message.at || chatCreatedAt || "",
         analytics.provider || "unknown",
@@ -207,7 +208,7 @@ export function listAiTurnsFromDb(
     turn_id: String(row.turn_id),
     member_id: String(row.member_id),
     chat_id: String(row.chat_id),
-    chat_title: String(row.chat_title || row.chat_id),
+    chat_title: readField(row.chat_title) || String(row.chat_id),
     chat_created_at:
       typeof row.chat_created_at === "string" && row.chat_created_at
         ? row.chat_created_at

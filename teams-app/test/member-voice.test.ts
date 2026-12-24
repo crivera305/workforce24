@@ -14,22 +14,20 @@ import {
 } from "../bot/lib/team.js";
 import { createTeam, deleteTeam } from "../bot/lib/team-settings.js";
 import {
-  EDGE_TTS_VOICES,
+  TTS_VOICES,
   buildTtsProsody,
   buildTtsSsml,
-  generateSecMsGec,
-  hashSecMsGecV2,
   resolveTtsVoice,
-  splitTtsText,
-  synthesizeSpeech,
-  synthesizeSpeechStream,
-} from "../ui/tts/edge-tts.js";
+} from "../ui/tts/voices.js";
+import { splitTtsText } from "../ui/tts/speech-pipeline.js";
+import { synthesizeSpeech, synthesizeSpeechStream } from "../ui/tts/index.js";
 
 const ROOT = join(import.meta.dirname, "..");
 
 function loadVoiceClientHelpers(): {
   memberVoiceSpeechText: (rawText: string, opts?: { summarizeLong?: boolean }) => string;
   memberVoiceExtractTldr: (rawText: string) => string;
+  memberVoiceMessageTldr: (msg: { role: string; content: string; tldr?: string }) => string;
 } {
   const source = readFileSync(join(ROOT, "ui/client/app/19-member-voice.js"), "utf8");
   const sandbox: Record<string, unknown> = {
@@ -40,12 +38,13 @@ function loadVoiceClientHelpers(): {
   };
   createContext(sandbox);
   runInContext(
-    `${source}\nthis.__voiceHelpers = { memberVoiceSpeechText, memberVoiceExtractTldr };`,
+    `${source}\nthis.__voiceHelpers = { memberVoiceSpeechText, memberVoiceExtractTldr, memberVoiceMessageTldr };`,
     sandbox,
   );
   return sandbox.__voiceHelpers as {
     memberVoiceSpeechText: (rawText: string, opts?: { summarizeLong?: boolean }) => string;
     memberVoiceExtractTldr: (rawText: string) => string;
+    memberVoiceMessageTldr: (msg: { role: string; content: string; tldr?: string }) => string;
   };
 }
 
@@ -138,12 +137,12 @@ describe("member voice configuration", () => {
   });
 
   it("offers top 5 curated neural female and male voices", () => {
-    const female = EDGE_TTS_VOICES.filter((voice) => voice.gender === "female");
-    const male = EDGE_TTS_VOICES.filter((voice) => voice.gender === "male");
+    const female = TTS_VOICES.filter((voice) => voice.gender === "female");
+    const male = TTS_VOICES.filter((voice) => voice.gender === "male");
     assert.equal(female.length, 5);
     assert.equal(male.length, 5);
-    assert.equal(new Set(EDGE_TTS_VOICES.map((voice) => voice.id)).size, 10);
-    for (const voice of EDGE_TTS_VOICES) {
+    assert.equal(new Set(TTS_VOICES.map((voice) => voice.id)).size, 10);
+    for (const voice of TTS_VOICES) {
       assert.match(voice.id, /^[a-z]{2,3}-[A-Z]{2}-[A-Za-z0-9]+Neural$/);
       assert.ok(voice.name.length > 0);
     }
@@ -165,7 +164,7 @@ describe("member voice configuration", () => {
       pitch: "+10Hz",
       volume: "-40%",
     });
-    const ssml = buildTtsSsml("Tom & Jerry <say>", EDGE_TTS_VOICES[0], buildTtsProsody({}));
+    const ssml = buildTtsSsml("Tom & Jerry <say>", TTS_VOICES[0], buildTtsProsody({}));
     assert.match(ssml, /<voice name="en-US-AvaMultilingualNeural">/);
     assert.match(ssml, /Tom &amp; Jerry &lt;say&gt;/);
     assert.match(ssml, /xml:lang="en-US"/);
@@ -188,25 +187,14 @@ describe("member voice configuration", () => {
     }
   });
 
-  it("builds stable Edge Sec-MS-GEC tokens and rejects bad synthesis inputs", async () => {
-    const token = hashSecMsGecV2("1337000000000000006A5AA1D4EAFF4E9FB37E23D68491D6F4");
-    assert.equal(
-      token,
-      "984D6CC47201AEF9-12ADFC0469C7A286FB2DCC2702420B67CC766F44885869FE205A085B6CC5E83A",
-    );
-    assert.match(generateSecMsGec(Date.UTC(2026, 0, 1)), /^[0-9A-F]{16}-[0-9A-F]{64}$/);
-    // Same 5-minute window -> identical token.
-    const a = generateSecMsGec(Date.UTC(2026, 0, 1, 0, 0, 10));
-    const b = generateSecMsGec(Date.UTC(2026, 0, 1, 0, 4, 50));
-    assert.equal(a, b);
-
+  it("rejects bad synthesis inputs", async () => {
     await assert.rejects(() => synthesizeSpeech({ text: "hi", voice: "bad voice" }), /Unknown/);
     await assert.rejects(
-      () => synthesizeSpeech({ text: "   ", voice: EDGE_TTS_VOICES[0].id }),
+      () => synthesizeSpeech({ text: "   ", voice: TTS_VOICES[0].id }),
       /Text is required/,
     );
     await assert.rejects(
-      () => synthesizeSpeech({ text: "x".repeat(20_000), voice: EDGE_TTS_VOICES[0].id }),
+      () => synthesizeSpeech({ text: "x".repeat(20_000), voice: TTS_VOICES[0].id }),
       /too long/,
     );
     await assert.rejects(
@@ -220,6 +208,7 @@ describe("member voice configuration", () => {
     assert.match(html, /id="settings-voice-enabled"/);
     assert.match(html, /id="settings-voice-select"/);
     assert.match(html, /id="settings-voice-preview"/);
+    assert.match(html, /id="settings-voice-lang"[^>]*readonly/);
 
     const voiceScript = readFileSync(join(ROOT, "ui/client/app/19-member-voice.js"), "utf8");
     assert.match(voiceScript, /speechSynthesis/);
@@ -227,10 +216,16 @@ describe("member voice configuration", () => {
     assert.match(voiceScript, /function memberVoiceMaybeAutoSpeakReply/);
     assert.match(voiceScript, /MEMBER_VOICE_CURATED/);
     assert.match(voiceScript, /MEMBER_VOICE_NEURAL/);
-    assert.match(voiceScript, /Female — Neural voices \(best 5\)/);
-    assert.match(voiceScript, /Male — Neural voices \(best 5\)/);
+    assert.match(voiceScript, /memberVoiceLoadProviderInfo/);
+    assert.match(voiceScript, /memberVoiceTtsVoicesUrl/);
+    assert.match(voiceScript, /\/api\/team\/\$\{encodeURIComponent\(activeTeamId\)\}\/tts\/voices/);
+    assert.match(voiceScript, /Female — \$\{escapeHtml\(providerLabel\)\} voices \(best 5\)/);
+    assert.match(voiceScript, /Male — \$\{escapeHtml\(providerLabel\)\} voices \(best 5\)/);
     assert.match(voiceScript, /Female — Browser fallback \(offline\)/);
     assert.match(voiceScript, /Male — Browser fallback \(offline\)/);
+    assert.match(voiceScript, /providerVoiceId/);
+    assert.match(voiceScript, /data-voice-lang="\$\{escapeHtml\(autoLang\)\}"/);
+    assert.match(voiceScript, /pitch: memberVoiceClamp\(config\?\.pitch, 1, 0, 2\)/);
     assert.match(voiceScript, /MEMBER_VOICE_EXCLUDED/);
     assert.match(voiceScript, /memberVoiceBrowserIsGood/);
     assert.match(voiceScript, /picked\.length >= 5/);
@@ -293,6 +288,31 @@ describe("member voice spoken TL;DR", () => {
 
     const bulletReply = "**TL;DR:**\n\n- First point.\n- Second point.\n\n## Body\nMore.";
     assert.equal(memberVoiceSpeechText(bulletReply), "First point. Second point.");
+
+    const emojiReply = "**TL;DR:** Ship it today 🎉🚀 — tests are green ✅.\n\n## Details\nMore.";
+    assert.equal(memberVoiceSpeechText(emojiReply), "Ship it today — tests are green.");
+  });
+
+  it("strips emojis from derived and stored TL;DR text", () => {
+    const { memberVoiceSpeechText, memberVoiceMessageTldr } = loadVoiceClientHelpers();
+    const longReply = [
+      "Ah, great question! 😄 While I'm flattered you're thinking big, I should be upfront: I'm really just a customer support assistant, not a world-domination strategist. 👋 But if we're talking about taking over customer support instead, here are five things you could do to help me be the best I can be:",
+      "",
+      "1. **Grant me tool access** — Enable support platform integrations 🔌 so I can look up tickets, respond to customers, and keep records up to date without asking you to copy everything over.",
+      "2. **Connect me to your knowledge base** — Upload support playbooks, product guides, and fresh FAQ updates 📚 so I can give accurate answers instead of guessing.",
+      "3. **Set me up with Slack or email** — Keep things moving with the team 💬 so I can monitor inboxes, respond promptly, and flag urgent issues.",
+    ].join("\n");
+    const spoken = memberVoiceSpeechText(longReply);
+    assert.equal(/\p{Extended_Pictographic}/u.test(spoken), false, `emoji leaked: ${spoken}`);
+    assert.match(spoken, /^Ah, great question! While I'm flattered/);
+    assert.match(spoken, /Grant me tool access/);
+
+    const stored = memberVoiceMessageTldr({
+      role: "assistant",
+      content: "Short reply.",
+      tldr: "Short reply 🎉 with emoji 😄.",
+    });
+    assert.equal(stored, "Short reply with emoji.");
   });
 
   it("summarizes long replies without a TL;DR and speaks short replies in full", () => {
@@ -316,10 +336,12 @@ describe("member voice spoken TL;DR", () => {
       "- Run the full suite in the 7.2 runtime before sign-off.",
     ].join("\n");
     const spoken = memberVoiceSpeechText(longReply);
-    assert.ok(spoken.length <= 320, `spoken summary too long: ${spoken.length}`);
+    assert.ok(spoken.length <= 460, `spoken summary too long: ${spoken.length}`);
     assert.match(spoken, /^Test Plan — PR #32/);
-    assert.equal(spoken.includes("Broadcast messages"), false);
-    assert.equal(spoken.includes("(\n|##|\|)"), false);
+    assert.ok(spoken.length > 200, `summary should cover more than the intro: ${spoken.length}`);
+    // Pulls key points from later sections too, not only the first paragraph.
+    assert.match(spoken, /Customer CRUD|Session expiry|full suite|7\.2 runtime/);
+    assert.equal(spoken.includes("\n") || spoken.includes("##") || spoken.includes("|"), false);
 
     assert.equal(memberVoiceSpeechText("Done. I updated the file."), "Done. I updated the file.");
     assert.equal(
@@ -346,6 +368,8 @@ describe("member voice spoken TL;DR", () => {
     assert.match(chatSource, /reads only the TL;DR aloud for long replies/);
     assert.match(chatSource, /like a person talking, not a technical summary/);
     assert.match(chatSource, /Spoken TL;DR example:/);
-    assert.match(chatSource, /about 40–70 words/);
+    assert.match(chatSource, /about 40–75 words/);
+    assert.match(chatSource, /summarize the whole reply, not just the first paragraph/);
+    assert.match(chatSource, /Do not use emojis or emoticons in the TL;DR/);
   });
 });

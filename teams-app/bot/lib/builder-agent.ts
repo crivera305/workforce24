@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assertNoSecretsInConfig, redactSecrets } from "./app-credentials.js";
+import { readEncryptedJsonFile, writeEncryptedJsonFile } from "./data-crypto.js";
 import { runCursorToolChat } from "./cursor-chat.js";
 import { resolvePiModel } from "./harness/pi-model.js";
 import {
@@ -126,9 +127,7 @@ function sessionPath(id: string): string {
 
 function writeSession(session: BuilderSession): BuilderSession {
   const path = sessionPath(session.id);
-  const tmp = `${path}.${process.pid}.${Date.now()}.tmp`;
-  writeFileSync(tmp, JSON.stringify(session, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
-  renameSync(tmp, path);
+  writeEncryptedJsonFile(path, session, 0o600);
   return session;
 }
 
@@ -139,7 +138,7 @@ export function listBuilderSessions(): BuilderSessionSummary[] {
   for (const file of readdirSync(dir)) {
     if (!file.endsWith(".json")) continue;
     try {
-      const raw = JSON.parse(readFileSync(join(dir, file), "utf8")) as BuilderSession;
+      const raw = readEncryptedJsonFile<BuilderSession>(join(dir, file));
       if (!raw?.id) continue;
       out.push({
         id: raw.id,
@@ -163,7 +162,7 @@ export function listBuilderSessions(): BuilderSessionSummary[] {
 export function getBuilderSession(id: string): BuilderSession {
   const path = sessionPath(id);
   if (!existsSync(path)) throw new Error(`Unknown builder session "${id}".`);
-  return JSON.parse(readFileSync(path, "utf8")) as BuilderSession;
+  return readEncryptedJsonFile<BuilderSession>(path);
 }
 
 export function createBuilderSession(input?: {

@@ -16,7 +16,7 @@ import {
 import { estimateJsonTokens, estimateTextTokens } from "../bot/lib/token-estimate.js";
 import { startScriptedLlmServer } from "./member-harness-fixture.js";
 
-const ALL_APPS = ["slack", "notion", "github", "hubspot", "elevenlabs", "twilio", "ftp"];
+const ALL_APPS = ["slack", "github", "hubspot", "elevenlabs", "twilio", "ftp"];
 
 function contentText(content: unknown): string {
   if (typeof content === "string") return content;

@@ -390,7 +390,7 @@
       ],
       logs: [
         l("trigger", "done", "23:48:02", "Question received #4803", "HubSpot · Litware — How to reset password?"),
-        l("tool", "done", "23:48:08", "notion.search called", "Found 3 matching help articles"),
+        l("tool", "done", "23:48:08", "knowledge_base_search called", "Found 3 matching help articles"),
         l("member", "done", "23:48:20", "Support Specialist drafted answer", "Step-by-step password reset"),
         l("approval", "done", "23:48:30", "Human approved reply", "You approved in Slack"),
         l("action", "done", "23:48:39", "Reply sent in HubSpot", "Customer notified by email"),
@@ -535,7 +535,7 @@
       logs: [
         l("trigger", "done", "20:36:04", "Access ticket #4791 received", "HubSpot · Contoso — Account locked"),
         l("member", "done", "20:36:12", "Support Specialist diagnosed lockout", "Multiple failed login attempts"),
-        l("tool", "done", "20:36:22", "notion.search called", "Found account recovery guide"),
+        l("tool", "done", "20:36:22", "knowledge_base_search called", "Found account recovery guide"),
         l("action", "done", "20:36:38", "Recovery steps sent", "Customer notified by email"),
       ],
     },

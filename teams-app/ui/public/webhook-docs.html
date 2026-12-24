@@ -86,13 +86,14 @@
 
       <section class="docs-card">
         <h2>Authentication</h2>
-        <p>When a Bearer token is configured for your team, include it in the <code>Authorization</code> header on every webhook request:</p>
+        <p>Configure a Bearer token for your team and include it in the <code>Authorization</code> header on every webhook request:</p>
         <pre class="docs-pre"><code>Authorization: Bearer &lt;TOKEN&gt;</code></pre>
-        <p class="meta" style="margin-top:10px;">If no token is set, webhook endpoints accept unauthenticated requests.</p>
+        <p class="meta" style="margin-top:10px;">Webhooks fail closed: if no Bearer token (or app-specific webhook signing secret) is configured, every request is rejected with <code>401</code>.</p>
       </section>
 
       <section class="docs-card">
         <h2>Member Chat Webhook</h2>
+        <p class="meta">Member Webhook is disabled by default. Enable it on the member's Webhook &amp; API page before calling this endpoint.</p>
         <div class="wh-endpoint-bar">
           <span class="wh-method-badge">POST</span>
           <code class="wh-endpoint-url">/api/webhooks/team/:teamId/members/:memberId</code>
@@ -101,7 +102,7 @@
         <h3>Headers</h3>
         <ul>
           <li><code>Content-Type: application/json</code> (required)</li>
-          <li><code>Authorization: Bearer &lt;TOKEN&gt;</code> (required when a token is set)</li>
+          <li><code>Authorization: Bearer &lt;TOKEN&gt;</code> (required)</li>
         </ul>
 
         <h3>Request Body (JSON)</h3>
@@ -142,7 +143,7 @@
         </div>
 
         <h3>Request Body (JSON)</h3>
-        <p>Send any JSON key/value object (or wrap it in <code>{"input": { ... }}</code>) to pass inputs to the workflow.</p>
+        <p>Send any JSON key/value object (or wrap it in <code>{"input": { ... }}</code>) to pass inputs to the workflow. Member Webhook must be enabled on the member's Webhook &amp; API page first.</p>
 
         <h3>Example</h3>
         <pre class="docs-pre"><code>curl -X POST https://your-host/api/webhooks/team/skin-boutique/members/MEMBER_ID/workflows/WORKFLOW_ID \
@@ -163,8 +164,8 @@
           <tbody>
             <tr><td><code>200</code></td><td>Request succeeded; response body contains the member reply or workflow result.</td></tr>
             <tr><td><code>400</code></td><td>Invalid JSON or missing required fields.</td></tr>
-            <tr><td><code>401</code></td><td>Missing or invalid Bearer token.</td></tr>
-            <tr><td><code>404</code></td><td>Team, member, or workflow not found.</td></tr>
+            <tr><td><code>401</code></td><td>Missing or invalid Bearer token, or webhook authentication is not configured.</td></tr>
+            <tr><td><code>404</code></td><td>Team, member, or workflow not found, or Member Webhook is disabled.</td></tr>
             <tr><td><code>500</code></td><td>Unexpected server error while running the request.</td></tr>
           </tbody>
         </table>

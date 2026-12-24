@@ -1121,14 +1121,15 @@ function renderTeamUsers(users = []) {
     .map(
       (u) => `<div class="item team-user-row" data-team-user="${escapeHtml(u.id)}">
         <div class="team-user-copy">
-          <strong>${escapeHtml(u.name || u.email)}</strong>
-          <span class="meta">${escapeHtml(u.email)}</span>
+          <strong>${escapeHtml(u.name || u.username || u.email)}${u.disabled ? " (disabled)" : ""}</strong>
+          <span class="meta">${escapeHtml(u.username)}${u.email ? ` · ${escapeHtml(u.email)}` : ""}${u.mfa_enabled ? " · MFA enabled" : ""}</span>
         </div>
         <div class="row-actions">
-          <select data-team-user-role="${escapeHtml(u.id)}" aria-label="Role for ${escapeHtml(u.name || u.email)}">
+          <select data-team-user-role="${escapeHtml(u.id)}" aria-label="Role for ${escapeHtml(u.name || u.username || u.email)}">
             <option value="member" ${u.role === "member" ? "selected" : ""}>Workspace Member</option>
             <option value="team_admin" ${u.role === "team_admin" ? "selected" : ""}>Admin</option>
           </select>
+          <button type="button" class="ghost small" data-toggle-team-user-disabled="${escapeHtml(u.id)}" data-team-user-disabled="${u.disabled ? "true" : "false"}">${u.disabled ? "Enable" : "Disable"}</button>
           <button type="button" class="ghost small danger" data-remove-team-user="${escapeHtml(u.id)}">Remove</button>
         </div>
       </div>`,
@@ -1725,6 +1726,14 @@ let memberDetailLoadToken = 0;
 
 async function showMember(id, section = "chat", chatId = null, appId = "") {
   if (typeof closeMemberSidebarDrawer === "function") closeMemberSidebarDrawer();
+  if (
+    typeof memberChatPopout !== "undefined" &&
+    memberChatPopout.open &&
+    memberChatPopout.memberId &&
+    memberChatPopout.memberId !== id
+  ) {
+    closeMemberChatPopout({ restoreDom: true });
+  }
   const sameMemberOpen =
     activeMemberId === id && !memberView.classList.contains("hidden");
   if (activeMemberId && activeMemberId !== id) {
@@ -1746,8 +1755,8 @@ async function showMember(id, section = "chat", chatId = null, appId = "") {
     memberChatViewMode = "home";
   }
   const rawSection = String(section || "chat");
-  const wantsSettingsApps = rawSection === "settings/apps";
-  activeMemberSection = wantsSettingsApps ? "settings" : rawSection || "chat";
+  const settingsTabMatch = rawSection.match(/^settings\/(ai|memory|voice|apps)$/);
+  activeMemberSection = rawSection.startsWith("settings") ? "settings" : rawSection || "chat";
   if (activeMemberSection === "apps") {
     const targetAppId = String(appId || "");
     if (memberAppsToolsState.expandedAppId !== targetAppId) {
@@ -1758,7 +1767,7 @@ async function showMember(id, section = "chat", chatId = null, appId = "") {
   if (activeMemberSection === "instructions") {
     activeMemberSettingsTab = "instructions";
   } else if (activeMemberSection === "settings") {
-    activeMemberSettingsTab = wantsSettingsApps ? "apps" : "general";
+    activeMemberSettingsTab = settingsTabMatch ? settingsTabMatch[1] : "general";
   } else {
     activeMemberSettingsTab = "general";
   }
@@ -1766,6 +1775,7 @@ async function showMember(id, section = "chat", chatId = null, appId = "") {
     if (chatId) {
       activeChatId = chatId;
       memberChatViewMode = "thread";
+      if (typeof syncChatPopoutThread === "function") syncChatPopoutThread(id, chatId);
     } else {
       activeChatId = null;
       memberChatViewMode = "home";

@@ -6,6 +6,7 @@ import { runPluginAfterMemberTurn, tryPluginHostChat } from "./app-registry.js";
 import { isResumableCursorAgentId } from "./harness/cursor-adapter.js";
 import { buildHostToolCall, runMemberReply } from "./member-chat-runtime.js";
 import { getChat, saveChat } from "./member-chat-store.js";
+import { withSpan } from "./observability/tracing.js";
 import {
   formatChatAttachmentPromptContext,
   normalizeChatAttachments,
@@ -145,17 +146,27 @@ async function sendChatMessageNow(
       toolCalls = [hostToolCall];
       options?.onEvent?.({ type: "tool_call", tool_call: hostToolCall });
     } else {
-      const result = await runMemberReply({
-        memberId,
-        chat,
-        userMessage: modelMessage,
-        attachments,
-        provider: options?.provider || null,
-        model: options?.model || null,
-        workingDirectory: options?.workingDirectory || null,
-        origin: options?.origin || null,
-        onEvent: options?.onEvent,
-      });
+      const result = await withSpan(
+        "member.chat.turn",
+        () =>
+          runMemberReply({
+            memberId,
+            chat,
+            userMessage: modelMessage,
+            attachments,
+            provider: options?.provider || null,
+            model: options?.model || null,
+            workingDirectory: options?.workingDirectory || null,
+            origin: options?.origin || null,
+            onEvent: options?.onEvent,
+          }),
+        {
+          "member.id": memberId,
+          "chat.id": chatId,
+          ...(executionId ? { "execution.id": executionId } : {}),
+          ...(workflowId ? { "workflow.id": workflowId } : {}),
+        },
+      );
       reply = result.reply;
       agentId = result.agentId;
       if ("analytics" in result) {
@@ -214,7 +225,7 @@ async function sendChatMessageNow(
   chat.updated_at = new Date().toISOString();
   saveChat(memberId, chat);
 
-  // Give app plugins a chance to learn from the completed turn (e.g. Notion memory).
+  // Give app plugins a chance to run post-turn hooks on the completed turn.
   try {
     await runPluginAfterMemberTurn({
       memberId,

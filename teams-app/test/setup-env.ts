@@ -8,3 +8,8 @@ if (
 ) {
   process.env.TEAMS_SECRETS_KEY = randomBytes(32).toString("base64");
 }
+
+// Keep test output readable unless a test explicitly raises the log level.
+if (!process.env.TEAMS_LOG_LEVEL?.trim()) {
+  process.env.TEAMS_LOG_LEVEL = "warn";
+}

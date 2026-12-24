@@ -311,6 +311,7 @@ document.getElementById("mw-hero-input")?.addEventListener("keydown", (event) =>
 
 document.getElementById("mw-hero-form")?.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (typeof memberDictationCancel === "function") memberDictationCancel();
   if (!activeMemberId || chatBusy) return;
   const input = document.getElementById("mw-hero-input");
   const raw = input?.value || "";
@@ -371,11 +372,13 @@ document.getElementById("settings-provider").addEventListener("change", async (e
 document.getElementById("member-settings-form").addEventListener("submit", async (event) => {
   event.preventDefault();
   if (!activeMemberId) return;
-  const saveBtn = document.getElementById("settings-save");
   const form = event.currentTarget;
+  const saveBtns = Array.from(form.querySelectorAll(".member-settings-save"));
   const fd = new FormData(form);
-  saveBtn.disabled = true;
-  saveBtn.textContent = "Saving…";
+  saveBtns.forEach((btn) => {
+    btn.disabled = true;
+    btn.textContent = "Saving…";
+  });
   try {
     await api(`/api/members/${encodeURIComponent(activeMemberId)}`, {
       method: "PATCH",
@@ -388,26 +391,45 @@ document.getElementById("member-settings-form").addEventListener("submit", async
         description: String(fd.get("description") || "").trim(),
         // Autonomous delegation is disabled for now; keep it off on every save.
         autonomous: false,
+        memory_enabled: document.getElementById("settings-memory-enabled")?.checked !== false,
         voice: memberVoiceFormConfig(),
       }),
     });
     toast("Settings saved");
-    await showMember(activeMemberId, "settings");
+    await showMember(activeMemberId, memberSettingsTabPath(activeMemberSettingsTab));
     await refresh();
   } catch (err) {
     toast(err.message, true);
   } finally {
-    saveBtn.disabled = false;
-    saveBtn.textContent = "Save settings";
+    saveBtns.forEach((btn) => {
+      btn.disabled = false;
+      btn.textContent = "Save settings";
+    });
   }
 });
 
+const MEMBER_SETTINGS_TABS = ["general", "instructions", "apps", "ai", "memory", "voice"];
+
+function normalizeMemberSettingsTab(tab) {
+  return MEMBER_SETTINGS_TABS.includes(tab) ? tab : "general";
+}
+
+function memberSettingsTabPath(tab) {
+  const active = normalizeMemberSettingsTab(tab);
+  if (active === "instructions") return "instructions";
+  if (active === "apps") return "settings/apps";
+  if (active === "ai") return "settings/ai";
+  if (active === "memory") return "settings/memory";
+  if (active === "voice") return "settings/voice";
+  return "settings";
+}
+
 function syncMemberSettingsTab(tab) {
-  const active = tab === "instructions" ? "instructions" : tab === "apps" ? "apps" : "general";
+  const active = normalizeMemberSettingsTab(tab);
   activeMemberSettingsTab = active;
   document.querySelectorAll("[data-member-settings-tab]").forEach((btn) => {
     const on = btn.getAttribute("data-member-settings-tab") === active;
-    btn.classList.toggle("active", on);
+    btn.classList.toggle("is-active", on);
     btn.setAttribute("aria-selected", on ? "true" : "false");
   });
   document.querySelectorAll("[data-member-settings-panel]").forEach((el) => {
@@ -418,14 +440,12 @@ function syncMemberSettingsTab(tab) {
 document.querySelectorAll("[data-member-settings-tab]").forEach((btn) => {
   btn.addEventListener("click", () => {
     if (!activeMemberId) return;
-    const tab = btn.getAttribute("data-member-settings-tab");
-    const target =
-      tab === "instructions" ? "instructions" : tab === "apps" ? "settings/apps" : "settings";
-    activeMemberSettingsTab = tab === "instructions" ? "instructions" : tab === "apps" ? "apps" : "general";
-    if (tab === "apps") {
+    const active = normalizeMemberSettingsTab(btn.getAttribute("data-member-settings-tab"));
+    syncMemberSettingsTab(active);
+    if (active === "apps") {
       renderMemberSkillToggles().catch((err) => toast(err.message, true));
     }
-    navigate(teamHash(`${memberBasePath()}/${activeMemberId}/${target}`));
+    navigate(teamHash(`${memberBasePath()}/${activeMemberId}/${memberSettingsTabPath(active)}`));
   });
 });
 

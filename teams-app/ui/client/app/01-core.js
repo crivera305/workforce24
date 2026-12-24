@@ -2,6 +2,13 @@
 import { createBuilderStudio } from "./builder.js";
 import { createChatSseParser } from "./client-modules/chat-sse.js";
 import {
+  MEMBER_SDK_LANGUAGE_OPTIONS,
+  buildMemberSdkSnippet,
+} from "./client-modules/member-sdk.js";
+
+/** Placeholder shown in generated webhook/SDK samples until a token is typed. */
+const WH_SECRET_PLACEHOLDER = "YOUR_BEARER_TOKEN";
+import {
   initIntegrationRegistry,
   getIntegration,
   listWorkspaceApps,
@@ -210,6 +217,19 @@ let activeChatId = null;
 let activeMemberSection = "chat";
 /** Member Settings sub-tab: "general" | "instructions" | "apps". */
 let activeMemberSettingsTab = "general";
+/** Super Admin SOC 2 readiness state (initialized here so early route bootstrap can call the loader). */
+var soc2State = { data: null, loading: false, wizardStepId: null };
+var SOC2_STATUS_LABELS = {
+  done: "Ready",
+  in_progress: "In progress",
+  todo: "Action needed",
+};
+/** Open UI-management panels on the SOC 2 page (initialized early for route bootstrap). */
+var soc2OpenPanels = new Set();
+/** Active keydown handlers for the SOC 2 policy/step modals (initialized early for route bootstrap). */
+var soc2PolicyModalKeyHandler = null;
+var soc2StepModalKeyHandler = null;
+
 /** Member → Apps & Tools dashboard state (initialized here so early route bootstrap can call the loader). */
 let memberAppsToolsState = {
   memberId: "",
@@ -330,6 +350,7 @@ let activeTeamId = null;
 let loadedTeamId = null;
 let defaultTeamId = null;
 let teamList = [];
+let currentUser = null;
 let catalogState = {
   defaults: { default_member_template: null, default_apps: [], default_skills: [] },
   apps: [],
@@ -680,7 +701,11 @@ async function api(path, options) {
     path === "/api/team" ||
     /^\/api\/team\/[^/]+$/.test(path) ||
     path.startsWith("/api/health") ||
-    path.startsWith("/api/catalog");
+    path.startsWith("/api/catalog") ||
+    path === "/api/soc2" ||
+    path.startsWith("/api/soc2/") ||
+    path === "/api/auth" ||
+    path.startsWith("/api/auth/");
   const scoped = path.startsWith("/api/") && !global;
   if (scoped && !activeTeamId) {
     throw new Error("No team selected. Open a team from Super Admin.");

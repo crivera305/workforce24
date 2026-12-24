@@ -94,6 +94,10 @@ describe("request rate limiting primitives", () => {
         checkRequestRateLimit(limiter, rules, "GET", "/api/health", "health-ip", now + i),
         null,
       );
+      assert.equal(
+        checkRequestRateLimit(limiter, rules, "GET", "/api/metrics", "metrics-ip", now + i),
+        null,
+      );
     }
   });
 });
@@ -231,7 +235,7 @@ describe("UI security (real server)", () => {
     }
   });
 
-  it("blocks cross-origin mutations, keeps webhooks open to providers, and hides member ids", async () => {
+  it("blocks cross-origin mutations, fails webhooks closed, and hides member ids", async () => {
     const stateRoot = mkdtempSync(join(tmpdir(), "teams-sec-origin-"));
     const server = await startUiServer({
       stateRoot,
@@ -267,16 +271,17 @@ describe("UI security (real server)", () => {
       assert.equal(sameOrigin.status, 400);
       assert.equal((await sameOrigin.json()).error, "Text is required.");
 
-      // Webhook providers are external and authenticate with bearer/provider auth,
-      // so they are exempt from the browser Origin check.
+      // Webhook providers are external and authenticate with bearer/provider auth
+      // instead of browser cookies, so they skip the Origin check — but they fail
+      // closed when no webhook secret is configured.
       const webhook = await fetch(`${base}/api/webhooks/team/1/members/secret-member-id`, {
         method: "POST",
         headers: { "content-type": "application/json", origin: "https://provider.example" },
         body: JSON.stringify({ message: "ping" }),
       });
-      assert.equal(webhook.status, 404);
-      const webhookBody = (await webhook.json()) as { error?: string };
-      assert.equal(webhookBody.error, "Not found.");
+      assert.equal(webhook.status, 401);
+      const webhookBody = (await webhook.json()) as { error?: string; code?: string };
+      assert.equal(webhookBody.code, "webhook_auth_not_configured");
       assert.equal(JSON.stringify(webhookBody).includes("secret-member-id"), false);
 
       const unknownTeam = await fetch(`${base}/api/webhooks/team/no-such-team/members/m1`, {

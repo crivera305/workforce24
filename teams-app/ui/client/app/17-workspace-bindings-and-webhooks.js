@@ -663,6 +663,60 @@ document.getElementById("emp-wh-clear-btn")?.addEventListener("click", async () 
   }
 });
 
+function memberWebhookIsEnabled() {
+  return memberDetailCache?.member?.webhook_enabled === true;
+}
+
+function syncMemberWebhookToggleUi(enabled) {
+  const on = enabled === undefined ? memberWebhookIsEnabled() : enabled === true;
+  const toggle = document.getElementById("emp-wh-enabled");
+  const status = document.getElementById("emp-wh-enabled-status");
+  const hint = document.getElementById("emp-wh-enabled-hint");
+  const chatSend = document.getElementById("emp-wh-send-btn");
+  const workflowSend = document.getElementById("emp-wh-wf-send-btn");
+  if (toggle) {
+    toggle.setAttribute("aria-checked", on ? "true" : "false");
+    toggle.classList.toggle("is-on", on);
+  }
+  if (status) {
+    status.textContent = on ? "Enabled" : "Disabled";
+    status.classList.toggle("is-on", on);
+  }
+  const sdkStatus = document.getElementById("emp-wh-sdk-enabled-state");
+  if (sdkStatus) {
+    sdkStatus.textContent = on ? "Enabled" : "Disabled";
+    sdkStatus.classList.toggle("is-on", on);
+  }
+  if (hint) {
+    hint.textContent = on
+      ? "Enabled for this member. Inbound webhook requests to the Chat and Workflow endpoints below are accepted."
+      : "Disabled by default. Click the toggle to allow inbound webhook requests to this member's Chat and Workflow endpoints.";
+  }
+  if (chatSend) chatSend.disabled = !on;
+  if (workflowSend) workflowSend.disabled = !on;
+}
+
+document.getElementById("emp-wh-enabled")?.addEventListener("click", async () => {
+  if (!activeMemberId) return;
+  const toggle = document.getElementById("emp-wh-enabled");
+  const next = !memberWebhookIsEnabled();
+  if (toggle) toggle.disabled = true;
+  try {
+    await api(`/api/members/${encodeURIComponent(activeMemberId)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ webhook_enabled: next }),
+    });
+    if (memberDetailCache?.member) memberDetailCache.member.webhook_enabled = next;
+    syncMemberWebhookToggleUi(next);
+    toast(next ? "Member webhook enabled" : "Member webhook disabled");
+  } catch (err) {
+    toast(err.message, true);
+    syncMemberWebhookToggleUi();
+  } finally {
+    if (toggle) toggle.disabled = false;
+  }
+});
+
 function updateWebhookWorkflowUi() {
   const sel = document.getElementById("emp-wh-wf-select");
   const urlEl = document.getElementById("emp-wh-wf-url");
@@ -671,6 +725,7 @@ function updateWebhookWorkflowUi() {
   const wfId = sel.value;
   if (!wfId) {
     urlEl.textContent = "No workflows available";
+    renderMemberSdkSnippet();
     return;
   }
   urlEl.textContent = `${location.origin}/api/webhooks/team/${encodeURIComponent(activeTeamId)}/members/${encodeURIComponent(activeMemberId || "")}/workflows/${encodeURIComponent(wfId)}`;
@@ -682,5 +737,6 @@ function updateWebhookWorkflowUi() {
       : {};
     bodyEl.value = JSON.stringify(sample, null, 2);
   }
+  renderMemberSdkSnippet();
 }
 

@@ -2,11 +2,13 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } fr
 import { basename, dirname, join, normalize, resolve } from "node:path";
 import { rewriteLoopbackForDocker } from "./local-backends.js";
 import { readSecretJson, writeSecretJson } from "./secrets-store.js";
+import { defaultPortalUsersPath, PortalUserStore } from "./portal-users.js";
 import {
   catalogAppsRoot,
   catalogMembersRoot,
   catalogSkillsRoot,
   catalogWorkflowsRoot,
+  currentTeamId,
   listTeamIds,
   teamExists,
   teamIdPattern,
@@ -172,7 +174,7 @@ export function createTeam(input: {
   if (!name) throw new Error("team name is required");
 
   const paths = teamPaths(id);
-  mkdirSync(paths.memberRoot, { recursive: true });
+  mkdirSync(paths.membersRoot, { recursive: true });
   mkdirSync(paths.workflowsRoot, { recursive: true });
   mkdirSync(paths.executionsRoot, { recursive: true });
   mkdirSync(join(paths.runtimeRoot, "member"), { recursive: true });
@@ -227,6 +229,12 @@ export function deleteTeam(id: string): { deleted: true; id: string } {
   rmSync(paths.root, { recursive: true, force: true });
   if (existsSync(paths.runtimeRoot)) {
     rmSync(paths.runtimeRoot, { recursive: true, force: true });
+  }
+  // Revoke any portal memberships pointing at the deleted team.
+  try {
+    new PortalUserStore({ usersPath: defaultPortalUsersPath() }).removeTeamMemberships(id);
+  } catch {
+    // Account cleanup is best-effort; the team data is already gone.
   }
   return { deleted: true, id };
 }
@@ -649,89 +657,25 @@ export function providerCatalog() {
   }));
 }
 
-function teamUsersPath(): string {
-  return join(dirname(teamPaths().teamPath), "users.yaml");
-}
-
-function normalizeUserRole(value: unknown): TeamUserRole {
-  return value === "team_admin" ? "team_admin" : "member";
-}
-
+/**
+ * Team user directory backed by the portal account store. Accounts (with
+ * password hashes and MFA state) live encrypted under
+ * `<state root>/auth/users.json`; team config never stores credentials.
+ */
 export function listTeamUsers(): TeamUser[] {
-  const path = teamUsersPath();
-  if (!existsSync(path)) return [];
-  const raw = readYamlFile<{ users?: Array<Partial<TeamUser>> }>(path);
-  const rows = Array.isArray(raw?.users) ? raw.users : [];
-  return rows
-    .filter((u) => typeof u?.id === "string" && typeof u?.email === "string")
-    .map((u) => ({
-      id: String(u.id),
-      name: String(u.name || u.email),
-      email: String(u.email).trim().toLowerCase(),
-      role: normalizeUserRole(u.role),
-      created_at: String(u.created_at || new Date().toISOString()),
-    }));
-}
-
-function writeTeamUsers(users: TeamUser[]): void {
-  writeYamlFile(teamUsersPath(), { users });
-}
-
-export function addTeamUser(input: {
-  name?: string;
-  email?: string;
-  role?: string;
-}): TeamUser {
-  const email = String(input.email || "").trim().toLowerCase();
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw new Error("A valid email address is required.");
-  }
-  const name = String(input.name || "").trim() || email.split("@")[0];
-  const role = normalizeUserRole(input.role);
-  const users = listTeamUsers();
-  if (users.some((u) => u.email === email)) {
-    throw new Error(`User "${email}" is already in this team.`);
-  }
-  const slugBase = email
-    .split("@")[0]
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "") || "user";
-  let id = slugBase;
-  let n = 2;
-  while (users.some((u) => u.id === id)) {
-    id = `${slugBase}-${n++}`;
-  }
-  const user: TeamUser = {
-    id,
-    name,
-    email,
-    role,
-    created_at: new Date().toISOString(),
-  };
-  writeTeamUsers([...users, user]);
-  return user;
-}
-
-export function updateTeamUserRole(userId: string, role: string): TeamUser {
-  const users = listTeamUsers();
-  const idx = users.findIndex((u) => u.id === userId);
-  if (idx < 0) {
-    throw new Error(`Unknown user "${userId}".`);
-  }
-  const updated: TeamUser = { ...users[idx], role: normalizeUserRole(role) };
-  users[idx] = updated;
-  writeTeamUsers(users);
-  return updated;
-}
-
-export function removeTeamUser(userId: string): TeamUser[] {
-  const users = listTeamUsers();
-  const next = users.filter((u) => u.id !== userId);
-  if (next.length === users.length) {
-    throw new Error(`Unknown user "${userId}".`);
-  }
-  writeTeamUsers(next);
-  return next;
+  const store = new PortalUserStore({ usersPath: defaultPortalUsersPath() });
+  // Team isolation: only expose accounts that are members of the current team,
+  // with their role resolved for this team.
+  return store.listTeamMembers(currentTeamId()).map((u) => ({
+    id: u.id,
+    name: u.name,
+    email: u.email,
+    role: u.role,
+    created_at: u.created_at,
+    username: u.username,
+    disabled: u.disabled,
+    mfa_enabled: u.mfa_enabled,
+  }));
 }
 
 /**

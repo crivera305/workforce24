@@ -14,7 +14,6 @@ settings:
     - ftp
     - github
     - hubspot
-    - notion
   enabled_skills: []
   disabled_workflows: []
   disabled_members:

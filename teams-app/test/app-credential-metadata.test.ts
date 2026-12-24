@@ -28,7 +28,6 @@ describe("app-declared credential metadata", () => {
       "Slack app token",
       "HubSpot PAT",
       "ElevenLabs webhook secret",
-      "Notion integration token",
     ]) {
       assert.equal(labels.includes(expected), true, `missing plugin pattern ${expected}`);
     }
@@ -40,7 +39,6 @@ describe("app-declared credential metadata", () => {
       { label: /Slack app token/, value: "xapp-1-1234567890-abcdefghij" },
       { label: /HubSpot PAT/, value: "pat-na1-" + "12345678-1234-1234-1234-1234567890ab" },
       { label: /ElevenLabs webhook secret/, value: "wsec_1234567890abcdefghij" },
-      { label: /Notion integration token/, value: "ntn_1234567890abcdefghij1234567890" },
     ];
     for (const item of cases) {
       assert.throws(

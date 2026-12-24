@@ -355,6 +355,23 @@
   overflow-wrap: anywhere;
 }
 
+.mqv-chat-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mqv-chat-row:hover {
+  border-color: var(--hs-blue);
+  background: #f7fcfd;
+}
+
+.mqv-chat-row:focus-visible {
+  outline: 2px solid var(--hs-blue);
+  outline-offset: 2px;
+}
+
 .mqv-exec-title {
   display: flex;
   flex-wrap: wrap;

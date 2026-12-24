@@ -24,8 +24,12 @@ services:
       ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
       DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
       BROWSER_CDP_URL: "${BROWSER_CDP_URL:-http://browser:9222}"
+      # Self-hosted Kokoro TTS sidecar (the only TTS backend).
+      KOKORO_TTS_URL: "${KOKORO_TTS_URL:-http://tts:8765}"
+      TTS_CHUNK_CONCURRENCY: "${TTS_CHUNK_CONCURRENCY:-1}"
     depends_on:
       - browser
+      - tts
     env_file:
       - path: .env
         required: false
@@ -42,7 +46,13 @@ services:
       - ./team:/app/team
       - ./test:/app/test
       - ./evals:/app/evals
+      - ../compliance:/compliance:ro
+      # Repo-root paths the compliance tests resolve relative to /app/.. .
+      - ../.github:/.github:ro
+      - ./docs:/teams-app/docs:ro
+      - ./ops:/teams-app/ops:ro
       - ./scripts:/app/scripts
+      - ../install.sh:/app/install.sh:ro
       - ./package.json:/app/package.json:ro
       - ./package-lock.json:/app/package-lock.json:ro
       - ./tsconfig.json:/app/tsconfig.json:ro
@@ -62,4 +72,22 @@ services:
       - --disable-dev-shm-usage
       - --window-size=1280,800
     shm_size: "1gb"
+    restart: unless-stopped
+
+  tts:
+    # Self-hosted Kokoro neural TTS sidecar (CPU-only ONNX). Models are baked
+    # into the image at build time; the app reaches it at http://tts:8765.
+    container_name: teams-app-tts
+    image: teams-app-tts:latest
+    build:
+      context: ./tts
+      dockerfile: Dockerfile
+    ports:
+      # Loopback only, for host-local `npm run ui` / debugging (8765 is used on
+      # some hosts, so the default host port is 8766).
+      - "127.0.0.1:${KOKORO_TTS_HOST_PORT:-8766}:8765"
+    environment:
+      KOKORO_HOST: "0.0.0.0"
+      KOKORO_PORT: "8765"
+      KOKORO_THREADS: "${KOKORO_THREADS:-8}"
     restart: unless-stopped

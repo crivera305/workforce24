@@ -1,9 +1,0 @@
-skill_id: memory-notion
-permissions:
-  tools:
-    - notion.search
-    - notion.page
-  procedures:
-    - notion.search.query
-    - notion.page.read
-    - notion.page.capture

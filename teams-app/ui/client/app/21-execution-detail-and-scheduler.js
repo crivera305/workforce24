@@ -62,6 +62,78 @@ function initWebhookCodeBoxes() {
 
 initWebhookCodeBoxes();
 
+function readMemberSdkContext() {
+  const chatUrl =
+    document.getElementById("emp-wh-url")?.textContent?.trim() ||
+    (activeTeamId && activeMemberId
+      ? `${location.origin}/api/webhooks/team/${encodeURIComponent(activeTeamId)}/members/${encodeURIComponent(activeMemberId)}`
+      : "");
+  const workflowId = document.getElementById("emp-wh-wf-select")?.value?.trim() || "";
+  const workflowUrlRaw = document.getElementById("emp-wh-wf-url")?.textContent?.trim() || "";
+  const hasWorkflow = Boolean(workflowId) && /^https?:\/\/.+\/workflows\/.+/.test(workflowUrlRaw);
+  const workflowUrl = hasWorkflow
+    ? workflowUrlRaw
+    : chatUrl
+      ? `${chatUrl}/workflows/WORKFLOW_ID`
+      : "";
+  return {
+    chatUrl,
+    workflowUrl,
+    hasWorkflow,
+    token: document.getElementById("emp-wh-secret")?.value?.trim() || WH_SECRET_PLACEHOLDER,
+  };
+}
+
+function renderMemberSdkSnippet() {
+  const select = document.getElementById("emp-wh-sdk-lang");
+  const out = document.getElementById("emp-wh-sdk-code");
+  if (!select || !out) return;
+  const ctx = readMemberSdkContext();
+  const chatUrlEl = document.getElementById("emp-wh-sdk-chat-url");
+  const workflowUrlEl = document.getElementById("emp-wh-sdk-workflow-url");
+  const workflowNoteEl = document.getElementById("emp-wh-sdk-workflow-note");
+  if (chatUrlEl) chatUrlEl.textContent = ctx.chatUrl || "Select a member to generate endpoints.";
+  if (workflowUrlEl) {
+    workflowUrlEl.textContent = ctx.workflowUrl || "Select a member to generate endpoints.";
+  }
+  if (workflowNoteEl) {
+    workflowNoteEl.textContent = ctx.hasWorkflow
+      ? "Uses the workflow selected on the Webhook API tab."
+      : "Assign a workflow to this member, then select it on the Webhook API tab (WORKFLOW_ID is a placeholder).";
+  }
+  try {
+    out.textContent = ctx.chatUrl
+      ? buildMemberSdkSnippet(select.value, ctx)
+      : "Select a member to generate the SDK.";
+  } catch (err) {
+    out.textContent = `Could not generate SDK: ${err.message}`;
+  }
+}
+
+function initMemberSdkBox() {
+  const select = document.getElementById("emp-wh-sdk-lang");
+  if (!select) return;
+  const saved = localStorage.getItem("wh-sdk-lang") || "javascript";
+  select.innerHTML = MEMBER_SDK_LANGUAGE_OPTIONS.map(
+    ({ id, label }) => `<option value="${id}">${label}</option>`,
+  ).join("");
+  select.value = MEMBER_SDK_LANGUAGE_OPTIONS.some((opt) => opt.id === saved) ? saved : "javascript";
+  select.addEventListener("change", () => {
+    localStorage.setItem("wh-sdk-lang", select.value);
+    renderMemberSdkSnippet();
+  });
+  document.getElementById("emp-wh-sdk-copy")?.addEventListener("click", () => {
+    copyToClipboard(document.getElementById("emp-wh-sdk-code")?.textContent || "", "SDK code");
+  });
+  document.getElementById("emp-wh-secret")?.addEventListener("input", renderMemberSdkSnippet);
+  document.getElementById("emp-wh-sdk-open-api")?.addEventListener("click", () => {
+    document.querySelector('[data-wh-tab="api"]')?.click();
+  });
+  renderMemberSdkSnippet();
+}
+
+initMemberSdkBox();
+
 function initWebhookSubTabs() {
   const buttons = Array.from(document.querySelectorAll("[data-wh-tab]"));
   const panels = Array.from(document.querySelectorAll("[data-wh-panel]"));
@@ -75,6 +147,7 @@ function initWebhookSubTabs() {
     for (const panel of panels) {
       panel.classList.toggle("hidden", panel.dataset.whPanel !== tab);
     }
+    if (tab === "sdk") renderMemberSdkSnippet();
   };
   for (const btn of buttons) {
     btn.addEventListener("click", () => setTab(btn.dataset.whTab || "api"));

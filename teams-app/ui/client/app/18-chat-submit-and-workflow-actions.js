@@ -29,6 +29,10 @@ document.getElementById("emp-wh-wf-copy-curl")?.addEventListener("click", () => 
 
 document.getElementById("emp-wh-wf-try-form")?.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (!memberWebhookIsEnabled()) {
+    toast("Enable Member Webhook first.", true);
+    return;
+  }
   const url = document.getElementById("emp-wh-wf-url")?.textContent?.trim();
   if (!url || !url.startsWith("http")) return;
   const rawBody = document.getElementById("emp-wh-wf-body")?.value?.trim() || "{}";
@@ -70,7 +74,7 @@ document.getElementById("emp-wh-wf-try-form")?.addEventListener("submit", async 
     if (bodyEl) bodyEl.textContent = err.message || String(err);
   } finally {
     if (sendBtn) {
-      sendBtn.disabled = false;
+      sendBtn.disabled = !memberWebhookIsEnabled();
       sendBtn.textContent = "Send workflow request";
     }
   }
@@ -93,6 +97,10 @@ document.getElementById("emp-wh-copy-curl")?.addEventListener("click", () => {
 
 document.getElementById("emp-wh-try-form")?.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (!memberWebhookIsEnabled()) {
+    toast("Enable Member Webhook first.", true);
+    return;
+  }
   const url = document.getElementById("emp-wh-url")?.textContent?.trim();
   if (!url) return;
   const message = document.getElementById("emp-wh-message")?.value?.trim() || "";
@@ -140,7 +148,7 @@ document.getElementById("emp-wh-try-form")?.addEventListener("submit", async (ev
     if (bodyEl) bodyEl.textContent = err.message || String(err);
   } finally {
     if (sendBtn) {
-      sendBtn.disabled = false;
+      sendBtn.disabled = !memberWebhookIsEnabled();
       sendBtn.textContent = "Send test request";
     }
   }
@@ -473,6 +481,7 @@ document.querySelectorAll("[data-chat-scope]").forEach((btn) => {
 
 document.getElementById("new-chat-btn").addEventListener("click", () => {
   if (!activeMemberId || chatBusy) return;
+  if (typeof memberDictationCancel === "function") memberDictationCancel();
   setMemberChatViewMode("home");
   if (activeMemberSection !== "chat") {
     navigate(teamHash(`${memberBasePath()}/${activeMemberId}/chat`));
@@ -487,7 +496,9 @@ document.getElementById("chat-list")?.addEventListener("click", handleMemberChat
 document.getElementById("exec-chat-list")?.addEventListener("click", handleMemberChatListClick);
 
 async function submitMemberChatText(rawMessage, pendingAttachments = [], attachmentScope = "thread") {
-  if (!activeMemberId || !activeChatId || chatBusy) return;
+  if (typeof memberDictationCancel === "function") memberDictationCancel();
+  const ctx = currentChatContext();
+  if (!ctx.memberId || chatBusy) return;
   let message = typeof rawMessage === "string" ? rawMessage : String(rawMessage ?? "");
   // Browser automation can sometimes leave a literal "undefined" prefix in the
   // textarea value. Strip it so we don't send it as user content.
@@ -511,6 +522,17 @@ async function submitMemberChatText(rawMessage, pendingAttachments = [], attachm
     }
   }
 
+  let chatId = ctx.chatId;
+  if (!chatId) {
+    try {
+      chatId = await ensureChatThreadForContext(ctx);
+    } catch (err) {
+      toast(err?.message || "Could not start a new chat.", true);
+      return;
+    }
+  }
+  if (!chatId) return;
+
   const input = document.getElementById("chat-input");
   const sendBtn = document.getElementById("chat-send");
   const form = document.getElementById("chat-form");
@@ -525,8 +547,8 @@ async function submitMemberChatText(rawMessage, pendingAttachments = [], attachm
   if (input) input.disabled = true;
   try {
     const result = await streamMemberChatMessage(
-      activeMemberId,
-      activeChatId,
+      ctx.memberId,
+      chatId,
       message,
       (ev) => {
         if (ev.type === "tool_call" && ev.tool_call) {
@@ -542,19 +564,30 @@ async function submitMemberChatText(rawMessage, pendingAttachments = [], attachm
     memberChatLastError = null;
     renderChatMessages(result.chat.messages || []);
     clearSentChatPendingAttachments(attachmentScope, pending);
-    memberVoiceMaybeAutoSpeakReply(activeMemberId, result.chat.messages || []);
-    const detail = await api(`/api/members/${encodeURIComponent(activeMemberId)}`);
-    renderChatList(detail.chats || []);
-    syncMemberWorkspaceTopbar();
+    memberVoiceMaybeAutoSpeakReply(ctx.memberId, result.chat.messages || []);
+    if (activeMemberId === ctx.memberId) {
+      const detail = await api(`/api/members/${encodeURIComponent(ctx.memberId)}`);
+      renderChatList(detail.chats || []);
+      syncMemberWorkspaceTopbar();
+    } else if (result.chat) {
+      const cached = (Array.isArray(memberChatsCache) ? memberChatsCache : []).find(
+        (c) => c.id === result.chat.id,
+      );
+      if (cached) {
+        cached.title = result.chat.title || cached.title;
+        cached.updated_at = result.chat.updated_at || cached.updated_at;
+      }
+    }
+    if (typeof syncChatPopoutHeader === "function") syncChatPopoutHeader();
   } catch (err) {
     clearChatThinking();
     memberChatLiveTools = [];
     memberChatLiveText = "";
     const msg = err?.message || "Member chat request failed";
     memberChatLastError = { message: msg, retryText: message };
-    if (activeMemberId && activeChatId) {
+    if (ctx.memberId && chatId) {
       await api(
-        `/api/members/${encodeURIComponent(activeMemberId)}/chats/${encodeURIComponent(activeChatId)}`,
+        `/api/members/${encodeURIComponent(ctx.memberId)}/chats/${encodeURIComponent(chatId)}`,
       )
         .then((full) => {
           if (full?.chat?.messages) {
@@ -636,7 +669,9 @@ document.getElementById("chat-input")?.addEventListener("input", () => {
 
 document.getElementById("chat-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  if (!activeMemberId || !activeChatId || chatBusy) return;
+  if (typeof memberDictationCancel === "function") memberDictationCancel();
+  const ctx = currentChatContext();
+  if (!ctx.memberId || chatBusy) return;
   const input = document.getElementById("chat-input");
   const raw = input.value;
   const pending = chatPendingAttachments.thread.slice();
