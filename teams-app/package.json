@@ -28,7 +28,7 @@
   "dependencies": {
     "@cursor/sdk": "^1.6.1",
     "@earendil-works/pi-coding-agent": "^1.10.0",
-    "@grok/agent-sdk": "^0.8.5",
+    "@grok/agent-sdk": "^0.8.6",
     "@simplewebauthn/server": "^14.2.1",
     "js-yaml": "^5.5.1",
     "ws": "^8.23.4",
