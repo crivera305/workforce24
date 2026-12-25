@@ -52,12 +52,12 @@ describe("TOTP primitives", () => {
   it("builds an otpauth URL with issuer and account", () => {
     const url = buildOtpauthUrl({
       secret: "JBSWY3DPEHPK3PXP",
-      issuer: "Agent24 Teams",
+      issuer: "Workforce24 Teams",
       account: "admin",
     });
-    assert.match(url, /^otpauth:\/\/totp\/Agent24%20Teams:admin\?/);
+    assert.match(url, /^otpauth:\/\/totp\/Workforce24%20Teams:admin\?/);
     assert.match(url, /secret=JBSWY3DPEHPK3PXP/);
-    assert.match(url, /issuer=Agent24%20Teams/);
+    assert.match(url, /issuer=Workforce24%20Teams/);
     assert.match(url, /algorithm=SHA1/);
     assert.match(url, /digits=6/);
     assert.match(url, /period=30/);

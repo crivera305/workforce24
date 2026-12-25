@@ -13,7 +13,7 @@ review_cadence: annual
 
 ## 1. Purpose
 
-Set expectations for the acceptable use of Agent24 systems, devices, accounts,
+Set expectations for the acceptable use of Workforce24 systems, devices, accounts,
 and data.
 
 ## 2. Scope

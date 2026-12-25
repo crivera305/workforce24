@@ -1,13 +1,13 @@
 # Customer Breach Notification (Template)
 
 **To:** [Customer security/administrative contact]  
-**From:** [Agent24 Privacy/Security team]  
+**From:** [Workforce24 Privacy/Security team]  
 **Date:** [UTC date/time]  
 **Incident reference:** INC-YYYYMMDD-NN
 
 ## Subject
 
-Security incident notification — potential impact to your Agent24 Teams workspace
+Security incident notification — potential impact to your Workforce24 Teams workspace
 
 ## What happened
 

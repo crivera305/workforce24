@@ -8,7 +8,7 @@
 
 I confirm that I have:
 
-- [ ] Completed the Agent24 security and privacy awareness training for this
+- [ ] Completed the Workforce24 security and privacy awareness training for this
       cycle, including phishing/social engineering, secure handling of customer
       data and credentials, incident reporting, and acceptable use.
 - [ ] Read and agree to comply with the Information Security, Acceptable Use,

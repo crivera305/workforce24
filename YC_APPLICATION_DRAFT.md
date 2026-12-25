@@ -1,4 +1,4 @@
-# YC Application Draft — Agent24
+# YC Application Draft — Workforce24
 
 Working draft for the **Y Combinator Spring 2027** application.
 
@@ -43,7 +43,7 @@ why you're moving fast solo. YC Co-founder Matching is a free option if you want
 ## 2. Company
 
 ### Company name
-**Agent24**
+**Workforce24**
 
 ### Describe what your company does in 50 characters or less.
 
@@ -58,7 +58,7 @@ Alternatives (all ≤50):
 
 ### Company URL, if any
 `[FOUNDER: deploy the existing landing page (teams-app/ui/public/landing.html) to your
-domain first — e.g. https://agent24.dev — and put it here.]`
+domain first — e.g. https://workforce24.dev — and put it here.]`
 
 ### Please provide a link to the product, if any. (and demo login if required)
 `[FOUNDER: two options, see "Before you submit" — (a) a hosted, single-tenant demo
@@ -72,7 +72,7 @@ Attach the 2–3 minute demo recorded with `YC_DEMO_WALKTHROUGH.md` (limit: 3 mi
 
 ### What is your company going to make? Please describe your product and what it does or will do.
 
-> Agent24 is a self-hosted workspace where a small company creates AI team members —
+> Workforce24 is a self-hosted workspace where a small company creates AI team members —
 > for example a Software Engineer, a Support Agent, or a Chief of Staff — gives each one
 > a model, instructions, skills, and scoped access to real apps (HubSpot, GitHub, Slack,
 > Twilio, a headless browser, FTP, OpenAI images, ElevenLabs, Runway), and assigns them
@@ -139,7 +139,7 @@ the product is self-hosted software."]`
 
 ### How long have each of you been working on this? How much of that has been full-time? Please explain.
 
-`[FOUNDER: e.g. "I started Agent24 in Month Year. I have worked on it full-time since
+`[FOUNDER: e.g. "I started Workforce24 in Month Year. I have worked on it full-time since
 Month Year; before that it was evenings and weekends while at ..."]`
 
 ### What tech stack are you using, or planning to use, to build this product? Include AI models and AI coding tools you use.

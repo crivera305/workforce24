@@ -479,12 +479,6 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
-const AUTH_BRAND_MARK = `<svg viewBox="0 0 28 28" focusable="false" aria-hidden="true">
-  <rect x="1" y="1" width="26" height="26" rx="8" class="brand-mark-bg" />
-  <path d="M9.2 19.6 14 8.2l4.8 11.4M11 16.1h6" class="brand-mark-stroke" />
-  <circle cx="21.4" cy="7.2" r="2" class="brand-mark-dot" />
-</svg>`;
-
 const AUTH_THEME_TOGGLE = `<button
   class="icon-button theme-toggle"
   id="theme-toggle"
@@ -526,7 +520,7 @@ function authThemeScript(nonce: string): string {
     light: { next: "dark", label: "Theme preference: light. Switch to dark theme." },
     dark: { next: "system", label: "Theme preference: dark. Switch to system theme." },
   };
-  var api = window.Agent24Theme;
+  var api = window.Workforce24Theme;
   var button = document.getElementById("theme-toggle");
   var meta = document.querySelector('meta[name="theme-color"]');
   if (!api || !button) return;
@@ -566,7 +560,7 @@ function renderAuthShell(
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#fcfcfc" />
-  <title>${escapeHtml(title)} · Agent24 Teams</title>
+  <title>${escapeHtml(title)} · Workforce24 Teams</title>
   <link rel="icon" href="/landing/favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -576,18 +570,17 @@ function renderAuthShell(
   />
   <script src="/landing/theme.js"></script>
   <link rel="stylesheet" href="/landing/theme.css?v=2" />
-  <link rel="stylesheet" href="/landing/auth.css?v=1" />
+  <link rel="stylesheet" href="/landing/auth.css?v=2" />
 </head>
 <body class="auth-page">
   <header class="auth-top">
     <div class="auth-top-inner">
-      <a class="brand" href="/" aria-label="Agent24 home">
-        <span class="brand-mark" aria-hidden="true">${AUTH_BRAND_MARK}</span>
-        <span class="brand-name">Agent24</span>
+      <a class="brand" href="/" aria-label="Workforce24 home">
+        <span class="brand-name">Workforce24</span>
         <span class="brand-badge">Teams</span>
       </a>
       <div class="auth-top-actions">
-        <a class="auth-nav-link" href="/">← Back to Agent24</a>
+        <a class="auth-nav-link" href="/">← Back to Workforce24</a>
         ${AUTH_THEME_TOGGLE}
       </div>
     </div>
@@ -596,7 +589,7 @@ function renderAuthShell(
   <main class="auth-main" id="auth-main">
     <div class="auth-grid">
       <section class="auth-aside">
-        <p class="auth-eyebrow">Agent24 Teams · Local-first workspace</p>
+        <p class="auth-eyebrow">Workforce24 Teams · Local-first workspace</p>
         <p class="auth-aside-title">
           Members your team can actually <em class="accent">delegate</em> to.
         </p>
@@ -830,7 +823,7 @@ export function renderLoginPage(opts: {
   const passkey = opts.scriptNonce ? passkeyButtonBlock(opts.scriptNonce, nextPath, "discoverable") : "";
   return renderAuthShell(
     "Sign in",
-    "Sign in with your Agent24 account.",
+    "Sign in with your Workforce24 account.",
     `${error}
     <form method="post" action="${LOGIN_PATH}">
       <input type="hidden" name="next" value="${next}" />

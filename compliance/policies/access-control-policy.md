@@ -13,7 +13,7 @@ review_cadence: annual
 
 ## 1. Purpose
 
-Define how access to Agent24 systems, the Teams portal, infrastructure, source
+Define how access to Workforce24 systems, the Teams portal, infrastructure, source
 code, and customer data is granted, authenticated, authorized, reviewed, and
 revoked.
 

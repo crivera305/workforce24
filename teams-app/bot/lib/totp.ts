@@ -14,7 +14,7 @@ const BASE32_LOOKUP = new Map<string, number>(
 export const TOTP_PERIOD_SECONDS = 30;
 export const TOTP_DIGITS = 6;
 export const TOTP_ALGORITHM = "SHA1";
-export const DEFAULT_MFA_ISSUER = "Agent24 Teams";
+export const DEFAULT_MFA_ISSUER = "Workforce24 Teams";
 
 export function base32Encode(bytes: Buffer): string {
   let bits = 0;

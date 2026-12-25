@@ -1,6 +1,6 @@
-# Agent24 Compliance Program — SOC 2 Readiness
+# Workforce24 Compliance Program — SOC 2 Readiness
 
-This directory holds Agent24's governance, risk, and compliance artifacts for
+This directory holds Workforce24's governance, risk, and compliance artifacts for
 the Teams control plane and hosted service. It maps controls to the AICPA
 Trust Services Criteria (Security CC1–CC9; Availability A1; Confidentiality
 C1; Processing Integrity PI1; Privacy P1–P8).

@@ -679,6 +679,29 @@ async function kbUploadFiles(fileList, targetOverride = null) {
   return { succeeded, failed };
 }
 
+async function kbDeleteDocument({ scope, memberId = "", path }) {
+  const tier = scope === "member" ? "member" : "team";
+  const normalizedMemberId = tier === "member" ? memberId || "" : "";
+  if (!path) throw new Error("Document path is required.");
+  const tierLabel = tier === "team" ? "Team" : `${kbMemberName(normalizedMemberId)}'s private`;
+  const confirmed = await openConfirmModal({
+    title: "Delete document",
+    message: `Delete "${path}" from the ${tierLabel} knowledge base? Its agent access is removed immediately.`,
+    confirmLabel: "Delete document",
+    danger: true,
+  });
+  if (!confirmed) return false;
+  await api(
+    `/api/knowledge-base/file${kbQ({
+      scope: tier,
+      member_id: normalizedMemberId,
+      path,
+    })}`,
+    { method: "DELETE" },
+  );
+  return true;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Modals                                                                     */
 /* -------------------------------------------------------------------------- */
@@ -1673,23 +1696,9 @@ kbEl("knowledge-base-view")?.addEventListener("click", async (event) => {
     const scope = deleteDocBtn.dataset.kbScope === "member" ? "member" : "team";
     const memberId = deleteDocBtn.dataset.kbMember || "";
     const path = deleteDocBtn.dataset.kbPath || "";
-    const tierLabel = scope === "team" ? "Team" : `${kbMemberName(memberId)}'s private`;
-    const confirmed = await openConfirmModal({
-      title: "Delete document",
-      message: `Delete "${path}" from the ${tierLabel} knowledge base? Its agent access is removed immediately.`,
-      confirmLabel: "Delete document",
-      danger: true,
-    });
-    if (!confirmed) return;
     try {
-      await api(
-        `/api/knowledge-base/file${kbQ({
-          scope,
-          member_id: scope === "member" ? memberId : "",
-          path,
-        })}`,
-        { method: "DELETE" },
-      );
+      const deleted = await kbDeleteDocument({ scope, memberId, path });
+      if (!deleted) return;
       kbState.selection.delete(kbSelectionKey(scope, memberId, path));
       await loadKnowledgeBase();
       toast(`Deleted "${path}".`);

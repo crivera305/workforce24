@@ -87,7 +87,7 @@ Use this as a shot list and talking-points guide, not a word-for-word script.
 
 - **Show:** a separate signed-out window at `http://127.0.0.1:3924/` (renders the
   landing page), top of page. Point at the headline and the one-line install snippet.
-- **Say:** "This is Agent24 — the workspace where you create AI team members with real
+- **Say:** "This is Workforce24 — the workspace where you create AI team members with real
   apps, skills, and permissions, and give them workflows that actually finish work."
 
 ### Scene 2 — Sign in (0:10–0:20)
@@ -161,7 +161,7 @@ Use this as a shot list and talking-points guide, not a word-for-word script.
 - **Show:** the landing page CTA section again (or the workflow's Webhook section).
 - **Say:** "Install locally in one line, or self-host it. All state is encrypted on
   your machine; app-only workflows run with no model calls; every step is recorded.
-  That's Agent24."
+  That's Workforce24."
 
 ---
 
@@ -180,7 +180,7 @@ config and `.env.local`):
 
 ```bash
 make docker-down
-TEAMS_STATE_HOST_DIR=/tmp/agent24-demo-state make docker-up
+TEAMS_STATE_HOST_DIR=/tmp/workforce24-demo-state make docker-up
 ```
 
 > Note: the Dec 24 verification left executions `EX-00324` and `EX-00325` (failed, no

@@ -1,4 +1,4 @@
-# Agent24 Privacy Notice
+# Workforce24 Privacy Notice
 
 > **Publication status: DRAFT — requires legal review, completion of bracketed
 > fields, and publication on the public website/portal before customer
@@ -9,12 +9,12 @@
 
 ## 1. Scope and Controller
 
-This notice explains how **[Legal entity name]** ("Agent24", "we", "us")
-processes personal data in connection with the Agent24 hosted Teams service,
+This notice explains how **[Legal entity name]** ("Workforce24", "we", "us")
+processes personal data in connection with the Workforce24 hosted Teams service,
 portal, AI members, integrations, and related support (the "Service").
 
 For customer content processed on behalf of a customer organization, the
-customer is the controller and Agent24 acts as a processor under our Data
+customer is the controller and Workforce24 acts as a processor under our Data
 Processing Agreement, except where we process account and service-operation data
 as an independent controller. Contact: **[privacy contact email]** /
 **[postal address]**.

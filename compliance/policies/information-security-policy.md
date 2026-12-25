@@ -13,7 +13,7 @@ review_cadence: annual
 
 ## 1. Purpose
 
-This policy establishes Agent24's information security program for the Teams
+This policy establishes Workforce24's information security program for the Teams
 control plane and associated hosted services. It defines the objectives,
 governance structure, policy hierarchy, exception handling, and review cadence
 that support the SOC 2 Trust Services Criteria.
@@ -21,7 +21,7 @@ that support the SOC 2 Trust Services Criteria.
 ## 2. Scope
 
 Applies to all personnel, contractors, and systems that create, process, store,
-or transmit Agent24 information or customer data, including:
+or transmit Workforce24 information or customer data, including:
 
 - the `teams-app` control plane (bot, UI, runtime state, backups)
 - committed configuration (`teams-app/team/`, catalog, marketplace)

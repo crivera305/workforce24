@@ -24,7 +24,7 @@ import { requestIsHttps, trustProxyEnabled } from "./http.js";
  */
 
 export const WEBAUTHN_CHALLENGE_TTL_MS = 5 * 60 * 1000;
-export const DEFAULT_WEBAUTHN_RP_NAME = "Agent24 Teams";
+export const DEFAULT_WEBAUTHN_RP_NAME = "Workforce24 Teams";
 const WEBAUTHN_TIMEOUT_MS = 60_000;
 
 export type WebAuthnContext = {

@@ -1,4 +1,4 @@
-# Agent24 — Teams
+# Workforce24 — Teams
 
 Control plane for **Teams**: AI members with skills, workflows, apps, and an
 HTTP UI, built on [`@grok/agent-sdk`](https://www.npmjs.com/package/@grok/agent-sdk).

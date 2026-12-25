@@ -24,7 +24,7 @@ describe("WebAuthn relying-party context", () => {
     const ctx = resolveWebAuthnContext(fakeRequest({ host: "portal.example.com" }), {});
     assert.equal(ctx.rpID, "portal.example.com");
     assert.deepEqual(ctx.origins, ["http://portal.example.com"]);
-    assert.equal(ctx.rpName, "Agent24 Teams");
+    assert.equal(ctx.rpName, "Workforce24 Teams");
 
     const local = resolveWebAuthnContext(fakeRequest({ host: "localhost:3924" }), {});
     assert.equal(local.rpID, "localhost");
@@ -50,7 +50,7 @@ describe("WebAuthn registration and assertion verification", () => {
   const ctx = {
     rpID: "localhost",
     origins: ["http://localhost:4399"],
-    rpName: "Agent24 Teams",
+    rpName: "Workforce24 Teams",
   };
 
   it("verifies a passkey registration and subsequent assertion, rejecting tampering", async () => {

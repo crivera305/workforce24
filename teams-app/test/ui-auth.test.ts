@@ -202,7 +202,7 @@ describe("UI portal login and sessions (real server)", () => {
       assert.match(String(root.headers.get("content-type")), /text\/html/);
       const landingHtml = await root.text();
       assert.match(landingHtml, /id="hero-title"/);
-      assert.match(landingHtml, /Agent24/);
+      assert.match(landingHtml, /Workforce24/);
       assert.match(landingHtml, /\/landing\/landing\.css/);
       assert.match(landingHtml, /\/landing\/landing\.js/);
       assert.match(String(root.headers.get("content-security-policy")), /script-src 'self'/);
@@ -227,13 +227,13 @@ describe("UI portal login and sessions (real server)", () => {
       assert.equal(installScript.status, 200);
       assert.match(String(installScript.headers.get("content-type")), /shellscript/);
       const installBody = await installScript.text();
-      assert.match(installBody, /AGENT24_SOURCE_URL/);
+      assert.match(installBody, /WORKFORCE24_SOURCE_URL/);
       assert.ok(
         installBody.includes(
-          `AGENT24_SOURCE_URL="\${AGENT24_SOURCE_URL:-${base}/install/source.tar.gz}"`,
+          `WORKFORCE24_SOURCE_URL="\${WORKFORCE24_SOURCE_URL:-${base}/install/source.tar.gz}"`,
         ),
       );
-      assert.match(installBody, /__AGENT24_SOURCE_URL__/, "keeps the sentinel case pattern");
+      assert.match(installBody, /__WORKFORCE24_SOURCE_URL__/, "keeps the sentinel case pattern");
 
       const sourceArchive = await fetch(`${base}/install/source.tar.gz`, {
         method: "HEAD",

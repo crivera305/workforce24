@@ -19,7 +19,7 @@ management, and penetration testing for the Teams control plane.
 ## 2. Scope
 
 All source code, dependencies, container images, plugins/apps, and
-infrastructure-as-code maintained by Agent24.
+infrastructure-as-code maintained by Workforce24.
 
 ## 3. Secure Development Practices
 

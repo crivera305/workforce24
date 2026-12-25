@@ -116,7 +116,7 @@ describe("error sanitization", () => {
     assert.equal(safeErrorMessage(eacces), "Permission denied.");
 
     assert.equal(
-      safeErrorMessage(new Error("could not read /Users/alice/Development/agent24/team.yaml")),
+      safeErrorMessage(new Error("could not read /Users/alice/Development/workforce24/team.yaml")),
       "could not read [path]",
     );
     assert.equal(safeErrorMessage(new Error("failed to open /state/team/1/x.json")), "failed to open [path]");

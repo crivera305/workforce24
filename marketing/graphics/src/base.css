@@ -1,0 +1,467 @@
+/* Workforce24 marketing graphics — shared tokens and components.
+   Mirrors teams-app/ui/public/landing/theme.css so ads match the landing page. */
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/Inter-var.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/fonts/InstrumentSerif-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/fonts/InstrumentSerif-400-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/JetBrainsMono-var.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: block;
+}
+
+:root,
+[data-theme="light"] {
+  --bg: #fcfcfc;
+  --ink: #101010;
+  --ink-strong: #050505;
+  --muted: #6e7770;
+  --muted-2: #7d827e;
+  --line: #e9ebe6;
+  --surface: #ffffff;
+  --surface-2: #f4f6f2;
+  --surface-3: #eef1ec;
+  --code-bg: #f1f3ef;
+  --code-ink: #2c352c;
+  --accent: #3f6148;
+  --accent-ink: #ffffff;
+  --accent-soft: #e8f1e9;
+  --success: #2a6a4a;
+  --success-bg: #e7f4ec;
+  --coral: #bb633b;
+  --pill-bg: #eef0ec;
+  --shadow: 0 1px 2px rgba(16, 24, 16, 0.04), 0 18px 48px rgba(16, 24, 16, 0.08);
+  --shadow-soft: 0 10px 28px rgba(16, 24, 16, 0.06);
+  --wash-a: rgba(63, 97, 72, 0.1);
+  --wash-b: rgba(187, 99, 59, 0.06);
+}
+
+[data-theme="dark"] {
+  --bg: #141714;
+  --ink: #eef0ec;
+  --ink-strong: #ffffff;
+  --muted: #9aa39a;
+  --muted-2: #8f978e;
+  --line: #2a3129;
+  --surface: #1a1f1a;
+  --surface-2: #222922;
+  --surface-3: #2a322a;
+  --code-bg: #1b211b;
+  --code-ink: #d7e2d4;
+  --accent: #9fd0a8;
+  --accent-ink: #0f1611;
+  --accent-soft: #223328;
+  --success: #8ed3a6;
+  --success-bg: #1f3428;
+  --coral: #e39a78;
+  --pill-bg: #252d25;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 22px 56px rgba(0, 0, 0, 0.45);
+  --shadow-soft: 0 12px 32px rgba(0, 0, 0, 0.32);
+  --wash-a: rgba(101, 143, 106, 0.2);
+  --wash-b: rgba(187, 99, 59, 0.09);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body.canvas {
+  position: relative;
+  overflow: hidden;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 18px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body.canvas::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(820px 480px at 92% -8%, var(--wash-a), transparent 70%),
+    radial-gradient(680px 460px at -6% 108%, var(--wash-b), transparent 70%);
+}
+
+body.canvas::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 30px 30px;
+  opacity: 0.55;
+  -webkit-mask-image: radial-gradient(70% 70% at 50% 50%, transparent 20%, #000 100%);
+  mask-image: radial-gradient(70% 70% at 50% 50%, transparent 20%, #000 100%);
+}
+
+.frame {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Brand lockup */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.brand svg {
+  display: block;
+  flex: none;
+}
+
+.brand .word {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 1em;
+  line-height: 1;
+  letter-spacing: -0.005em;
+  color: var(--ink-strong);
+}
+
+.brand .badge {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.32em;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0.5em 0.9em;
+  line-height: 1;
+}
+
+/* Type */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: var(--eyebrow, 15px);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  line-height: 1.2;
+}
+
+.eyebrow .dot {
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0.28em var(--accent-soft);
+  flex: none;
+}
+
+.display {
+  margin: 0;
+  font-family: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.018em;
+  line-height: 0.99;
+  color: var(--ink-strong);
+  text-wrap: balance;
+}
+
+.display em {
+  font-style: italic;
+  color: var(--accent);
+}
+
+.lede {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.42;
+  text-wrap: pretty;
+}
+
+.lede strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Pills / chips */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: var(--pill-size, 12px);
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  padding: 7px 11px;
+  border-radius: 999px;
+  background: var(--pill-bg);
+  color: var(--muted);
+}
+
+.pill--success {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.pill--accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: var(--chip-size, 12.5px);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.chip--muted {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.chip--success {
+  background: var(--success-bg);
+  border-color: transparent;
+  color: var(--success);
+}
+
+.chip--accent {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
+}
+
+/* App window */
+.window {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.window-chrome {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 46px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.window-dots {
+  display: inline-flex;
+  gap: 6px;
+  flex: none;
+}
+
+.window-dots i {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--line);
+  border: 1px solid color-mix(in srgb, var(--muted) 28%, transparent);
+}
+
+.window-title {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+
+/* Workflow steps */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 13px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.step-mark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--success-bg);
+  color: var(--success);
+  font-size: 12px;
+  font-weight: 700;
+  flex: none;
+}
+
+.step-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.25;
+}
+
+.step-copy strong {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.step-copy span {
+  font-size: 13.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.step-kind {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  flex: none;
+}
+
+.step--ai {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+  background: linear-gradient(90deg, var(--accent-soft), var(--surface) 62%);
+}
+
+.step--ai .step-kind {
+  color: var(--accent);
+}
+
+/* Result banner */
+.result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 18px 18px;
+  padding: 13px 15px;
+  border: 1px solid color-mix(in srgb, var(--success) 24%, var(--line));
+  border-radius: 12px;
+  background: var(--success-bg);
+  color: var(--ink);
+  font-size: 14.5px;
+  line-height: 1.35;
+}
+
+.result .step-mark {
+  background: var(--surface);
+}
+
+.result strong {
+  font-weight: 600;
+}
+
+/* Install command */
+.snippet {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 13px 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--code-bg);
+  color: var(--code-ink);
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: var(--snippet-size, 17px);
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.snippet .prompt {
+  color: var(--accent);
+  font-weight: 600;
+  user-select: none;
+}
+
+/* Generic footer row */
+.foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.foot .sep {
+  color: var(--line);
+}

@@ -13,14 +13,14 @@ review_cadence: annual
 
 ## 1. Purpose
 
-Establish how Agent24 detects, triages, contains, eradicates, recovers from,
+Establish how Workforce24 detects, triages, contains, eradicates, recovers from,
 and learns from security incidents and personal data breaches, and how it meets
 notification obligations.
 
 ## 2. Scope
 
 Any actual or suspected compromise of confidentiality, integrity, or
-availability of Agent24 systems or customer data, including credential
+availability of Workforce24 systems or customer data, including credential
 compromise, unauthorized access, data exfiltration, malware, denial of
 service, lost devices, and vendor/AI-provider incidents affecting customer
 data.

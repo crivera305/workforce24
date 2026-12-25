@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const STORAGE_KEY = "agent24-theme";
+  const STORAGE_KEY = "workforce24-theme";
   const PREFS = ["system", "light", "dark"];
   const media = window.matchMedia
     ? window.matchMedia("(prefers-color-scheme: dark)")
@@ -31,5 +31,5 @@
 
   apply(read());
 
-  window.Agent24Theme = { STORAGE_KEY, PREFS, read, resolve, apply, media };
+  window.Workforce24Theme = { STORAGE_KEY, PREFS, read, resolve, apply, media };
 })();

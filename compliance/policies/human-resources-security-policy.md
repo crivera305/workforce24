@@ -18,7 +18,7 @@ responsibilities throughout the employment lifecycle (hire → train → offboar
 
 ## 2. Scope
 
-All employees, contractors, and third-party personnel with access to Agent24
+All employees, contractors, and third-party personnel with access to Workforce24
 systems or data.
 
 ## 3. Before Hire / Engagement

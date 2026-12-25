@@ -143,6 +143,7 @@ function mkbRenderMemberKnowledgeBase() {
           <div class="kb-col-actions mkb-col-actions">
             <button type="button" class="ghost small" data-mkb-preview data-path="${escapeHtml(doc.path)}">Preview</button>
             <a class="ghost small kb-download-link" href="${downloadUrl}" download="${escapeHtml(doc.name)}">Download</a>
+            <button type="button" class="ghost small danger" data-mkb-delete data-path="${escapeHtml(doc.path)}" data-name="${escapeHtml(doc.name)}">Delete</button>
           </div>
         </div>
       `;
@@ -241,6 +242,20 @@ async function mkbMoveSelectedToTeam() {
   }
 }
 
+async function mkbDeleteDocument(path, name) {
+  const memberId = mkbState.memberId || activeMemberId || "";
+  if (!memberId || !path) return;
+  try {
+    const deleted = await kbDeleteDocument({ scope: "member", memberId, path });
+    if (!deleted) return;
+    mkbState.selected.delete(path);
+    await loadMemberKnowledgeBase(memberId);
+    toast(`Deleted "${name || path}" from ${mkbCurrentMemberName(memberId)}'s knowledge base.`);
+  } catch (err) {
+    toast(`Could not delete document: ${err.message}`, true);
+  }
+}
+
 (() => {
   const section = mkbEl("member-knowledge-page");
   if (!section) return;
@@ -289,6 +304,11 @@ async function mkbMoveSelectedToTeam() {
       const memberId = mkbState.memberId || activeMemberId || "";
       const path = previewBtn.dataset.path || "";
       if (memberId && path) await kbOpenPreview("member", memberId, path);
+      return;
+    }
+    const deleteBtn = event.target.closest("[data-mkb-delete]");
+    if (deleteBtn) {
+      await mkbDeleteDocument(deleteBtn.dataset.path || "", deleteBtn.dataset.name || "");
     }
   });
 })();

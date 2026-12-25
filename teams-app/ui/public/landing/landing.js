@@ -9,7 +9,7 @@
   /* ------------------------------------------------------------------ */
   /* Theme cycle                                                         */
   /* ------------------------------------------------------------------ */
-  const themeAPI = window.Agent24Theme;
+  const themeAPI = window.Workforce24Theme;
   const themeToggle = document.getElementById("theme-toggle");
   const themeColorMeta = document.querySelector('meta[name="theme-color"]');
   const THEME_LABELS = {

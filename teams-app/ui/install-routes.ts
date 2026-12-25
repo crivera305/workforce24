@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { requestIsHttps, type RouteContext } from "./http.js";
 
-const SOURCE_URL_PLACEHOLDER = "__AGENT24_SOURCE_URL__";
+const SOURCE_URL_PLACEHOLDER = "__WORKFORCE24_SOURCE_URL__";
 const installRoutes = new Set(["/install.sh", "/install/source.tar.gz"]);
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -59,7 +59,7 @@ function serveInstallScript(ctx: RouteContext): boolean {
 }
 
 function stageSourceTree(): string {
-  const stage = mkdtempSync(join(tmpdir(), "agent24-source-"));
+  const stage = mkdtempSync(join(tmpdir(), "workforce24-source-"));
   symlinkSync(appRoot, join(stage, "teams-app"), "dir");
   const marketplace = findSourceDir([
     process.env.TEAMS_MARKETPLACE_ROOT,
@@ -93,7 +93,7 @@ function serveSourceArchive(ctx: RouteContext): boolean {
 
   ctx.res.writeHead(200, {
     "content-type": "application/gzip",
-    "content-disposition": 'attachment; filename="agent24-source.tar.gz"',
+    "content-disposition": 'attachment; filename="workforce24-source.tar.gz"',
     "cache-control": "no-store",
   });
   if (ctx.req.method === "HEAD") {

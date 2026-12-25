@@ -1,4 +1,4 @@
-/* Agent24 auth pages — sign in, MFA, and passkey prompts in the landing design system. */
+/* Workforce24 auth pages — sign in, MFA, and passkey prompts in the landing design system. */
 
 *,
 *::before,
@@ -90,35 +90,6 @@ button {
   text-decoration: none;
   color: var(--page-ink);
   flex: none;
-}
-
-.brand-mark {
-  width: 26px;
-  height: 26px;
-  display: inline-flex;
-}
-
-.brand-mark svg {
-  width: 100%;
-  height: 100%;
-}
-
-.brand-mark-bg {
-  fill: var(--page-surface-2);
-  stroke: var(--page-line);
-  stroke-width: 1;
-}
-
-.brand-mark-stroke {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.1;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.brand-mark-dot {
-  fill: var(--page-accent);
 }
 
 .brand-name {

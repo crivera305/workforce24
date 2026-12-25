@@ -16,7 +16,7 @@ review_cadence: annual
 
 ## 1. Purpose
 
-Establish how Agent24 collects, uses, retains, discloses, secures, and deletes
+Establish how Workforce24 collects, uses, retains, discloses, secures, and deletes
 personal data, and how it honors data-subject rights, supporting SOC 2 Privacy
 criteria P1–P8 and applicable privacy laws (e.g., GDPR, CCPA/CPRA).
 

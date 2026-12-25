@@ -1171,6 +1171,12 @@ describe("knowledge base API (real UI server)", () => {
     assert.equal(memberKb.includes('api("/api/knowledge-base/move"'), true);
     assert.equal(memberKb.includes("target: { scope: \"team\" }"), true);
     assert.equal(memberKb.includes("loadMemberKnowledgeBase"), true);
+    assert.equal(memberKb.includes("data-mkb-delete"), true);
+    assert.equal(memberKb.includes("mkbDeleteDocument"), true);
+
+    const kbScript = read("ui/client/app/19d-knowledge-base.js");
+    assert.equal(kbScript.includes("async function kbDeleteDocument"), true);
+    assert.equal(kbScript.includes('/api/knowledge-base/file'), true);
 
     const css = read("ui/client/styles/20-knowledge-base.css");
     assert.match(css, /\.mkb-doc-row\s*\{/);

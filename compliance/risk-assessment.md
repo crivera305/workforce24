@@ -7,7 +7,7 @@
 
 ## 1. Scope and method
 
-The assessment covers the Agent24 Teams control plane (`teams-app/`), runtime
+The assessment covers the Workforce24 Teams control plane (`teams-app/`), runtime
 state and backups, source code and supply chain, personnel/processes, and
 subprocessors used to deliver the hosted service. Methodology and scoring are
 defined in the [Risk Management Policy](policies/risk-management-policy.md):

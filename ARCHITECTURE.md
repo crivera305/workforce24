@@ -1,4 +1,4 @@
-# Architecture — Agent24 / Teams
+# Architecture — Workforce24 / Teams
 
 A visual map of the whole system, from the outside in. Read it top-down: each
 level zooms in one layer deeper.
@@ -93,7 +93,7 @@ flowchart TB
 ### Repository layout
 
 ```text
-agent24/
+workforce24/
 ├── README.md                  # onboarding + quick start
 ├── ARCHITECTURE.md            # this document
 ├── CONTEXT.md                 # compact map for coding agents
