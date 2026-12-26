@@ -32,9 +32,33 @@ HOST = os.environ.get("KOKORO_HOST", "0.0.0.0")
 PORT = int(os.environ.get("KOKORO_PORT", "8765"))
 MAX_TEXT_LENGTH = int(os.environ.get("KOKORO_MAX_TEXT_LENGTH", "12000"))
 MAX_BODY_BYTES = 64 * 1024
-# ONNX Runtime's default thread pool size is slower for these small graphs
-# (measured ~1.5-2.2s vs ~0.75s per ~95 chars in Docker), so pin it.
-KOKORO_THREADS = int(os.environ.get("KOKORO_THREADS", "8"))
+
+
+def default_kokoro_threads() -> int:
+    """Match the CPU quota visible to the container (capped at 8).
+
+    Pinning more threads than available CPUs causes heavy contention: measured
+    on a 1 vCPU host, 8 threads made synthesis ~3x slower than 1 thread (30s+
+    per chunk, tripping the client timeout). Extra threads still help on larger
+    machines, so scale with the available CPUs instead of a fixed default.
+    """
+    try:
+        cpus = len(os.sched_getaffinity(0))
+    except (AttributeError, OSError):
+        cpus = os.cpu_count() or 1
+    return max(1, min(8, cpus))
+
+
+def resolve_kokoro_threads(raw: object) -> int:
+    """KOKORO_THREADS > 0 pins the count; unset/0/invalid picks an automatic value."""
+    try:
+        configured = int(str(raw).strip()) if raw is not None and str(raw).strip() else 0
+    except (TypeError, ValueError):
+        configured = 0
+    return configured if configured > 0 else default_kokoro_threads()
+
+
+KOKORO_THREADS = resolve_kokoro_threads(os.environ.get("KOKORO_THREADS"))
 # The UI pitch slider is 0..2 with 1 = neutral. Kokoro's ONNX model has no
 # pitch input, so we resample the waveform (and compensate the speaking rate
 # with Kokoro's speed parameter). The exponent keeps the full slider range

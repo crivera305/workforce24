@@ -208,6 +208,36 @@ describe("Kokoro TTS provider", () => {
     );
   });
 
+  it("reports slow-chunk timeouts as chunk errors instead of hanging", async () => {
+    let attempts = 0;
+    await withMockKokoro(
+      (_body, res) => {
+        attempts += 1;
+        setTimeout(() => {
+          if (res.writableEnded || res.destroyed) return;
+          res.writeHead(200, { "content-type": "audio/mpeg" }).end(Buffer.from("late-audio"));
+        }, 300);
+      },
+      async (url) => {
+        process.env.KOKORO_TTS_URL = url;
+        process.env.KOKORO_TTS_TIMEOUT_MS = "50";
+        const events: SpeechStreamEvent[] = [];
+        await synthesizeSpeechStream(
+          { text: `Slow chunk check ${Date.now()}.`, voice: "en-US-AvaMultilingualNeural" },
+          (event) => events.push(event),
+        );
+        const errors = events.filter(
+          (event): event is Extract<SpeechStreamEvent, { type: "chunk-error" }> =>
+            event.type === "chunk-error",
+        );
+        assert.equal(errors.length, 1);
+        assert.match(errors[0].message, /timed out after 50ms/);
+        assert.equal(attempts, 2, "expected one retry after a timeout");
+        assert.equal(events.at(-1)?.type, "done");
+      },
+    );
+  });
+
   it("reports sidecar failures as chunk errors and rejects single-shot synthesis", async () => {
     let attempts = 0;
     await withMockKokoro(

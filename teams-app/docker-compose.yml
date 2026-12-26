@@ -89,5 +89,5 @@ services:
     environment:
       KOKORO_HOST: "0.0.0.0"
       KOKORO_PORT: "8765"
-      KOKORO_THREADS: "${KOKORO_THREADS:-8}"
+      KOKORO_THREADS: "${KOKORO_THREADS:-0}"
     restart: unless-stopped

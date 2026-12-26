@@ -34,7 +34,7 @@ export const KOKORO_EDGE_VOICE_MAP: Readonly<Record<string, string>> = {
 };
 
 const DEFAULT_KOKORO_URL = "http://127.0.0.1:8766";
-const DEFAULT_KOKORO_TIMEOUT_MS = 30_000;
+const DEFAULT_KOKORO_TIMEOUT_MS = 60_000;
 const DEFAULT_KOKORO_CONCURRENCY = 1;
 const KOKORO_RETRIES = 2;
 const RETRY_DELAY_MS = 150;
