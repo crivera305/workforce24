@@ -1,5 +1,5 @@
 import { readJsonSafe } from "./safe-json.js";
-import { readTeam } from "./team-settings.js";
+import { readTeam, resolveSecret } from "./team-settings.js";
 import type { LocalBackend, MemberDef } from "./types.js";
 
 export type { LocalBackend };
@@ -138,9 +138,15 @@ export function pickLoadedModelId(
   return matches[0] ?? null;
 }
 
+function localAuthHeaders(): Record<string, string> {
+  const apiKey = resolveSecret("LOCAL_API_KEY");
+  return apiKey ? { authorization: `Bearer ${apiKey}` } : {};
+}
+
 async function listModelIdsAt(baseUrl: string): Promise<string[] | null> {
   try {
     const res = await fetch(`${baseUrl.replace(/\/$/, "")}/models`, {
+      headers: localAuthHeaders(),
       signal: AbortSignal.timeout(2500),
     });
     if (!res.ok) return null;
@@ -161,6 +167,7 @@ async function listLoadedModelIdsAt(baseUrl: string): Promise<string[] | null> {
   const root = trimmed.endsWith("/v1") ? trimmed.slice(0, -3) : trimmed;
   try {
     const res = await fetch(`${root}/api/v0/models`, {
+      headers: localAuthHeaders(),
       signal: AbortSignal.timeout(2500),
     });
     if (!res.ok) return null;

@@ -1,12 +1,18 @@
 import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, it } from "node:test";
 import {
   isSplashModelId,
   KNOWN_SPLASH_MODEL_IDS,
   pickLoadedModelId,
   resolveLocalBackend,
+  resolveLocalChatTarget,
   rewriteLoopbackForDocker,
 } from "../bot/lib/local-backends.js";
+import { withTeam } from "../bot/lib/paths.js";
+import { updateTeam, updateTeamSecrets } from "../bot/lib/team-settings.js";
+import { createMaterializedTempTeam, removeTempTeam } from "./temp-team.js";
 
 describe("local backends", () => {
   it("detects Splash model ids", () => {
@@ -112,9 +118,56 @@ describe("local backends", () => {
         rewriteLoopbackForDocker("https://api.openai.com/v1"),
         "https://api.openai.com/v1",
       );
+      assert.equal(
+        rewriteLoopbackForDocker("https://bf99-104-138-106-54.ngrok-free.app/v1"),
+        "https://bf99-104-138-106-54.ngrok-free.app/v1",
+      );
     } finally {
       if (prev === undefined) delete process.env.TEAMS_DOCKER_REWRITE_LOCALHOST;
       else process.env.TEAMS_DOCKER_REWRITE_LOCALHOST = prev;
+    }
+  });
+
+  it("probes a configured remote endpoint directly with LOCAL_API_KEY auth", async () => {
+    const seen: Array<{ path: string; authorization: string | undefined }> = [];
+    const server = createServer((req, res) => {
+      const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname;
+      seen.push({ path, authorization: req.headers.authorization });
+      res.writeHead(200, { "content-type": "application/json" });
+      if (path === "/api/v0/models") {
+        res.end(JSON.stringify({ data: [{ id: "qwen-remote", state: "loaded" }] }));
+        return;
+      }
+      res.end(JSON.stringify({ data: [{ id: "qwen-remote" }] }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const team = createMaterializedTempTeam("local-backends");
+    const prevRewrite = process.env.TEAMS_DOCKER_REWRITE_LOCALHOST;
+    process.env.TEAMS_DOCKER_REWRITE_LOCALHOST = "0";
+    try {
+      await withTeam(team, async () => {
+        updateTeam({
+          settings: {
+            local: {
+              base_url: `${origin}/v1`,
+              splash: { base_url: `${origin}/v1` },
+            },
+          },
+        });
+        updateTeamSecrets({ LOCAL_API_KEY: "remote-key" });
+        const target = await resolveLocalChatTarget({ model: "qwen-remote" });
+        assert.equal(target.baseUrl, `${origin}/v1`);
+        assert.equal(target.model, "qwen-remote");
+        assert.equal(target.backend, "lmstudio");
+        assert.deepEqual(seen.map((s) => s.path).sort(), ["/api/v0/models", "/v1/models"]);
+        assert.ok(seen.every((s) => s.authorization === "Bearer remote-key"));
+      });
+    } finally {
+      if (prevRewrite === undefined) delete process.env.TEAMS_DOCKER_REWRITE_LOCALHOST;
+      else process.env.TEAMS_DOCKER_REWRITE_LOCALHOST = prevRewrite;
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      removeTempTeam(team);
     }
   });
 });

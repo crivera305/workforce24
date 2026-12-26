@@ -346,6 +346,9 @@ function teamProviderConfigHtml(provider, secrets = teamSecretsSnapshot, setting
       settings.local?.splash?.default_model || "incoai/Qwen3.6-35B-A3B-Splash";
     const keyConfigured = Boolean(secrets.LOCAL_API_KEY);
     const normalizedBase = base.trim().replace(/\/$/, "");
+    const isRemoteEndpoint =
+      /^https?:\/\//i.test(normalizedBase) &&
+      !/^https?:\/\/(?:localhost|127\.0\.0\.1)(?=[:/]|$)/i.test(normalizedBase);
     const presets = [
       { id: "ollama", label: "Ollama (localhost:11434)", url: "http://127.0.0.1:11434/v1" },
       { id: "lmstudio", label: "LM Studio (localhost:1234)", url: "http://127.0.0.1:1234/v1" },
@@ -357,7 +360,7 @@ function teamProviderConfigHtml(provider, secrets = teamSecretsSnapshot, setting
       ...presets.map(
         (p) => `<option value="${p.id}" data-url="${p.url}"${matchedPreset === p.id ? " selected" : ""}>${p.label}</option>`,
       ),
-      `<option value="custom"${matchedPreset === "custom" ? " selected" : ""}>Custom</option>`,
+      `<option value="custom"${matchedPreset === "custom" ? " selected" : ""}>Remote / custom URL</option>`,
     ].join("");
   const normalizedSplash = splashBase.trim().replace(/\/$/, "");
   const splashPresets = [
@@ -371,22 +374,23 @@ function teamProviderConfigHtml(provider, secrets = teamSecretsSnapshot, setting
         (p) =>
           `<option value="${p.id}" data-url="${p.url}"${matchedSplash === p.id ? " selected" : ""}>${p.label}</option>`,
       ),
-      `<option value="splash-custom"${matchedSplash === "splash-custom" ? " selected" : ""}>Custom</option>`,
+      `<option value="splash-custom"${matchedSplash === "splash-custom" ? " selected" : ""}>Remote / custom URL</option>`,
     ].join("");
     return `
       <div class="team-app-config provider-config-inner" data-team-provider-config="local">
         <div class="provider-config-head">
           <div>
-            <h4>Local model servers</h4>
-            <p class="meta">Two OpenAI-compatible servers. Members pick a model by name; routing follows the model id.</p>
+            <h4>Local / remote model servers</h4>
+            <p class="meta">Two OpenAI-compatible servers reachable from this deployment (localhost, LAN/VPN IP, or public HTTPS tunnel). Members pick a model by name; routing follows the model id.</p>
+            ${isRemoteEndpoint ? `<p class="meta">Remote endpoint configured: requests connect directly to <span class="mono">${escapeHtml(normalizedBase)}</span>.</p>` : ""}
           </div>
-          <span class="badge running">Ready</span>
+          <span class="badge running">${isRemoteEndpoint ? "Remote" : "Ready"}</span>
         </div>
         <div class="provider-local-grid">
           <section class="provider-server-block">
             <div class="provider-server-head">
               <h4>Primary</h4>
-              <p class="meta">GGUF / MLX models in LM Studio, Ollama, or vLLM.</p>
+              <p class="meta">GGUF / MLX models in LM Studio, Ollama, or vLLM — local or remote.</p>
             </div>
             <label class="provider-field">Platform
               <select data-team-local-platform>
@@ -394,7 +398,7 @@ function teamProviderConfigHtml(provider, secrets = teamSecretsSnapshot, setting
               </select>
             </label>
             <label class="provider-field">Base URL
-              <input data-team-local-base type="text" value="${escapeHtml(base)}" placeholder="http://127.0.0.1:1234/v1" />
+              <input data-team-local-base type="text" value="${escapeHtml(base)}" placeholder="http://192.168.1.50:1234/v1 or https://your-tunnel.example/v1" />
             </label>
             <label class="provider-field">Default model <span class="meta">optional</span>
               <input data-team-local-default-model type="text" value="${escapeHtml(defaultModel)}" placeholder="e.g. qwen3.5-2b" />
@@ -415,7 +419,7 @@ function teamProviderConfigHtml(provider, secrets = teamSecretsSnapshot, setting
               </select>
             </label>
             <label class="provider-field">Base URL
-              <input data-team-local-splash-base type="text" value="${escapeHtml(splashBase)}" placeholder="http://127.0.0.1:8000/v1" />
+              <input data-team-local-splash-base type="text" value="${escapeHtml(splashBase)}" placeholder="http://127.0.0.1:8000/v1 or https://your-tunnel.example/v1" />
             </label>
             <label class="provider-field">Default model <span class="meta">optional</span>
               <input data-team-local-splash-default-model type="text" value="${escapeHtml(splashDefaultModel)}" placeholder="incoai/Qwen3.6-35B-A3B-Splash" />
