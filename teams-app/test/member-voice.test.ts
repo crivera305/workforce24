@@ -208,6 +208,8 @@ describe("member voice configuration", () => {
     assert.match(html, /id="settings-voice-enabled"/);
     assert.match(html, /id="settings-voice-select"/);
     assert.match(html, /id="settings-voice-preview"/);
+    assert.match(html, /class="voice-preview-play-icon"/);
+    assert.match(html, /class="voice-preview-loader"/);
     assert.match(html, /id="settings-voice-lang"[^>]*readonly/);
 
     const voiceScript = readFileSync(join(ROOT, "ui/client/app/19-member-voice.js"), "utf8");
@@ -217,6 +219,10 @@ describe("member voice configuration", () => {
     assert.match(voiceScript, /MEMBER_VOICE_CURATED/);
     assert.match(voiceScript, /MEMBER_VOICE_NEURAL/);
     assert.match(voiceScript, /memberVoiceLoadProviderInfo/);
+    assert.match(voiceScript, /function memberVoiceSetPreviewLoading/);
+    assert.match(voiceScript, /btn\.classList\.toggle\("is-loading"/);
+    assert.match(voiceScript, /memberVoiceSetPreviewLoading\(key === "preview"\)/);
+    assert.match(voiceScript, /memberVoiceSetPreviewLoading\(false\)/);
     assert.match(voiceScript, /memberVoiceTtsVoicesUrl/);
     assert.match(voiceScript, /\/api\/team\/\$\{encodeURIComponent\(activeTeamId\)\}\/tts\/voices/);
     assert.match(voiceScript, /Female — \$\{escapeHtml\(providerLabel\)\} voices \(best 5\)/);

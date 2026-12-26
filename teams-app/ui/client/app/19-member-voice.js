@@ -671,6 +671,14 @@ function memberVoiceOnVoicesChanged() {
   }
 }
 
+function memberVoiceSetPreviewLoading(loading) {
+  const btn = document.getElementById("settings-voice-preview");
+  if (!btn) return;
+  btn.classList.toggle("is-loading", !!loading);
+  if (loading) btn.setAttribute("aria-busy", "true");
+  else btn.removeAttribute("aria-busy");
+}
+
 function memberVoiceSetSpeakingUi(key) {
   memberVoiceState.speakingKey = key || null;
   document.querySelectorAll(".chat-speak-btn").forEach((btn) => {
@@ -679,6 +687,7 @@ function memberVoiceSetSpeakingUi(key) {
     btn.setAttribute("aria-pressed", isActive ? "true" : "false");
     btn.title = isActive ? "Stop speaking" : "Read reply aloud";
   });
+  if (!key) memberVoiceSetPreviewLoading(false);
 }
 
 function memberVoiceCancelActivePlayback() {
@@ -859,6 +868,7 @@ function memberVoiceSpeakNeural(config, speakable, resolved, key) {
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
   memberVoiceState.activeAbort = controller;
   memberVoiceSetSpeakingUi(key);
+  memberVoiceSetPreviewLoading(key === "preview");
   const payload = {
     text: speakable,
     voice: resolved.voiceId,
@@ -920,6 +930,7 @@ function memberVoiceSpeakNeural(config, speakable, resolved, key) {
   const requestPlayback = () => {
     if (playedRequested || !activeEl || memberVoiceState.speakSeq !== seq) return;
     playedRequested = true;
+    memberVoiceSetPreviewLoading(false);
     const playResult = activeEl.play();
     if (playResult && typeof playResult.catch === "function") {
       playResult.catch((err) => {
@@ -1162,6 +1173,7 @@ function memberVoiceSpeakBrowser(config, speakable, key) {
   const chunks = memberVoiceChunkText(speakable);
   if (!chunks.length) return false;
   memberVoiceSetSpeakingUi(key);
+  memberVoiceSetPreviewLoading(false);
   let idx = 0;
   const speakNext = () => {
     if (memberVoiceState.speakSeq !== seq) return;

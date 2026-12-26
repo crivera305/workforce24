@@ -43,6 +43,55 @@
   margin-top: 8px;
 }
 
+.voice-preview-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.voice-preview-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+
+.voice-preview-play-icon {
+  display: block;
+}
+
+.voice-preview-loader {
+  display: none;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: voice-preview-spin 0.7s linear infinite;
+}
+
+.voice-preview-btn.is-loading {
+  cursor: progress;
+  opacity: 0.85;
+}
+
+.voice-preview-btn.is-loading .voice-preview-play-icon {
+  display: none;
+}
+
+.voice-preview-btn.is-loading .voice-preview-loader {
+  display: inline-block;
+}
+
+@keyframes voice-preview-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .chat-speak-btn {
   display: inline-flex;
   align-items: center;
