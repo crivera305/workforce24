@@ -110,10 +110,11 @@ describe("Agents agency playbook", () => {
     assert.ok(src.includes("ctx-brief-label"));
   });
 
-  it("presents Agents as cloud-hosted alongside Teams", () => {
+  it("presents Agents as cloud-hosted and Teams as cloud-hosted or run locally", () => {
     const src = read("public/app.js");
-    assert.ok(src.includes("Both Agents and Teams are cloud-hosted on the same account."));
-    assert.ok(src.includes("Both Agents and Teams run in the cloud on the same account"));
+    assert.ok(src.includes("Agents is cloud-hosted. Teams is cloud-hosted or can run locally on the same account."));
+    assert.ok(src.includes("Cloud-hosted or run locally"));
+    assert.ok(src.includes("Cloud-hosted or local."));
     assert.ok(src.includes("Cloud-hosted — sign in anywhere, nothing to install or maintain"));
     assert.ok(src.includes("Continue to Teams"));
     assert.ok(!src.includes("Teams in the cloud"));

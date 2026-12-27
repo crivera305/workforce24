@@ -2,6 +2,8 @@
 
 Control plane for **Teams**: AI members with skills, workflows, apps, and an
 HTTP UI, built on [`@grok/agent-sdk`](https://www.npmjs.com/package/@grok/agent-sdk).
+Workforce24 Teams is **cloud-hosted or can run locally** — sign in to the hosted
+app or self-host your own instance with Docker Compose.
 
 - **`teams-app/`** — Node 22 + TypeScript Teams application: Agent SDK project
   (`bot/`), HTTP UI + webhooks + scheduler (`ui/`), tests (`test/`), evals

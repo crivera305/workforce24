@@ -130,18 +130,18 @@ function renderAuthShell(
   <main class="auth-main" id="auth-main">
     <div class="auth-grid">
       <section class="auth-aside">
-        <p class="auth-eyebrow">Workforce24 Teams · Local-first workspace</p>
+        <p class="auth-eyebrow">Workforce24 Teams · Cloud-hosted or run locally</p>
         <p class="auth-aside-title">
           Members your team can actually <em class="accent">delegate</em> to.
         </p>
         <p class="auth-aside-copy">
-          Sign in to shape members, run AI or app-only workflows, and review every step — all
-          from a workspace you host yourself.
+          Sign in to shape members, run AI or app-only workflows, and review every step — in
+          cloud-hosted Teams, or a workspace you run locally.
         </p>
         <ul class="auth-points">
           <li>
             <span class="auth-point-mark" aria-hidden="true"></span>
-            <span><strong>One local stack.</strong> SQLite, YAML, and encrypted state on your machine.</span>
+            <span><strong>One stack, cloud or local.</strong> SQLite, YAML, and encrypted state — hosted for you or on your machine.</span>
           </li>
           <li>
             <span class="auth-point-mark" aria-hidden="true"></span>
@@ -162,7 +162,7 @@ function renderAuthShell(
     </div>
   </main>
 
-  <footer class="auth-foot">Self-hosted · Git-native · AI optional</footer>
+  <footer class="auth-foot">Cloud-hosted or run locally · Git-native · AI optional</footer>
   ${nonce ? authThemeScript(nonce) : ""}
 </body>
 </html>
