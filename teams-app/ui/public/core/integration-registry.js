@@ -140,7 +140,8 @@ function renderFieldControl(field, values, dataAttr) {
   const label = field.label || key;
   const type = field.type || "text";
   if (type === "select") {
-    const current = String(values[key] ?? field.defaultValue ?? "");
+    const rawCurrent = field.valueKey ? values[field.valueKey] : values[key];
+    const current = String(rawCurrent || field.defaultValue || "");
     const opts = (field.options || [])
       .map(
         (opt) =>

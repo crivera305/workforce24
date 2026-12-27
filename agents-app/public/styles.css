@@ -1022,3 +1022,70 @@ img,svg{display:block}
   .template-grid{grid-template-columns:minmax(0,1fr)}
   .template-foot{flex-wrap:wrap}
 }
+
+/* ---------- app configuration modal ---------- */
+.pill--warn{background:#fdf1dc;color:#8a5a14;border-color:transparent}
+[data-theme="dark"] .pill--warn{background:#3a2d16;color:#f0c67a}
+.app-foot{flex-wrap:wrap}
+.app-actions{display:flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap}
+.modal-card--app-config{max-width:620px}
+.app-config-intro{
+  display:flex;align-items:flex-start;gap:10px;margin-bottom:16px;padding:12px;
+  border:1px solid var(--line);border-radius:12px;background:var(--surface-2);
+}
+.app-config-intro .app-mark{flex:none}
+.app-config-intro .modal-sub{margin-bottom:0}
+.app-config-host{display:flex;flex-direction:column;gap:12px}
+.team-app-config{display:grid;gap:12px}
+.team-app-config-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.team-app-config-title strong{font-size:13.5px;font-weight:650;color:var(--ink)}
+.team-app-config > .meta,.team-app-config p.meta{font-size:11.5px;line-height:1.55;color:var(--ink-2);margin:0}
+.team-app-config label{display:flex;flex-direction:column;gap:5px;font-size:11.5px;font-weight:600;color:var(--ink-2)}
+.team-app-config input:not([type="checkbox"]):not([type="radio"]),
+.team-app-config select,
+.team-app-config textarea{
+  width:100%;height:38px;padding:0 11px;border-radius:9px;border:1px solid var(--line-strong);
+  background:var(--surface);font-size:13px;color:var(--ink);outline:none;
+}
+.team-app-config textarea{height:auto;min-height:74px;padding:9px 11px;resize:vertical;line-height:1.5}
+.team-app-config input:focus,.team-app-config select:focus,.team-app-config textarea:focus{
+  border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);
+}
+.team-app-config .mono{
+  font-family:var(--font-mono);font-size:11px;background:var(--code-bg);padding:1px 5px;border-radius:5px;
+}
+.team-app-config .form-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px}
+.team-app-config .form-actions button.primary,
+.team-app-config .form-actions button.ghost,
+.team-app-config .form-actions a.ghost{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 13px;border-radius:9px;
+  font-size:12.5px;font-weight:600;cursor:pointer;border:1px solid transparent;text-decoration:none;
+}
+.team-app-config .form-actions button.primary{background:var(--primary-bg);color:var(--primary-ink);margin-left:auto}
+.team-app-config .form-actions button.primary:hover:not(:disabled){background:var(--primary-hover)}
+.team-app-config .form-actions button.primary:disabled{opacity:.45;cursor:not-allowed}
+.team-app-config .form-actions button.ghost,
+.team-app-config .form-actions a.ghost{background:transparent;border-color:var(--line-strong);color:var(--ink)}
+.team-app-config .form-actions button.ghost:hover:not(:disabled),
+.team-app-config .form-actions a.ghost:hover{background:var(--surface-2)}
+.provider-status{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;
+  font-family:var(--font-mono);font-size:9.5px;letter-spacing:.03em;text-transform:uppercase;border:1px solid transparent;
+}
+.provider-status-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.provider-status.is-ready{background:var(--success-bg);color:var(--success)}
+.provider-status.is-setup{background:#fdf1dc;color:#8a5a14}
+.provider-status.is-off{background:var(--surface-2);color:var(--muted)}
+[data-theme="dark"] .provider-status.is-setup{background:#3a2d16;color:#f0c67a}
+.slack-health-alert{
+  display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;
+  border:1px solid var(--line);background:var(--surface-2);font-size:11.5px;line-height:1.5;color:var(--ink-2);
+}
+.slack-health-alert strong{font-size:12px;color:var(--ink)}
+.slack-health-alert p{margin:0}
+.slack-health-alert.is-health-ok{border-color:var(--accent);background:var(--success-bg)}
+.slack-health-alert.is-health-attention{border-color:#e4b27a;background:#fdf3e5}
+[data-theme="dark"] .slack-health-alert.is-health-attention{background:#332616;border-color:#6b4a22}
+@media (max-width:640px){
+  .app-actions{justify-content:flex-end;width:100%}
+}

@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +12,8 @@ import {
   installSecurityEventLogObserver,
   runSecurityEventMaintenance,
 } from "../bot/lib/security-events.js";
-import { assertTeamPresent, catalogAppsRoot, teamExists, withTeam } from "../bot/lib/paths.js";
+import { assertTeamPresent, teamExists, withTeam } from "../bot/lib/paths.js";
+import { catalogAppUiDir, listIntegrationManifest } from "../bot/lib/integration-assets.js";
 import {
   assertSecretsEncryptionConfigured,
   hardenStateRootPermissions,
@@ -140,38 +141,8 @@ function makeContext(
   };
 }
 
-function catalogAppUiDir(appId: string): string | null {
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(appId)) return null;
-  const dir = join(catalogAppsRoot, appId, "ui");
-  return existsSync(dir) ? dir : null;
-}
-
 function sendIntegrationsManifest(res: ServerResponse): void {
-  const integrations: Array<{ id: string; module: string; styles?: string }> = [];
-  if (existsSync(catalogAppsRoot)) {
-    for (const entry of readdirSync(catalogAppsRoot, { withFileTypes: true }).sort((a, b) =>
-      a.name.localeCompare(b.name),
-    )) {
-      if (!entry.isDirectory()) continue;
-      const id = entry.name;
-      const uiDir = catalogAppUiDir(id);
-      if (!uiDir) continue;
-      const modulePath = join(uiDir, "index.js");
-      if (!existsSync(modulePath)) continue;
-      const modVer = Math.floor(statSync(modulePath).mtimeMs).toString(36);
-      const stylesPath = join(uiDir, "styles.css");
-      const item: { id: string; module: string; styles?: string } = {
-        id,
-        module: `/integrations/${encodeURIComponent(id)}/index.js?v=${modVer}`,
-      };
-      if (existsSync(stylesPath)) {
-        const cssVer = Math.floor(statSync(stylesPath).mtimeMs).toString(36);
-        item.styles = `/integrations/${encodeURIComponent(id)}/styles.css?v=${cssVer}`;
-      }
-      integrations.push(item);
-    }
-  }
-  sendJson(res, 200, { integrations });
+  sendJson(res, 200, { integrations: listIntegrationManifest() });
 }
 
 function serveCatalogIntegrationAsset(pathname: string): string | null {

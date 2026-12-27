@@ -7,6 +7,7 @@ import {
   PORT,
   SCHEDULER_INTERVAL_MS,
   TEAMS_PUBLIC_URL,
+  teamsCoreDir,
 } from "./config.js";
 import {
   ApiError,
@@ -85,13 +86,31 @@ import {
 import { serializeBrain, serializeWorkspace } from "./view.js";
 import { publicDir } from "./config.js";
 import { hardenStateRootPermissions } from "../../teams-app/bot/lib/secrets-store.js";
+import {
+  dispatchIntegrationTeamRoutes,
+  loadCatalogAppPlugins,
+} from "../../teams-app/bot/lib/app-registry.js";
+import {
+  catalogAppUiDir,
+  listIntegrationManifest,
+} from "../../teams-app/bot/lib/integration-assets.js";
 import { withTeam } from "../../teams-app/bot/lib/paths.js";
 import {
   deleteMember,
   listMemberSummaries,
 } from "../../teams-app/bot/lib/team.js";
-import { updateTeam } from "../../teams-app/bot/lib/team-settings.js";
+import { getSecretStatus, updateTeam, updateTeamSecrets } from "../../teams-app/bot/lib/team-settings.js";
 import { saveMemory, deleteMemory } from "../../teams-app/bot/lib/memory.js";
+
+/** Minimal KV stub for catalog app routes; Agents has no runtime DB context. */
+const integrationKv = {
+  async get(): Promise<unknown> {
+    return undefined;
+  },
+  async put(): Promise<void> {
+    // no-op
+  },
+};
 
 // ---------------------------------------------------------------------------
 // Rate limiting for credential endpoints (in-memory, per IP + username)
@@ -356,6 +375,12 @@ async function handleApi(
     return true;
   }
 
+  // Catalog app browser UI manifest (shared credential/config forms with Teams).
+  if (pathname === "/api/integrations/manifest" && req.method === "GET") {
+    sendJson(res, 200, { integrations: listIntegrationManifest() });
+    return true;
+  }
+
   if (pathname.startsWith("/api/auth/")) {
     const handled = await handleAuth(req, res, pathname);
     if (handled) return true;
@@ -492,6 +517,26 @@ async function handleApi(
     const body = await readJsonBody<{ connected?: boolean }>(req);
     const updated = toggleWorkspaceApp(meta, appId, body.connected !== false);
     sendJson(res, 200, { workspace: viewFor(updated) });
+    return true;
+  }
+
+  // ----- App configuration (shared team secrets + plugin metadata) ---------
+  if (req.method === "GET" && pathname === "/api/workspace/app-secrets") {
+    const meta = loadOrCreateWorkspace(session);
+    ensureWorkspaceTeam(meta);
+    await loadCatalogAppPlugins();
+    const secrets = withTeam(meta.id, () => getSecretStatus());
+    sendJson(res, 200, { secrets });
+    return true;
+  }
+
+  if (req.method === "PUT" && pathname === "/api/team-settings/secrets") {
+    const meta = loadOrCreateWorkspace(session);
+    ensureWorkspaceTeam(meta);
+    await loadCatalogAppPlugins();
+    const body = await readJsonBody<Record<string, string | undefined>>(req);
+    const result = withTeam(meta.id, () => updateTeamSecrets(body));
+    sendJson(res, 200, result);
     return true;
   }
 
@@ -758,6 +803,24 @@ async function handleApi(
     return true;
   }
 
+  // ----- Catalog app routes (credential validation, status probes) ---------
+  {
+    const meta = loadOrCreateWorkspace(session);
+    ensureWorkspaceTeam(meta);
+    const handled = await withTeam(meta.id, () =>
+      dispatchIntegrationTeamRoutes({
+        req,
+        res,
+        url,
+        pathname,
+        kv: integrationKv,
+        port: PORT,
+        publicDir,
+      }),
+    );
+    if (handled) return true;
+  }
+
   throw notFound("Endpoint not found.", "route_missing");
 }
 
@@ -841,6 +904,19 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse): 
     if (req.method === "GET" || req.method === "HEAD") {
       if (pathname === "/" || pathname === "/index.html") {
         if (serveStaticFile(res, publicDir, "index.html")) return;
+      }
+      // Catalog app browser integration modules/styles (shared with Teams).
+      const integrationAsset = pathname.match(
+        /^\/integrations\/([a-z0-9]+(?:-[a-z0-9]+)*)\/([^/]+)$/,
+      );
+      if (integrationAsset) {
+        const dir = catalogAppUiDir(integrationAsset[1]!);
+        if (dir && serveStaticFile(res, dir, integrationAsset[2]!, { cache: true })) return;
+      }
+      // Shared Teams browser core modules (integration registry + helpers).
+      if (pathname.startsWith("/core/")) {
+        const coreRel = pathname.slice("/core/".length);
+        if (coreRel && serveStaticFile(res, teamsCoreDir, coreRel, { cache: true })) return;
       }
       const rel = pathname.replace(/^\/+/, "");
       if (rel && serveStaticFile(res, publicDir, rel)) return;

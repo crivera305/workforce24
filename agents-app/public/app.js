@@ -199,7 +199,11 @@
     sidebarOpen: false,
     focusComposer: false,
     refreshTimer: 0,
+    appSecrets: {},
   };
+
+  let integrationRegistry = null;
+  let integrationRegistryPromise = null;
 
   const ws = () => state.workspace;
   const rosterList = () => (ws() && ws().roster) || [];
@@ -348,7 +352,7 @@
     };
     if (opts.body !== undefined) {
       init.headers['content-type'] = 'application/json';
-      init.body = JSON.stringify(opts.body);
+      init.body = typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body);
     }
     const res = await fetch(path, init);
     let payload = null;
@@ -426,6 +430,98 @@
   /* ------------------------------------------------------------------ */
   /* Toasts & scheduled render                                           */
   /* ------------------------------------------------------------------ */
+  /* ------------------------------------------------------------------ */
+  /* App configuration (shared Teams integration registry)              */
+  /* ------------------------------------------------------------------ */
+  function loadIntegrationRegistry() {
+    if (integrationRegistry) return Promise.resolve(integrationRegistry);
+    if (!integrationRegistryPromise) {
+      integrationRegistryPromise = import('/core/integration-registry.js')
+        .then(async (mod) => {
+          await mod.initIntegrationRegistry({
+            api: (path, opts = {}) => api(path, opts),
+            toast: (msg) => toast(msg),
+            copyText: (text) => {
+              if (!navigator.clipboard) return Promise.reject(new Error('Clipboard unavailable'));
+              return navigator.clipboard.writeText(text);
+            },
+            skillDisplayName: (app) => (app && (app.name || app.id)) || '',
+            getTeamId: () => (ws() ? ws().id : null),
+            getActiveMemberId: () => state.activeAgent || null,
+            isWorkspaceAppAvailable: () => false,
+          });
+          integrationRegistry = mod;
+          return mod;
+        })
+        .catch((err) => {
+          console.warn('[agents] integrations failed to load:', err);
+          integrationRegistryPromise = null;
+          return null;
+        });
+    }
+    return integrationRegistryPromise;
+  }
+
+  async function loadAppSecrets() {
+    try {
+      const res = await api('/api/workspace/app-secrets');
+      state.appSecrets = res.secrets || {};
+    } catch (err) {
+      console.warn('[agents] app secrets failed to load:', err);
+    }
+  }
+
+  function appNeedsSetup(app) {
+    if (!integrationRegistry || !app || !app.connected) return false;
+    try {
+      return (
+        integrationRegistry.teamAppNeedsCredentials(app.id) &&
+        !integrationRegistry.teamAppConfigured(app.id, state.appSecrets)
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  function appConfigModalHtml(m) {
+    const app = appById(m.appId);
+    if (!app) return '';
+    const head = `
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">App configuration</p>
+          <h2 id="app-config-title">Configure ${esc(app.name)}</h2>
+        </div>
+        <button class="icon-btn" type="button" data-action="modal-close" aria-label="Close">${icon('x')}</button>
+      </div>`;
+    if (!integrationRegistry) {
+      return `
+      <div class="modal-backdrop">
+        <div class="modal-card modal-card--app-config" role="dialog" aria-modal="true" aria-labelledby="app-config-title">
+          ${head}
+          <p class="modal-sub">Loading ${esc(app.name)} configuration…</p>
+        </div>
+      </div>`;
+    }
+    let body = '';
+    try {
+      body = integrationRegistry.renderTeamAppConfigHtml(app, state.appSecrets);
+    } catch (err) {
+      body = `<p class="modal-sub">Could not load ${esc(app.name)} configuration: ${esc(err.message || 'unknown error')}</p>`;
+    }
+    return `
+    <div class="modal-backdrop" data-action="modal-backdrop">
+      <div class="modal-card modal-card--app-config" role="dialog" aria-modal="true" aria-labelledby="app-config-title">
+        ${head}
+        <div class="app-config-intro">
+          <span class="app-mark tone-${app.tone}">${esc(app.mark)}</span>
+          <p class="modal-sub">${esc(app.desc)}${app.connected ? '' : ' · Not connected yet — save credentials, then connect the app.'}</p>
+        </div>
+        <div class="app-config-host">${body}</div>
+      </div>
+    </div>`;
+  }
+
   function toast(msg) {
     const root = document.getElementById('toast-root');
     if (!root) return;
@@ -1384,32 +1480,38 @@
   function renderApps() {
     const apps = appCatalog();
     const connectedCount = apps.filter((a) => a.connected).length;
+    const needsSetupCount = apps.filter((a) => appNeedsSetup(a)).length;
     return `
     <div class="page">
       <header class="page-head">
         <p class="eyebrow">Connected apps</p>
         <h1 class="page-title">Give your agents <em>real tools</em></h1>
-        <p class="page-sub">Connect an app once, then choose which agents can use it. Credentials live as AES-256-GCM envelopes in your workspace's encrypted secrets store.</p>
+        <p class="page-sub">Connect an app, configure its credentials, then choose which agents can use it. Credentials live as AES-256-GCM envelopes in your workspace's encrypted secrets store.</p>
       </header>
       <div class="apps-summary">
         <span class="pill pill--success">${connectedCount} of ${apps.length} connected</span>
-        <span class="apps-summary-note">App packages come from the shared Workforce24 catalog.</span>
+        ${needsSetupCount ? `<span class="pill pill--warn">${needsSetupCount} need${needsSetupCount === 1 ? 's' : ''} setup</span>` : ''}
+        <span class="apps-summary-note">Configure apps with the same forms as Workforce24 Teams — credentials are saved once for your workspace.</span>
       </div>
       <div class="apps-grid">
         ${apps.map((app) => {
           const connected = Boolean(app.connected);
+          const needsSetup = appNeedsSetup(app);
           const usedBy = ws().agents.filter((a) => (a.allowedApps || []).includes(app.id)).length;
           return `
           <article class="card app-card ${connected ? 'is-connected' : ''}">
             <div class="app-head">
               <span class="app-mark tone-${app.tone}">${esc(app.mark)}</span>
               <div><h3>${esc(app.name)}</h3><span class="app-cat">${esc(app.category)}</span></div>
-              ${connected ? '<span class="pill pill--success">Connected</span>' : ''}
+              ${connected ? `<span class="pill ${needsSetup ? 'pill--warn' : 'pill--success'}">${needsSetup ? 'Needs setup' : 'Connected'}</span>` : ''}
             </div>
             <p>${esc(app.desc)}</p>
             <div class="app-foot">
               <span class="app-used">${usedBy ? `Used by ${usedBy} agent${usedBy > 1 ? 's' : ''}` : 'Not assigned to an agent yet'}</span>
-              <button class="btn ${connected ? 'btn-ghost' : 'btn-primary'} btn-sm" type="button" data-action="toggle-app" data-app="${esc(app.id)}">${connected ? 'Disconnect' : 'Connect'}</button>
+              <div class="app-actions">
+                <button class="btn ${needsSetup ? 'btn-soft' : 'btn-ghost'} btn-sm" type="button" data-action="configure-app" data-app="${esc(app.id)}">Configure</button>
+                <button class="btn ${connected ? 'btn-ghost' : 'btn-primary'} btn-sm" type="button" data-action="toggle-app" data-app="${esc(app.id)}">${connected ? 'Disconnect' : 'Connect'}</button>
+              </div>
             </div>
           </article>`;
         }).join('')}
@@ -1690,7 +1792,15 @@
     else if (state.modal.type === 'runResult') root.innerHTML = runResultModalHtml(state.modal);
     else if (state.modal.type === 'template') root.innerHTML = templateModalHtml(state.modal);
     else if (state.modal.type === 'tour') root.innerHTML = tourModalHtml(state.modal);
+    else if (state.modal.type === 'appConfig') root.innerHTML = appConfigModalHtml(state.modal);
     else root.innerHTML = '';
+    if (state.modal && state.modal.type === 'appConfig' && integrationRegistry) {
+      try {
+        integrationRegistry.afterRenderTeamApps(root);
+      } catch (err) {
+        console.warn('[agents] app config render failed:', err);
+      }
+    }
   }
 
   function templateModalHtml(m) {
@@ -1961,6 +2071,7 @@
     setWorkspace(res.workspace);
     if (res.user) state.user = res.user;
     if (res.teamsUrl) state.teamsUrl = res.teamsUrl;
+    await Promise.all([loadIntegrationRegistry(), loadAppSecrets()]);
   }
 
   async function loadAgentChat(agentId) {
@@ -1987,6 +2098,9 @@
         render();
         await loadAgentChat(agentId);
       }
+    }
+    if (view === 'apps') {
+      await Promise.all([loadIntegrationRegistry(), loadAppSecrets()]);
     }
     render();
   }
@@ -2032,6 +2146,7 @@
       state.user = data.user;
       state.teamsUrl = data.teamsUrl || '';
       setWorkspace(data.workspace);
+      await Promise.all([loadIntegrationRegistry(), loadAppSecrets()]);
       enterWorkspaceOrOnboarding();
     } catch (err) {
       state.screen = 'auth';
@@ -2091,6 +2206,7 @@
       state.user = res.user;
       state.teamsUrl = res.teamsUrl || state.teamsUrl;
       setWorkspace(res.workspace);
+      await Promise.all([loadIntegrationRegistry(), loadAppSecrets()]);
       enterWorkspaceOrOnboarding();
       if (state.screen === 'app') toast('Welcome back!');
     } catch (err) {
@@ -2152,6 +2268,7 @@
       });
       state.onboardBusy = false;
       setWorkspace(res.workspace);
+      await Promise.all([loadIntegrationRegistry(), loadAppSecrets()]);
       state.screen = 'app';
       const firstAgent = res.workspace.agents[0] ? res.workspace.agents[0].id : null;
       state.activeAgent = firstAgent;
@@ -2210,14 +2327,27 @@
   async function toggleApp(appId) {
     const app = appById(appId);
     if (!app) return;
+    const connecting = !app.connected;
     try {
       const res = await api(`/api/workspace/apps/${encodeURIComponent(appId)}`, {
         method: 'PATCH',
-        body: { connected: !app.connected },
+        body: { connected: connecting },
       });
       setWorkspace(res.workspace);
       render();
-      toast(`${app.name} ${!app.connected ? 'connected' : 'disconnected'}`);
+      if (connecting) await loadIntegrationRegistry();
+      const needsSetup = connecting && appNeedsSetup(appById(appId));
+      if (connecting) render();
+      toast(
+        `${app.name} ${
+          connecting
+            ? needsSetup
+              ? 'connected — add credentials to finish setup'
+              : 'connected'
+            : 'disconnected'
+        }`,
+      );
+      if (needsSetup) openModal({ type: 'appConfig', appId });
     } catch (err) {
       toast(err.message || 'Could not update app');
     }
@@ -2724,6 +2854,14 @@
       render();
     },
     'hire-agent': (el) => hireAgent(el.dataset.agent),
+    'configure-app': async (el) => {
+      const appId = el.dataset.app;
+      if (!appById(appId)) return;
+      openModal({ type: 'appConfig', appId });
+      await Promise.all([loadIntegrationRegistry(), loadAppSecrets()]);
+      if (state.screen === 'app' && state.view === 'apps') render();
+      else renderModal();
+    },
     'toggle-app': (el) => toggleApp(el.dataset.app),
     'modal-close': () => closeModal(),
     topup: () => topUp(),
@@ -2741,6 +2879,27 @@
     'sign-out': () => signOut(),
     'reset-chat': (el) => resetChat(el.dataset.agent),
   };
+
+  const modalRoot = document.getElementById('modal-root');
+  if (modalRoot) {
+    modalRoot.addEventListener('click', async (e) => {
+      if (!integrationRegistry) return;
+      const target = e.target instanceof Element ? e.target : null;
+      if (!target) return;
+      if (!target.closest('[data-team-app-validate]') && !target.closest('[data-save-team-app-config]')) {
+        return;
+      }
+      await integrationRegistry.handleTeamAppConfigClick(e, {
+        onSaved: async (appId, result, message) => {
+          if (result && result.configured) state.appSecrets = result.configured;
+          else await loadAppSecrets();
+          if (state.screen === 'app' && state.view === 'apps') render();
+          else renderModal();
+          toast(message || 'App credentials saved');
+        },
+      });
+    });
+  }
 
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-action]');

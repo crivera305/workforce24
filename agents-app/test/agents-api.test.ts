@@ -323,6 +323,47 @@ describe("Workforce24 Agents API", () => {
     assert.ok(!afterRemove.apps.includes("hubspot"));
   });
 
+  it("serves app configuration metadata, assets, and workspace secrets", async () => {
+    const manifest = await api("/api/integrations/manifest");
+    assert.equal(manifest.status, 200, JSON.stringify(manifest.json));
+    const ids = manifest.json.integrations.map((item: any) => item.id);
+    for (const appId of ["hubspot", "slack", "github", "ftp", "openai", "twilio", "elevenlabs", "runway", "browser"]) {
+      assert.ok(ids.includes(appId), `manifest missing ${appId}`);
+    }
+    const hubspotItem = manifest.json.integrations.find((item: any) => item.id === "hubspot");
+    assert.match(hubspotItem.module, /^\/integrations\/hubspot\//);
+
+    const moduleRes = await fetch(`${BASE}${hubspotItem.module}`);
+    assert.equal(moduleRes.status, 200);
+    assert.match(await moduleRes.text(), /teamSettings/);
+
+    for (const [appId, fieldKey] of [["ftp", "FTP_HOST"], ["github", "GITHUB_TOKEN"]]) {
+      const item = manifest.json.integrations.find((entry: any) => entry.id === appId);
+      const res = await fetch(`${BASE}${item.module}`);
+      assert.equal(res.status, 200);
+      assert.match(await res.text(), new RegExp(fieldKey));
+    }
+
+    const registryRes = await fetch(`${BASE}/core/integration-registry.js`);
+    assert.equal(registryRes.status, 200);
+    assert.match(await registryRes.text(), /renderTeamAppConfigHtml/);
+
+    const before = await api("/api/workspace/app-secrets");
+    assert.equal(before.status, 200, JSON.stringify(before.json));
+    assert.equal(before.json.secrets.HUBSPOT_ACCESS_TOKEN, false);
+
+    const saved = await api("/api/team-settings/secrets", {
+      method: "PUT",
+      body: { HUBSPOT_ACCESS_TOKEN: "pat-test-token-123" },
+    });
+    assert.equal(saved.status, 200, JSON.stringify(saved.json));
+    assert.equal(saved.json.configured.HUBSPOT_ACCESS_TOKEN, true);
+
+    const afterSave = await api("/api/workspace/app-secrets");
+    assert.equal(afterSave.status, 200);
+    assert.equal(afterSave.json.secrets.HUBSPOT_ACCESS_TOKEN, true);
+  });
+
   it("creates, updates, and deletes automations", async () => {
     const created = await api("/api/automations", {
       body: {

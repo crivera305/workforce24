@@ -1478,9 +1478,51 @@ export default {
   id: "github",
 
   teamSettings: {
+    title: "GitHub team defaults",
+    introHtml: `<p class="meta">Optional shared GitHub defaults. Each member can set its own token and default repository under <strong>Member → Apps → GitHub</strong>; members without their own values inherit these.</p>`,
     needsCredentials: false,
     isConfigured: () => true,
-    noticeHtml: `<p class="meta">GitHub is enabled at the team level. Configure each member's token and default repository under <strong>Member → Apps → GitHub</strong> so different people can use different accounts and repos.</p>`,
+    statusText: (secrets) =>
+      secrets.GITHUB_TOKEN
+        ? "Team GitHub token saved. Members without their own token inherit it."
+        : "Optional: add a team GitHub token and default repository (owner/repo).",
+    fields: [
+      {
+        key: "GITHUB_TOKEN",
+        label: "GITHUB_TOKEN",
+        type: "password",
+        placeholder: "ghp_… or github_pat_…",
+        configuredKey: "GITHUB_TOKEN",
+        trim: false,
+      },
+      {
+        key: "GITHUB_REPO",
+        label: "Default repository (owner/repo)",
+        type: "text",
+        placeholder: "owner/repo",
+        valueKey: "GITHUB_REPO_VALUE",
+      },
+    ],
+    validateEndpoint: "/api/team-settings/secrets/github/validate",
+    validateLabel: "Validate token",
+    validatingMessage: "Checking with GitHub…",
+    formatValidation: (result) => {
+      const who = [
+        result.login ? `@${result.login}` : null,
+        result.repo ? `repo ${result.repo}` : null,
+      ].filter(Boolean).join(" · ");
+      return who ? `Valid (${result.source}): ${who}` : `Valid (${result.source})`;
+    },
+    formatValidationToast: (result) => {
+      const who = [
+        result.login ? `@${result.login}` : null,
+        result.repo ? `repo ${result.repo}` : null,
+      ].filter(Boolean).join(" · ");
+      return who ? `GitHub token ok — ${who}` : "GitHub token ok";
+    },
+    docsLink: { label: "Open GitHub tokens", href: "https://github.com/settings/tokens" },
+    saveLabel: "Save GitHub defaults",
+    toastSaved: "Team GitHub defaults saved",
   },
 
   memberSettings: {

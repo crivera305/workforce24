@@ -1,6 +1,6 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { stateRoot as teamsStateRoot } from "../../teams-app/bot/lib/paths.js";
+import { projectRoot, stateRoot as teamsStateRoot } from "../../teams-app/bot/lib/paths.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -8,6 +8,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const agentsAppRoot = join(here, "..");
 export const publicDir = join(agentsAppRoot, "public");
 export const extrasDir = join(agentsAppRoot, "extras");
+
+/** Shared Teams browser modules (integration registry) served read-only to Agents. */
+export const teamsCoreDir = join(projectRoot, "ui", "public", "core");
 
 /** Shared Workforce24 state root (same as the Teams backend). */
 export const stateRoot = teamsStateRoot;
