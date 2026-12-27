@@ -19,10 +19,6 @@ services:
       TEAMS_MARKETPLACE_ROOT: "/marketplace"
       TEAMS_STATE_ROOT: "/state"
       TEAMS_TEAM_ID: "${TEAMS_TEAM_ID:-}"
-      CURSOR_API_KEY: "${CURSOR_API_KEY:-}"
-      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
-      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
-      DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
       BROWSER_CDP_URL: "${BROWSER_CDP_URL:-http://browser:9222}"
       # Self-hosted Kokoro TTS sidecar (the only TTS backend).
       KOKORO_TTS_URL: "${KOKORO_TTS_URL:-http://tts:8765}"

@@ -11,6 +11,7 @@ import {
   chargeCredits,
   ensureWorkspaceTeam,
   requireCredits,
+  syncWorkspacePlatformProvider,
 } from "./workspace.js";
 import { withTeam } from "../../teams-app/bot/lib/paths.js";
 import {
@@ -23,7 +24,7 @@ import {
   type ChatStreamEvent,
 } from "../../teams-app/bot/lib/member-chat.js";
 import { memberExists } from "../../teams-app/bot/lib/team/members.js";
-import { badRequest, notFound } from "./http.js";
+import { ApiError, badRequest, notFound } from "./http.js";
 
 export type ChatSlot =
   | { kind: "agent"; memberId: string }
@@ -198,10 +199,30 @@ export async function sendTurn(args: {
   if (!text) throw badRequest("Write a message first.", "empty_message");
   if (text.length > 20_000) throw badRequest("Message is too long.", "message_too_long");
   requireCredits(meta, args.cost, args.activityLabel);
+  syncWorkspacePlatformProvider(meta);
 
-  const chat = await withTeam(meta.id, () =>
-    sendChatMessage(memberId, chatId, text, { onEvent: args.onEvent }),
-  );
+  let chat: ChatSession;
+  try {
+    chat = await withTeam(meta.id, () =>
+      sendChatMessage(memberId, chatId, text, { onEvent: args.onEvent }),
+    );
+  } catch (err) {
+    const raw = err instanceof Error ? err.message : String(err);
+    const lower = raw.toLowerCase();
+    const providerMissing =
+      /not available \(not configured|disabled in team settings|ai provider .*not configured|no ai provider/.test(
+        lower,
+      ) ||
+      /local model .* is not loaded|splash is not running|model cannot be empty/.test(lower);
+    if (providerMissing) {
+      throw new ApiError(
+        503,
+        "The platform AI provider is unavailable right now. Please try again shortly or contact Workforce24 support.",
+        "provider_not_configured",
+      );
+    }
+    throw err;
+  }
   // sendChatMessage persists; charge against the freshest meta snapshot.
   const fresh = readWorkspace(meta.id) ?? meta;
   chargeCredits(fresh, args.cost);

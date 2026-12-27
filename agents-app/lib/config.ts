@@ -12,7 +12,7 @@ export const extrasDir = join(agentsAppRoot, "extras");
 /** Shared Teams browser modules (integration registry) served read-only to Agents. */
 export const teamsCoreDir = join(projectRoot, "ui", "public", "core");
 
-/** Shared Workforce24 state root (same as the Teams backend). */
+/** Agents runtime state root (`AGENTS_STATE_ROOT`, separate from Teams). */
 export const stateRoot = teamsStateRoot;
 export const agentsStateDir = join(stateRoot, "agents");
 export const workspacesDir = join(agentsStateDir, "workspaces");
@@ -52,3 +52,15 @@ export const SCHEDULER_INTERVAL_MS = Number(process.env.AGENTS_SCHEDULER_INTERVA
 
 /** Provider preference order when choosing a chat model for the workspace. */
 export const CHAT_PROVIDER_PRIORITY = ["deepseek", "openai", "anthropic", "cursor", "local"] as const;
+
+/**
+ * Platform-configured AI provider used by every Agents workspace.
+ * Users spend credits; they never configure provider API keys in Agents.
+ * Credentials come from the platform team's encrypted secrets (configured by
+ * the platform admin, e.g. DeepSeek in Teams Admin -> AI Providers).
+ */
+export const PLATFORM_CHAT_PROVIDER = (
+  process.env.AGENTS_PLATFORM_PROVIDER || "deepseek"
+)
+  .trim()
+  .toLowerCase();

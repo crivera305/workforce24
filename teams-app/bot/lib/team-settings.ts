@@ -629,7 +629,8 @@ export function getDefaultProvider(): ModelProvider {
   return normalizeSettings(readTeam().settings).default_provider;
 }
 
-function providerSecretConfigured(provider: ModelProvider): boolean {
+/** Whether a provider has what it needs to run for the active team (regardless of enabled state). */
+export function isProviderConfigured(provider: ModelProvider): boolean {
   const def = getProviderDefinition(provider);
   if (!def) return false;
   if (!def.requiresSecret) {
@@ -641,7 +642,7 @@ function providerSecretConfigured(provider: ModelProvider): boolean {
 
 /** Providers that are both enabled for the team and have credentials configured. */
 export function listConfiguredEnabledProviders(): ModelProvider[] {
-  return listEnabledProviders().filter(providerSecretConfigured);
+  return listEnabledProviders().filter(isProviderConfigured);
 }
 
 /** Full registry of all supported AI providers (derived from `bot/lib/providers.ts`). */

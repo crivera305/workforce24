@@ -172,6 +172,11 @@
     engineering: 'Engineering', finance: 'Finance', ops: 'Operations',
   };
 
+  const authModeFromPath = () => {
+    const path = String(location.pathname || '/').replace(/\/+$/, '') || '/';
+    return path === '/login' ? 'login' : 'register';
+  };
+
   const state = {
     screen: 'loading',
     user: null,
@@ -179,7 +184,7 @@
     teamsUrl: '',
     view: 'home',
     activeAgent: null,
-    authMode: 'register',
+    authMode: authModeFromPath(),
     authError: '',
     authPending: false,
     onboardStep: 1,
@@ -317,14 +322,6 @@
     if (n < 1000) return `${Math.round(n)}ms`;
     if (n < 60_000) return `${(n / 1000).toFixed(1)}s`;
     return `${Math.floor(n / 60_000)}m ${Math.round((n % 60_000) / 1000)}s`;
-  }
-
-  function formatUsd(value) {
-    if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
-    const n = Number(value);
-    if (n === 0) return '$0.00';
-    if (n < 0.01) return `$${n.toFixed(4)}`;
-    return `$${n.toFixed(2)}`;
   }
 
   function formatNumber(n) {
@@ -471,8 +468,17 @@
     }
   }
 
+  // Agents has no per-member app credential editor; these apps need workspace defaults.
+  const AGENTS_REQUIRED_SECRETS = {
+    github: ['GITHUB_TOKEN'],
+    ftp: ['FTP_HOST', 'FTP_USER', 'FTP_PASSWORD'],
+  };
+
   function appNeedsSetup(app) {
-    if (!integrationRegistry || !app || !app.connected) return false;
+    if (!app || !app.connected) return false;
+    const required = AGENTS_REQUIRED_SECRETS[app.id];
+    if (required && required.some((key) => !state.appSecrets[key])) return true;
+    if (!integrationRegistry) return false;
     try {
       return (
         integrationRegistry.teamAppNeedsCredentials(app.id) &&
@@ -481,6 +487,24 @@
     } catch {
       return false;
     }
+  }
+
+  // An app is only available to an agent once it is connected AND fully configured.
+  function appReadyForAgent(app) {
+    return Boolean(app && app.connected && !appNeedsSetup(app));
+  }
+
+  function modelInfo() {
+    return (ws() && ws().model) || {};
+  }
+
+  function providerNeedsSetup() {
+    return Boolean(modelInfo().needsSetup);
+  }
+
+  function providerName(id) {
+    const provider = (modelInfo().providers || []).find((p) => p.id === id);
+    return (provider && provider.label) || id || 'AI provider';
   }
 
   function appConfigModalHtml(m) {
@@ -585,7 +609,7 @@
   function defaultAgentAppsFor(roleId) {
     const role = rosterById(roleId);
     if (!role) return [];
-    return (role.apps || []).filter((id) => ws().apps.find((a) => a.id === id && a.connected));
+    return (role.apps || []).filter((id) => appReadyForAgent(ws().apps.find((a) => a.id === id)));
   }
 
   function recommendAgents() {
@@ -664,8 +688,24 @@
     else if (state.screen === 'onboarding') app.innerHTML = renderOnboarding();
     else if (state.screen === 'provisioning') app.innerHTML = renderProvisioning();
     else app.innerHTML = renderShell();
+    syncDocumentTitle();
     renderModal();
     afterRender();
+  }
+
+  function syncDocumentTitle() {
+    let title = 'Workforce24 Agents';
+    if (state.screen === 'auth') {
+      title = `${state.authMode === 'login' ? 'Sign in' : 'Create your workspace'} · Workforce24 Agents`;
+    } else if (state.screen === 'onboarding' || state.screen === 'provisioning') {
+      title = 'Set up your workspace · Workforce24 Agents';
+    } else if (state.screen === 'app') {
+      const label = state.view === 'chat' && state.activeAgent
+        ? agentLabel(state.activeAgent)
+        : (VIEW_TITLES[state.view] || 'Workspace');
+      title = `${label} · Workforce24 Agents`;
+    }
+    if (document.title !== title) document.title = title;
   }
 
   function renderLoading() {
@@ -686,14 +726,15 @@
     return `
     <div class="auth-screen">
       <aside class="auth-aside">
-        <div class="auth-brand">
+        <a class="auth-brand" href="/" aria-label="Workforce24 Agents home">
+          <span class="auth-brand-mark" aria-hidden="true">W</span>
           <span class="auth-brand-name">Workforce24</span>
           <span class="badge">Agents</span>
-        </div>
+        </a>
         <div class="auth-aside-copy">
           <p class="eyebrow">Workforce24 Agents</p>
-          <h1>Your first AI teammate, <em>live in two minutes</em>.</h1>
-          <p class="auth-lede">Hire a role, connect the apps it should use, and hand over real work. It remembers your business, runs on a schedule, and keeps a clean trail of what it did.</p>
+          <h1>Hire your first AI employee, <em>live in two minutes</em>.</h1>
+          <p class="auth-lede">Pick a named AI employee, connect the apps it should use, and hand over real work. It remembers your business from one shared Brain, runs on a schedule, and keeps a clean trail of what it did.</p>
           <ul class="auth-points">
             <li><span class="pt-ic">${icon('users')}</span><div><strong>Hire agents, not a blank chat</strong><span>Ready-made roles with skills, instructions, and scoped app access.</span></div></li>
             <li><span class="pt-ic">${icon('brain')}</span><div><strong>One Brain, shared by every agent</strong><span>Brand voice, customers, and facts every agent reads before it answers.</span></div></li>
@@ -702,7 +743,7 @@
           </ul>
           <div class="auth-preview" aria-hidden="true">
             <div class="ap-head">
-              <span class="avatar avatar--sm tone-clay">CS</span>
+              <span class="avatar avatar--sm tone-rose">CS</span>
               <div><strong>Content Strategist</strong><span>Reads from Brain · HubSpot connected</span></div>
               <span class="pill pill--accent">Agent</span>
             </div>
@@ -715,16 +756,22 @@
         <p class="auth-aside-foot">Same account as Workforce24 Teams — cloud-hosted or run locally. Start with Agents; when your team outgrows separate agents, upgrade to Teams for Team Chat, multi-step workflows, and shared execution trails.</p>
       </aside>
       <section class="auth-main">
+        <a class="auth-mobile-brand" href="/" aria-label="Workforce24 Agents home">
+          <span class="auth-brand-mark" aria-hidden="true">W</span>
+          <span class="auth-brand-name">Workforce24</span>
+          <span class="badge">Agents</span>
+        </a>
         <form class="auth-card" data-form="auth" novalidate>
+          <a class="auth-back" href="/">${icon('arrow-right')} Back to home</a>
           <p class="eyebrow">${isLogin ? 'Welcome back' : 'Get started'}</p>
-          <h2>${isLogin ? 'Sign in to your workspace' : 'Create your workspace'}</h2>
+          <h2>${isLogin ? 'Sign in to your workspace' : 'Hire your first AI employee'}</h2>
           <p class="auth-sub">${isLogin
             ? 'Use your Workforce24 account. Workspaces you created here are tied to it.'
-            : 'Start with one agent. Invite your team and add more agents whenever you\'re ready.'}</p>
-          ${isLogin ? '' : `<label class="field"><span>Your name</span><input name="name" type="text" placeholder="Alex Rivera" autocomplete="name" /></label>`}
-          <label class="field"><span>Username</span><input name="username" type="text" placeholder="alex" autocomplete="username" autocapitalize="none" required value="${esc(state.drafts['auth:username'] || '')}" /></label>
+            : 'Create your workspace in seconds — start with one AI employee and add more whenever you\'re ready.'}</p>
+          ${isLogin ? '' : `<label class="field"><span>Your name</span><input name="name" type="text" placeholder="Alex Rivera" autocomplete="name" data-draft="auth:name" value="${esc(state.drafts['auth:name'] || '')}" /></label>`}
+          <label class="field"><span>Username</span><input name="username" type="text" placeholder="alex" autocomplete="username" autocapitalize="none" required data-draft="auth:username" value="${esc(state.drafts['auth:username'] || '')}" /></label>
           <label class="field"><span>Password</span><input name="password" type="password" placeholder="${isLogin ? 'Your password' : 'At least 12 characters'}" autocomplete="${isLogin ? 'current-password' : 'new-password'}" required /></label>
-          ${isLogin ? '' : `<label class="field"><span>Workspace name</span><input name="workspace" type="text" placeholder="Acme Studio" autocomplete="organization" value="${esc(state.drafts['auth:workspace'] || '')}" /></label>`}
+          ${isLogin ? '' : `<label class="field"><span>Workspace name</span><input name="workspace" type="text" placeholder="Acme Studio" autocomplete="organization" data-draft="auth:workspace" value="${esc(state.drafts['auth:workspace'] || '')}" /></label>`}
           <p class="form-error" id="auth-error" ${state.authError ? '' : 'hidden'}>${esc(state.authError || '')}</p>
           <button class="btn btn-primary btn-block" type="submit" ${state.authPending ? 'disabled' : ''}>${state.authPending ? 'Please wait…' : (isLogin ? 'Sign in' : `Create account ${icon('arrow-right')}`)}</button>
           <div class="auth-divider"><span>or</span></div>
@@ -1058,10 +1105,7 @@
 
   function homeAgentCard(a) {
     const role = rosterById(a.id) || a;
-    const assigned = (a.apps || []).filter((id) => {
-      const app = appById(id);
-      return app && app.connected;
-    });
+    const assigned = (a.apps || []).filter((id) => appReadyForAgent(appById(id)));
     const meta = assigned.length ? `${assigned.length} app${assigned.length > 1 ? 's' : ''} allowed` : 'Brain only';
     return `
     <article class="card agent-card">
@@ -1143,13 +1187,10 @@
   function assistantMessageHtml(m) {
     const steps = stepsHtml(toolSteps(m.toolCalls));
     let metaParts = [];
-    if (m.analytics) {
-      if (m.analytics.model) {
-        metaParts.push(`${m.analytics.provider ? m.analytics.provider + ' · ' : ''}${m.analytics.model}`);
-      }
-      if (m.analytics.duration_ms) metaParts.push(formatDuration(m.analytics.duration_ms));
-      if (m.analytics.cost_usd) metaParts.push(formatUsd(m.analytics.cost_usd));
-    }
+    // Show response time and the credits charged; never expose the provider,
+    // model name, or raw USD cost in the Agents UI.
+    if (m.analytics && m.analytics.duration_ms) metaParts.push(formatDuration(m.analytics.duration_ms));
+    metaParts.push(`${creditsCost().agent_chat} credits`);
     if (m.tldr) metaParts.unshift(m.tldr);
     const meta = metaParts.length ? `<div class="msg-meta">${esc(metaParts.join(' · '))}</div>` : '';
     return `<div class="msg msg--assistant">
@@ -1195,10 +1236,7 @@
     const chat = state.chats[agentId];
     const assigned = a.allowedApps || [];
     const connectedLabels = assigned
-      .filter((id) => {
-        const app = appById(id);
-        return app && app.connected;
-      })
+      .filter((id) => appReadyForAgent(appById(id)))
       .map((id) => appById(id).name);
     const meta = connectedLabels.length
       ? `${role.category} · connected to ${connectedLabels.join(', ')}`
@@ -1245,9 +1283,9 @@
 
   function renderAgentContext(a, role) {
     const autCount = ws().automations.filter((x) => x.agent === a.id).length;
-    // Custom agents can use any connected app; catalog agents stay scoped to their toolkit.
+    // Custom agents can use any ready app; catalog agents stay scoped to their toolkit.
     const appIds = role.custom
-      ? Array.from(new Set([...(a.allowedApps || []), ...appCatalog().filter((app) => app.connected).map((app) => app.id)]))
+      ? Array.from(new Set([...(a.allowedApps || []), ...appCatalog().filter((app) => appReadyForAgent(app)).map((app) => app.id)]))
       : Array.from(new Set([...(role.apps || []), ...(a.allowedApps || [])]));
     return `
     <aside class="context-panel" aria-label="Agent details">
@@ -1262,7 +1300,7 @@
         <p class="eyebrow">Apps &amp; permissions</p>
         ${appIds.map((appId) => {
           const app = appById(appId);
-          if (!app) return '';
+          if (!app || appNeedsSetup(app)) return '';
           const connected = Boolean(app.connected);
           const on = connected && (a.allowedApps || []).includes(appId);
           return `<div class="ctx-app">
@@ -1555,7 +1593,7 @@
         <div class="market-grid">
           ${customHired.map((a) => {
             const role = rosterById(a.id) || a;
-            const assigned = (a.apps || []).filter((id) => appById(id) && appById(id).connected).length;
+            const assigned = (a.apps || []).filter((id) => appReadyForAgent(appById(id))).length;
             return `
             <article class="card market-card market-card--custom">
               <div class="market-head">
@@ -1738,11 +1776,11 @@
           <div><button class="link-btn" type="button" data-action="nav" data-view="apps">Manage apps ${icon('arrow-right')}</button></div>
         </div>
         <div class="card setting-card">
-          <div class="sec-head" style="margin-bottom:0"><h2>Model routing</h2><span class="pill pill--soft">${esc((ws().model && ws().model.provider) || 'auto')}</span></div>
-          <p>${ws().model && ws().model.model
-            ? `Agents reply with <code>${esc(ws().model.provider)}/${esc(ws().model.model)}</code>. Fallback order follows the platform provider priority.`
-            : 'Agents use the workspace default provider configured in platform settings.'}</p>
-          <p class="small">Configured providers in this deployment: ${((ws().model && ws().model.configuredProviders) || []).map((p) => `<code>${esc(p)}</code>`).join(' ') || 'none detected — add an API key to the platform team secrets.'}</p>
+          <div class="sec-head" style="margin-bottom:0"><h2>Model routing</h2><span class="pill ${providerNeedsSetup() ? 'pill--warn' : 'pill--success'}">${providerNeedsSetup() ? 'Unavailable' : esc(providerName(modelInfo().provider))}</span></div>
+          ${providerNeedsSetup()
+            ? '<p>The platform AI provider is not available right now. Workforce24 manages the model provider for your workspace, so there is nothing to configure here.</p>'
+            : `<p>Your agents run on <code>${esc(providerName(modelInfo().provider))}</code>, configured and managed by Workforce24. Every reply uses your workspace credits.</p>`}
+          <p class="small">Provider credentials are managed by the platform and are never stored in or editable from your workspace.</p>
         </div>
         <div class="card setting-card">
           <div class="sec-head" style="margin-bottom:0"><h2>Workforce24 Teams</h2><span class="pill pill--soft">Cloud-hosted or local</span></div>
@@ -1961,8 +1999,10 @@
         ? (existing.allowedApps || existing.apps || [])
         : draft
           ? (draft.apps || [])
-          : appCatalog().filter((app) => app.connected).map((app) => app.id),
+          : appCatalog().filter((app) => appReadyForAgent(app)).map((app) => app.id),
     );
+    // Apps that still need setup are not available to grant until configured in Apps.
+    const selectableApps = appCatalog().filter((app) => !appNeedsSetup(app));
     const avatarLetter = (name.trim().slice(0, 1) || 'A').toUpperCase();
     const title = editing
       ? `Edit <em>${esc(name || 'agent')}</em>`
@@ -2001,13 +2041,13 @@
           </div>
           <div class="field"><span>Apps this agent can use</span>
             <div class="check-grid">
-              ${appCatalog().map((app) => {
+              ${selectableApps.map((app) => {
                 const connected = Boolean(app.connected);
                 const checked = allowed.has(app.id) && connected;
                 return `<label class="check-option ${connected ? '' : 'is-disabled'}"><input type="checkbox" name="apps" value="${esc(app.id)}" ${checked ? 'checked' : ''} ${connected ? '' : 'disabled'} /><span class="app-mark tone-${app.tone}">${esc(app.mark)}</span><span>${esc(app.name)}${connected ? '' : '<span class="check-option-note"> · connect in Apps</span>'}</span></label>`;
               }).join('')}
             </div>
-            <p class="field-hint">Only connected apps can be granted here — connect more in Apps. The agent only gets what you tick.</p>
+            <p class="field-hint">Only connected apps that are fully set up can be granted here — connect or finish setup in Apps. The agent only gets what you tick.</p>
           </div>
           <div class="modal-actions">
             <button class="btn btn-ghost" type="button" data-action="modal-close">Cancel</button>
@@ -2157,13 +2197,22 @@
 
   function enterWorkspaceOrOnboarding() {
     const w = ws();
+    // Signed-in users belong to the workspace root, never the auth URLs.
+    const path = String(location.pathname || '/').replace(/\/+$/, '') || '/';
+    if (path === '/login' || path === '/signup') {
+      try {
+        history.replaceState(null, '', '/');
+      } catch {
+        /* history unavailable */
+      }
+    }
     if (!w.onboarded) {
       state.screen = 'onboarding';
       state.onboardStep = 1;
       state.focus = 'marketing';
       state.onboardAgents = [];
       state.onboardCustomAgents = [];
-      state.onboardApps = Object.fromEntries(w.apps.map((a) => [a.id, Boolean(a.connected)]));
+      state.onboardApps = Object.fromEntries(w.apps.map((a) => [a.id, appReadyForAgent(a)]));
       const top = recommendAgents()[0];
       if (top) state.onboardAgents = [top.id];
       render();
@@ -2194,7 +2243,12 @@
     }
     state.authPending = true;
     state.authError = '';
-    render();
+    // Update the button in place so typed fields keep focus and values while the request runs.
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = state.authMode === 'login' ? 'Signing in…' : 'Creating workspace…';
+    }
     try {
       const path = state.authMode === 'login' ? '/api/auth/login' : '/api/auth/register';
       const body = state.authMode === 'login'
@@ -2229,7 +2283,8 @@
     state.screen = 'auth';
     state.authMode = 'login';
     state.authError = '';
-    render();
+    // Signed-out visitors land on the product website, not the bare login form.
+    window.location.assign('/');
   }
 
   /* ------------------------------------------------------------------ */
@@ -2702,7 +2757,7 @@
       state.onboardStep = 1;
       state.onboardCustomAgents = [];
       state.onboardAgents = ws().agents.filter((a) => !a.custom).map((a) => a.id);
-      state.onboardApps = Object.fromEntries(ws().apps.map((a) => [a.id, Boolean(a.connected)]));
+      state.onboardApps = Object.fromEntries(ws().apps.map((a) => [a.id, appReadyForAgent(a)]));
       state.screen = 'onboarding';
       render();
     } catch (err) {
@@ -2728,6 +2783,11 @@
     'auth-switch': () => {
       state.authMode = state.authMode === 'login' ? 'register' : 'login';
       state.authError = '';
+      try {
+        history.replaceState(null, '', state.authMode === 'login' ? '/login' : '/signup');
+      } catch {
+        /* history unavailable */
+      }
       render();
     },
     'onboard-focus': (el) => {
@@ -3017,6 +3077,10 @@
   /* After render: scroll, focus, filters                                */
   /* ------------------------------------------------------------------ */
   function afterRender() {
+    if (state.screen === 'auth' && state.authError) {
+      const pw = document.querySelector('.auth-card input[name="password"]');
+      if (pw) pw.focus({ preventScroll: true });
+    }
     if (state.view === 'chat') {
       const m = document.getElementById('messages');
       if (m) m.scrollTop = m.scrollHeight;

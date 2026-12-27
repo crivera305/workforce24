@@ -32,13 +32,17 @@ export const teamRoot = join(projectRoot, "team");
 
 /**
  * Runtime state root: secrets, KV, chats, logs, executions, builder sessions.
- * Defaults to `~/.local/state/teams-app`, outside the git checkout. Override
- * with `TEAMS_STATE_ROOT` (absolute path, `~/...`, or path relative to
- * `teams-app/`).
+ * Teams uses `TEAMS_STATE_ROOT` (default `~/.local/state/teams-app`); Agents
+ * uses its own `AGENTS_STATE_ROOT` (default `~/.local/state/agents-app`) so the
+ * two products never share local runtime state. Overrides accept an absolute
+ * path, `~/...`, or a path relative to `teams-app/`.
  */
 function resolveStateRoot(): string {
-  const raw = process.env.TEAMS_STATE_ROOT?.trim();
-  if (!raw) return join(homedir(), ".local", "state", "teams-app");
+  const agentsRaw = process.env.AGENTS_STATE_ROOT?.trim();
+  const raw = agentsRaw || process.env.TEAMS_STATE_ROOT?.trim();
+  if (!raw) {
+    return join(homedir(), ".local", "state", agentsRaw !== undefined ? "agents-app" : "teams-app");
+  }
   const expanded = raw.startsWith("~/") ? join(homedir(), raw.slice(2)) : raw;
   return isAbsolute(expanded) ? expanded : resolve(projectRoot, expanded);
 }

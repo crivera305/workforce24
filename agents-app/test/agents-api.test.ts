@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -56,6 +56,25 @@ async function api(
 describe("Workforce24 Agents API", () => {
   before(async () => {
     stateDir = mkdtempSync(join(tmpdir(), "wf24-agents-test-"));
+    // Keep in-process module imports pointed at the same state root as the server.
+    process.env.AGENTS_STATE_ROOT = stateDir;
+    process.env.TEAMS_SECRETS_KEY = SECRETS_KEY;
+    // The platform admin configures DeepSeek once in the platform team; every
+    // Agents workspace must inherit it without users entering provider keys.
+    const { encryptSecretValuesWithKey, parseSecretsKeyMaterial } = await import(
+      "../../teams-app/bot/lib/secrets-store.js"
+    );
+    mkdirSync(join(stateDir, "team", "1"), { recursive: true });
+    writeFileSync(
+      join(stateDir, "team", "1", "secrets.json"),
+      JSON.stringify(
+        encryptSecretValuesWithKey(
+          { DEEPSEEK_API_KEY: "sk-test-platform-deepseek-key" },
+          parseSecretsKeyMaterial(SECRETS_KEY),
+        ),
+      ),
+      { mode: 0o600 },
+    );
     child = spawn(
       process.execPath,
       ["--import", "tsx", serverEntry],
@@ -65,8 +84,16 @@ describe("Workforce24 Agents API", () => {
           ...process.env,
           AGENTS_UI_PORT: String(PORT),
           AGENTS_UI_HOST: "127.0.0.1",
-          TEAMS_STATE_ROOT: stateDir,
+          AGENTS_STATE_ROOT: stateDir,
+          // Agents must ignore Teams' state root even when it is present.
+          TEAMS_STATE_ROOT: join(stateDir, "teams-state-unused"),
           TEAMS_SECRETS_KEY: SECRETS_KEY,
+          // Keep the standalone test workspace independent of host provider keys.
+          OPENAI_API_KEY: "",
+          ANTHROPIC_API_KEY: "",
+          DEEPSEEK_API_KEY: "",
+          CURSOR_API_KEY: "",
+          LOCAL_API_KEY: "",
           AGENTS_SCHEDULER_INTERVAL_MS: "3600000",
           AGENTS_COOKIE_SECURE: "false",
           NODE_ENV: "test",
@@ -100,6 +127,37 @@ describe("Workforce24 Agents API", () => {
     assert.doesNotMatch(res.json.teamsUrl, /localhost|127\.0\.0\.1/);
   });
 
+  it("serves a product landing page at / for signed-out visitors and the app shell for auth routes", async () => {
+    const landing = await fetch(`${BASE}/`);
+    assert.equal(landing.status, 200);
+    assert.match(landing.headers.get("content-type") || "", /text\/html/);
+    const html = await landing.text();
+    assert.match(html, /Hire your first AI employee/);
+    assert.match(html, /href="\/login"/);
+    assert.match(html, /href="\/signup"/);
+    assert.match(html, /\/landing\.css/);
+    assert.doesNotMatch(html, /<div id="app">/, "signed-out / must not be the bare login SPA");
+    assert.doesNotMatch(html, /\{\{TEAMS_URL\}\}/, "Teams URL placeholder should be filled server-side");
+    const cfg = await api("/api/config", { useCookie: false });
+    assert.ok(html.includes(`href="${cfg.json.teamsUrl}"`), "landing links to the configured Teams app");
+
+    const landingAlias = await fetch(`${BASE}/landing`);
+    assert.equal(landingAlias.status, 200);
+    assert.match(await landingAlias.text(), /Hire your first AI employee/);
+
+    const css = await fetch(`${BASE}/landing.css`);
+    assert.equal(css.status, 200);
+    assert.match(css.headers.get("content-type") || "", /text\/css/);
+
+    for (const path of ["/login", "/signup"]) {
+      const auth = await fetch(`${BASE}${path}`);
+      assert.equal(auth.status, 200, path);
+      const authHtml = await auth.text();
+      assert.match(authHtml, /<div id="app">/, `${path} should serve the SPA shell`);
+      assert.match(authHtml, /\/app\.js/);
+    }
+  });
+
   it("registers an account with a seeded workspace and Brain", async () => {
     const res = await api("/api/auth/register", {
       body: { username: "founder", password: "supersecret123", name: "Founder", workspaceName: "Acme Labs" },
@@ -114,7 +172,21 @@ describe("Workforce24 Agents API", () => {
     assert.ok(res.json.workspace.brain.length >= 3);
     assert.ok(res.json.workspace.roster.length >= 20);
     assert.ok(res.json.workspace.apps.some((a: any) => a.id === "hubspot"));
+    assert.equal(res.json.workspace.model.provider, "deepseek");
+    assert.equal(res.json.workspace.model.needsSetup, false);
+    assert.ok(res.json.workspace.model.configuredProviders.includes("deepseek"));
+    assert.ok(res.json.workspace.model.providers.length >= 4);
+    assert.ok(res.json.workspace.model.providers.some((p: any) => p.id === "deepseek" && p.configured === true && p.selected === true));
     assert.ok(cookie.startsWith("wf24_agents_session="));
+  });
+
+  it("serves the workspace shell at / once signed in", async () => {
+    const res = await fetch(`${BASE}/`, { headers: { cookie } });
+    assert.equal(res.status, 200);
+    const html = await res.text();
+    assert.match(html, /<div id="app">/);
+    assert.match(html, /\/app\.js/);
+    assert.doesNotMatch(html, /\/landing\.css/);
   });
 
   it("rejects duplicate registration and bad logins", async () => {
@@ -148,6 +220,42 @@ describe("Workforce24 Agents API", () => {
     assert.ok(ids.includes("customer-support-specialist"));
     // Agents plan = separate individual agents; Teams collaboration lives in the Teams app.
     assert.ok(!ids.includes("team-leader"));
+  });
+
+  it("runs workspace agents on the platform DeepSeek key and rejects user provider setup", async () => {
+    const boot = await api("/api/bootstrap");
+    assert.equal(boot.status, 200, JSON.stringify(boot.json));
+    const ws = boot.json.workspace;
+    assert.equal(ws.model.provider, "deepseek");
+    assert.equal(ws.model.needsSetup, false);
+    assert.ok(ws.model.configuredProviders.includes("deepseek"));
+    const deepseek = ws.model.providers.find((p: any) => p.id === "deepseek");
+    assert.equal(deepseek.configured, true);
+    assert.equal(deepseek.enabled, true);
+    assert.equal(deepseek.selected, true);
+    for (const agent of ws.agents) {
+      assert.equal(agent.provider, "deepseek");
+      assert.equal(agent.model, "deepseek-flash");
+    }
+
+    const members = await api("/api/members");
+    assert.equal(members.status, 200);
+    for (const member of members.json.members) {
+      assert.equal(member.provider, "deepseek");
+      assert.equal(member.model, "deepseek-flash");
+    }
+
+    // The platform key is synced into the workspace's encrypted secrets store.
+    const secrets = await api("/api/workspace/app-secrets");
+    assert.equal(secrets.status, 200);
+    assert.equal(secrets.json.secrets.DEEPSEEK_API_KEY, true);
+
+    // Users spend credits and cannot overwrite the platform provider or keys.
+    const blocked = await api("/api/workspace/ai-provider", {
+      method: "PUT",
+      body: { provider: "openai", apiKey: "sk-user-supplied-key" },
+    });
+    assert.equal(blocked.status, 404);
   });
 
   it("ships agency playbook helpers for personal brand, outreach, decks, SOPs, and lead magnets", async () => {
@@ -231,6 +339,7 @@ describe("Workforce24 Agents API", () => {
     const agent = ws.agents.find((a: any) => a.name === "Atlas Researcher");
     assert.ok(agent, "custom agent should be listed");
     assert.equal(agent.custom, true);
+    assert.equal(agent.provider, "deepseek");
     assert.equal(agent.id, "custom-atlas-researcher");
     assert.match(agent.instructions, /Always cite 3 sources/);
     assert.deepEqual(agent.skills, ["Research", "Briefs"]);
@@ -351,6 +460,8 @@ describe("Workforce24 Agents API", () => {
     const before = await api("/api/workspace/app-secrets");
     assert.equal(before.status, 200, JSON.stringify(before.json));
     assert.equal(before.json.secrets.HUBSPOT_ACCESS_TOKEN, false);
+    assert.equal(before.json.secrets.GITHUB_TOKEN, false);
+    assert.equal(before.json.secrets.FTP_HOST, false);
 
     const saved = await api("/api/team-settings/secrets", {
       method: "PUT",
@@ -447,7 +558,7 @@ describe("Workforce24 Agents API", () => {
     const wsId = boot.json.workspace.id;
     assert.ok(wsId);
     // Simulate a workspace created by an older build (Teams upgrade era).
-    process.env.TEAMS_STATE_ROOT = stateDir;
+    process.env.AGENTS_STATE_ROOT = stateDir;
     process.env.TEAMS_SECRETS_KEY = SECRETS_KEY;
     const store = await import("../lib/store.js");
     const legacy = store.readWorkspace(wsId);

@@ -20,7 +20,13 @@ import { getMemory, listMemories } from "../../teams-app/bot/lib/memory.js";
 import { readMember, memberExists } from "../../teams-app/bot/lib/team/members.js";
 import { memberLastActivity } from "../../teams-app/bot/lib/team/member-summary.js";
 import { withTeam } from "../../teams-app/bot/lib/paths.js";
-import { readTeam, listConfiguredEnabledProviders } from "../../teams-app/bot/lib/team-settings.js";
+import {
+  allProvidersCatalog,
+  isProviderConfigured,
+  readTeam,
+  listConfiguredEnabledProviders,
+} from "../../teams-app/bot/lib/team-settings.js";
+import type { ModelProvider } from "../../teams-app/bot/lib/providers.js";
 
 export type BrainItemView = {
   id: string;
@@ -97,8 +103,29 @@ export type WorkspaceView = {
   brain: BrainItemView[];
   activity: Array<{ id: string; text: string; at: string }>;
   scheduleOptions: Array<{ label: string; summary: string; kind: "recurring" | "event" }>;
-  model: { provider: string; model: string; configuredProviders: string[] };
+  model: {
+    provider: string;
+    model: string;
+    configuredProviders: string[];
+    enabledProviders: string[];
+    needsSetup: boolean;
+    providers: ProviderView[];
+  };
   createdAt: string;
+};
+
+export type ProviderView = {
+  id: string;
+  label: string;
+  secret: string;
+  blurb: string;
+  hint: string;
+  defaultModel: string;
+  defaultBaseUrl: string | null;
+  requiresSecret: boolean;
+  configured: boolean;
+  enabled: boolean;
+  selected: boolean;
 };
 
 function rosterRoleFor(meta: WorkspaceMeta, roleId: string): RosterRole | null {
@@ -224,7 +251,14 @@ export function serializeWorkspace(meta: WorkspaceMeta): WorkspaceView {
     ...customRoles,
   ];
   const apps = listApps();
-  let modelInfo = { provider: "", model: "", configuredProviders: [] as string[] };
+  let modelInfo = {
+    provider: "",
+    model: "",
+    configuredProviders: [] as string[],
+    enabledProviders: [] as string[],
+    needsSetup: true,
+    providers: [] as ProviderView[],
+  };
   try {
     modelInfo = withTeam(meta.id, () => {
       const team = readTeam();
@@ -234,10 +268,39 @@ export function serializeWorkspace(meta: WorkspaceMeta): WorkspaceView {
       } catch {
         configured = [];
       }
+      const enabled = [...(team.settings?.enabled_providers ?? [])];
+      const selectedProvider = String(team.settings?.default_provider || "");
+      const providers: ProviderView[] = allProvidersCatalog().map((p) => {
+        const id = p.id as ModelProvider;
+        let configuredStatus = false;
+        try {
+          configuredStatus = isProviderConfigured(id);
+        } catch {
+          configuredStatus = false;
+        }
+        return {
+          id: p.id,
+          label: p.label,
+          secret: p.secret,
+          blurb: p.blurb,
+          hint: p.hint,
+          defaultModel: p.default_model,
+          defaultBaseUrl: p.default_base_url,
+          requiresSecret: p.requires_secret,
+          configured: configuredStatus,
+          enabled: enabled.includes(id),
+          selected: selectedProvider === id,
+        };
+      });
       return {
-        provider: String(team.settings?.default_provider || ""),
+        provider: selectedProvider,
         model: "",
         configuredProviders: configured,
+        enabledProviders: enabled,
+        // A hosted provider is what makes agents reply out of the box in a
+        // standalone Agents deployment; local models need a running server.
+        needsSetup: !configured.some((id) => id !== "local"),
+        providers,
       };
     });
   } catch {

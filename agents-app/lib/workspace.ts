@@ -4,6 +4,7 @@ import {
   CHAT_PROVIDER_PRIORITY,
   DEFAULT_CREDITS,
   MAX_AGENTS,
+  PLATFORM_CHAT_PROVIDER,
   TOPUP_CREDITS,
   BILLING_CYCLE_DAYS,
 } from "./config.js";
@@ -66,7 +67,7 @@ import { getProviderDefinition, type ModelProvider } from "../../teams-app/bot/l
 import { listApps as listTeamApps, resolveAppDir } from "../../teams-app/bot/lib/team/catalog.js";
 import { saveMemory } from "../../teams-app/bot/lib/memory.js";
 import { marketplaceMembersRoot } from "../../teams-app/bot/lib/paths.js";
-import { writeTextFile } from "../../teams-app/bot/lib/yaml.js";
+import { readYamlFile, writeTextFile, writeYamlFile } from "../../teams-app/bot/lib/yaml.js";
 import { ApiError, badRequest, notFound, paymentRequired } from "./http.js";
 
 export function platformTeamId(): string | null {
@@ -79,7 +80,46 @@ export function platformTeamId(): string | null {
 
 export type ChatProviderSelection = { provider: ModelProvider; model: string };
 
-/** Pick the chat provider/model for a new workspace from the platform team's configured providers. */
+type PlatformProviderSnapshot = {
+  teamId: string;
+  settings: ReturnType<typeof readTeam>["settings"];
+  secrets: Record<string, string>;
+};
+
+const PROVIDER_SECRET_KEYS = [
+  "DEEPSEEK_API_KEY",
+  "OPENAI_API_KEY",
+  "ANTHROPIC_API_KEY",
+  "CURSOR_API_KEY",
+  "LOCAL_API_KEY",
+] as const;
+
+const PROVIDER_BASE_URL_SECTIONS = ["openai", "anthropic", "deepseek", "local"] as const;
+
+/** Read the platform team's provider configuration + encrypted provider keys. */
+function readPlatformProviderSnapshot(): PlatformProviderSnapshot | null {
+  const baseId = platformTeamId();
+  if (!baseId) return null;
+  try {
+    return withTeam(baseId, () => {
+      const team = readTeam();
+      const teamSecrets = readTeamSecrets();
+      const secrets: Record<string, string> = {};
+      for (const key of PROVIDER_SECRET_KEYS) {
+        // Same precedence Teams uses in resolveSecret(): team secrets file first,
+        // then process env (`.env.local` supplies both containers via env_file).
+        const fromTeam = typeof teamSecrets[key] === "string" ? teamSecrets[key]!.trim() : "";
+        const value = fromTeam || process.env[key]?.trim() || "";
+        if (value) secrets[key] = value;
+      }
+      return { teamId: baseId, settings: team.settings, secrets };
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** Pick the platform-managed chat provider/model used by every Agents workspace. */
 export function pickChatProvider(): ChatProviderSelection {
   const baseId = platformTeamId();
   let configured: ModelProvider[] = [];
@@ -97,8 +137,11 @@ export function pickChatProvider(): ChatProviderSelection {
   const secretBacked = CHAT_PROVIDER_PRIORITY.filter(
     (id) => id !== "local" && configured.includes(id),
   );
+  const preferred = getProviderDefinition(PLATFORM_CHAT_PROVIDER)?.id;
   const provider: ModelProvider =
-    secretBacked[0] ?? (configured.includes("local") ? "local" : CHAT_PROVIDER_PRIORITY[0]!);
+    (preferred && secretBacked.includes(preferred) ? preferred : undefined) ??
+    secretBacked[0] ??
+    (configured.includes("local") ? "local" : CHAT_PROVIDER_PRIORITY[0]!);
   let model = getProviderDefinition(provider)?.defaultModel || "";
   if (!model) {
     if (provider === "local") {
@@ -125,60 +168,128 @@ export function ensureWorkspaceTeam(meta: Pick<WorkspaceMeta, "id" | "name">): v
   configureWorkspaceTeam(meta.id, meta.name);
 }
 
-/** Copy provider configuration from the platform team and enable catalog packages. */
-export function configureWorkspaceTeam(wsId: string, name: string): void {
-  const baseId = platformTeamId();
-  let baseSettings: ReturnType<typeof readTeam>["settings"] | null = null;
-  const baseSecrets: Record<string, string | undefined> = {};
-  if (baseId && baseId !== wsId) {
-    try {
-      withTeam(baseId, () => {
-        baseSettings = readTeam().settings;
-        const secrets = readTeamSecrets();
-        for (const key of [
-          "DEEPSEEK_API_KEY",
-          "OPENAI_API_KEY",
-          "ANTHROPIC_API_KEY",
-          "CURSOR_API_KEY",
-          "LOCAL_API_KEY",
-        ] as const) {
-          if (typeof secrets[key] === "string" && secrets[key]!.trim()) {
-            baseSecrets[key] = secrets[key];
-          }
-        }
-      });
-    } catch {
-      baseSettings = null;
-    }
-  }
-
-  const selected = pickChatProvider();
-  const rosterIds = listRoster().map((role) => role.id);
-  const appIds = listApps().map((app) => app.id);
+/**
+ * Copy the platform team's provider credentials + routing settings into a
+ * workspace team so agents run on the platform-funded provider (DeepSeek by
+ * default) without workspace owners configuring keys.
+ */
+function applyPlatformProviderToTeam(wsId: string): ChatProviderSelection {
+  const selection = pickChatProvider();
+  const snapshot = readPlatformProviderSnapshot();
+  if (!snapshot || snapshot.teamId === wsId) return selection;
 
   withTeam(wsId, () => {
-    const patch: Record<string, unknown> = {
-      default_provider: selected.provider,
-      enabled_providers: baseSettings?.enabled_providers?.length
-        ? baseSettings.enabled_providers
-        : [selected.provider],
-      provider_priority: baseSettings?.provider_priority?.length
-        ? baseSettings.provider_priority
-        : [selected.provider],
-      installed_members: rosterIds,
-      installed_apps: appIds,
-      installed_workflows: [],
-    };
-    if (baseSettings?.providers) patch.providers = baseSettings.providers;
-    if (baseSettings?.openai) patch.openai = baseSettings.openai;
-    if (baseSettings?.anthropic) patch.anthropic = baseSettings.anthropic;
-    if (baseSettings?.deepseek) patch.deepseek = baseSettings.deepseek;
-    if (baseSettings?.local) patch.local = baseSettings.local;
-    updateTeam({ name, settings: patch as never });
-    if (Object.keys(baseSecrets).length) {
-      updateTeamSecrets(baseSecrets as never);
+    const existingSecrets = readTeamSecrets();
+    const secretPatch: Record<string, string> = {};
+    for (const [key, value] of Object.entries(snapshot.secrets)) {
+      if (existingSecrets[key] !== value) secretPatch[key] = value;
     }
+    if (Object.keys(secretPatch).length) updateTeamSecrets(secretPatch as never);
+
+    const settings = readTeam().settings;
+    const settingsPatch: Record<string, unknown> = {};
+    let changed = false;
+
+    if (settings?.default_provider !== selection.provider) {
+      settingsPatch.default_provider = selection.provider;
+      changed = true;
+    }
+    const enabled = settings?.enabled_providers ?? [];
+    if (!enabled.includes(selection.provider)) {
+      settingsPatch.enabled_providers = [...enabled, selection.provider];
+      changed = true;
+    }
+    const priority = settings?.provider_priority ?? [];
+    if (priority[0] !== selection.provider) {
+      settingsPatch.provider_priority = [
+        selection.provider,
+        ...priority.filter((id) => id !== selection.provider),
+      ];
+      changed = true;
+    }
+    const baseRuntime = snapshot.settings?.providers?.[selection.provider];
+    const desiredRuntime = {
+      ...(baseRuntime ?? {}),
+      api_enabled: true,
+      harness_enabled: true,
+    };
+    if (
+      JSON.stringify(settings?.providers?.[selection.provider] ?? {}) !==
+      JSON.stringify(desiredRuntime)
+    ) {
+      settingsPatch.providers = { [selection.provider]: desiredRuntime };
+      changed = true;
+    }
+    for (const key of PROVIDER_BASE_URL_SECTIONS) {
+      const baseSection = snapshot.settings?.[key];
+      if (!baseSection) continue;
+      if (JSON.stringify(settings?.[key] ?? null) !== JSON.stringify(baseSection)) {
+        settingsPatch[key] = baseSection;
+        changed = true;
+      }
+    }
+    if (changed) updateTeam({ settings: settingsPatch as never });
   });
+
+  return selection;
+}
+
+function setMemberChatProviderSync(agentId: string, selection: ChatProviderSelection): void {
+  const memberPath = join(teamPaths().membersRoot, agentId, "member.yaml");
+  if (!existsSync(memberPath)) return;
+  const member = readYamlFile<Record<string, unknown>>(memberPath);
+  if (member.provider === selection.provider && member.model === selection.model) return;
+  member.provider = selection.provider;
+  member.model = selection.model;
+  writeYamlFile(memberPath, member);
+}
+
+/**
+ * Ensure a workspace team exists and is wired to the platform-managed provider
+ * (encrypted key copy, enabled/default provider settings, and agent provider
+ * pointers). Safe to call on every request.
+ */
+export function syncWorkspacePlatformProvider(
+  meta: Pick<WorkspaceMeta, "id" | "name"> & Partial<Pick<WorkspaceMeta, "agents">>,
+): ChatProviderSelection {
+  ensureWorkspaceTeam(meta);
+  const selection = applyPlatformProviderToTeam(meta.id);
+  for (const agentId of meta.agents ?? []) {
+    try {
+      withTeam(meta.id, () => setMemberChatProviderSync(agentId, selection));
+    } catch {
+      // A malformed or removed member id should not break workspace loading.
+    }
+  }
+  return selection;
+}
+
+/** Pick the platform-managed chat provider for a workspace team. */
+export function pickWorkspaceChatProvider(
+  meta: Pick<WorkspaceMeta, "id" | "name"> & Partial<Pick<WorkspaceMeta, "agents">>,
+): ChatProviderSelection {
+  try {
+    return syncWorkspacePlatformProvider(meta);
+  } catch {
+    return pickChatProvider();
+  }
+}
+
+/** Enable catalog packages and wire the platform provider for a new workspace team. */
+export function configureWorkspaceTeam(wsId: string, name: string): void {
+  const rosterIds = listRoster().map((role) => role.id);
+  const appIds = listApps().map((app) => app.id);
+  withTeam(wsId, () => {
+    updateTeam({
+      name,
+      settings: {
+        installed_members: rosterIds,
+        installed_apps: appIds,
+        installed_workflows: [],
+      },
+    });
+  });
+  applyPlatformProviderToTeam(wsId);
 }
 
 export function syncTeamApps(meta: WorkspaceMeta): void {
@@ -441,7 +552,7 @@ async function createCustomAgentInWorkspaceUnlocked(
   }
   ensureWorkspaceTeam(meta);
   const id = uniqueCustomAgentId(meta, clean.name);
-  const selection = pickChatProvider();
+  const selection = pickWorkspaceChatProvider(meta);
   const fullInstructions = memberInstructionsFile(clean.name, clean.instructions);
   await withTeam(meta.id, async () => {
     await createMember({
@@ -629,6 +740,66 @@ export function syncMemberApps(meta: WorkspaceMeta, memberId: string): void {
   });
 }
 
+/**
+ * Re-provision a hired workspace agent whose Teams member record is missing
+ * (for example a workspace restored from metadata or an interrupted hire).
+ */
+export async function ensureWorkspaceAgentProvisioned(
+  meta: WorkspaceMeta,
+  agentId: string,
+): Promise<{ meta: WorkspaceMeta; provisioned: boolean }> {
+  if (!meta.agents.includes(agentId)) {
+    throw notFound(`Agent "${agentId}" is not hired in this workspace.`, "not_hired");
+  }
+  ensureWorkspaceTeam(meta);
+  const selection = syncWorkspacePlatformProvider(meta);
+  if (withTeam(meta.id, () => memberExists(agentId))) {
+    return { meta, provisioned: false };
+  }
+  const role = agentRoleFor(meta, agentId);
+  if (!role) {
+    throw notFound(
+      `Member "${agentId}" is not provisioned and its role is missing. Hire the agent again.`,
+      "member_missing",
+    );
+  }
+  await withTeam(meta.id, async () => {
+    await createMember({
+      id: role.id,
+      name: role.name,
+      description: role.desc,
+      category: role.category,
+      provider: selection.provider,
+      model: selection.model,
+      apps: [],
+      skills: [],
+      memory_enabled: true,
+    });
+    if (role.instructions.trim()) {
+      await updateMember(role.id, {
+        instructions: memberInstructionsFile(role.name, role.instructions),
+      });
+    } else {
+      copyMarketplaceInstructions(role.id);
+    }
+  });
+  syncTeamApps(meta);
+  syncMemberApps(meta, agentId);
+  return { meta, provisioned: true };
+}
+
+/** Repair any missing member records across all hired agents in a workspace. */
+export async function ensureWorkspaceAgentsProvisioned(meta: WorkspaceMeta): Promise<WorkspaceMeta> {
+  ensureWorkspaceTeam(meta);
+  syncWorkspacePlatformProvider(meta);
+  for (const agentId of meta.agents) {
+    if (!withTeam(meta.id, () => memberExists(agentId))) {
+      await ensureWorkspaceAgentProvisioned(meta, agentId);
+    }
+  }
+  return meta;
+}
+
 export type HireResult = { meta: WorkspaceMeta; hired: boolean; role: RosterRole };
 
 /**
@@ -662,7 +833,7 @@ async function hireAgentInWorkspaceUnlocked(
   }
 
   ensureWorkspaceTeam(meta);
-  const selection = pickChatProvider();
+  const selection = pickWorkspaceChatProvider(meta);
   await withTeam(meta.id, async () => {
     if (!memberExists(role.id)) {
       await createMember({

@@ -148,8 +148,9 @@ trails, plain YAML/Git config, cloud or self-hosted, bring-your-own-model.
   event triggers (`agents-app/lib/automations.ts`), credit charges
   (`CREDIT_COSTS`), and an agent cap (`MAX_AGENTS = 3`) in
   `agents-app/lib/config.ts`.
-- Agents and Teams share the state root and `teams-app/team` config, so an
-  account upgrades in place — the distribution ladder in the YC draft.
+- Agents keeps its own runtime state root (`~/.local/state/agents-app`),
+  separate from Teams' `~/.local/state/teams-app`, while workspace team config
+  remains under `teams-app/team` — the distribution ladder in the YC draft.
 
 ### 3.5 Memory, knowledge, and context
 

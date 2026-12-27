@@ -2,7 +2,7 @@ COMPOSE := docker compose
 SERVICE := agents-app
 IMAGE := agents-app:latest
 PORT := $(or $(AGENTS_UI_PORT),4190)
-STATE_DIR ?= $(if $(TEAMS_STATE_HOST_DIR),$(TEAMS_STATE_HOST_DIR),$(HOME)/.local/state/teams-app)
+STATE_DIR ?= $(if $(AGENTS_STATE_HOST_DIR),$(AGENTS_STATE_HOST_DIR),$(HOME)/.local/state/agents-app)
 
 .PHONY: docker-build docker-up docker-down docker-bash docker-logs docker-test docker-verify
 

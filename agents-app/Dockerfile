@@ -37,7 +37,7 @@ COPY --chown=node:node agents-app ./agents-app
 # AGENTS_UI_HOST=0.0.0.0 and maps the port to 127.0.0.1 on the host.
 ENV AGENTS_UI_HOST=127.0.0.1 \
     AGENTS_UI_PORT=4190 \
-    TEAMS_STATE_ROOT=/state \
+    AGENTS_STATE_ROOT=/state \
     TEAMS_MARKETPLACE_ROOT=/marketplace
 
 RUN mkdir -p /state && chown node:node /state

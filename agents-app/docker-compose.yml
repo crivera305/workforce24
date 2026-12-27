@@ -14,14 +14,14 @@ services:
     environment:
       AGENTS_UI_HOST: "0.0.0.0"
       AGENTS_UI_PORT: "4190"
-      TEAMS_STATE_ROOT: "/state"
+      # Agents keeps its own state root, separate from Teams' /state mount.
+      AGENTS_STATE_ROOT: "/state"
       TEAMS_MARKETPLACE_ROOT: "/marketplace"
       # Agents is cloud-hosted; Teams is cloud-hosted or run locally on the same account. "Upgrade to Teams" opens this URL.
       TEAMS_CLOUD_URL: "${TEAMS_CLOUD_URL:-https://teams.workforce24.dev}"
-      CURSOR_API_KEY: "${CURSOR_API_KEY:-}"
-      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
-      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
-      DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
+      BROWSER_CDP_URL: "${BROWSER_CDP_URL:-http://browser:9222}"
+    depends_on:
+      - browser
     env_file:
       # Shared secrets: TEAMS_SECRETS_KEY and provider keys (same file Teams uses).
       - path: ../teams-app/.env.local
@@ -29,11 +29,22 @@ services:
       - path: .env.local
         required: false
     volumes:
-      # Shared platform storage: an Agents workspace is a real team under
-      # teams-app/team, and accounts/sessions live in the shared state root so
-      # the same account can sign in to the separate Teams app.
+      # Agents runtime state (accounts, sessions, workspaces, chats, secrets)
+      # lives in its own host directory, separate from Teams' state root.
       - ../teams-app/team:/app/teams-app/team
       - ../teams-app/catalog:/app/teams-app/catalog:ro
       - ../marketplace:/marketplace:ro
-      - "${TEAMS_STATE_HOST_DIR:-${HOME}/.local/state/teams-app}:/state"
+      - "${AGENTS_STATE_HOST_DIR:-${HOME}/.local/state/agents-app}:/state"
+    restart: unless-stopped
+
+  browser:
+    # Headless Chromium sidecar for the Browser app (CDP on the compose network only).
+    image: chromedp/headless-shell:stable
+    container_name: agents-app-browser
+    # The image entrypoint starts headless-shell on 9223 and forwards 9222 via socat;
+    # only add Chromium flags that do not override its debugging port.
+    command:
+      - --disable-dev-shm-usage
+      - --window-size=1280,800
+    shm_size: "1gb"
     restart: unless-stopped

@@ -4,7 +4,7 @@ import {
   resolveScheduleSpec,
   scheduleSummaryForLabel,
 } from "./catalog.js";
-import { agentNameFor } from "./workspace.js";
+import { agentNameFor, ensureWorkspaceAgentProvisioned } from "./workspace.js";
 import { newId, pushActivity, writeWorkspace, listWorkspaces, type WorkspaceAutomation, type WorkspaceMeta } from "./store.js";
 import { ensureChatForSlot, sendTurn } from "./conversations.js";
 import { badRequest, notFound } from "./http.js";
@@ -139,6 +139,7 @@ export async function runAutomation(args: {
   if (!meta.agents.includes(aut.agent)) {
     throw badRequest(`Agent "${aut.agent}" is no longer hired.`, "agent_missing");
   }
+  await ensureWorkspaceAgentProvisioned(meta, aut.agent);
   const chat = ensureChatForSlot(meta, { kind: "automation", automationId: aut.id });
   let message = aut.prompt;
   if (args.eventContext && Object.keys(args.eventContext).length) {

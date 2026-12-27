@@ -121,4 +121,39 @@ describe("Agents agency playbook", () => {
     assert.ok(!src.includes("Continue to Teams Cloud"));
     assert.ok(!/export (?:your team|to run locally)/i.test(src));
   });
+
+  it("shows reply time and credits without model names or USD cost", () => {
+    const src = read("public/app.js");
+    const block = src.slice(
+      src.indexOf("function assistantMessageHtml(m)"),
+      src.indexOf("function userMessageHtml(m)"),
+    );
+    assert.ok(block.includes("formatDuration(m.analytics.duration_ms)"));
+    assert.ok(block.includes("creditsCost().agent_chat} credits"));
+    assert.ok(!block.includes("analytics.model"));
+    assert.ok(!block.includes("analytics.provider"));
+    assert.ok(!block.includes("cost_usd"));
+    assert.ok(!src.includes("function formatUsd("));
+  });
+
+  it("keeps apps that still need setup out of the apps an agent can use", () => {
+    const src = read("public/app.js");
+    assert.ok(src.includes("function appReadyForAgent(app)"));
+    assert.ok(
+      src.includes("appCatalog().filter((app) => appReadyForAgent(app))"),
+      "default agent apps should only include connected, configured apps",
+    );
+    assert.ok(
+      src.includes("appCatalog().filter((app) => !appNeedsSetup(app))"),
+      "the 'Apps this agent can use' list should omit apps that need setup",
+    );
+    assert.ok(
+      !src.includes("appCatalog().filter((app) => app.connected)"),
+      "apps needing setup must not be offered by connected-only filters",
+    );
+    assert.ok(
+      src.includes("if (!app || appNeedsSetup(app)) return '';"),
+      "the agent apps panel should hide apps that need setup",
+    );
+  });
 });

@@ -1,4 +1,6 @@
+import { existsSync, readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   CREDIT_COSTS,
@@ -54,6 +56,8 @@ import {
   completeOnboarding,
   createCustomAgentInWorkspace,
   createWorkspaceForUser,
+  ensureWorkspaceAgentProvisioned,
+  ensureWorkspaceAgentsProvisioned,
   ensureWorkspaceTeam,
   hireAgentInWorkspace,
   pruneAgentsOverLimit,
@@ -62,6 +66,7 @@ import {
   seedWorkspaceBrain,
   setWorkspaceAgentApp,
   syncTeamApps,
+  syncWorkspacePlatformProvider,
   toggleWorkspaceApp,
   topUpCredits,
   updateAgentInWorkspace,
@@ -187,7 +192,12 @@ function loadOrCreateWorkspace(session: AgentsSession): WorkspaceMeta {
     meta = createWorkspaceMetaOnly(newWorkspaceId(), session);
   }
   const reset = resetCreditsIfDue(meta);
-  return pruneAgentsOverLimit(reset ?? meta);
+  const pruned = pruneAgentsOverLimit(reset ?? meta);
+  // Every request keeps the workspace wired to the platform-managed provider
+  // (DeepSeek by default) so owners never configure provider keys in Agents.
+  ensureWorkspaceTeam(pruned);
+  syncWorkspacePlatformProvider(pruned);
+  return pruned;
 }
 
 function createWorkspaceMetaOnly(wsId: string, session: AgentsSession): WorkspaceMeta {
@@ -210,8 +220,9 @@ function viewFor(meta: WorkspaceMeta) {
   return serializeWorkspace(readWorkspace(meta.id) ?? meta);
 }
 
-function bootstrapPayload(session: AgentsSession) {
+async function bootstrapPayload(session: AgentsSession) {
   const meta = loadOrCreateWorkspace(session);
+  await ensureWorkspaceAgentsProvisioned(meta);
   return {
     user: publicUser(session.user),
     workspace: viewFor(meta),
@@ -344,7 +355,7 @@ async function handleAuth(
       userAgent: String(req.headers["user-agent"] || ""),
     });
     attachSessionCookie(res, req, session);
-    sendJson(res, 200, bootstrapPayload({ sessionId: session.sessionId, user }));
+    sendJson(res, 200, await bootstrapPayload({ sessionId: session.sessionId, user }));
     return true;
   }
 
@@ -396,6 +407,7 @@ async function handleApi(
   // ----- Bootstrap ---------------------------------------------------------
   if (req.method === "GET" && pathname === "/api/bootstrap") {
     const meta = loadOrCreateWorkspace(session);
+    await ensureWorkspaceAgentsProvisioned(meta);
     sendJson(res, 200, {
       user: publicUser(session.user),
       workspace: viewFor(meta),
@@ -614,6 +626,7 @@ async function handleApi(
   if (req.method === "GET" && agentChatMatch) {
     const meta = loadOrCreateWorkspace(session);
     const roleId = agentChatMatch[1]!;
+    await ensureWorkspaceAgentProvisioned(meta, roleId);
     const chat = ensureChatForSlot(meta, { kind: "agent", memberId: roleId });
     sendJson(res, 200, { chat: chatView(chat) });
     return true;
@@ -623,6 +636,7 @@ async function handleApi(
   if (req.method === "POST" && agentResetMatch) {
     const meta = loadOrCreateWorkspace(session);
     const roleId = agentResetMatch[1]!;
+    await ensureWorkspaceAgentProvisioned(meta, roleId);
     const chat = resetChatForSlot(meta, { kind: "agent", memberId: roleId });
     sendJson(res, 200, { chat: chatView(chat) });
     return true;
@@ -643,6 +657,7 @@ async function handleApi(
         "insufficient_credits",
       );
     }
+    await ensureWorkspaceAgentProvisioned(meta, roleId);
     const chat = ensureChatForSlot(meta, { kind: "agent", memberId: roleId });
     const agentName = agentNameFor(meta, roleId);
     await runChatTurn({
@@ -892,6 +907,29 @@ function errorMessage(err: unknown): string {
 // Request dispatch
 // ---------------------------------------------------------------------------
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/** Serve the public product landing page with server-side placeholders filled in. */
+function serveLandingPage(res: ServerResponse): boolean {
+  const file = join(publicDir, "landing.html");
+  if (!existsSync(file)) return false;
+  const html = readFileSync(file, "utf8").replaceAll("{{TEAMS_URL}}", escapeHtml(TEAMS_PUBLIC_URL));
+  res.writeHead(200, {
+    "Content-Type": "text/html; charset=utf-8",
+    "Content-Length": Buffer.byteLength(html),
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+  });
+  res.end(html);
+  return true;
+}
+
 export async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise<void> {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const pathname = url.pathname;
@@ -902,7 +940,25 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse): 
       return;
     }
     if (req.method === "GET" || req.method === "HEAD") {
-      if (pathname === "/" || pathname === "/index.html") {
+      // Signed-out visitors get the product website at `/`; signed-in users get
+      // the workspace shell. `/landing` is always available.
+      if (pathname === "/") {
+        if (!getSessionFromRequest(req) && serveLandingPage(res)) return;
+        if (serveStaticFile(res, publicDir, "index.html")) return;
+      }
+      if (pathname === "/landing" || pathname === "/landing/" || pathname === "/landing.html") {
+        if (serveLandingPage(res)) return;
+      }
+      if (pathname === "/index.html") {
+        if (serveStaticFile(res, publicDir, "index.html")) return;
+      }
+      // Auth entry points share the SPA shell, which opens on sign-in / sign-up.
+      if (
+        pathname === "/login" ||
+        pathname === "/login/" ||
+        pathname === "/signup" ||
+        pathname === "/signup/"
+      ) {
         if (serveStaticFile(res, publicDir, "index.html")) return;
       }
       // Catalog app browser integration modules/styles (shared with Teams).

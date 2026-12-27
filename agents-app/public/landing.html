@@ -1,0 +1,813 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Workforce24 Agents — Hire your first AI employee</title>
+    <meta
+      name="description"
+      content="Hire named AI employees with their own chat, briefing, apps, and automations — all sharing one Brain that learns your business. Cloud-hosted, live in two minutes."
+    />
+    <meta name="theme-color" content="#fbfaf6" />
+    <meta property="og:title" content="Workforce24 Agents — Hire your first AI employee" />
+    <meta
+      property="og:description"
+      content="Named AI employees with their own chat, briefing, apps, and automations — all sharing one Brain that knows your business."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Workforce24" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect x='1' y='1' width='26' height='26' rx='8' fill='%23f6f6f8'/%3E%3Cpath d='M9.2 19.6 14 8.2l4.8 11.4M11 16.1h6' fill='none' stroke='%23090a0c' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='21.4' cy='7.2' r='2' fill='%231bc65c'/%3E%3C/svg%3E"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      document.documentElement.classList.add("js");
+    </script>
+    <link rel="stylesheet" href="/landing.css?v=1" />
+    <script src="/landing.js?v=1" defer></script>
+  </head>
+  <body class="landing">
+    <svg class="icon-sprite" aria-hidden="true" focusable="false">
+      <symbol id="ic-check" viewBox="0 0 24 24"><path d="m4 12.5 5 5L20 6.5" /></symbol>
+      <symbol id="ic-arrow" viewBox="0 0 24 24"><path d="M5 12h14" /><path d="m13 5 7 7-7 7" /></symbol>
+      <symbol id="ic-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7" /><path d="M8 7h9v9" /></symbol>
+      <symbol id="ic-brain" viewBox="0 0 24 24">
+        <path d="M9 18h6" /><path d="M10 22h4" />
+        <path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2Z" />
+      </symbol>
+      <symbol id="ic-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z" /></symbol>
+      <symbol id="ic-chat" viewBox="0 0 24 24">
+        <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.7 8.7 0 0 1-3.8-.9L3 20.5l1.6-4.9a8.3 8.3 0 0 1-1.6-4.1 8.4 8.4 0 0 1 9-8.4 8.4 8.4 0 0 1 9 8.4Z" />
+      </symbol>
+      <symbol id="ic-workflow" viewBox="0 0 24 24">
+        <circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="6" r="3" />
+        <path d="M6 9v6" /><path d="M18 9a9 9 0 0 1-9 9" />
+      </symbol>
+      <symbol id="ic-apps" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" />
+        <rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" />
+      </symbol>
+      <symbol id="ic-plug" viewBox="0 0 24 24">
+        <path d="M12 22v-5" /><path d="M9 8V2M15 8V2" /><path d="M6 8h12v4a6 6 0 0 1-12 0V8Z" />
+      </symbol>
+      <symbol id="ic-shield" viewBox="0 0 24 24">
+        <path d="M12 3 5 6v6c0 4.2 2.8 7.5 7 9 4.2-1.5 7-4.8 7-9V6l-7-3Z" /><path d="m9 12 2 2 4-4" />
+      </symbol>
+      <symbol id="ic-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></symbol>
+      <symbol id="ic-spark" viewBox="0 0 24 24">
+        <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3Z" />
+        <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z" />
+      </symbol>
+      <symbol id="ic-users" viewBox="0 0 24 24">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </symbol>
+      <symbol id="ic-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></symbol>
+      <symbol id="ic-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></symbol>
+      <symbol id="ic-store" viewBox="0 0 24 24">
+        <path d="M3 9l1.5-5h15L21 9" /><path d="M4 9v11h16V9" /><path d="M9 20v-6h6v6" />
+        <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" />
+      </symbol>
+      <symbol id="ic-lock" viewBox="0 0 24 24">
+        <rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" />
+      </symbol>
+      <symbol id="ic-send" viewBox="0 0 24 24"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7Z" /></symbol>
+      <symbol id="ic-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></symbol>
+    </svg>
+
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <div class="announcement">
+      <p>
+        <span class="announce-dot" aria-hidden="true"></span>
+        Your AI team is ready in minutes — nothing to install.
+        <a href="/signup">Hire your first AI employee <svg class="ic"><use href="#ic-arrow"></use></svg></a>
+      </p>
+    </div>
+
+    <header class="site-header" id="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="/" aria-label="Workforce24 Agents home">
+          <span class="brand-mark" aria-hidden="true">W</span>
+          <span class="brand-name">Workforce24</span>
+          <span class="brand-badge">Agents</span>
+        </a>
+
+        <nav class="primary-nav" aria-label="Main">
+          <a href="#employees">AI employees</a>
+          <a href="#brain">Brain</a>
+          <a href="#how-it-works">How it works</a>
+          <a href="#integrations">Integrations</a>
+          <a href="#teams">Teams</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+
+        <div class="header-actions">
+          <a class="nav-link" href="/login">Sign in</a>
+          <a class="btn btn-primary btn-sm" href="/signup">Get started</a>
+          <button
+            class="menu-toggle"
+            id="menu-toggle"
+            type="button"
+            aria-expanded="false"
+            aria-controls="mobile-menu"
+            aria-label="Open menu"
+          >
+            <svg class="ic menu-open"><use href="#ic-menu"></use></svg>
+            <svg class="ic menu-close"><use href="#ic-x"></use></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="mobile-menu" id="mobile-menu" hidden>
+        <a href="#employees">AI employees</a>
+        <a href="#brain">Brain</a>
+        <a href="#how-it-works">How it works</a>
+        <a href="#integrations">Integrations</a>
+        <a href="#teams">Teams</a>
+        <a href="#faq">FAQ</a>
+        <div class="mobile-menu-actions">
+          <a class="btn btn-ghost" href="/login">Sign in</a>
+          <a class="btn btn-primary" href="/signup">Get started</a>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- Hero -->
+      <section class="hero">
+        <div class="container hero-grid">
+          <div class="hero-content">
+            <p class="hero-pill">
+              <span class="pill-dot" aria-hidden="true"></span>
+              Named AI employees · One shared Brain
+            </p>
+            <h1>
+              Finally, AI teammates who <span class="hl">know your business</span>.
+            </h1>
+            <p class="hero-desc">
+              Hire named AI employees with their own chat, briefing, apps, and automations — all reading
+              from one Brain that learns how you work. Start with one. Add more as you grow.
+            </p>
+            <div class="hero-cta">
+              <a class="btn btn-primary btn-lg" href="/signup">
+                Hire your first AI employee
+                <svg class="ic"><use href="#ic-arrow"></use></svg>
+              </a>
+              <a class="btn btn-ghost btn-lg" href="/login">Sign in</a>
+            </div>
+            <ul class="hero-points">
+              <li><svg class="ic"><use href="#ic-check"></use></svg> Live in two minutes</li>
+              <li><svg class="ic"><use href="#ic-check"></use></svg> Simple monthly credits</li>
+              <li><svg class="ic"><use href="#ic-check"></use></svg> Cloud-hosted — nothing to install</li>
+            </ul>
+          </div>
+
+          <div class="hero-visual" aria-hidden="true">
+            <div class="hero-blob hero-blob--green"></div>
+            <div class="hero-blob hero-blob--indigo"></div>
+
+            <div class="app-window">
+              <div class="win-bar">
+                <span class="win-dots"><i></i><i></i><i></i></span>
+                <span class="win-url">agents.workforce24.dev</span>
+                <span class="win-live"><i></i> Live</span>
+              </div>
+              <div class="win-body">
+                <aside class="win-side">
+                  <div class="ws-row">
+                    <span class="ws-logo">A</span>
+                    <div><strong>Acme Studio</strong><span>Agents workspace</span></div>
+                  </div>
+                  <div class="win-label">Your AI team</div>
+                  <div class="win-agent is-active">
+                    <span class="av av-rose">CS</span>
+                    <div>
+                      <strong>Content Strategist</strong>
+                      <span><i class="dot dot-green"></i> Planning next week</span>
+                    </div>
+                  </div>
+                  <div class="win-agent">
+                    <span class="av av-sky">CS</span>
+                    <div>
+                      <strong>Support Specialist</strong>
+                      <span><i class="dot dot-green"></i> Drafting 5 replies</span>
+                    </div>
+                  </div>
+                  <div class="win-agent">
+                    <span class="av av-sage">SR</span>
+                    <div>
+                      <strong>Sales Rep</strong>
+                      <span><i class="dot dot-idle"></i> Idle — ready</span>
+                    </div>
+                  </div>
+                  <div class="win-add">
+                    <svg class="ic"><use href="#ic-plus"></use></svg>
+                    Hire an AI employee
+                  </div>
+                </aside>
+                <div class="win-main">
+                  <div class="win-chat-head">
+                    <span class="av av-rose">CS</span>
+                    <div>
+                      <strong>Content Strategist</strong>
+                      <span>Reads from Brain · HubSpot, OpenAI Image</span>
+                    </div>
+                    <span class="tag tag-green">Agent</span>
+                  </div>
+                  <div class="win-msg win-msg--user">
+                    Plan next week's content and draft Monday's post.
+                  </div>
+                  <div class="win-msg win-msg--agent">
+                    <span class="win-step">
+                      <svg class="ic"><use href="#ic-check"></use></svg>
+                      Using Brain · Brand voice
+                    </span>
+                    Here's next week's 3-post plan — Mon teaser, Wed product note, Thu customer
+                    checklist…
+                  </div>
+                  <div class="win-input">
+                    <span>Ask your agent anything…</span>
+                    <span class="win-send"><svg class="ic"><use href="#ic-send"></use></svg></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="float-chip float-chip--brain">
+              <span class="chip-ic chip-ic--indigo"><svg class="ic"><use href="#ic-brain"></use></svg></span>
+              <div>
+                <strong>Shared Brain</strong>
+                <span>Knows your voice &amp; customers</span>
+              </div>
+            </div>
+            <div class="float-chip float-chip--auto">
+              <span class="chip-ic chip-ic--green"><svg class="ic"><use href="#ic-bolt"></use></svg></span>
+              <div>
+                <strong>Automations</strong>
+                <span>Every weekday · 8:00 AM</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- AI employees -->
+      <section class="section" id="employees">
+        <div class="container">
+          <div class="section-head">
+            <p class="eyebrow">Find the right AI employee for any job</p>
+            <h2>Hire a specialist, not a blank chat box.</h2>
+            <p class="section-lede">
+              Every AI employee arrives with a role, a briefing, starter prompts, and the apps it needs.
+              Pick one from the roster or build your own with a name, tone, and instructions.
+            </p>
+          </div>
+
+          <div class="employee-grid">
+            <article class="employee-card reveal">
+              <div class="employee-head">
+                <span class="av av-rose av-lg">CS</span>
+                <div>
+                  <h3>Content Strategist</h3>
+                  <span class="employee-cat">Marketing</span>
+                </div>
+                <span class="status-dot" title="Available"></span>
+              </div>
+              <p>Plans campaigns, briefs social posts, and drafts your content calendar.</p>
+              <div class="chips">
+                <span class="chip">Content calendar</span>
+                <span class="chip">SEO briefs</span>
+                <span class="chip">Social posts</span>
+              </div>
+              <div class="employee-foot">
+                <span class="employee-apps">HubSpot · OpenAI Image · Browser</span>
+                <a href="/signup">Hire <svg class="ic"><use href="#ic-arrow"></use></svg></a>
+              </div>
+            </article>
+
+            <article class="employee-card reveal">
+              <div class="employee-head">
+                <span class="av av-sky av-lg">CS</span>
+                <div>
+                  <h3>Support Specialist</h3>
+                  <span class="employee-cat">Support</span>
+                </div>
+                <span class="status-dot" title="Available"></span>
+              </div>
+              <p>Triages open tickets, drafts first replies, and answers questions from your help center.</p>
+              <div class="chips">
+                <span class="chip">Ticket triage</span>
+                <span class="chip">Reply drafts</span>
+                <span class="chip">Help-center answers</span>
+              </div>
+              <div class="employee-foot">
+                <span class="employee-apps">HubSpot · Slack · ElevenLabs</span>
+                <a href="/signup">Hire <svg class="ic"><use href="#ic-arrow"></use></svg></a>
+              </div>
+            </article>
+
+            <article class="employee-card reveal">
+              <div class="employee-head">
+                <span class="av av-sage av-lg">SR</span>
+                <div>
+                  <h3>Sales Representative</h3>
+                  <span class="employee-cat">Sales</span>
+                </div>
+                <span class="status-dot" title="Available"></span>
+              </div>
+              <p>Qualifies new leads, writes specific follow-ups, and keeps your pipeline notes current.</p>
+              <div class="chips">
+                <span class="chip">Lead qualification</span>
+                <span class="chip">Follow-up cadences</span>
+                <span class="chip">Pipeline notes</span>
+              </div>
+              <div class="employee-foot">
+                <span class="employee-apps">HubSpot · Slack · Twilio</span>
+                <a href="/signup">Hire <svg class="ic"><use href="#ic-arrow"></use></svg></a>
+              </div>
+            </article>
+
+            <article class="employee-card reveal">
+              <div class="employee-head">
+                <span class="av av-violet av-lg">SE</span>
+                <div>
+                  <h3>Software Engineer</h3>
+                  <span class="employee-cat">Engineering</span>
+                </div>
+                <span class="status-dot" title="Available"></span>
+              </div>
+              <p>Searches code, triages bugs, reviews pull requests, and points you to the right file fast.</p>
+              <div class="chips">
+                <span class="chip">Code search</span>
+                <span class="chip">Bug triage</span>
+                <span class="chip">PR review</span>
+              </div>
+              <div class="employee-foot">
+                <span class="employee-apps">GitHub · Slack · Browser</span>
+                <a href="/signup">Hire <svg class="ic"><use href="#ic-arrow"></use></svg></a>
+              </div>
+            </article>
+
+            <article class="employee-card reveal">
+              <div class="employee-head">
+                <span class="av av-clay av-lg">MM</span>
+                <div>
+                  <h3>Marketing Manager</h3>
+                  <span class="employee-cat">Marketing</span>
+                </div>
+                <span class="status-dot" title="Available"></span>
+              </div>
+              <p>Turns one idea into a launch plan, channel mix, and campaign brief your team can run.</p>
+              <div class="chips">
+                <span class="chip">Campaign briefs</span>
+                <span class="chip">Launch plans</span>
+                <span class="chip">Channel mix</span>
+              </div>
+              <div class="employee-foot">
+                <span class="employee-apps">HubSpot · Slack · Runway</span>
+                <a href="/signup">Hire <svg class="ic"><use href="#ic-arrow"></use></svg></a>
+              </div>
+            </article>
+
+            <article class="employee-card reveal">
+              <div class="employee-head">
+                <span class="av av-sand av-lg">FA</span>
+                <div>
+                  <h3>Finance Analyst</h3>
+                  <span class="employee-cat">Finance</span>
+                </div>
+                <span class="status-dot" title="Available"></span>
+              </div>
+              <p>Summarises spend, flags budget variance, and drafts the monthly report for review.</p>
+              <div class="chips">
+                <span class="chip">Spend summaries</span>
+                <span class="chip">Budget variance</span>
+                <span class="chip">Report drafts</span>
+              </div>
+              <div class="employee-foot">
+                <span class="employee-apps">Browser · FTP · OpenAI Image</span>
+                <a href="/signup">Hire <svg class="ic"><use href="#ic-arrow"></use></svg></a>
+              </div>
+            </article>
+
+            <article class="employee-card reveal">
+              <div class="employee-head">
+                <span class="av av-teal av-lg">PM</span>
+                <div>
+                  <h3>Project Manager</h3>
+                  <span class="employee-cat">Operations</span>
+                </div>
+                <span class="status-dot" title="Available"></span>
+              </div>
+              <p>Keeps status updates, dependencies, and risk flags visible before deadlines slip.</p>
+              <div class="chips">
+                <span class="chip">Status updates</span>
+                <span class="chip">Dependencies</span>
+                <span class="chip">Risk flags</span>
+              </div>
+              <div class="employee-foot">
+                <span class="employee-apps">Slack · HubSpot · GitHub</span>
+                <a href="/signup">Hire <svg class="ic"><use href="#ic-arrow"></use></svg></a>
+              </div>
+            </article>
+
+            <article class="employee-card employee-card--custom reveal">
+              <div class="employee-head">
+                <span class="av av-green av-lg"><svg class="ic"><use href="#ic-spark"></use></svg></span>
+                <div>
+                  <h3>Build your own</h3>
+                  <span class="employee-cat">Custom AI employee</span>
+                </div>
+              </div>
+              <p>Need a different role? Give your AI employee a name, tone, briefing, and the exact apps it may use.</p>
+              <div class="chips">
+                <span class="chip">Custom briefing</span>
+                <span class="chip">Pick apps per agent</span>
+                <span class="chip">Private notes</span>
+              </div>
+              <div class="employee-foot">
+                <span class="employee-apps">32 role templates</span>
+                <a href="/signup">Create one <svg class="ic"><use href="#ic-arrow"></use></svg></a>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Brain -->
+      <section class="section section--tinted" id="brain">
+        <div class="container split">
+          <div class="split-copy">
+            <p class="eyebrow">They learn your business. Just like real workers.</p>
+            <h2>Teach the Brain once. Every agent reads it.</h2>
+            <p>
+              Your Brain is one shared memory for the things that should never change between chats:
+              brand voice, offers, customers, proof, and the way you like to work.
+            </p>
+            <ul class="check-list">
+              <li>
+                <span class="check-ic"><svg class="ic"><use href="#ic-check"></use></svg></span>
+                <div><strong>Brand voice &amp; positioning</strong><span>So every draft sounds like you wrote it.</span></div>
+              </li>
+              <li>
+                <span class="check-ic"><svg class="ic"><use href="#ic-check"></use></svg></span>
+                <div><strong>Offers, customers &amp; FAQs</strong><span>Facts your agents can use without inventing anything.</span></div>
+              </li>
+              <li>
+                <span class="check-ic"><svg class="ic"><use href="#ic-check"></use></svg></span>
+                <div><strong>Processes &amp; rules</strong><span>Add team memories for everyone, or private notes for one agent.</span></div>
+              </li>
+            </ul>
+          </div>
+
+          <div class="brain-visual" aria-hidden="true">
+            <div class="brain-card">
+              <div class="brain-head">
+                <span class="chip-ic chip-ic--indigo"><svg class="ic"><use href="#ic-brain"></use></svg></span>
+                <div><strong>Brain</strong><span>Shared by every agent in your workspace</span></div>
+                <span class="tag tag-green">Connected</span>
+              </div>
+              <div class="brain-items">
+                <div class="brain-item">
+                  <span class="bi-tag">Brand voice</span>
+                  <p>Warm, direct, no jargon. Lead with the customer's problem, then the outcome.</p>
+                </div>
+                <div class="brain-item">
+                  <span class="bi-tag bi-tag--indigo">Core offer</span>
+                  <p>Weekly operations support for small B2B teams — one clear next step per touch.</p>
+                </div>
+                <div class="brain-item">
+                  <span class="bi-tag bi-tag--amber">Ideal customer</span>
+                  <p>10–50 person companies with a busy inbox, steady leads, and no ops hire yet.</p>
+                </div>
+                <div class="brain-item">
+                  <span class="bi-tag bi-tag--rose">Proof</span>
+                  <p>Always cite the case study folder before making a claim. Never invent a number.</p>
+                </div>
+              </div>
+              <div class="brain-foot">
+                <svg class="ic"><use href="#ic-lock"></use></svg>
+                Private to your workspace · every agent reads it before replying
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- How it works -->
+      <section class="section" id="how-it-works">
+        <div class="container">
+          <div class="section-head section-head--center">
+            <p class="eyebrow">From setup to value in minutes</p>
+            <h2>Four steps to your first delegated task.</h2>
+          </div>
+          <ol class="steps">
+            <li class="step-card reveal">
+              <span class="step-num">1</span>
+              <span class="step-ic step-ic--green"><svg class="ic"><use href="#ic-users"></use></svg></span>
+              <h3>Create your workspace</h3>
+              <p>Sign up in the browser. Nothing to install, no provider keys to hunt down.</p>
+            </li>
+            <li class="step-card reveal">
+              <span class="step-num">2</span>
+              <span class="step-ic step-ic--indigo"><svg class="ic"><use href="#ic-store"></use></svg></span>
+              <h3>Hire an AI employee</h3>
+              <p>Pick a ready-made role or design your own with a name, tone, and briefing.</p>
+            </li>
+            <li class="step-card reveal">
+              <span class="step-num">3</span>
+              <span class="step-ic step-ic--amber"><svg class="ic"><use href="#ic-brain"></use></svg></span>
+              <h3>Share your business</h3>
+              <p>Add a few Brain notes and connect only the apps that agent should use.</p>
+            </li>
+            <li class="step-card reveal">
+              <span class="step-num">4</span>
+              <span class="step-ic step-ic--rose"><svg class="ic"><use href="#ic-bolt"></use></svg></span>
+              <h3>Hand over real work</h3>
+              <p>Start a chat, use a ready-made template, or put the agent on a schedule.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <!-- Automations -->
+      <section class="section section--tinted" id="automations">
+        <div class="container split split--reverse">
+          <div class="split-copy">
+            <p class="eyebrow">Employ AI staff to automate work. Even while you sleep.</p>
+            <h2>Put your agents on autopilot.</h2>
+            <p>
+              Turn recurring work into an automation. Run it on a cadence, trigger it from an event, or
+              run it on demand — and check the latest result in the workspace.
+            </p>
+            <ul class="feature-list">
+              <li>
+                <span class="feature-ic"><svg class="ic"><use href="#ic-clock"></use></svg></span>
+                <div><strong>Recurring schedules</strong><span>Weekday morning brief, weekly content plan, Monday pipeline review — set once, runs on its own.</span></div>
+              </li>
+              <li>
+                <span class="feature-ic"><svg class="ic"><use href="#ic-bolt"></use></svg></span>
+                <div><strong>Event triggers</strong><span>Fire an automation when something happens — like a new support ticket — and get a reply back.</span></div>
+              </li>
+              <li>
+                <span class="feature-ic"><svg class="ic"><use href="#ic-spark"></use></svg></span>
+                <div><strong>Credits, not surprises</strong><span>Each chat and automation run uses a small number of credits from your monthly allowance.</span></div>
+              </li>
+            </ul>
+          </div>
+
+          <div class="auto-visual" aria-hidden="true">
+            <div class="auto-card">
+              <div class="auto-head">
+                <div><span class="auto-kicker">Automation</span><h3>Weekday morning brief</h3></div>
+                <span class="tag tag-green">Enabled</span>
+              </div>
+              <div class="auto-meta">
+                <span><svg class="ic"><use href="#ic-clock"></use></svg> Every weekday · 8:00 AM</span>
+                <span><svg class="ic"><use href="#ic-users"></use></svg> Chief of Staff</span>
+              </div>
+              <div class="auto-prompt">
+                "Give me today's ops brief from HubSpot tickets and Slack mentions. Flag anything urgent."
+              </div>
+              <div class="auto-run">
+                <span class="run-dot"></span>
+                <div><strong>Last run · Today, 8:00 AM</strong><span>3 priorities · 1 urgent flag · 2 follow-ups</span></div>
+                <span class="run-credits">8 credits</span>
+              </div>
+            </div>
+            <div class="auto-card auto-card--small">
+              <span class="auto-kicker">Trigger · New ticket</span>
+              <div class="auto-trigger-row">
+                <span class="av av-sky">CS</span>
+                <div><strong>Support Specialist</strong><span>Triage · draft reply · flag urgent</span></div>
+              </div>
+              <div class="auto-mini-chips">
+                <span class="chip">HubSpot</span>
+                <span class="chip">Slack</span>
+                <span class="chip">Reply ready</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Integrations -->
+      <section class="section" id="integrations">
+        <div class="container">
+          <div class="section-head section-head--center">
+            <p class="eyebrow">Integrates with your favorite tools</p>
+            <h2>Connect an app. Grant it to the right agent.</h2>
+            <p class="section-lede">
+              Each app is a real package with tools and workflows — not a logo on a wall. Connect tools
+              once, then choose exactly which agent can use each one.
+            </p>
+          </div>
+          <div class="integration-grid">
+            <div class="integration-tile reveal"><span class="app-mark tone-clay">H</span><div><strong>HubSpot</strong><span>CRM</span></div></div>
+            <div class="integration-tile reveal"><span class="app-mark tone-slate">G</span><div><strong>GitHub</strong><span>Engineering</span></div></div>
+            <div class="integration-tile reveal"><span class="app-mark tone-plum">S</span><div><strong>Slack</strong><span>Communication</span></div></div>
+            <div class="integration-tile reveal"><span class="app-mark tone-sky">B</span><div><strong>Browser</strong><span>Web</span></div></div>
+            <div class="integration-tile reveal"><span class="app-mark tone-sage">O</span><div><strong>OpenAI Image</strong><span>Media</span></div></div>
+            <div class="integration-tile reveal"><span class="app-mark tone-violet">E</span><div><strong>ElevenLabs</strong><span>Voice</span></div></div>
+            <div class="integration-tile reveal"><span class="app-mark tone-rose">R</span><div><strong>Runway</strong><span>Media</span></div></div>
+            <div class="integration-tile reveal"><span class="app-mark tone-teal">T</span><div><strong>Twilio</strong><span>Messaging</span></div></div>
+            <div class="integration-tile reveal"><span class="app-mark tone-sand">F</span><div><strong>FTP</strong><span>Files</span></div></div>
+          </div>
+          <p class="integrations-note">
+            <svg class="ic"><use href="#ic-plug"></use></svg>
+            Connected with your own credentials · stored encrypted at rest
+          </p>
+        </div>
+      </section>
+
+      <!-- Teams -->
+      <section class="section" id="teams">
+        <div class="container">
+          <div class="teams-card">
+            <div class="teams-copy">
+              <p class="eyebrow">Multiple workspaces · one account</p>
+              <h2>Need your AI team to work as a team?</h2>
+              <p>
+                Agents gives every AI employee its own chat, briefing, and automations. When you need
+                Team Chat, multi-step workflows, shared execution trails, RBAC, and SSO, upgrade to
+                Workforce24 Teams — cloud-hosted or run locally on the same account.
+              </p>
+              <div class="teams-cta">
+                <a class="btn btn-dark btn-lg" href="{{TEAMS_URL}}">
+                  Explore Workforce24 Teams
+                  <svg class="ic"><use href="#ic-arrow-up-right"></use></svg>
+                </a>
+                <span class="teams-note">Same account · cloud-hosted or run locally</span>
+              </div>
+            </div>
+            <div class="teams-compare" aria-label="Agents and Teams comparison">
+              <div class="compare-col">
+                <span class="compare-badge compare-badge--green">Agents</span>
+                <h3>Your separate AI employees</h3>
+                <ul>
+                  <li><svg class="ic"><use href="#ic-check"></use></svg> Named agents, own chat &amp; briefing</li>
+                  <li><svg class="ic"><use href="#ic-check"></use></svg> Shared Brain + private notes</li>
+                  <li><svg class="ic"><use href="#ic-check"></use></svg> Per-agent app permissions</li>
+                  <li><svg class="ic"><use href="#ic-check"></use></svg> Schedules &amp; event automations</li>
+                  <li><svg class="ic"><use href="#ic-check"></use></svg> Cloud-hosted — nothing to install</li>
+                </ul>
+              </div>
+              <div class="compare-col compare-col--teams">
+                <span class="compare-badge compare-badge--indigo">Teams</span>
+                <h3>Your operating layer</h3>
+                <ul>
+                  <li><svg class="ic"><use href="#ic-check"></use></svg> Team Chat &amp; delegation</li>
+                  <li><svg class="ic"><use href="#ic-check"></use></svg> Multi-step workflows</li>
+                  <li><svg class="ic"><use href="#ic-check"></use></svg> Step-level execution trails</li>
+                  <li><svg class="ic"><use href="#ic-check"></use></svg> RBAC, 2FA, passkeys &amp; SSO</li>
+                  <li><svg class="ic"><use href="#ic-check"></use></svg> Cloud-hosted or run locally</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section class="section section--tinted" id="faq">
+        <div class="container faq-wrap">
+          <div class="section-head section-head--center">
+            <p class="eyebrow">Questions, answered</p>
+            <h2>Everything you need to know.</h2>
+          </div>
+          <div class="faq-list">
+            <details open name="faq">
+              <summary>What is an AI employee?</summary>
+              <p>
+                An AI employee is a named agent with a role, a briefing, its own chat, the exact apps it
+                may use, and optional automations. Instead of starting every task from a blank prompt,
+                you pick an agent and hand it the job.
+              </p>
+            </details>
+            <details name="faq">
+              <summary>How do credits work?</summary>
+              <p>
+                Every workspace gets a monthly credit allowance. Starting a chat or running an
+                automation uses a small number of credits, shown right in the workspace. You can add
+                credits whenever you need more — there are no per-seat add-ons.
+              </p>
+            </details>
+            <details name="faq">
+              <summary>Can I create my own agent?</summary>
+              <p>
+                Yes. Build an AI employee from scratch with a name, category, tone, initials, briefing,
+                and starter prompts, then grant it only the apps it should use. Your custom agents live
+                alongside the roster in the same workspace.
+              </p>
+            </details>
+            <details name="faq">
+              <summary>Which apps can my agents use?</summary>
+              <p>
+                Agents connect to HubSpot, GitHub, Slack, Browser, OpenAI Image, ElevenLabs, Runway,
+                Twilio, and FTP. Connect an app once, then toggle exactly which agents can use it.
+              </p>
+            </details>
+            <details name="faq">
+              <summary>What is the difference between Agents and Teams?</summary>
+              <p>
+                Agents is cloud-hosted and built for separate AI employees — each with its own chat,
+                briefing, apps, and automations. Workforce24 Teams adds Team Chat, multi-step
+                workflows, execution trails, RBAC, and SSO, and can run cloud-hosted or locally. Both
+                use the same Workforce24 account.
+              </p>
+            </details>
+            <details name="faq">
+              <summary>Do I need to install anything?</summary>
+              <p>
+                No. Workforce24 Agents is cloud-hosted and runs in your browser — sign up and you are
+                in your workspace in minutes. If you ever need Workforce24 Teams on your own
+                infrastructure, Teams can run locally.
+              </p>
+            </details>
+            <details name="faq">
+              <summary>How is my data handled?</summary>
+              <p>
+                Accounts and workspaces are stored encrypted at rest, and app credentials are encrypted
+                with a server-side key. Your Brain memories are private to your workspace, and each
+                agent only sees the apps you grant it.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- Final CTA -->
+      <section class="cta-section">
+        <div class="container">
+          <div class="cta-card">
+            <div class="cta-blob cta-blob--green"></div>
+            <div class="cta-blob cta-blob--indigo"></div>
+            <p class="eyebrow">Your new teammate is waiting</p>
+            <h2>Your first AI employee is two minutes away.</h2>
+            <p>
+              Create a workspace, hire an agent, and hand over the first task today. No install, no
+              setup call, no prompt engineering degree.
+            </p>
+            <div class="cta-actions">
+              <a class="btn btn-primary btn-lg" href="/signup">
+                Hire your first AI employee
+                <svg class="ic"><use href="#ic-arrow"></use></svg>
+              </a>
+              <a class="btn btn-ghost btn-lg" href="/login">Sign in</a>
+            </div>
+            <p class="cta-fine">Cloud-hosted · Nothing to install</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <a class="brand" href="/" aria-label="Workforce24 Agents home">
+            <span class="brand-mark" aria-hidden="true">W</span>
+            <span class="brand-name">Workforce24</span>
+            <span class="brand-badge">Agents</span>
+          </a>
+          <p>Named AI employees with their own chat, briefing, apps, and automations — all sharing one Brain.</p>
+          <p class="footer-note">
+            Agents is cloud-hosted. Teams is cloud-hosted or can run locally on the same account.
+          </p>
+        </div>
+        <div class="footer-cols">
+          <div>
+            <h4>Product</h4>
+            <a href="#employees">AI employees</a>
+            <a href="#brain">Brain</a>
+            <a href="#automations">Automations</a>
+            <a href="#integrations">Integrations</a>
+          </div>
+          <div>
+            <h4>Account</h4>
+            <a href="/login">Sign in</a>
+            <a href="/signup">Get started</a>
+            <a href="{{TEAMS_URL}}">Workforce24 Teams</a>
+          </div>
+          <div>
+            <h4>Learn</h4>
+            <a href="#how-it-works">How it works</a>
+            <a href="#teams">Agents vs Teams</a>
+            <a href="#faq">FAQ</a>
+          </div>
+        </div>
+      </div>
+      <div class="container footer-bottom">
+        <span>© <span id="year">2026</span> Workforce24</span>
+        <span>Built for work you can delegate.</span>
+      </div>
+    </footer>
+  </body>
+</html>
