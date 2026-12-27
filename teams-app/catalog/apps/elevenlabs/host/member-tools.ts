@@ -23,7 +23,7 @@ export function buildElevenlabsMemberTools(ctx: MemberToolBuildContext): MemberA
   const tools: MemberAppTool[] = [];
   const elevenPerms = getAppPerms(ctx.apps, "elevenlabs");
   const elevenCfg = elevenPerms ? readMemberElevenLabsPublicSettings(ctx.memberId) : null;
-  if (elevenPerms && isAppEnabled("elevenlabs") && elevenCfg?.apiKeyConfigured) {
+  if (elevenPerms && elevenCfg && isAppEnabled("elevenlabs") && ctx.secrets.ELEVENLABS_API_KEY) {
     if (hasCapability(elevenPerms, "elevenlabs.agent.list")) {
       tools.push({
         name: "elevenlabs_list_agents",

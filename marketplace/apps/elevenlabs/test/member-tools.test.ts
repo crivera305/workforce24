@@ -6,7 +6,7 @@ describe("ElevenLabs chat member tools", () => {
   it("exposes text-to-speech when the tts tool or synthesize procedure is assigned", () => {
     const names = buildElevenlabsMemberTools({
       memberId: "elevenlabs-tools-test",
-      secrets: {},
+      secrets: { ELEVENLABS_API_KEY: true },
       apps: [
         {
           id: "elevenlabs",

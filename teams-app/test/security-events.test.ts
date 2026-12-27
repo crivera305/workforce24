@@ -36,7 +36,7 @@ describe("centralized tamper-evident security events", () => {
       level: "info",
       source: "ui.auth",
       message: "Login succeeded",
-      actor: { id: "u1", username: "alice", role: "team_admin" },
+      actor: { id: "user-u1", username: "alice", role: "team_admin" },
       ip: "203.0.113.9",
       details: { method: "password" },
     });
@@ -63,7 +63,7 @@ describe("centralized tamper-evident security events", () => {
     assert.equal(raw.includes("auth.login_failed"), false);
     assert.equal(raw.includes("mallory"), false);
     assert.equal(raw.includes("203.0.113.9"), false);
-    assert.equal(raw.includes("u1"), false);
+    assert.equal(raw.includes("user-u1"), false);
     for (const line of raw.split("\n").filter(Boolean)) {
       assert.match(line, /^teams-data:v1:[0-9a-f]{16}:/);
     }
