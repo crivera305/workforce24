@@ -16,7 +16,7 @@ services:
       AGENTS_UI_PORT: "4190"
       TEAMS_STATE_ROOT: "/state"
       TEAMS_MARKETPLACE_ROOT: "/marketplace"
-      # The Teams plan lives in the cloud-hosted Teams app; "Upgrade to Teams" opens this URL.
+      # Both Agents and Teams are cloud-hosted on the same account; "Upgrade to Teams" opens this URL.
       TEAMS_CLOUD_URL: "${TEAMS_CLOUD_URL:-https://teams.workforce24.dev}"
       CURSOR_API_KEY: "${CURSOR_API_KEY:-}"
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"

@@ -57,11 +57,13 @@ executions, schedules, apps, and the marketplace at `/team/<id>/…`.
 
 ### Agents (separate product, separate container)
 
-Workforce24 **Agents** is the standalone product for separate AI agents. It
+Workforce24 **Agents** is the standalone, cloud-hosted product for separate AI
+agents (Agents is cloud-only — there is no local install). For development it
 runs in its own container (`agents-app`) with its own image and compose file,
 served at `http://agents.localhost:4190`. It shares the host state root and
 `teams-app/team`, so accounts and workspaces carry over in place when a user
-upgrades to Teams.
+upgrades to Teams. In deployment, Agents is served at
+`https://agents.workforce24.dev` and Teams at `https://teams.workforce24.dev`.
 
 ```bash
 make agents-up         # build + start Agents at http://agents.localhost:4190

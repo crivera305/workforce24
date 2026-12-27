@@ -210,7 +210,7 @@
   const agentLabel = (id) => (hiredById(id) || rosterById(id) || { name: id }).name;
   const teamsUrl = () => state.teamsUrl || '';
   // Every "Upgrade to Teams" CTA opens the reasons modal, which then sends
-  // users to the cloud-hosted Teams app (never to a local install).
+  // users to the Workforce24 Teams app on the same cloud account.
   function teamsLinkHtml(label, cls = 'link-btn', reason = '') {
     if (!teamsUrl()) return '';
     return `<button type="button" class="${cls}" data-action="upgrade-open"${reason ? ` data-reason="${esc(reason)}"` : ''}>${esc(label)} ${icon('arrow-up-right')}</button>`;
@@ -602,7 +602,7 @@
             <li><span class="pt-ic">${icon('users')}</span><div><strong>Hire agents, not a blank chat</strong><span>Ready-made roles with skills, instructions, and scoped app access.</span></div></li>
             <li><span class="pt-ic">${icon('brain')}</span><div><strong>One Brain, shared by every agent</strong><span>Brand voice, customers, and facts every agent reads before it answers.</span></div></li>
             <li><span class="pt-ic">${icon('bolt')}</span><div><strong>Create separate agents and automate them</strong><span>Hire from the catalog or build your own, then put each agent on a schedule.</span></div></li>
-            <li><span class="pt-ic">${icon('workflow')}</span><div><strong>Need them working as a team?</strong><span>Upgrade to cloud-hosted Workforce24 Teams for Team Chat delegation, workflows, execution trails, RBAC, and SSO.</span></div></li>
+            <li><span class="pt-ic">${icon('workflow')}</span><div><strong>Need them working as a team?</strong><span>Upgrade to Workforce24 Teams for Team Chat delegation, workflows, execution trails, RBAC, and SSO.</span></div></li>
           </ul>
           <div class="auth-preview" aria-hidden="true">
             <div class="ap-head">
@@ -616,7 +616,7 @@
             </div>
           </div>
         </div>
-        <p class="auth-aside-foot">Same account system as Workforce24 Teams. Start with Agents — when your team outgrows separate agents, upgrade to cloud-hosted Teams; you can export your team to run locally from there whenever you need.</p>
+        <p class="auth-aside-foot">Same cloud account as Workforce24 Teams. Start with Agents — when your team outgrows separate agents, upgrade to Teams for Team Chat, multi-step workflows, and shared execution trails.</p>
       </aside>
       <section class="auth-main">
         <form class="auth-card" data-form="auth" novalidate>
@@ -635,7 +635,7 @@
           <button class="btn btn-ghost btn-block" type="button" data-action="auth-switch">${isLogin ? 'Create a new workspace' : 'Sign in instead'}</button>
         </form>
         ${teamsUrl() ? `<p class="auth-fine">Need the Teams plan? ${teamsLinkHtml('See why Teams is worth it', 'link-btn', 'auth')}</p>` : ''}
-        <p class="auth-note">Accounts and workspaces are stored encrypted at rest in your Workforce24 state root.</p>
+        <p class="auth-note">Cloud-hosted — accounts and workspaces are stored encrypted at rest.</p>
       </section>
     </div>`;
   }
@@ -842,7 +842,7 @@
           ${state.teamsUrl ? `
           <button class="sb-upgrade" type="button" data-action="upgrade-open">
             <strong>${icon('workflow')}Upgrade to Teams ${icon('arrow-up-right')}</strong>
-            <span>Unlock unlimited agents, Team Leader delegation, multi-step workflows, RBAC &amp; SSO in cloud-hosted Teams.</span>
+            <span>Unlock unlimited agents, Team Leader delegation, multi-step workflows, RBAC &amp; SSO with Teams.</span>
           </button>` : ''}
           <p class="sb-proto">Powered by the Workforce24 backend</p>
         </div>
@@ -891,7 +891,7 @@
       <header class="page-head">
         <p class="eyebrow">Workspace overview</p>
         <h1 class="page-title">${greeting()}, ${esc(firstName())}. <em>What's next?</em></h1>
-        <p class="page-sub">Your separate agents are ready. Hand one a task — or ${teamsLinkHtml('upgrade to cloud-hosted Teams', 'link-btn')}${state.teamsUrl ? '' : 'upgrade to Workforce24 Teams'} when you want them working as a team.</p>
+        <p class="page-sub">Your separate agents are ready. Hand one a task — or ${teamsLinkHtml('upgrade to Teams', 'link-btn')}${state.teamsUrl ? '' : 'upgrade to Workforce24 Teams'} when you want them working as a team.</p>
         <button class="link-btn home-tour-link" type="button" data-action="tour-open">${icon('help')}Show me how to use it</button>
       </header>
 
@@ -946,7 +946,7 @@
           <div class="card promo-card">
             <p class="eyebrow">Upgrade to the Teams plan</p>
             <h3>Let your agents work as a team.</h3>
-            <p>Workforce24 Teams runs in the cloud on the same account. Give the Team Leader one goal and your whole team coordinates — then export to run locally whenever you need.</p>
+            <p>Workforce24 Teams runs on the same cloud account. Give the Team Leader one goal and your whole team coordinates — with workflows, execution trails, and audit built in.</p>
             <ul class="checklist checklist--tight">
               <li>${icon('check')}Team Chat delegation via the Team Leader</li>
               <li>${icon('check')}Unlimited agents &amp; team members</li>
@@ -1198,7 +1198,7 @@
       ${state.teamsUrl ? `
       <div class="ctx-section ctx-upgrade">
         <p class="eyebrow">Upgrade to Teams</p>
-        <p class="ctx-desc">Want ${esc(role.name)} to hand work to other agents? In cloud-hosted Workforce24 Teams, the Team Leader delegates one goal across your whole team.</p>
+        <p class="ctx-desc">Want ${esc(role.name)} to hand work to other agents? In Workforce24 Teams, the Team Leader delegates one goal across your whole team.</p>
         ${teamsLinkHtml('See reasons to upgrade', 'btn btn-ghost btn-sm')}
       </div>` : ''}
     </aside>`;
@@ -1262,7 +1262,7 @@
           <div class="card side-card promo-card">
             <p class="eyebrow">Upgrade to Teams</p>
             <h3>Share this Brain with your whole team</h3>
-            <p>In cloud-hosted Workforce24 Teams, teammates and multi-step workflows read the same knowledge base — with memory, approvals, and a full execution trail.</p>
+            <p>In Workforce24 Teams, teammates and multi-step workflows read the same knowledge base — with memory, approvals, and a full execution trail.</p>
             <button class="btn btn-primary btn-sm btn-block" type="button" data-action="upgrade-open">See reasons to upgrade ${icon('arrow-up-right')}</button>
           </div>` : ''}
           <form class="card side-card" data-form="brain-add">
@@ -1338,7 +1338,7 @@
       </div>
       <div class="card info-row">
         ${icon('bolt')}
-        <p><strong>How runs work here:</strong> automations fire on a schedule or app event, run one agent at a time, and post results to your activity feed. For multi-step workflows, webhooks, and a step-level execution trail, upgrade to cloud-hosted <strong>Workforce24 Teams</strong>. ${teamsLinkHtml('Upgrade to Teams')}</p>
+        <p><strong>How runs work here:</strong> automations fire on a schedule or app event, run one agent at a time, and post results to your activity feed. For multi-step workflows, webhooks, and a step-level execution trail, upgrade to <strong>Workforce24 Teams</strong>. ${teamsLinkHtml('Upgrade to Teams')}</p>
       </div>
     </div>`;
   }
@@ -1416,7 +1416,7 @@
       </div>
       <div class="card info-row">
         ${icon('shield')}
-        <p><strong>Least privilege by default:</strong> connecting an app doesn't give every agent access. Open an agent's chat to allow or revoke specific apps. Need shared app governance, SSO, and per-member RBAC? That's in cloud-hosted <strong>Workforce24 Teams</strong>. ${teamsLinkHtml('Upgrade to Teams')}</p>
+        <p><strong>Least privilege by default:</strong> connecting an app doesn't give every agent access. Open an agent's chat to allow or revoke specific apps. Need shared app governance, SSO, and per-member RBAC? That's in <strong>Workforce24 Teams</strong>. ${teamsLinkHtml('Upgrade to Teams')}</p>
       </div>
     </div>`;
   }
@@ -1509,7 +1509,7 @@
         <div class="market-teams-copy">
           <p class="eyebrow">Upgrade to the Teams plan</p>
           <h3>Need a team, not just separate agents?</h3>
-          <p>Workforce24 Teams is cloud-hosted on the same account — unlimited agents and teammates, Team Chat delegation through the Team Leader, multi-step workflows, execution trails, and SSO. Export to run locally whenever you need.</p>
+          <p>Workforce24 Teams runs on the same cloud account — unlimited agents and teammates, Team Chat delegation through the Team Leader, multi-step workflows, execution trails, and SSO.</p>
         </div>
         <button class="btn btn-primary" type="button" data-action="upgrade-open">See reasons to upgrade ${icon('arrow-up-right')}</button>
       </div>` : ''}
@@ -1608,7 +1608,7 @@
         <div class="card setting-card">
           <div class="sec-head" style="margin-bottom:0"><h2>Plan</h2><span class="pill pill--accent">Agents</span></div>
           <p>You're on the Agents plan: up to ${ws().maxAgents || 3} separate agents — catalog roles or custom-built — each with its own chat and app access, a shared Brain, ${apps.length} app integrations, and scheduled automations.</p>
-          <p class="small">Workforce24 Teams is a separate, cloud-hosted product. The Teams plan — Team Chat, workflows, execution trails, RBAC, and SSO — runs there, and you can export to run locally whenever you need.</p>
+          <p class="small">Workforce24 Teams is a separate, cloud-hosted product on the same account. The Teams plan — Team Chat, workflows, execution trails, RBAC, and SSO — runs there.</p>
           ${state.teamsUrl ? `<div><button class="btn btn-primary btn-sm" type="button" data-action="upgrade-open">Upgrade to Teams ${icon('arrow-up-right')}</button></div>` : ''}
         </div>
         <div class="card setting-card">
@@ -1644,7 +1644,7 @@
         </div>
         <div class="card setting-card">
           <div class="sec-head" style="margin-bottom:0"><h2>Workforce24 Teams</h2><span class="pill pill--soft">Cloud-hosted</span></div>
-          <p>Teams is its own cloud-hosted product with its own plan. Upgrade for Team Chat, workflows, execution trails, RBAC, SSO, providers, and compliance controls — and export to run locally whenever you need.</p>
+          <p>Teams is its own cloud-hosted product with its own plan on the same account. Upgrade for Team Chat, workflows, execution trails, RBAC, SSO, providers, and compliance controls.</p>
           <div class="demo-btns">
             ${state.teamsUrl ? `<button class="btn btn-primary btn-sm" type="button" data-action="upgrade-open">Upgrade to Teams ${icon('arrow-up-right')}</button>` : ''}
             <button class="btn btn-ghost btn-sm" type="button" data-action="sign-out">Sign out</button>
@@ -1658,7 +1658,7 @@
             <div><strong>Brain</strong><span>Knowledge base + memory store shared by members</span></div>
             <div><strong>Automations</strong><span>Schedules executed by the Agents scheduler via member chat</span></div>
             <div><strong>Apps</strong><span>Catalog app packages with per-member tool permissions</span></div>
-            <div><strong>Teams app</strong><span>Cloud-hosted Team Chat, workflows, executions, webhooks, RBAC, and SSO — with export to run locally whenever you need</span></div>
+            <div><strong>Teams app</strong><span>Cloud-hosted Team Chat, workflows, executions, webhooks, RBAC, and SSO on the same account</span></div>
           </div>
         </div>
         <div class="card setting-card setting-card--wide">
@@ -1773,10 +1773,10 @@
     const appCount = appCatalog().length || 9;
     const maxAgents = (ws() && ws().maxAgents) || 3;
     const subtitle = reason === 'agents-limit'
-      ? `You've reached the ${maxAgents}-agent limit on the Agents plan. Cloud-hosted Workforce24 Teams unlocks unlimited agents and team-wide collaboration — same account, separate product.`
+      ? `You've reached the ${maxAgents}-agent limit on the Agents plan. Workforce24 Teams unlocks unlimited agents and team-wide collaboration — same cloud account, separate product.`
       : reason === 'credits'
-        ? 'Out of credits? Cloud-hosted Workforce24 Teams includes higher limits, unlimited agents, and team collaboration on your existing account.'
-        : 'Workforce24 Teams runs in the cloud on the same account. Here is what upgrading unlocks.';
+        ? 'Out of credits? Workforce24 Teams includes higher limits, unlimited agents, and team collaboration on your existing cloud account.'
+        : 'Both Agents and Teams are cloud-hosted on the same account. Here is what upgrading unlocks.';
     const url = teamsUrl();
     return `
     <div class="modal-backdrop" data-action="modal-backdrop">
@@ -1799,11 +1799,12 @@
               <li>${icon('check')}Shared Brain — knowledge base + memory</li>
               <li>${icon('check')}${appCount} app integrations with per-agent permissions</li>
               <li>${icon('check')}Scheduled &amp; event automations for each agent</li>
+              <li>${icon('check')}Cloud-hosted — sign in anywhere, nothing to install or maintain</li>
             </ul>
           </div>
           <div class="upgrade-col upgrade-col--teams">
             <p class="eyebrow">Reasons to upgrade</p>
-            <h3>Teams in the cloud</h3>
+            <h3>Workforce24 Teams</h3>
             <ul class="checklist checklist--plus">
               <li>${icon('check')}Team Chat — the Team Leader delegates goals across your agents</li>
               <li>${icon('check')}Unlimited agents &amp; team members</li>
@@ -1811,19 +1812,19 @@
               <li>${icon('check')}Step-level execution trail &amp; audit</li>
               <li>${icon('check')}Per-member tool permissions &amp; RBAC</li>
               <li>${icon('check')}SSO, 2FA, and passkeys</li>
-              <li>${icon('check')}Cloud-hosted — sign in anywhere, nothing to install or maintain</li>
+              <li>${icon('check')}Same cloud account — upgrade in place and keep your agents</li>
             </ul>
           </div>
         </div>
         <div class="cloud-note">
           ${icon('shield')}
-          <p><strong>Runs in the cloud.</strong> Start in the cloud today — once you're in, export your team from the cloud to run it locally whenever you need.</p>
+          <p><strong>Cloud-hosted.</strong> Both Agents and Teams run in the cloud on the same account — sign in from anywhere, nothing to install or maintain.</p>
         </div>
         <div class="upgrade-foot">
-          <div class="upgrade-price"><strong>Teams plan</strong><span>Cloud-hosted Workforce24 Teams — same account, separate product.</span></div>
+          <div class="upgrade-price"><strong>Teams plan</strong><span>Same cloud account, separate product.</span></div>
           <div class="upgrade-actions">
             <button class="btn btn-ghost" type="button" data-action="modal-close">Not now</button>
-            ${url ? `<a class="btn btn-primary" href="${esc(url)}" target="_blank" rel="noopener">Continue to Teams Cloud ${icon('arrow-up-right')}</a>` : ''}
+            ${url ? `<a class="btn btn-primary" href="${esc(url)}" target="_blank" rel="noopener">Continue to Teams ${icon('arrow-up-right')}</a>` : ''}
           </div>
         </div>
       </div>
@@ -1914,7 +1915,7 @@
           <div><p class="eyebrow">Out of credits</p><h2 id="credits-title">You've used your credits</h2></div>
           <button class="icon-btn" type="button" data-action="modal-close" aria-label="Close">${icon('x')}</button>
         </div>
-        <p class="modal-sub">Chat replies use ${creditsCost().agent_chat} credits and automation runs ${creditsCost().automation_run}. Top up to keep going — or upgrade to cloud-hosted Workforce24 Teams for higher limits, unlimited agents, and team collaboration.</p>
+        <p class="modal-sub">Chat replies use ${creditsCost().agent_chat} credits and automation runs ${creditsCost().automation_run}. Top up to keep going — or upgrade to Workforce24 Teams for higher limits, unlimited agents, and team collaboration on the same cloud account.</p>
         <div class="modal-actions">
           <button class="btn btn-ghost" type="button" data-action="modal-close">Not now</button>
           ${state.teamsUrl ? `<button class="btn btn-ghost" type="button" data-action="upgrade-open" data-reason="credits">Upgrade to Teams ${icon('arrow-up-right')}</button>` : ''}

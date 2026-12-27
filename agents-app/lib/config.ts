@@ -18,9 +18,9 @@ export const PORT = Number(process.env.AGENTS_UI_PORT || process.env.PORT || 419
 export const HOST = process.env.AGENTS_UI_HOST?.trim() || "127.0.0.1";
 
 /**
- * Cloud-hosted Workforce24 Teams. "Upgrade to Teams" in Agents always sends
- * users here (never to a local install); local export is offered from inside
- * the cloud app. Override with TEAMS_CLOUD_URL when deploying to another host.
+ * Cloud-hosted Workforce24 Teams. Both Agents and Teams run in the cloud on the
+ * same account; "Upgrade to Teams" in Agents always sends users here. Override
+ * with TEAMS_CLOUD_URL when deploying to another host.
  */
 export const TEAMS_CLOUD_URL = (
   process.env.TEAMS_CLOUD_URL || "https://teams.workforce24.dev"
