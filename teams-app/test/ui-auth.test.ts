@@ -136,6 +136,10 @@ describe("UI auth config and signed tokens", () => {
     assert.equal(isPublicPortalPath("/landing/landing.css"), true);
     assert.equal(isPublicPortalPath("/landing/landing.js"), true);
     assert.equal(isPublicPortalPath("/landing/unknown"), true);
+    assert.equal(isPublicPortalPath("/vs/sintra"), true);
+    assert.equal(isPublicPortalPath("/vs/sintra/"), true);
+    assert.equal(isPublicPortalPath("/vs/sintra.html"), true);
+    assert.equal(isPublicPortalPath("/vs/sintra/other"), false);
     assert.equal(isPublicPortalPath("/install.sh"), true);
     assert.equal(isPublicPortalPath("/install/source.tar.gz"), true);
     assert.equal(isPublicPortalPath("/login/mfa"), true);
@@ -211,6 +215,21 @@ describe("UI portal login and sessions (real server)", () => {
       const landingRoute = await fetch(`${base}/landing`, { redirect: "manual" });
       assert.equal(landingRoute.status, 200);
       assert.match(await landingRoute.text(), /id="hero-title"/);
+
+      const compareRoute = await fetch(`${base}/vs/sintra`, { redirect: "manual" });
+      assert.equal(compareRoute.status, 200);
+      assert.match(String(compareRoute.headers.get("content-type")), /text\/html/);
+      const compareHtml = await compareRoute.text();
+      assert.match(compareHtml, /id="hero-title"/);
+      assert.match(compareHtml, /Sintra AI/);
+      assert.match(compareHtml, /\/landing\/compare\.css/);
+      assert.match(String(compareRoute.headers.get("content-security-policy")), /script-src 'self'/);
+      assert.doesNotMatch(compareHtml, /id="app-loader"/);
+      assert.equal((await fetch(`${base}/vs/sintra/`, { redirect: "manual" })).status, 200);
+
+      const compareCss = await fetch(`${base}/landing/compare.css`);
+      assert.equal(compareCss.status, 200);
+      assert.match(String(compareCss.headers.get("content-type")), /text\/css/);
 
       const landingCss = await fetch(`${base}/landing/landing.css`);
       assert.equal(landingCss.status, 200);

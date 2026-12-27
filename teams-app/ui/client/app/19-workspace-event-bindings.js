@@ -17,13 +17,18 @@ document.getElementById("dash-view-all-executions-graph")?.addEventListener("cli
 document.addEventListener("click", (event) => {
   const graph = event.target.closest?.("[data-contrib-graph]");
   if (!graph) return;
+  const isErrorGraph = graph.getAttribute("data-contrib-graph") === "errors";
   if (event.target.closest(".contrib-learn")) {
-    toast("Each square is a day. Color intensity is how many workflow executions started that day.");
+    toast(
+      isErrorGraph
+        ? "Each square is a day. Color intensity is how many workflow executions failed that day."
+        : "Each square is a day. Color intensity is how many workflow executions started that day.",
+    );
     return;
   }
   const cell = event.target.closest(".contrib-cell[data-date]");
   if (!cell || !graph.contains(cell) || cell.classList.contains("is-future")) return;
-  applyWorkspaceExecDayFilter(cell.getAttribute("data-date"));
+  applyWorkspaceExecDayFilter(cell.getAttribute("data-date"), isErrorGraph ? { status: "failed" } : {});
 });
 
 document.addEventListener("pointerover", (event) => {
@@ -68,21 +73,25 @@ window.addEventListener(
 
 document.getElementById("ws-sch-search")?.addEventListener("input", (event) => {
   workspaceSchFilters.search = String(event.target.value || "");
+  resetTablePage("ws-sch");
   renderWorkspaceSchedules(workspaceSchedulesCache);
 });
 
 document.getElementById("ws-sch-status")?.addEventListener("change", (event) => {
   workspaceSchFilters.status = String(event.target.value || "");
+  resetTablePage("ws-sch");
   renderWorkspaceSchedules(workspaceSchedulesCache);
 });
 
 document.getElementById("ws-sch-member")?.addEventListener("change", (event) => {
   workspaceSchFilters.member = String(event.target.value || "");
+  resetTablePage("ws-sch");
   renderWorkspaceSchedules(workspaceSchedulesCache);
 });
 
 document.getElementById("ws-sch-sort")?.addEventListener("change", (event) => {
   workspaceSchFilters.sort = String(event.target.value || "next_asc");
+  resetTablePage("ws-sch");
   renderWorkspaceSchedules(workspaceSchedulesCache);
 });
 
@@ -91,6 +100,7 @@ document.getElementById("ws-sch-clear")?.addEventListener("click", () => {
   workspaceSchFilters.status = "";
   workspaceSchFilters.member = "";
   workspaceSchFilters.sort = "next_asc";
+  resetTablePage("ws-sch");
   renderWorkspaceSchedules(workspaceSchedulesCache);
 });
 
@@ -137,7 +147,7 @@ document.getElementById("workspace-schedules")?.addEventListener("click", async 
       await api(`/api/members/${encodeURIComponent(memberId)}/schedules/${encodeURIComponent(id)}/run`, {
         method: "POST",
       });
-      toast("Scheduled workflow ran.");
+      toast("Automation ran.");
       await loadWorkspaceSchedules();
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err));
@@ -167,21 +177,25 @@ document.getElementById("workspace-schedules")?.addEventListener("click", async 
 
 document.getElementById("ws-exec-search")?.addEventListener("input", (event) => {
   workspaceExecFilters.search = String(event.target.value || "");
+  resetTablePage("ws-exec");
   renderWorkspaceExecutions(workspaceExecutionsCache);
 });
 
 document.getElementById("ws-exec-status")?.addEventListener("change", (event) => {
   workspaceExecFilters.status = String(event.target.value || "");
+  resetTablePage("ws-exec");
   renderWorkspaceExecutions(workspaceExecutionsCache);
 });
 
 document.getElementById("ws-exec-member")?.addEventListener("change", (event) => {
   workspaceExecFilters.member = String(event.target.value || "");
+  resetTablePage("ws-exec");
   renderWorkspaceExecutions(workspaceExecutionsCache);
 });
 
 document.getElementById("ws-exec-sort")?.addEventListener("change", (event) => {
   workspaceExecFilters.sort = String(event.target.value || "created_desc");
+  resetTablePage("ws-exec");
   renderWorkspaceExecutions(workspaceExecutionsCache);
 });
 
@@ -191,12 +205,14 @@ document.getElementById("ws-exec-clear")?.addEventListener("click", () => {
   workspaceExecFilters.member = "";
   workspaceExecFilters.day = "";
   workspaceExecFilters.sort = "created_desc";
+  resetTablePage("ws-exec");
   renderExecutionContributionGraph(workspaceExecutionsCache);
   renderWorkspaceExecutions(workspaceExecutionsCache);
 });
 
 document.getElementById("ws-exec-day-clear")?.addEventListener("click", () => {
   workspaceExecFilters.day = "";
+  resetTablePage("ws-exec");
   renderExecutionContributionGraph(workspaceExecutionsCache);
   renderWorkspaceExecutions(workspaceExecutionsCache);
 });
@@ -215,6 +231,7 @@ document.getElementById("exec-viz-charts")?.addEventListener("click", (event) =>
   if (!next) return;
   event.preventDefault();
   workspaceExecFilters.status = workspaceExecFilters.status === next ? "" : next;
+  resetTablePage("ws-exec");
   setWorkspaceExecTab("details");
   renderWorkspaceExecutions(workspaceExecutionsCache);
 });
@@ -241,26 +258,31 @@ document.getElementById("workspace-executions")?.addEventListener("click", (even
   };
   if (!map[col]) return;
   workspaceExecFilters.sort = map[col];
+  resetTablePage("ws-exec");
   renderWorkspaceExecutions(workspaceExecutionsCache);
 });
 
 document.getElementById("ws-wf-search")?.addEventListener("input", (event) => {
   workspaceWorkflowFilters.search = String(event.target.value || "");
+  resetTablePage("ws-wf");
   renderWorkspaceWorkflows();
 });
 
 document.getElementById("ws-wf-member")?.addEventListener("change", (event) => {
   workspaceWorkflowFilters.member = String(event.target.value || "");
+  resetTablePage("ws-wf");
   renderWorkspaceWorkflows();
 });
 
 document.getElementById("ws-wf-app")?.addEventListener("change", (event) => {
   workspaceWorkflowFilters.app = String(event.target.value || "");
+  resetTablePage("ws-wf");
   renderWorkspaceWorkflows();
 });
 
 document.getElementById("ws-wf-sort")?.addEventListener("change", (event) => {
   workspaceWorkflowFilters.sort = String(event.target.value || "name_asc");
+  resetTablePage("ws-wf");
   renderWorkspaceWorkflows();
 });
 
@@ -269,6 +291,7 @@ document.getElementById("ws-wf-clear")?.addEventListener("click", () => {
   workspaceWorkflowFilters.member = "";
   workspaceWorkflowFilters.app = "";
   workspaceWorkflowFilters.sort = "name_asc";
+  resetTablePage("ws-wf");
   renderWorkspaceWorkflows();
 });
 
@@ -353,6 +376,7 @@ document.getElementById("workspace-workflows")?.addEventListener("click", (event
     };
     if (!map[col]) return;
     workspaceWorkflowFilters.sort = map[col];
+    resetTablePage("ws-wf");
     renderWorkspaceWorkflows();
     return;
   }
@@ -549,6 +573,7 @@ workspaceAppsRootEl?.addEventListener("change", async (e) => {
 // Members page: search and filters
 document.getElementById("members-search")?.addEventListener("input", (e) => {
   memberFilters.search = e.target.value;
+  resetTablePage("members-directory");
   renderMembers();
 });
 

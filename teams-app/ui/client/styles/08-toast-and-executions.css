@@ -301,13 +301,17 @@ button.kpi-card:hover {
 .contrib-scroll {
   overflow-x: auto;
   padding-bottom: 0.15rem;
+  width: 100%;
+  min-width: 0;
 }
 
 .contrib-months {
   display: grid;
+  grid-template-columns: 28px repeat(var(--contrib-weeks, 53), minmax(0, 1fr));
   gap: 3px;
   margin: 0 0 4px 0;
-  min-width: max-content;
+  width: 100%;
+  min-width: 640px;
   height: 1rem;
   font-size: 0.72rem;
   color: var(--hs-text-muted);
@@ -319,32 +323,47 @@ button.kpi-card:hover {
 
 .contrib-body {
   display: grid;
-  grid-template-columns: 28px max-content;
+  grid-template-columns: 28px minmax(0, 1fr);
   gap: 3px;
-  align-items: start;
-  min-width: max-content;
+  align-items: stretch;
+  width: 100%;
+  min-width: 640px;
 }
 
 .contrib-dow {
   display: grid;
-  grid-template-rows: repeat(7, 11px);
+  grid-template-rows: repeat(7, minmax(0, 1fr));
   gap: 3px;
   font-size: 0.68rem;
-  line-height: 11px;
+  line-height: 1;
   color: var(--hs-text-muted);
+}
+
+.contrib-dow span {
+  display: flex;
+  align-items: center;
 }
 
 .contrib-weeks {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 11px;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 3px;
+  width: 100%;
+  min-width: 0;
 }
 
 .contrib-week {
   display: grid;
-  grid-template-rows: repeat(7, 11px);
+  grid-template-rows: repeat(7, minmax(0, 1fr));
   gap: 3px;
+  min-width: 0;
+}
+
+.contrib-week .contrib-cell {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
 }
 
 .contrib-cell {

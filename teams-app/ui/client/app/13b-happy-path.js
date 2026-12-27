@@ -519,7 +519,7 @@ function happyPathRenderValueStep(member, memberAiReady, appReady, promptRan) {
   const valueMeta = completed
     ? ""
     : ready
-      ? "Click a prompt to see it work — no workflow or schedule needed."
+      ? "Click a prompt to see it work — no workflow or automation needed."
       : "Available once AI and an app are connected.";
   return `<article class="hp-step hp-value-step ${ready ? "is-ready" : ""}">
     <header class="hp-step-head">

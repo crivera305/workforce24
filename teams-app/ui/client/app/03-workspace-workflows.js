@@ -124,24 +124,7 @@ function syncWorkspaceWorkflowToolbar() {
       appSelect.value = current;
     }
   }
-  if (member) {
-    const members = state.members || [];
-    const current = workspaceWorkflowFilters.member;
-    member.innerHTML =
-      `<option value="">All members</option>` +
-      members
-        .map(
-          (m) =>
-            `<option value="${escapeHtml(m.id)}"${m.id === current ? " selected" : ""}>${escapeHtml(m.name || m.id)}</option>`,
-        )
-        .join("");
-    if (current && !members.some((m) => m.id === current)) {
-      member.insertAdjacentHTML(
-        "beforeend",
-        `<option value="${escapeHtml(current)}" selected>${escapeHtml(current)}</option>`,
-      );
-    }
-  }
+  if (member) fillMemberFilterOptions(member, workspaceWorkflowFilters.member);
 }
 
 function renderWorkspaceWorkflowKpis(list) {
@@ -200,6 +183,7 @@ function renderWorkspaceWorkflows() {
     listEl.innerHTML = `<p class="empty">No workflows match these filters.</p>`;
     return;
   }
+  const page = sliceTablePage("ws-wf", filtered);
   const sortKey = workspaceWorkflowFilters.sort;
   const thSort = (col, label) => {
     const active =
@@ -212,6 +196,7 @@ function renderWorkspaceWorkflows() {
     return `<th class="sortable${active ? ` is-sorted${asc ? " is-sorted-asc" : ""}` : ""}" data-ws-wf-sort-col="${col}" scope="col">${label}</th>`;
   };
   listEl.innerHTML = `
+    <div class="table-pagination-block">
     <div class="emp-exec-table-wrap">
       <table class="emp-exec-table">
         <thead>
@@ -226,7 +211,7 @@ function renderWorkspaceWorkflows() {
           </tr>
         </thead>
         <tbody>
-          ${filtered
+          ${page.rows
             .map((w) => {
               const steps = Array.isArray(w.steps) ? w.steps.length : 0;
               const runs = Number(w.execution_count) || 0;
@@ -265,13 +250,17 @@ function renderWorkspaceWorkflows() {
                 <button type="button" class="ghost small" data-workspace-edit-workflow="${escapeHtml(w.id)}">Edit</button>
                 <button type="button" class="ghost small danger" data-delete-workflow="${escapeHtml(w.id)}" data-delete-workflow-name="${escapeHtml(w.name || w.id)}">Delete</button>
               </td>
-            </tr>`;
+            </tr>          `;
             })
             .join("")}
         </tbody>
       </table>
+    </div>
+    ${renderTablePagerHtml({ id: "ws-wf", ...page })}
     </div>`;
 }
+
+registerTableRenderer("ws-wf", () => renderWorkspaceWorkflows());
 
 async function loadWorkspaceWorkflows() {
   const listEl = document.getElementById("workspace-workflows");
@@ -297,6 +286,7 @@ function showWorkflowsPage(tab = "assigned") {
   activeChatId = null;
   activeWorkflowId = null;
   workspaceWorkflowTab = tab === "available" ? "available" : "assigned";
+  resetTablePage("ws-wf");
   if (workspaceWorkflowTab === "available") workspaceWorkflowFilters.member = "";
   else workspaceWorkflowFilters.app = "";
   setChromeMode("team");

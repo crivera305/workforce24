@@ -58,7 +58,8 @@
 }
 
 .mw-sidebar-inner {
-  width: 244px;
+  width: 100%;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -128,7 +129,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding-right: 2px;
+  padding-right: 0;
 }
 
 .mw-nav-group {

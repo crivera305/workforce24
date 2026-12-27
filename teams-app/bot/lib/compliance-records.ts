@@ -71,6 +71,14 @@ export type SubprocessorReviewRecord = {
   notes: string;
 };
 
+export type BaaReviewRecord = {
+  executed: boolean;
+  executed_date: string;
+  signatory: string;
+  evidence_link: string;
+  notes: string;
+};
+
 export type ComplianceTaskRecord = {
   status: ComplianceTaskStatus;
   completed_by: string;
@@ -86,7 +94,9 @@ export type ComplianceRecords = {
   role_assignments: Record<string, RoleAssignmentRecord>;
   risk_acceptance: RiskAcceptanceRecord;
   privacy_notice: PrivacyNoticeRecord;
+  hipaa_privacy_notice: PrivacyNoticeRecord;
   subprocessors: Record<string, SubprocessorReviewRecord>;
+  baas: Record<string, BaaReviewRecord>;
   tasks: Record<string, ComplianceTaskRecord>;
 };
 
@@ -95,7 +105,9 @@ export type ComplianceRecordsPatch = {
   role_assignments?: Record<string, Partial<RoleAssignmentRecord>>;
   risk_acceptance?: Partial<RiskAcceptanceRecord>;
   privacy_notice?: Partial<PrivacyNoticeRecord>;
+  hipaa_privacy_notice?: Partial<PrivacyNoticeRecord>;
   subprocessors?: Record<string, Partial<SubprocessorReviewRecord>>;
+  baas?: Record<string, Partial<BaaReviewRecord>>;
   tasks?: Record<string, Partial<ComplianceTaskRecord>>;
 };
 
@@ -121,7 +133,9 @@ const ALLOWED_PATCH_KEYS = new Set([
   "role_assignments",
   "risk_acceptance",
   "privacy_notice",
+  "hipaa_privacy_notice",
   "subprocessors",
+  "baas",
   "tasks",
 ]);
 
@@ -145,6 +159,10 @@ export function emptySubprocessorReview(): SubprocessorReviewRecord {
   return { reviewed: false, reviewed_by: "", review_date: "", evidence_link: "", notes: "" };
 }
 
+export function emptyBaaReview(): BaaReviewRecord {
+  return { executed: false, executed_date: "", signatory: "", evidence_link: "", notes: "" };
+}
+
 export function emptyTaskRecord(): ComplianceTaskRecord {
   return { status: "todo", completed_by: "", completed_at: "", evidence_link: "", notes: "" };
 }
@@ -157,7 +175,9 @@ export function emptyComplianceRecords(): ComplianceRecords {
     role_assignments: {},
     risk_acceptance: emptyRiskAcceptance(),
     privacy_notice: emptyPrivacyNotice(),
+    hipaa_privacy_notice: emptyPrivacyNotice(),
     subprocessors: {},
+    baas: {},
     tasks: {},
   };
 }
@@ -364,6 +384,35 @@ function normalizeSubprocessorReview(
   return next;
 }
 
+function normalizeBaaReview(
+  base: BaaReviewRecord,
+  patch: unknown,
+  field: string,
+): BaaReviewRecord {
+  const obj = requireObject(patch, field);
+  const next = { ...base };
+  if ("executed" in obj) next.executed = cleanBoolean(obj.executed, `${field}.executed`);
+  if ("executed_date" in obj) {
+    next.executed_date = cleanDate(obj.executed_date, `${field}.executed_date`);
+  }
+  if ("signatory" in obj) {
+    next.signatory = cleanText(obj.signatory, `${field}.signatory`, MAX_SHORT_TEXT);
+  }
+  if ("evidence_link" in obj) {
+    next.evidence_link = cleanLink(obj.evidence_link, `${field}.evidence_link`);
+  }
+  if ("notes" in obj) next.notes = cleanText(obj.notes, `${field}.notes`, MAX_NOTES_TEXT);
+  if (next.executed) {
+    if (!next.signatory) {
+      throw new Error(`${field}.signatory is required when a BAA is marked executed.`);
+    }
+    if (!next.executed_date) {
+      throw new Error(`${field}.executed_date is required when a BAA is marked executed.`);
+    }
+  }
+  return next;
+}
+
 function normalizeTaskRecord(
   base: ComplianceTaskRecord,
   patch: unknown,
@@ -431,7 +480,12 @@ export function normalizeComplianceRecordsPatch(
     role_assignments: { ...base.role_assignments },
     risk_acceptance: { ...base.risk_acceptance },
     privacy_notice: { ...base.privacy_notice, checklist: { ...base.privacy_notice.checklist } },
+    hipaa_privacy_notice: {
+      ...base.hipaa_privacy_notice,
+      checklist: { ...base.hipaa_privacy_notice.checklist },
+    },
     subprocessors: { ...base.subprocessors },
+    baas: { ...base.baas },
     tasks: { ...base.tasks },
   };
 
@@ -467,6 +521,13 @@ export function normalizeComplianceRecordsPatch(
       "privacy_notice",
     );
   }
+  if ("hipaa_privacy_notice" in obj) {
+    next.hipaa_privacy_notice = normalizePrivacyNotice(
+      base.hipaa_privacy_notice,
+      obj.hipaa_privacy_notice,
+      "hipaa_privacy_notice",
+    );
+  }
   if ("subprocessors" in obj) {
     next.subprocessors = applyEntityMap(
       base.subprocessors,
@@ -474,6 +535,15 @@ export function normalizeComplianceRecordsPatch(
       "subprocessors",
       emptySubprocessorReview,
       normalizeSubprocessorReview,
+    );
+  }
+  if ("baas" in obj) {
+    next.baas = applyEntityMap(
+      base.baas,
+      obj.baas,
+      "baas",
+      emptyBaaReview,
+      normalizeBaaReview,
     );
   }
   if ("tasks" in obj) {
@@ -526,12 +596,14 @@ function sanitizeStoredRecords(raw: Record<string, unknown>): ComplianceRecords 
     ),
     risk_acceptance: base.risk_acceptance,
     privacy_notice: base.privacy_notice,
+    hipaa_privacy_notice: base.hipaa_privacy_notice,
     subprocessors: sanitizeMap(
       raw.subprocessors,
       "subprocessors",
       emptySubprocessorReview,
       normalizeSubprocessorReview,
     ),
+    baas: sanitizeMap(raw.baas, "baas", emptyBaaReview, normalizeBaaReview),
     tasks: sanitizeMap(raw.tasks, "tasks", emptyTaskRecord, normalizeTaskRecord),
   };
 
@@ -552,6 +624,17 @@ function sanitizeStoredRecords(raw: Record<string, unknown>): ComplianceRecords 
         emptyPrivacyNotice(),
         raw.privacy_notice,
         "privacy_notice",
+      );
+    } catch {
+      // Keep empty default.
+    }
+  }
+  if (raw.hipaa_privacy_notice !== undefined) {
+    try {
+      records.hipaa_privacy_notice = normalizePrivacyNotice(
+        emptyPrivacyNotice(),
+        raw.hipaa_privacy_notice,
+        "hipaa_privacy_notice",
       );
     } catch {
       // Keep empty default.

@@ -41,7 +41,7 @@ export type ComplianceRuntime = {
   backupStatus(): BackupLoopStatus;
   getRecords(): ComplianceRecordsSnapshot;
   updateRecords(patch: unknown): ComplianceRecordsUpdateResult;
-  runBackupDrill(input?: { actor?: ComplianceActor }): ComplianceDrillResult;
+  runBackupDrill(input?: { actor?: ComplianceActor; taskId?: string }): ComplianceDrillResult;
 };
 
 export type ComplianceRuntimeDeps = {
@@ -147,7 +147,10 @@ export function createComplianceRuntime(deps: ComplianceRuntimeDeps): Compliance
           evidence_link: drill.archive_path,
           notes: `Restore drill passed for ${drill.file_count} file${drill.file_count === 1 ? "" : "s"} in ${drill.duration_ms}ms (${sqliteSummary}).`,
         };
-        recordsStore.update({ tasks: { "ops-drill": record } });
+        const taskId = input.taskId && /^[a-z0-9][a-z0-9-]*$/.test(input.taskId)
+          ? input.taskId
+          : "ops-drill";
+        recordsStore.update({ tasks: { [taskId]: record } });
         try {
           appendDataProtectionAudit({
             action: "backup.drill_completed",

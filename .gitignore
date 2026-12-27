@@ -7,6 +7,8 @@ teams-app/.agent-serve/
 teams-app/memory/
 teams-app/.env
 teams-app/.env.local
+agents-app/.env
+agents-app/.env.local
 **/secrets.json
 
 # Python bytecode (self-hosted TTS sidecar)

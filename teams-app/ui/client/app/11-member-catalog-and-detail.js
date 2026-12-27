@@ -440,8 +440,14 @@ function memberWorkflowRunCount(workflowId, workflowObj = null) {
   return (memberExecutionsCache || []).filter((ex) => String(ex.workflow_id || "") === id).length;
 }
 
+let memberWorkflowsRenderState = { memberId: "", workflows: [] };
+registerTableRenderer("member-workflows", () =>
+  renderMemberWorkflows(memberWorkflowsRenderState.memberId, memberWorkflowsRenderState.workflows),
+);
+
 /** Member-scoped workflow list: table matching Executions, plus Add from Super Admin templates. */
 function renderMemberWorkflows(memberId, workflows) {
+  memberWorkflowsRenderState = { memberId: memberId || "", workflows: Array.isArray(workflows) ? workflows : [] };
   const linkSelect = document.getElementById("workflow-link-select");
   const submitBtn = document.getElementById("workflow-link-submit");
   const list = Array.isArray(workflows) ? workflows : [];
@@ -472,14 +478,17 @@ function renderMemberWorkflows(memberId, workflows) {
   }
   const totalRuns = list.reduce((sum, w) => sum + memberWorkflowRunCount(w.id, w), 0);
   const totalSteps = list.reduce((sum, w) => sum + (Array.isArray(w.steps) ? w.steps.length : 0), 0);
-  box.innerHTML = `
-    <div class="emp-analytics-kpis emp-exec-kpis">
-      <div class="emp-kpi"><span class="meta">Workflows</span><strong>${list.length}</strong></div>
-      <div class="emp-kpi"><span class="meta">Runs</span><strong>${totalRuns}</strong><span class="meta">by this member</span></div>
-      <div class="emp-kpi"><span class="meta">Steps</span><strong>${totalSteps}</strong><span class="meta">avg ${list.length ? (totalSteps / list.length).toFixed(1) : "0"}</span></div>
-    </div>
-    <p class="meta">Showing ${list.length} workflow${list.length === 1 ? "" : "s"}</p>
-    <div class="emp-exec-table-wrap">
+  const filtered = list.filter((w) =>
+    matchesTableQuery("member-workflows", [
+      w.id,
+      w.name,
+      w.description,
+      workflowStepApps(w).join(" "),
+    ]),
+  );
+  const page = sliceTablePage("member-workflows", filtered);
+  const tableHtml = filtered.length
+    ? `<div class="emp-exec-table-wrap">
       <table class="emp-exec-table">
         <thead>
           <tr>
@@ -492,7 +501,7 @@ function renderMemberWorkflows(memberId, workflows) {
           </tr>
         </thead>
         <tbody>
-          ${list
+          ${page.rows
             .map((w) => {
               const stepCount = Array.isArray(w.steps) ? w.steps.length : 0;
               const runs = memberWorkflowRunCount(w.id, w);
@@ -518,11 +527,24 @@ function renderMemberWorkflows(memberId, workflows) {
                 <button type="button" class="primary small" data-edit-workflow="${escapeHtml(w.id)}">Edit</button>
                 <button type="button" class="ghost small" data-unlink-workflow="${escapeHtml(w.id)}">Remove</button>
               </td>
-            </tr>`;
+            </tr>          `;
             })
             .join("")}
         </tbody>
       </table>
+    </div>
+    ${renderTablePagerHtml({ id: "member-workflows", ...page })}`
+    : `<p class="empty">No workflows match your filter.</p>`;
+  box.innerHTML = `
+    <div class="emp-analytics-kpis emp-exec-kpis">
+      <div class="emp-kpi"><span class="meta">Workflows</span><strong>${list.length}</strong></div>
+      <div class="emp-kpi"><span class="meta">Runs</span><strong>${totalRuns}</strong><span class="meta">by this member</span></div>
+      <div class="emp-kpi"><span class="meta">Steps</span><strong>${totalSteps}</strong><span class="meta">avg ${list.length ? (totalSteps / list.length).toFixed(1) : "0"}</span></div>
+    </div>
+    <p class="meta">Showing ${filtered.length === list.length ? list.length : `${filtered.length} of ${list.length}`} workflow${list.length === 1 ? "" : "s"}</p>
+    <div class="table-pagination-block">
+      ${renderTableSearchHtml("member-workflows", "Search workflows…")}
+      ${tableHtml}
     </div>`;
 }
 
@@ -600,7 +622,10 @@ function renderMemberDetail(detail) {
     }
     renderMemberWorkspaceBadges(document.getElementById("workspace-app-badges"), detail);
     const avatar = document.getElementById("detail-avatar");
-    if (avatar) avatar.textContent = (e.name || "E").slice(0, 1).toUpperCase();
+    if (avatar) {
+      avatar.textContent = (e.name || "E").slice(0, 1).toUpperCase();
+      avatar.className = `mw-topbar-avatar ${memberToneClass(e)}`;
+    }
     const provider = e.provider || "cursor";
     setText(
       "chat-hint",
@@ -636,8 +661,8 @@ function renderMemberDetail(detail) {
     if (settingsMemoryEnabled) settingsMemoryEnabled.checked = e.memory_enabled !== false;
     if (settingsMemoryHint) {
       settingsMemoryHint.textContent = e.memory_enabled === false
-        ? "Memory is off for this member: memory tools and memory context are withheld from every chat."
-        : "Memory is on for this member: Team Memory and private Member Memory are available in chats and workflows.";
+        ? "Brain is off for this member: memory tools and Brain context are withheld from every chat."
+        : "Brain is on for this member: Team Brain and private Member Brain are available in chats and workflows.";
     }
     renderMemberVoiceSettings(e);
 

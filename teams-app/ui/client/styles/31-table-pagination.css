@@ -1,0 +1,233 @@
+/* 31-table-pagination.css — Shared table pagination + filter controls (Agents tokens). */
+
+.table-pagination-block {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.table-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 12px;
+  padding: 10px 2px 2px;
+  border-top: 1px solid var(--ag-line);
+}
+
+.table-pager-range {
+  color: var(--ag-muted);
+  font-family: var(--ag-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.table-pager-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+.table-pager-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--ag-muted);
+}
+
+.table-pager-size-label {
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.table-pager-size select {
+  height: 30px;
+  padding: 0 24px 0 10px;
+  border: 1px solid var(--ag-line-strong);
+  border-radius: var(--ag-r-pill);
+  background-color: var(--ag-surface);
+  color: var(--ag-ink-2);
+  font-family: var(--ag-mono);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.table-pager-size select:hover {
+  border-color: var(--ag-primary);
+}
+
+.table-pager-size select:focus-visible {
+  outline: 2px solid var(--ag-primary);
+  outline-offset: 1px;
+}
+
+.table-pager-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.table-pager-page {
+  min-width: 78px;
+  color: var(--ag-ink-2);
+  font-family: var(--ag-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.table-pager-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 0 13px;
+  border: 1px solid var(--ag-line-strong);
+  border-radius: var(--ag-r-pill) !important;
+  background: var(--ag-surface);
+  color: var(--ag-ink-2);
+  font-family: var(--ag-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.table-pager-btn:hover:not(:disabled) {
+  border-color: var(--ag-primary);
+  background: var(--ag-accent-soft);
+  color: var(--ag-accent-ink);
+}
+
+.table-pager-btn:focus-visible {
+  outline: 2px solid var(--ag-primary);
+  outline-offset: 1px;
+}
+
+.table-pager-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.table-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.table-filter-input {
+  flex: 1 1 220px;
+  max-width: 380px;
+  min-width: 170px;
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--ag-line-strong);
+  border-radius: var(--ag-r-pill);
+  background: var(--ag-surface);
+  color: var(--ag-ink);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.table-filter-input::placeholder {
+  color: var(--ag-muted);
+}
+
+.table-filter-input:focus {
+  outline: none;
+  border-color: var(--ag-primary);
+  box-shadow: 0 0 0 3px var(--ag-accent-soft);
+}
+
+.table-filter-clear {
+  border: 1px solid var(--ag-line-strong);
+  border-radius: var(--ag-r-pill);
+  background: var(--ag-surface);
+  color: var(--ag-ink-2);
+  font-family: var(--ag-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.table-filter-clear:hover {
+  border-color: var(--ag-primary);
+  color: var(--ag-accent-ink);
+}
+
+/* Member-facing KB/Brain tables use the same pager; keep it aligned with their grid. */
+.kb-doc-list > .table-pager,
+.mkb-doc-list > .table-pager,
+.mem-list > .table-pager,
+.kb-table-wrap .table-pager,
+.mem-table-wrap .table-pager,
+.mkb-table-wrap .table-pager,
+.compliance-record-form .table-pager {
+  margin: 0;
+  padding: 10px 12px;
+  border-top: 1px solid var(--ag-line);
+}
+
+.kb-doc-list > .table-filter-bar,
+.mkb-doc-list > .table-filter-bar,
+.mem-list > .table-filter-bar {
+  margin: 0;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ag-line);
+  background: var(--ag-surface-2);
+}
+
+.compliance-record-form .table-filter-bar {
+  margin: 0 0 10px;
+}
+
+.admin-list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0 0 10px;
+}
+
+.team-list > .table-pager,
+#members-view .members-list > .table-pager {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 640px) {
+  .table-pager {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .table-pager-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .table-pager-page {
+    min-width: 0;
+  }
+
+  .table-filter-input {
+    max-width: none;
+    width: 100%;
+  }
+}

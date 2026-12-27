@@ -2,15 +2,26 @@
 function adminRouteFromHash() {
   const wfMatch = currentPath().match(/^\/admin\/workflows\/([a-z0-9]+(?:-[a-z0-9]+)*)$/);
   if (wfMatch) return { section: "workflow-edit", workflowId: wfMatch[1] };
-  const complianceMatch = currentPath().match(/^\/admin\/compliance\/soc2$/);
-  if (complianceMatch) return { section: "soc2" };
+  const complianceMatch = currentPath().match(/^\/admin\/compliance\/(soc2|hipaa)$/);
+  if (complianceMatch) return { section: complianceMatch[1] };
   if (currentPath() === "/admin/compliance" || currentPath() === "/admin/soc2") {
     return { section: "soc2", canonicalPath: "/admin/compliance/soc2" };
+  }
+  if (currentPath() === "/admin/hipaa") {
+    return { section: "hipaa", canonicalPath: "/admin/compliance/hipaa" };
   }
   const match = currentPath().match(/^\/admin(?:\/(members|workflows|skills|apps))?$/);
   if (!match) return null;
   const section = match[1] || "home";
   return { section };
+}
+
+function complianceFrameworkForSection(section = adminSection) {
+  return section === "hipaa" ? "hipaa" : "soc2";
+}
+
+function complianceFrameworkLabel(framework) {
+  return framework === "hipaa" ? "HIPAA" : "SOC 2";
 }
 
 function setComplianceNavExpanded(expanded) {
@@ -30,7 +41,7 @@ function complianceNavExpanded() {
 
 document.getElementById("hs-nav-compliance")?.addEventListener("click", (event) => {
   event.preventDefault();
-  if (adminSection === "soc2") {
+  if (adminSection === "soc2" || adminSection === "hipaa") {
     setComplianceNavExpanded(!complianceNavExpanded());
     return;
   }
@@ -45,12 +56,12 @@ function setAdminSection(section) {
   document.getElementById("admin-workflows-panel").classList.toggle("hidden", adminSection !== "workflows");
   document.getElementById("admin-skills-panel").classList.toggle("hidden", adminSection !== "apps");
   document.getElementById("admin-skillmd-panel")?.classList.toggle("hidden", adminSection !== "skills");
-  document.getElementById("admin-soc2-panel")?.classList.toggle("hidden", adminSection !== "soc2");
+  const onCompliance = adminSection === "soc2" || adminSection === "hipaa";
+  document.getElementById("admin-compliance-panel")?.classList.toggle("hidden", !onCompliance);
   document.querySelectorAll("#hs-super-admin-nav [data-super-admin-page]").forEach((el) => {
     el.classList.toggle("active", el.dataset.superAdminPage === adminSection);
   });
   const complianceParent = document.getElementById("hs-nav-compliance");
-  const onCompliance = adminSection === "soc2";
   complianceParent?.classList.toggle("active", onCompliance);
   if (onCompliance) setComplianceNavExpanded(true);
 
@@ -74,11 +85,20 @@ function setAdminSection(section) {
     document.getElementById("team-description").textContent =
       "Procedural SKILL.md knowledge imported from SkillMD.";
     document.title = "Skills · Team";
-  } else if (adminSection === "soc2") {
-    document.getElementById("team-name").textContent = "SOC 2 readiness";
-    document.getElementById("team-description").textContent =
-      "Track implemented controls and the human actions remaining for a SOC 2 Type II audit.";
-    document.title = "SOC 2 readiness · Team";
+  } else if (adminSection === "soc2" || adminSection === "hipaa") {
+    const framework = complianceFrameworkForSection(adminSection);
+    const isHipaa = framework === "hipaa";
+    const title = isHipaa ? "HIPAA readiness" : "SOC 2 readiness";
+    const description = isHipaa
+      ? "Track HIPAA safeguards, business associate agreements, breach procedures, and six-year retention evidence."
+      : "Track implemented controls and the human actions remaining for a SOC 2 Type II audit.";
+    document.getElementById("team-name").textContent = title;
+    document.getElementById("team-description").textContent = description;
+    const panelTitle = document.getElementById("admin-compliance-title");
+    if (panelTitle) panelTitle.textContent = title;
+    const panelDescription = document.getElementById("admin-compliance-description");
+    if (panelDescription) panelDescription.textContent = description;
+    document.title = `${title} · Team`;
   } else {
     document.getElementById("team-name").textContent = "Apps";
     document.getElementById("team-description").textContent =
@@ -119,7 +139,11 @@ function renderAdminTeams() {
       : `<p class="meta">You do not belong to any teams yet. Ask a platform administrator to add you.</p>`;
     return;
   }
-  root.innerHTML = teamList
+  const filtered = teamList.filter((team) =>
+    matchesTableQuery("admin-teams", [team.id, team.name, team.description]),
+  );
+  const page = sliceTablePage("admin-teams", filtered);
+  const rowsHtml = page.rows
     .map(
       (team) => `
       <article class="team-card" style="--team-hue:${teamHue(team.id)}">
@@ -139,7 +163,12 @@ function renderAdminTeams() {
       </article>`,
     )
     .join("");
+  root.innerHTML = filtered.length
+    ? `${rowsHtml}${renderTablePagerHtml({ id: "admin-teams", ...page })}`
+    : `<p class="meta">No teams match your filter.</p>`;
 }
+
+registerTableRenderer("admin-teams", () => renderAdminTeams());
 
 function renderAdminLibraryDoors() {
   const templates = catalogState.member_templates || [];
@@ -164,7 +193,15 @@ function renderAdminMembers() {
     root.innerHTML = `<p class="meta">No member templates yet.</p>`;
     return;
   }
-  root.innerHTML = templates
+  const filtered = templates.filter((member) =>
+    matchesTableQuery("admin-members", [member.id, member.name, member.description]),
+  );
+  const page = sliceTablePage("admin-members", filtered);
+  if (!filtered.length) {
+    root.innerHTML = `<p class="meta">No member templates match your filter.</p>`;
+    return;
+  }
+  root.innerHTML = page.rows
     .map((member) => {
       const badges = [
         `<span class="meta mono">${escapeHtml(member.id)}</span>`,
@@ -187,8 +224,10 @@ function renderAdminMembers() {
         </div>
       </article>`;
     })
-    .join("");
+    .join("") + renderTablePagerHtml({ id: "admin-members", ...page });
 }
+
+registerTableRenderer("admin-members", () => renderAdminMembers());
 
 function renderAdminSkills() {
   const root = document.getElementById("admin-skills");
@@ -211,7 +250,8 @@ function renderAdminSkills() {
   if (!apps.length) {
     root.innerHTML = `<p class="meta">${filterVal ? "No apps match that filter." : "No apps yet."}</p>`;
   } else {
-    root.innerHTML = apps
+    const appPage = sliceTablePage("admin-skills", apps);
+    root.innerHTML = appPage.rows
       .map((skill) => {
         const toolCount = (skill.tools || []).length;
         const procCount = (skill.procedures || []).length;
@@ -238,7 +278,7 @@ function renderAdminSkills() {
         </div>
       </article>`;
       })
-      .join("");
+      .join("") + renderTablePagerHtml({ id: "admin-skills", ...appPage });
   }
 
   const skillmdRoot = document.getElementById("admin-skillmd-list");
@@ -265,7 +305,8 @@ function renderAdminSkills() {
     }</p>`;
     return;
   }
-  skillmdRoot.innerHTML = imported
+  const skillmdPage = sliceTablePage("admin-skillmd", imported);
+  skillmdRoot.innerHTML = skillmdPage.rows
     .map(
       (skill) => `
       <article class="item admin-dense-row">
@@ -283,8 +324,11 @@ function renderAdminSkills() {
         </div>
       </article>`,
     )
-    .join("");
+    .join("") + renderTablePagerHtml({ id: "admin-skillmd", ...skillmdPage });
 }
+
+registerTableRenderer("admin-skills", () => renderAdminSkills());
+registerTableRenderer("admin-skillmd", () => renderAdminSkills());
 
 function parseCsv(value) {
   return String(value || "")
@@ -340,7 +384,15 @@ function renderAdminWorkflows() {
     root.innerHTML = `<p class="empty">No workflow templates yet.</p>`;
     return;
   }
-  root.innerHTML = workflows
+  const filtered = workflows.filter((wf) =>
+    matchesTableQuery("admin-workflows", [wf.id, wf.name, wf.description, wf.app]),
+  );
+  const page = sliceTablePage("admin-workflows", filtered);
+  if (!filtered.length) {
+    root.innerHTML = `<p class="meta">No workflow templates match your filter.</p>`;
+    return;
+  }
+  root.innerHTML = page.rows
     .map((wf) => {
       const stepCount = Array.isArray(wf.steps) ? wf.steps.length : 0;
       const badges = [
@@ -363,8 +415,10 @@ function renderAdminWorkflows() {
         </div>
       </article>`;
     })
-    .join("");
+    .join("") + renderTablePagerHtml({ id: "admin-workflows", ...page });
 }
+
+registerTableRenderer("admin-workflows", () => renderAdminWorkflows());
 
 function resetWorkflowTemplateForm() {
   const form = document.getElementById("workflow-template-form");
@@ -468,8 +522,8 @@ async function refreshAdmin(section = adminSection) {
   renderAdminSkills();
   showAdmin();
   setAdminSection(section);
-  if (section === "soc2") {
-    await loadSoc2Readiness(true);
+  if (section === "soc2" || section === "hipaa") {
+    await loadComplianceReadiness(true);
   }
 }
 
@@ -666,7 +720,7 @@ async function routeFromHash() {
   }
 
   const memberMatch = rest.match(
-    /^\/members\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/(?:chat(?:\/([A-Za-z0-9][A-Za-z0-9_-]*))?|(workspace|knowledge|settings(?:\/(?:ai|memory|voice|apps))?|memory|skills|apps(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?|app\/([a-z0-9]+(?:-[a-z0-9]+)*)|workflows|executions|instructions|logs|analytics|webhook|scheduler)))?$/,
+    /^\/members\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/(?:chat(?:\/([A-Za-z0-9][A-Za-z0-9_-]*))?|(chats|workspace|knowledge|settings(?:\/(?:ai|memory|voice|apps))?|memory|skills|apps(?:\/([a-z0-9]+(?:-[a-z0-9]+)*))?|app\/([a-z0-9]+(?:-[a-z0-9]+)*)|workflows|executions|instructions|logs|analytics|webhook|scheduler)))?$/,
   );
   if (memberMatch) {
     const memberId = memberMatch[1];

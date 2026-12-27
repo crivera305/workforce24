@@ -24,12 +24,25 @@ import { synthesizeSpeech, synthesizeSpeechStream } from "../ui/tts/index.js";
 
 const ROOT = join(import.meta.dirname, "..");
 
+const VOICE_CLIENT_FILES = [
+  "19-member-voice.js",
+  "19v1-member-voice-settings.js",
+  "19v2-member-voice-playback.js",
+  "19v3-member-voice-summary.js",
+];
+
+function readVoiceClientSource(): string {
+  return VOICE_CLIENT_FILES.map((name) =>
+    readFileSync(join(ROOT, "ui/client/app", name), "utf8"),
+  ).join("\n");
+}
+
 function loadVoiceClientHelpers(): {
   memberVoiceSpeechText: (rawText: string, opts?: { summarizeLong?: boolean }) => string;
   memberVoiceExtractTldr: (rawText: string) => string;
   memberVoiceMessageTldr: (msg: { role: string; content: string; tldr?: string }) => string;
 } {
-  const source = readFileSync(join(ROOT, "ui/client/app/19-member-voice.js"), "utf8");
+  const source = readVoiceClientSource();
   const sandbox: Record<string, unknown> = {
     document: { getElementById: () => null, querySelectorAll: () => [] },
     window: {},
@@ -212,7 +225,7 @@ describe("member voice configuration", () => {
     assert.match(html, /class="voice-preview-loader"/);
     assert.match(html, /id="settings-voice-lang"[^>]*readonly/);
 
-    const voiceScript = readFileSync(join(ROOT, "ui/client/app/19-member-voice.js"), "utf8");
+    const voiceScript = readVoiceClientSource();
     assert.match(voiceScript, /speechSynthesis/);
     assert.match(voiceScript, /SpeechSynthesisUtterance/);
     assert.match(voiceScript, /function memberVoiceMaybeAutoSpeakReply/);
@@ -358,7 +371,7 @@ describe("member voice spoken TL;DR", () => {
   });
 
   it("wires speech text preparation and prompts members to lead long replies with a TL;DR", () => {
-    const voiceScript = readFileSync(join(ROOT, "ui/client/app/19-member-voice.js"), "utf8");
+    const voiceScript = readVoiceClientSource();
     assert.match(voiceScript, /function memberVoiceExtractTldr/);
     assert.match(voiceScript, /function memberVoiceSpeechText/);
     assert.match(voiceScript, /function memberVoiceMessageTldr/);

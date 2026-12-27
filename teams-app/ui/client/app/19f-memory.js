@@ -1,4 +1,4 @@
-// 19f-memory.js — Team Memory workspace: two tiers (team + member), search, view, delete, and promote member memories to Team Memory.
+// 19f-memory.js — Team Brain workspace: two tiers (team + member), search, view, delete, and promote member memories to Team Brain.
 const memState = {
   teamId: null,
   scope: "all",
@@ -52,15 +52,6 @@ function memAuthorHtml(entry) {
   return `${author}<div class="mem-row-sub meta">${owner}'s memory</div>`;
 }
 
-function memTagsHtml(tags) {
-  const list = Array.isArray(tags) ? tags : [];
-  if (!list.length) return "";
-  return `<div class="mem-tags">${list
-    .slice(0, 6)
-    .map((tag) => `<span class="mem-tag">#${escapeHtml(tag)}</span>`)
-    .join("")}</div>`;
-}
-
 function memSyncMembers() {
   const members = state.members || [];
   if (memState.memberId && !members.some((m) => m.id === memState.memberId)) {
@@ -87,6 +78,7 @@ function showMemoryPage(options = {}) {
     memState.scope = "all";
     memState.memberId = "";
     memState.search = "";
+    resetTablePage("team-mem");
     memState.tab = "memories";
     memState.selection = new Map();
     memState.listing = null;
@@ -107,7 +99,7 @@ function showMemoryPage(options = {}) {
 
   memSyncMembers();
   const teamName = memEl("team-name")?.textContent || "Team";
-  document.title = `Memory · ${teamName} · Team`;
+  document.title = `Brain · ${teamName} · Team`;
   memApplyTabVisibility();
   memRender();
   loadMemoryListing().catch((err) => toast(err.message, true));
@@ -199,7 +191,7 @@ async function loadMemoryListing() {
   } catch (err) {
     if (token !== memState.loadToken) return;
     memState.listing = null;
-    toast(`Could not load memory: ${err.message}`, true);
+    toast(`Could not load Brain: ${err.message}`, true);
   } finally {
     if (token === memState.loadToken) {
       memState.loading = false;
@@ -231,7 +223,7 @@ function memRowHtml(entry, usageMap) {
         ${
           movable
             ? `<input type="checkbox" data-mem-select-entry data-mem-scope="${attrScope}" data-mem-member="${attrMember}" data-mem-id="${attrId}" aria-label="Select ${title}" ${selected ? "checked" : ""} />`
-            : `<span class="mem-shared-mark" title="Team memory is already shared with every member">—</span>`
+            : `<span class="mem-shared-mark" title="Team Brain is already shared with every member">—</span>`
         }
       </div>
       <div class="mem-col-title">
@@ -239,7 +231,7 @@ function memRowHtml(entry, usageMap) {
           <span class="mem-icon" aria-hidden="true">M</span>
           <span class="mem-title-text">
             <span class="mem-title">${title}</span>
-            ${memTagsHtml(entry.tags)}
+            ${memoryTagsHtml(entry.tags)}
             ${usageHtml}
             ${preview}
           </span>
@@ -304,12 +296,12 @@ function memRender() {
   }
 
   if (!memState.listing && memState.loading) {
-    host.innerHTML = `<div class="mem-empty"><p class="meta">Loading memory…</p></div>`;
+    host.innerHTML = `<div class="mem-empty"><p class="meta">Loading Brain…</p></div>`;
     memSyncSelectionUi([]);
     return;
   }
   if (!memState.listing) {
-    host.innerHTML = `<div class="mem-empty"><strong>Could not load memory</strong><p class="meta">Try refreshing the page.</p></div>`;
+    host.innerHTML = `<div class="mem-empty"><strong>Could not load Brain</strong><p class="meta">Try refreshing the page.</p></div>`;
     memSyncSelectionUi([]);
     return;
   }
@@ -317,26 +309,29 @@ function memRender() {
     const filtered = Boolean(memState.search);
     host.innerHTML = filtered
       ? `<div class="mem-empty"><strong>No memories match "${escapeHtml(memState.search)}"</strong><p class="meta">Try a different search or clear the filter.</p></div>`
-      : `<div class="mem-empty"><strong>No memories yet</strong><p class="meta">Memories appear here as your members save them while chatting. Member-level memories can be moved to Team Memory so every member can use them.</p></div>`;
+      : `<div class="mem-empty"><strong>No memories yet</strong><p class="meta">Memories appear here as your members save them while chatting. Member-level memories can be moved to Team Brain so every member can use them.</p></div>`;
     memSyncSelectionUi([]);
     return;
   }
   const usageMap = resourceUsageItemMap(memState.usage);
-  host.innerHTML = entries.map((entry) => memRowHtml(entry, usageMap)).join("");
+  const page = sliceTablePage("team-mem", entries);
+  host.innerHTML = `${page.rows.map((entry) => memRowHtml(entry, usageMap)).join("")}${renderTablePagerHtml({ id: "team-mem", ...page })}`;
   memSyncSelectionUi(entries);
   memRenderUsage();
 }
+
+registerTableRenderer("team-mem", () => memRender());
 
 async function memOpenView(scope, memberId, id) {
   const modal = kbOpenModal(
     `
     <div class="exec-modal-head">
       <div class="kb-preview-head">
-        <h2 id="mem-view-title">Memory</h2>
+        <h2 id="mem-view-title">Brain</h2>
         <p class="meta" id="mem-view-meta"></p>
       </div>
       <div class="kb-preview-actions">
-        <button type="button" class="ghost small hidden" id="mem-view-move-btn">Move to Team Memory</button>
+        <button type="button" class="ghost small hidden" id="mem-view-move-btn">Move to Team Brain</button>
         <button type="button" class="ghost small" data-kb-modal-close>Close</button>
       </div>
     </div>
@@ -345,7 +340,7 @@ async function memOpenView(scope, memberId, id) {
       <pre class="mem-view-content" id="mem-view-content">Loading…</pre>
     </div>
     `,
-    { title: "Memory", wide: false },
+    { title: "Brain", wide: false },
   );
   if (!modal) return;
   try {
@@ -356,7 +351,7 @@ async function memOpenView(scope, memberId, id) {
     if (titleEl) titleEl.textContent = memory.title || "Untitled memory";
     const metaEl = modal.querySelector("#mem-view-meta");
     if (metaEl) {
-      const tier = memory.scope === "team" ? "Team Memory" : `${memory.member_name || kbMemberName(memory.member_id)}'s private memory`;
+      const tier = memory.scope === "team" ? "Team Brain" : `${memory.member_name || kbMemberName(memory.member_id)}'s private Brain`;
       const author = memory.author_name ? ` · saved by ${memory.author_name}` : "";
       const usage = resourceUsageItemForSummary(memState.usage, "memory", memory);
       const usageNote =
@@ -368,7 +363,7 @@ async function memOpenView(scope, memberId, id) {
     const tagsEl = modal.querySelector("#mem-view-tags");
     if (tagsEl) {
       const tags = Array.isArray(memory.tags) ? memory.tags : [];
-      tagsEl.innerHTML = tags.map((tag) => `<span class="mem-tag">#${escapeHtml(tag)}</span>`).join("");
+      tagsEl.innerHTML = memoryTagSpansHtml(tags);
       tagsEl.classList.toggle("hidden", tags.length === 0);
     }
     const contentEl = modal.querySelector("#mem-view-content");
@@ -386,7 +381,7 @@ async function memOpenView(scope, memberId, id) {
     }
   } catch (err) {
     const contentEl = modal.querySelector("#mem-view-content");
-    if (contentEl) contentEl.textContent = `Could not load memory: ${err.message}`;
+    if (contentEl) contentEl.textContent = `Could not load Brain entry: ${err.message}`;
   }
 }
 
@@ -399,9 +394,9 @@ async function memMoveEntries(items, options = {}) {
       ? `"${options.title}" from ${options.memberName || "member"}'s memory`
       : `${count} ${noun} from member memory`;
   const confirmed = await openConfirmModal({
-    title: "Move to Team Memory",
-    message: `Move ${what} to Team Memory? Team memories are available to every member on this team.`,
-    confirmLabel: "Move to Team Memory",
+    title: "Move to Team Brain",
+    message: `Move ${what} to Team Brain? Team memories are available to every member on this team.`,
+    confirmLabel: "Move to Team Brain",
   });
   if (!confirmed) return false;
   try {
@@ -419,26 +414,26 @@ async function memMoveEntries(items, options = {}) {
     loadMemoryUsage();
     if (!moved.length && skipped.length) {
       const reason = String(skipped[0]?.reason || "Move failed.").replace(/\.$/, "");
-      toast(`Could not move ${noun} to Team Memory: ${reason}.`, true);
+      toast(`Could not move ${noun} to Team Brain: ${reason}.`, true);
       return false;
     }
     const skippedNote = skipped.length
       ? ` Skipped ${skipped.length} (${String(skipped[0]?.reason || "").replace(/\.$/, "")}).`
       : "";
     toast(
-      `Moved ${moved.length} ${moved.length === 1 ? "memory" : "memories"} to Team Memory.${skippedNote}`,
+      `Moved ${moved.length} ${moved.length === 1 ? "memory" : "memories"} to Team Brain.${skippedNote}`,
       skipped.length > 0,
     );
     return moved.length > 0;
   } catch (err) {
-    toast(`Could not move ${noun} to Team Memory: ${err.message}`, true);
+    toast(`Could not move ${noun} to Team Brain: ${err.message}`, true);
     return false;
   }
 }
 
 async function memDeleteEntry(scope, memberId, id, title) {
   const tierLabel =
-    scope === "team" ? "Team Memory" : `${kbMemberName(memberId)}'s private memory`;
+    scope === "team" ? "Team Brain" : `${kbMemberName(memberId)}'s private Brain`;
   const confirmed = await openConfirmModal({
     title: "Delete memory",
     message: `Delete "${title || id}" from ${tierLabel}? It will no longer be available to members.`,
@@ -452,7 +447,7 @@ async function memDeleteEntry(scope, memberId, id, title) {
     memState.selection.delete(memSelectionKey(scope, memberId, id));
     await loadMemoryListing();
     loadMemoryUsage();
-    toast("Memory deleted.");
+    toast("Removed from Brain.");
   } catch (err) {
     toast(`Could not delete memory: ${err.message}`, true);
   }
@@ -485,6 +480,7 @@ memEl("mem-scope-tabs")?.addEventListener("click", (event) => {
   memState.scope = scope;
   memState.selection = new Map();
   memState.search = "";
+  resetTablePage("team-mem");
   const searchInput = memEl("mem-search-input");
   if (searchInput) searchInput.value = "";
   memRender();
@@ -494,11 +490,13 @@ memEl("mem-scope-tabs")?.addEventListener("click", (event) => {
 memEl("mem-member-select")?.addEventListener("change", (event) => {
   memState.memberId = event.target.value || "";
   memState.selection = new Map();
+  resetTablePage("team-mem");
   loadMemoryListing().catch((err) => toast(err.message, true));
 });
 
 memEl("mem-search-input")?.addEventListener("input", (event) => {
   memState.search = event.target.value || "";
+  resetTablePage("team-mem");
   if (memState.searchTimer) clearTimeout(memState.searchTimer);
   memState.searchTimer = setTimeout(() => {
     loadMemoryListing().catch((err) => toast(err.message, true));

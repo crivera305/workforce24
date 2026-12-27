@@ -73,7 +73,7 @@ import { handleBuilderRoutes } from "./routes/builder.js";
 import { handleCatalogAndTeamRoutes } from "./routes/catalog.js";
 import { handleDataProtectionRoutes } from "./routes/data-protection.js";
 import { handleMarketplaceRoutes, handleMarketplaceServiceRoutes } from "./routes/marketplace.js";
-import { handleSoc2Routes } from "./routes/soc2.js";
+import { handleComplianceRoutes } from "./routes/compliance.js";
 import { handleExecutionRoutes } from "./routes/executions.js";
 import { handleKnowledgeRoutes } from "./routes/knowledge.js";
 import { handleMemoryRoutes } from "./routes/memory.js";
@@ -103,7 +103,7 @@ installProcessErrorHandlers();
 const globalRoutes: RouteHandler[] = [
   handleWebhookRoutes,
   handleCatalogAndTeamRoutes,
-  handleSoc2Routes,
+  handleComplianceRoutes,
 ];
 
 const teamRoutes: RouteHandler[] = [
@@ -469,6 +469,15 @@ async function handleUiRequest(req: IncomingMessage, res: ServerResponse): Promi
       }
       if (req.method === "GET" || req.method === "HEAD") {
         if (await handleInstallRoutes(makeContext(req, res, url, requestSession))) return;
+        // Public comparison landing page: Workforce24 vs Sintra AI.
+        if (
+          url.pathname === "/vs/sintra" ||
+          url.pathname === "/vs/sintra/" ||
+          url.pathname === "/vs/sintra.html"
+        ) {
+          serveStatic(req, res, "/landing/vs-sintra.html", publicDir);
+          return;
+        }
         // Signed-out visitors see the marketing landing page at `/`. Signed-in
         // operators keep the workspace shell; `/landing` is always available.
         if (

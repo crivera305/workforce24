@@ -103,7 +103,18 @@ function renderInstalledAppsTable(apps) {
       <button type="button" class="primary" data-ws-apps-add>Add App</button>
     </div>`;
   }
-  return `<div class="emp-exec-table-wrap">
+  const filtered = installed.filter((app) =>
+    matchesTableQuery("ws-installed-apps", [
+      app.name,
+      app.id,
+      app.description,
+      app.installed_version,
+      app.available_version,
+    ]),
+  );
+  const page = sliceTablePage("ws-installed-apps", filtered);
+  const tableHtml = filtered.length
+    ? `<div class="emp-exec-table-wrap">
     <table class="emp-exec-table ws-installed-apps-table">
       <thead>
         <tr>
@@ -116,7 +127,7 @@ function renderInstalledAppsTable(apps) {
         </tr>
       </thead>
       <tbody>
-        ${installed
+        ${page.rows
           .map((app) => {
             const state = installedAppTeamStatus(app.id);
             const version = app.installed_version || app.available_version || "—";
@@ -153,8 +164,19 @@ function renderInstalledAppsTable(apps) {
           .join("")}
       </tbody>
     </table>
+  </div>
+  ${renderTablePagerHtml({ id: "ws-installed-apps", ...page })}`
+    : `<p class="empty">No installed apps match your filter.</p>`;
+  return `<div class="table-pagination-block">
+    ${renderTableSearchHtml("ws-installed-apps", "Search installed apps…")}
+    ${tableHtml}
   </div>`;
 }
+
+registerTableRenderer("ws-installed-apps", () => {
+  const host = document.getElementById("ws-apps-tab-installed");
+  if (host) host.innerHTML = renderInstalledAppsTable(marketplaceAppsCache);
+});
 
 async function renderWorkspaceAppsOverview(tab = workspaceAppsOverviewTab) {
   if (!workspaceAppsRootEl) return;

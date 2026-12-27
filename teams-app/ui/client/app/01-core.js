@@ -83,6 +83,26 @@ function memberCategoryForMember(member) {
   return normalizeMemberCategory(member?.category, "Operations");
 }
 
+/** Avatar tone per member category; mirrors the Agents app palette so upgraded members look familiar. */
+const MEMBER_CATEGORY_TONES = {
+  Marketing: "clay",
+  Support: "sky",
+  Engineering: "violet",
+  Operations: "sage",
+  Sales: "sand",
+  Finance: "teal",
+  Team: "plum",
+  Data: "slate",
+};
+
+function memberToneForCategory(category) {
+  return MEMBER_CATEGORY_TONES[normalizeMemberCategory(category, "Operations")] || "stone";
+}
+
+function memberToneClass(member) {
+  return `tone-${memberToneForCategory(member?.category)}`;
+}
+
 function fillMemberCategorySelect(select, selected) {
   if (!select) return;
   const current = normalizeMemberCategory(selected, "Operations");
@@ -217,18 +237,18 @@ let activeChatId = null;
 let activeMemberSection = "chat";
 /** Member Settings sub-tab: "general" | "instructions" | "apps". */
 let activeMemberSettingsTab = "general";
-/** Super Admin SOC 2 readiness state (initialized here so early route bootstrap can call the loader). */
-var soc2State = { data: null, loading: false, wizardStepId: null };
-var SOC2_STATUS_LABELS = {
+/** Super Admin compliance readiness state shared by SOC 2 and HIPAA (initialized here for early route bootstrap). */
+var complianceState = { framework: "soc2", data: null, loading: false, wizardStepId: null };
+var COMPLIANCE_STATUS_LABELS = {
   done: "Ready",
   in_progress: "In progress",
   todo: "Action needed",
 };
-/** Open UI-management panels on the SOC 2 page (initialized early for route bootstrap). */
-var soc2OpenPanels = new Set();
-/** Active keydown handlers for the SOC 2 policy/step modals (initialized early for route bootstrap). */
-var soc2PolicyModalKeyHandler = null;
-var soc2StepModalKeyHandler = null;
+/** Open UI-management panels on the active compliance page (initialized early for route bootstrap). */
+var complianceOpenPanels = new Set();
+/** Active modal shell controllers for compliance (var so early route bootstrap can close them). */
+var compliancePolicyModalShell = null;
+var complianceStepModalShell = null;
 
 /** Member → Apps & Tools dashboard state (initialized here so early route bootstrap can call the loader). */
 let memberAppsToolsState = {
@@ -361,6 +381,15 @@ let catalogState = {
 let adminSection = "home";
 let teamEnabledApps = new Set();
 let teamEnabledSkills = new Set();
+/** State for the right-hand Agent details sidebar on the member chat page. */
+let mwAgentPanelState = {
+  memberId: "",
+  loading: false,
+  loaded: false,
+  token: 0,
+  memories: null,
+  schedules: null,
+};
 let openTeamAppSettingsIds = new Set();
 let workflowStepTypes = [];
 const testingWorkflowStepIds = new Set();
@@ -704,6 +733,8 @@ async function api(path, options) {
     path.startsWith("/api/catalog") ||
     path === "/api/soc2" ||
     path.startsWith("/api/soc2/") ||
+    path === "/api/hipaa" ||
+    path.startsWith("/api/hipaa/") ||
     path === "/api/auth" ||
     path.startsWith("/api/auth/");
   const scoped = path.startsWith("/api/") && !global;
@@ -833,9 +864,11 @@ function showsModelInfo() {
 
 function cardMetaHtml(e) {
   const provider = escapeHtml(e.provider || "cursor");
-  const parts = [`${provider}/${escapeHtml(e.model)}`];
-  if (e.delegation?.autonomous) parts.push("autonomous");
-  return `<span class="meta">${parts.join(" · ")}</span>`;
+  const model = escapeHtml(e.model || "auto");
+  const autonomous = Boolean(e.delegation?.autonomous);
+  return `<span class="member-card-model">${provider}/${model}</span>${
+    autonomous ? `<span class="member-card-tag">Autonomous</span>` : ""
+  }`;
 }
 
 function memberCardHtml(e) {
@@ -845,22 +878,26 @@ function memberCardHtml(e) {
         || (catalogState.skills || []).find((s) => s.id === id);
       return escapeHtml(app ? skillDisplayName(app) : id);
     })
-    .join(", ") || "none";
+    .join(", ") || "None";
+  const category = escapeHtml(memberCategoryForMember(e) || "");
   const selected =
     typeof isMembersQuickViewSelected === "function" && isMembersQuickViewSelected(e.id);
   return `
       <article class="item member-card${selected ? " is-selected" : ""}">
         <button type="button" class="member-card-main" data-open-member="${escapeHtml(e.id)}" aria-controls="members-quick-panel" aria-expanded="${selected ? "true" : "false"}">
-          <span class="member-avatar" aria-hidden="true">${escapeHtml((e.name || "E").slice(0, 1).toUpperCase())}</span>
+          <span class="member-avatar ${memberToneClass(e)}" aria-hidden="true">${escapeHtml((e.name || "E").slice(0, 1).toUpperCase())}</span>
           <span class="member-card-body">
-            <span class="item-title">
-              <strong>${escapeHtml(e.name)}</strong>
+            <span class="member-card-top">
+              <span class="item-title"><strong>${escapeHtml(e.name)}</strong></span>
+              ${category ? `<span class="member-card-category">${category}</span>` : ""}
+              ${cardMetaHtml(e)}
             </span>
-            ${cardMetaHtml(e)}
             <span class="desc">${escapeHtml(e.description)}</span>
-            <span class="meta">apps: ${appNames}</span>
-            <span class="meta">workflows: ${e.workflows_count ?? 0}</span>
-            <span class="meta">last: ${escapeHtml(memberActivityText(e))}</span>
+            <span class="member-card-facts">
+              <span class="member-card-fact"><span class="member-card-fact-label">Apps</span>${appNames}</span>
+              <span class="member-card-fact"><span class="member-card-fact-label">Workflows</span>${escapeHtml(e.workflows_count ?? 0)}</span>
+              <span class="member-card-fact"><span class="member-card-fact-label">Last</span>${escapeHtml(memberActivityText(e))}</span>
+            </span>
           </span>
           <span class="open-hint">Quick view →</span>
         </button>
@@ -884,10 +921,46 @@ function memberMatchesFilters(e) {
   return true;
 }
 
+function memberDirectoryStatsHtml(members) {
+  const list = Array.isArray(members) ? members : [];
+  const autonomous = list.filter((m) => m?.delegation?.autonomous).length;
+  const apps = new Set();
+  for (const member of list) {
+    for (const app of member?.apps || []) apps.add(app);
+  }
+  const workflows = list.reduce(
+    (total, member) => total + (Number(member?.workflows_count) || 0),
+    0,
+  );
+  return `
+    <div class="mw-home-stat">
+      <span class="mw-home-stat-label">Members</span>
+      <span class="mw-home-stat-value">${list.length}</span>
+      <span class="mw-home-stat-sub">${list.length === 1 ? "AI teammate on this team" : "AI teammates on this team"}</span>
+    </div>
+    <div class="mw-home-stat">
+      <span class="mw-home-stat-label">Autonomous</span>
+      <span class="mw-home-stat-value">${autonomous}</span>
+      <span class="mw-home-stat-sub">${autonomous ? "Can act without approval" : "Every member asks first"}</span>
+    </div>
+    <div class="mw-home-stat">
+      <span class="mw-home-stat-label">Apps in use</span>
+      <span class="mw-home-stat-value">${apps.size}</span>
+      <span class="mw-home-stat-sub">${apps.size ? "Connected across members" : "No apps connected yet"}</span>
+    </div>
+    <div class="mw-home-stat">
+      <span class="mw-home-stat-label">Workflows</span>
+      <span class="mw-home-stat-value">${workflows}</span>
+      <span class="mw-home-stat-sub">${workflows ? "Assigned across members" : "No workflows assigned yet"}</span>
+    </div>`;
+}
+
 function renderMembers() {
   const all = state.members || [];
   const list = all.filter(memberMatchesFilters);
   if (typeof syncMembersMobilePicker === "function") syncMembersMobilePicker();
+  const statsEl = document.getElementById("members-stats");
+  if (statsEl) statsEl.innerHTML = memberDirectoryStatsHtml(all);
   const countEl = document.getElementById("members-count");
   if (countEl) countEl.textContent = all.length ? `Showing ${list.length} of ${all.length} members` : "";
   if (!all.length) {
@@ -898,8 +971,11 @@ function renderMembers() {
     membersEl.innerHTML = `<p class="empty">No members match these filters.</p>`;
     return;
   }
-  membersEl.innerHTML = list.map(memberCardHtml).join("");
+  const page = sliceTablePage("members-directory", list);
+  membersEl.innerHTML = `${page.rows.map(memberCardHtml).join("")}${renderTablePagerHtml({ id: "members-directory", ...page })}`;
 }
+
+registerTableRenderer("members-directory", () => renderMembers());
 
 function fillFilterSelect(select, allLabel, options, current) {
   if (!select) return "";

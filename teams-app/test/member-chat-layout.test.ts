@@ -30,4 +30,11 @@ describe("member chat layout height", () => {
     assert.match(styles, /\.mw-chat-page\[data-chat-mode="home"\] \.mw-chat-home\s*\{[^}]*min-height: 0;/);
     assert.match(styles, /\.mw-hero-scroll\s*\{[^}]*min-height: 0;[^}]*overflow-y: auto;/);
   });
+
+  it("runs the member shell edge-to-edge with no inset, padding, rounded corners, or shadow", () => {
+    const styles = css();
+    assert.match(styles, /body:has\(#member-view:not\(\.hidden\)\) \.hs-shell\s*\{[^}]*height: calc\(100dvh - 54px\);/s);
+    assert.match(styles, /body:has\(#member-view:not\(\.hidden\)\) \.hs-main-canvas\s*\{[^}]*padding: 0;/s);
+    assert.match(styles, /body:has\(#member-view:not\(\.hidden\)\) #member-view \.mw-shell\.detail-shell\s*\{[^}]*min-height: 0;[^}]*max-height: none;[^}]*margin: 0;[^}]*border: 0;[^}]*border-radius: 0;[^}]*box-shadow: none;/s);
+  });
 });

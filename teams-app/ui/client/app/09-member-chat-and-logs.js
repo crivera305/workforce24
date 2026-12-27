@@ -14,7 +14,7 @@ function filteredMemberChats(chats = memberChatsCache) {
   return list.filter((c) => !isExecutionChat(c));
 }
 
-const MEMBER_MORE_SECTIONS = new Set(["skills", "logs", "analytics", "scheduler"]);
+const MEMBER_MORE_SECTIONS = new Set(["skills", "logs", "analytics"]);
 
 const CHAT_ATTACHMENT_LIMIT = 4;
 const CHAT_ATTACHMENT_MAX_BYTES = 20 * 1024 * 1024;
@@ -312,6 +312,8 @@ function syncMemberWorkspaceTopbar() {
   const newChatBtn = document.getElementById("mw-topbar-new-chat-btn");
   const popoutBtn = document.getElementById("mw-topbar-popout-chat-btn");
   const homeNavBtn = document.querySelector('#mw-sidebar [data-section-link="chat"]');
+  const chatNavBtn = document.getElementById("mw-nav-chat");
+  const inChat = activeMemberSection === "chat";
 
   if (popoutBtn) {
     popoutBtn.classList.toggle("hidden", activeMemberSection !== "chat");
@@ -321,12 +323,11 @@ function syncMemberWorkspaceTopbar() {
     popoutBtn.title = isOpen ? "Focus floating chat window" : "Open chat in a floating window";
   }
 
-  if (activeMemberSection === "chat" && memberChatViewMode === "home") {
+  const isChatHome = activeMemberSection === "chat" && memberChatViewMode === "home";
+  homeNavBtn?.classList.toggle("active", isChatHome);
+  chatNavBtn?.classList.toggle("active", inChat && memberChatViewMode !== "home");
+  if (isChatHome) {
     newChatBtn?.classList.add("hidden");
-    homeNavBtn?.classList.add("active");
-  } else if (activeMemberSection === "chat" && memberChatViewMode === "thread") {
-    newChatBtn?.classList.remove("hidden");
-    homeNavBtn?.classList.remove("active");
   } else {
     newChatBtn?.classList.remove("hidden");
   }
@@ -334,7 +335,7 @@ function syncMemberWorkspaceTopbar() {
 
 function setMemberChatViewMode(mode) {
   if (typeof memberDictationCancel === "function") memberDictationCancel();
-  memberChatViewMode = mode === "thread" ? "thread" : "home";
+  memberChatViewMode = mode === "thread" ? "thread" : mode === "list" ? "list" : "home";
   const page = document.getElementById("member-chat-page");
   if (page) page.dataset.chatMode = memberChatViewMode;
   syncMemberWorkspaceTopbar();
@@ -388,7 +389,8 @@ function syncMemberWorkspaceChrome(detail) {
   setText("mw-runtime-model", showsModelInfo() ? `${provider} / ${model}` : "Active runtime");
   setText("mw-runtime-apps-label", `${apps.length} ${apps.length === 1 ? "app" : "apps"}`);
 
-  setText("mw-hero-title", `What can ${name} help you with?`);
+  const heroTitle = document.getElementById("mw-hero-title");
+  if (heroTitle) heroTitle.innerHTML = `What can ${escapeHtml(name)} <em>help you with?</em>`;
   const heroInput = document.getElementById("mw-hero-input");
   if (heroInput) {
     heroInput.placeholder = appNames.length
@@ -414,6 +416,9 @@ function syncMemberWorkspaceChrome(detail) {
   );
 
   renderMemberPromptPicker();
+  if (typeof renderMemberAgentPanel === "function") renderMemberAgentPanel();
+  if (typeof renderMemberHomeDashboard === "function") renderMemberHomeDashboard();
+  if (typeof loadMemberAgentPanel === "function") loadMemberAgentPanel(activeMemberId);
   syncMemberWorkspaceTopbar();
 }
 
@@ -566,6 +571,40 @@ function renderMemberSidebarChatItems(items, isExec) {
     .join("");
 }
 
+function memberChatRowHtml(c) {
+  const count = Number(c.message_count);
+  const countLabel = Number.isFinite(count) && count > 0
+    ? `${count} ${count === 1 ? "message" : "messages"}`
+    : "Conversation";
+  const sourceBadge = c.execution_id
+    ? c.execution_id
+    : c.source && c.source !== "chat"
+      ? c.source
+      : isExecutionChat(c)
+        ? "execution"
+        : "";
+  const id = escapeHtml(c.id);
+  const title = escapeHtml(c.title || "Chat");
+  return `
+        <div class="mw-recent-row-wrap">
+          <button type="button" class="mw-recent-row" data-open-chat="${id}">
+            <div class="mw-recent-row-left">
+              <div class="mw-recent-row-title">${title}</div>
+              <div class="mw-recent-row-meta">${escapeHtml(countLabel)}</div>
+            </div>
+            <div class="mw-recent-row-right">
+              ${sourceBadge ? `<span class="mw-row-badge">${escapeHtml(sourceBadge)}</span>` : ""}
+              <span class="mw-row-time">${escapeHtml(formatDate(c.updated_at))}</span>
+            </div>
+          </button>
+          <button type="button" class="mw-recent-row-delete" data-delete-chat="${id}" data-delete-chat-title="${title}" title="Delete chat" aria-label="Delete chat">${memberChatDeleteIcon()}</button>
+        </div>`;
+}
+
+function memberChatRowsHtml(items) {
+  return items.map(memberChatRowHtml).join("");
+}
+
 function renderChatList(chats) {
   if (Array.isArray(chats)) memberChatsCache = chats;
   syncMemberChatScopeToggle();
@@ -603,47 +642,38 @@ function renderChatList(chats) {
   const homeList = document.getElementById("mw-home-recent-list");
   if (homeList) {
     const visible = filteredMemberChats();
-    if (!visible.length) {
-      homeList.innerHTML = `<p class="mw-recent-empty" style="padding:16px;">${
-        memberChatScope === "executions"
-          ? "No workflow or webhook execution chats yet."
-          : "No chats yet — ask a question above to start your first conversation."
-      }</p>`;
-    } else {
-      homeList.innerHTML = visible
-        .slice(0, 12)
-        .map((c) => {
-          const count = Number(c.message_count);
-          const countLabel = Number.isFinite(count) && count > 0
-            ? `${count} ${count === 1 ? "message" : "messages"}`
-            : "Conversation";
-          const sourceBadge = c.execution_id
-            ? c.execution_id
-            : c.source && c.source !== "chat"
-              ? c.source
-              : isExecutionChat(c)
-                ? "execution"
-                : "";
-          const id = escapeHtml(c.id);
-          const title = escapeHtml(c.title || "Chat");
-          return `
-        <div class="mw-recent-row-wrap">
-          <button type="button" class="mw-recent-row" data-open-chat="${id}">
-            <div class="mw-recent-row-left">
-              <div class="mw-recent-row-title">${title}</div>
-              <div class="mw-recent-row-meta">${escapeHtml(countLabel)}</div>
-            </div>
-            <div class="mw-recent-row-right">
-              ${sourceBadge ? `<span class="mw-row-badge">${escapeHtml(sourceBadge)}</span>` : ""}
-              <span class="mw-row-time">${escapeHtml(formatDate(c.updated_at))}</span>
-            </div>
-          </button>
-          <button type="button" class="mw-recent-row-delete" data-delete-chat="${id}" data-delete-chat-title="${title}" title="Delete chat" aria-label="Delete chat">${memberChatDeleteIcon()}</button>
-        </div>`;
-        })
-        .join("");
-    }
+    homeList.innerHTML = visible.length
+      ? memberChatRowsHtml(visible.slice(0, 12))
+      : `<p class="mw-recent-empty" style="padding:16px;">${
+          memberChatScope === "executions"
+            ? "No workflow or webhook execution chats yet."
+            : "No chats yet — ask a question above to start your first conversation."
+        }</p>`;
   }
+
+  // 3) Dedicated Chat list view reached from the sidebar Chat link.
+  const chatListHost = document.getElementById("mw-chat-list-main");
+  if (chatListHost) {
+    const listQuery = (document.getElementById("mw-chat-list-search")?.value || "").trim().toLowerCase();
+    const visible = filteredMemberChats().filter((c) =>
+      !listQuery ? true : String(c.title || "Chat").toLowerCase().includes(listQuery),
+    );
+    chatListHost.innerHTML = visible.length
+      ? memberChatRowsHtml(visible)
+      : `<p class="mw-recent-empty mw-chat-list-empty">${
+          listQuery
+            ? "No chats match your search."
+            : memberChatScope === "executions"
+              ? "No workflow or webhook execution chats yet."
+              : "No chats yet — start a new conversation to see it here."
+        }</p>`;
+  }
+  const listName = document.getElementById("mw-chat-list-member-name");
+  if (listName) {
+    const member = (state?.members || []).find((m) => m.id === activeMemberId);
+    listName.textContent = activeMemberName || member?.name || "this agent";
+  }
+  if (typeof renderMemberHomeDashboard === "function") renderMemberHomeDashboard();
 }
 
 async function openMemberChatThread(chatId, highlightAt = null) {
@@ -945,9 +975,12 @@ function renderMemberLogs(logs = memberLogsCache, opts = {}) {
   const visible = filteredMemberLogs(logs);
   renderMemberLogsKpis(logs, visible);
 
+  const pageState = tableUi("member-logs");
   const signature = JSON.stringify({
     filter: memberLogsTypeFilter,
     search: memberLogsSearch,
+    page: pageState.page,
+    pageSize: pageState.pageSize,
     expanded: [...memberLogsExpandedIds].sort(),
     ids: (logs || []).map((e) => e.id || `${e.at}:${e.source}:${e.message}`),
   });
@@ -977,31 +1010,37 @@ function renderMemberLogs(logs = memberLogsCache, opts = {}) {
     return;
   }
 
+  const page = sliceTablePage("member-logs", visible);
   box.innerHTML = `
-    <div class="emp-exec-table-wrap emp-logs-table-wrap">
-      <table class="emp-exec-table emp-logs-table">
-        <thead>
-          <tr>
-            <th>Time</th>
-            <th>Level</th>
-            <th>Source</th>
-            <th>Message</th>
-            <th>Execution</th>
-            <th>Chat</th>
-            <th>Model</th>
-            <th>Tokens</th>
-            <th>Cost</th>
-            <th>Duration</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          ${visible.map(renderLogTableRow).join("")}
-        </tbody>
-      </table>
+    <div class="table-pagination-block">
+      <div class="emp-exec-table-wrap emp-logs-table-wrap">
+        <table class="emp-exec-table emp-logs-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Level</th>
+              <th>Source</th>
+              <th>Message</th>
+              <th>Execution</th>
+              <th>Chat</th>
+              <th>Model</th>
+              <th>Tokens</th>
+              <th>Cost</th>
+              <th>Duration</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            ${page.rows.map(renderLogTableRow).join("")}
+          </tbody>
+        </table>
+      </div>
+      ${renderTablePagerHtml({ id: "member-logs", ...page })}
     </div>`;
   scrollParent.scrollTop = prevScroll;
 }
+
+registerTableRenderer("member-logs", () => renderMemberLogs(memberLogsCache, { force: true }));
 
 async function loadMemberLogs(opts = {}) {
   if (!activeMemberId) return;
@@ -1370,8 +1409,10 @@ function setActiveMemberSection(section) {
   }
   const sectionSelect = document.getElementById("detail-section-select");
   if (sectionSelect) {
-    sectionSelect.value = [...sectionSelect.options].some((o) => o.value === pageSection)
-      ? pageSection
+    const desiredValue =
+      pageSection === "chat" && memberChatViewMode === "list" ? "chats" : pageSection;
+    sectionSelect.value = [...sectionSelect.options].some((o) => o.value === desiredValue)
+      ? desiredValue
       : "chat";
   }
   syncMemberWorkspaceTopbar();
@@ -1403,6 +1444,9 @@ function setActiveMemberSection(section) {
   }
   if (typeof syncMemberSidebarAppsExpanded === "function") syncMemberSidebarAppsExpanded();
   if (typeof syncMemberSidebarAppsActive === "function") syncMemberSidebarAppsActive();
+  if (activeMemberSection === "chat" && activeMemberId && typeof loadMemberHomeExecutions === "function") {
+    void loadMemberHomeExecutions(activeMemberId, { force: true });
+  }
   if (activeMemberSection === "executions" && activeMemberId) {
     loadMemberExecutions().catch((err) => toast(err.message, true));
   }

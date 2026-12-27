@@ -376,7 +376,7 @@ function membersQuickViewLoadingHtml(member) {
   return `
     <div class="mqv-head">
       <div class="mqv-head-main">
-        <span class="member-avatar mqv-avatar" aria-hidden="true">${escapeHtml(avatar)}</span>
+        <span class="member-avatar mqv-avatar ${memberToneClass(member)}" aria-hidden="true">${escapeHtml(avatar)}</span>
         <div class="mqv-head-copy">
           <div class="mqv-name-row">
             <h3 class="mqv-name">${escapeHtml(name)}</h3>
@@ -515,7 +515,7 @@ function renderMembersQuickView(detail) {
   panel.innerHTML = `
     <div class="mqv-head">
       <div class="mqv-head-main">
-        <span class="member-avatar mqv-avatar" aria-hidden="true">${escapeHtml(avatar)}</span>
+        <span class="member-avatar mqv-avatar ${memberToneClass(e)}" aria-hidden="true">${escapeHtml(avatar)}</span>
         <div class="mqv-head-copy">
           <div class="mqv-name-row">
             <h3 class="mqv-name">${escapeHtml(name)}</h3>

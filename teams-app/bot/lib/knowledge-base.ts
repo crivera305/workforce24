@@ -20,13 +20,11 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
-  readFileSync,
   renameSync,
   rmSync,
   statSync,
-  writeFileSync,
 } from "node:fs";
-import { basename, dirname, extname, join, resolve, sep } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import {
   isFileEncrypted,
   readEncryptedFileBuffer,
@@ -47,18 +45,35 @@ import {
   type KnowledgeFileType,
 } from "./knowledge-extract.js";
 import {
-  assertMemberId,
   currentTeamId,
   listMemberConfigIds,
   memberKnowledgeDir,
   teamKnowledgeDir,
-  teamPaths,
 } from "./paths.js";
 import {
   migrateUsageTarget,
   recordUsageReference,
   recordUsageSearch,
 } from "./resource-usage.js";
+import {
+  buildSnippet,
+  isInsideRoot,
+  makeTierRef,
+  memberAccessibleTiers,
+  memberDisplayName,
+  memberExistsInTeam,
+  memberLookupTiers,
+  memberTiersForScope,
+  resolvePathInRoot,
+  resolveSearchTiers,
+  retrieveFromTiers as retrieveTiered,
+  scoreFields,
+  tierRoot as tieredRoot,
+  tokenizeQuery,
+  type RetrievalOptions,
+  type TierDirs,
+  type TierRef,
+} from "./tiered-docs.js";
 
 export {
   ALLOWED_KNOWLEDGE_EXTENSIONS,
@@ -145,7 +160,7 @@ type ManifestEntry = {
 
 type KnowledgeManifest = Record<string, ManifestEntry>;
 
-type TierRef = { scope: KnowledgeTier; memberId: string | null; teamId: string };
+const KNOWLEDGE_TIER_DIRS: TierDirs = { team: teamKnowledgeDir, member: memberKnowledgeDir };
 
 const MANIFEST_FILE = ".knowledge-manifest.json";
 const TEXT_INDEX_DIR = ".knowledge-text";
@@ -202,53 +217,8 @@ export type KnowledgeMoveResult = {
 /* Path validation                                                            */
 /* -------------------------------------------------------------------------- */
 
-function memberExistsInTeam(memberId: string, teamId: string): boolean {
-  try {
-    assertMemberId(memberId);
-  } catch {
-    return false;
-  }
-  return existsSync(join(teamPaths(teamId).membersRoot, memberId, "member.yaml"));
-}
-
-function memberDisplayName(memberId: string, teamId: string): string {
-  try {
-    const yaml = readFileSync(join(teamPaths(teamId).membersRoot, memberId, "member.yaml"), "utf8");
-    const match = /^name:\s*(.+)$/m.exec(yaml);
-    if (match) return match[1].trim().replace(/^["']|["']$/g, "");
-  } catch {
-    // fall through to id
-  }
-  return memberId;
-}
-
-function assertTierRef(ref: TierRef): TierRef {
-  if (ref.scope === "member") {
-    assertMemberId(ref.memberId ?? "");
-    if (!memberExistsInTeam(ref.memberId ?? "", ref.teamId)) {
-      throw new Error(`Unknown member "${ref.memberId ?? ""}".`);
-    }
-  }
-  return ref;
-}
-
-function makeTierRef(
-  scope: KnowledgeTier,
-  memberId: string | null | undefined,
-  teamId: string = currentTeamId(),
-): TierRef {
-  return assertTierRef({
-    scope,
-    memberId: scope === "member" ? assertMemberId(memberId ?? "") : null,
-    teamId,
-  });
-}
-
 function tierRoot(ref: TierRef): string {
-  assertTierRef(ref);
-  return ref.scope === "team"
-    ? teamKnowledgeDir(ref.teamId)
-    : memberKnowledgeDir(ref.memberId as string, ref.teamId);
+  return tieredRoot(ref, KNOWLEDGE_TIER_DIRS);
 }
 
 function toPosix(input: string): string {
@@ -378,18 +348,7 @@ function resolveArchiveEntryPath(
 }
 
 function resolveInRoot(root: string, relPath: string): string {
-  const rootResolved = resolve(root);
-  const full = resolve(rootResolved, relPath);
-  if (full !== rootResolved && !full.startsWith(rootResolved + sep)) {
-    throw new Error("Path escapes the knowledge base root.");
-  }
-  return full;
-}
-
-function isInsideRoot(root: string, full: string): boolean {
-  const rootResolved = resolve(root);
-  const target = resolve(full);
-  return target === rootResolved || target.startsWith(rootResolved + sep);
+  return resolvePathInRoot(root, relPath, "Path escapes the knowledge base root.");
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1259,122 +1218,45 @@ function contentTypeForDocument(doc: KnowledgeDocument): string {
 /* Retrieval                                                                  */
 /* -------------------------------------------------------------------------- */
 
-const STOP_WORDS = new Set([
-  "the", "and", "for", "with", "that", "this", "from", "are", "was", "were", "have", "has",
-  "had", "what", "which", "who", "whom", "how", "when", "where", "why", "does", "did", "can",
-  "could", "should", "would", "will", "shall", "about", "into", "onto", "our", "your", "their",
-  "its", "is", "of", "to", "in", "on", "a", "an", "be", "by", "or", "as", "at", "it", "we",
-  "you", "they", "i", "me", "my", "not", "but", "if", "then", "than", "so", "do", "tell",
-  "give", "show", "find", "please", "any", "all", "there", "here",
-]);
-
 export function tokenizeKnowledgeQuery(query: string): string[] {
-  const raw = query
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((token) => token.length >= 2);
-  const filtered = raw.filter((token) => !STOP_WORDS.has(token));
-  return [...new Set(filtered.length ? filtered : raw)];
+  return tokenizeQuery(query);
 }
 
-function countOccurrences(haystack: string, needle: string, cap = 20): { count: number; first: number } {
-  let count = 0;
-  let first = -1;
-  let from = 0;
-  while (count < cap) {
-    const idx = haystack.indexOf(needle, from);
-    if (idx < 0) break;
-    if (first < 0) first = idx;
-    count += 1;
-    from = idx + needle.length;
-  }
-  return { count, first };
-}
-
-function buildSnippet(text: string, tokens: string[], phrase: string, maxChars: number): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  if (!flat) return "";
-  const lower = flat.toLowerCase();
-  let idx = phrase ? lower.indexOf(phrase) : -1;
-  if (idx < 0) {
-    for (const token of tokens) {
-      const found = lower.indexOf(token);
-      if (found >= 0 && (idx < 0 || found < idx)) idx = found;
-    }
-  }
-  if (idx < 0) return flat.length > maxChars ? `${flat.slice(0, maxChars - 1)}…` : flat;
-  const start = Math.max(0, idx - Math.floor(maxChars * 0.35));
-  const end = Math.min(flat.length, start + maxChars);
-  const slice = flat.slice(start, end);
-  return `${start > 0 ? "…" : ""}${slice}${end < flat.length ? "…" : ""}`;
-}
-
-function scoreDocument(
-  doc: KnowledgeDocument,
-  text: string,
-  tokens: string[],
-  phrase: string,
-): { score: number; matched: number } {
-  const nameLower = doc.name.toLowerCase();
-  const pathLower = doc.path.toLowerCase();
-  const textLower = text.toLowerCase();
-  let score = 0;
-  let matched = 0;
-  for (const token of tokens) {
-    const nameHits = countOccurrences(nameLower, token, 3).count;
-    const pathHits = countOccurrences(pathLower, token, 3).count;
-    const textHits = countOccurrences(textLower, token, 20).count;
-    if (nameHits || pathHits || textHits) matched += 1;
-    score += nameHits * 8 + pathHits * 3 + textHits;
-  }
-  if (phrase && phrase.length >= 4) {
-    if (nameLower.includes(phrase)) score += 20;
-    if (textLower.includes(phrase)) score += 12;
-  }
-  if (matched === 0) return { score: 0, matched: 0 };
-  // Reward covering more distinct query terms.
-  score += matched * 4;
-  return { score, matched };
+function scoreDocument(doc: KnowledgeDocument, text: string, tokens: string[], phrase: string): number {
+  return scoreFields(
+    [
+      { text: doc.name, weight: 8, cap: 3, phraseWeight: 20 },
+      { text: doc.path, weight: 3, cap: 3 },
+      { text, weight: 1, cap: 20, phraseWeight: 12 },
+    ],
+    tokens,
+    phrase,
+  );
 }
 
 function retrieveFromTiers(
   tiers: TierRef[],
   query: string,
-  options?: { limit?: number; maxSnippetChars?: number },
+  options?: RetrievalOptions,
 ): KnowledgeSearchResult {
-  const cleanQuery = String(query ?? "").trim();
-  if (!cleanQuery) return { query: cleanQuery, hits: [] };
-  const tokens = tokenizeKnowledgeQuery(cleanQuery);
-  if (!tokens.length) return { query: cleanQuery, hits: [] };
-  const phrase = cleanQuery.toLowerCase().replace(/\s+/g, " ");
-  const limit =
-    typeof options?.limit === "number" && Number.isFinite(options.limit)
-      ? Math.max(1, Math.min(Math.floor(options.limit), 25))
-      : 8;
-  const maxSnippetChars =
-    typeof options?.maxSnippetChars === "number" && Number.isFinite(options.maxSnippetChars)
-      ? Math.max(80, Math.min(Math.floor(options.maxSnippetChars), 1000))
-      : 260;
-
-  const hits: KnowledgeHit[] = [];
-  for (const rawRef of tiers) {
-    let ref: TierRef;
-    try {
-      ref = makeTierRef(rawRef.scope, rawRef.memberId, rawRef.teamId);
-    } catch {
-      continue;
-    }
-    const state = listTierState(ref);
-    for (const doc of state.documents) {
-      let text = "";
-      try {
-        const indexed = ensureTextIndexed(state.root, doc.path);
-        text = indexed.text;
-      } catch {
-        text = "";
-      }
-      const { score } = scoreDocument(doc, text, tokens, phrase);
-      if (score <= 0) continue;
+  return retrieveTiered<KnowledgeDocument, KnowledgeHit>({
+    tiers,
+    query,
+    options,
+    list: (ref) => {
+      const state = listTierState(ref);
+      return state.documents.map((doc) => {
+        let text = "";
+        try {
+          text = ensureTextIndexed(state.root, doc.path).text;
+        } catch {
+          text = "";
+        }
+        return { entry: doc, text };
+      });
+    },
+    score: (doc, text, tokens, phrase) => scoreDocument(doc, text, tokens, phrase),
+    toHit: ({ entry: doc, text, score, tokens, phrase, maxSnippetChars }) => {
       const hit: KnowledgeHit = {
         scope: doc.scope,
         member_id: doc.member_id,
@@ -1387,11 +1269,10 @@ function retrieveFromTiers(
         updated_at: doc.updated_at,
       };
       if (doc.member_name !== undefined) hit.member_name = doc.member_name;
-      hits.push(hit);
-    }
-  }
-  hits.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
-  return { query: cleanQuery, hits: hits.slice(0, limit) };
+      return hit;
+    },
+    tieBreak: (a, b) => a.name.localeCompare(b.name),
+  });
 }
 
 /**
@@ -1404,12 +1285,7 @@ export function retrieveKnowledgeForMember(
   options?: { limit?: number; maxSnippetChars?: number; teamId?: string },
 ): KnowledgeSearchResult {
   const teamId = options?.teamId ?? currentTeamId();
-  assertMemberId(memberId);
-  const tiers: TierRef[] = [{ scope: "team", memberId: null, teamId }];
-  if (memberExistsInTeam(memberId, teamId)) {
-    tiers.push({ scope: "member", memberId, teamId });
-  }
-  return retrieveFromTiers(tiers, query, options);
+  return retrieveFromTiers(memberAccessibleTiers(memberId, teamId), query, options);
 }
 
 /**
@@ -1425,25 +1301,11 @@ export function retrieveKnowledgeForScope(options: {
   limit?: number;
   teamId?: string;
 }): KnowledgeSearchResult {
-  const teamId = options.teamId ?? currentTeamId();
-  const scope: KnowledgeScope =
-    options.scope === "team" || options.scope === "member" || options.scope === "all"
-      ? options.scope
-      : "all";
-  const tiers: TierRef[] = [];
-  if (scope === "team") {
-    tiers.push({ scope: "team", memberId: null, teamId });
-  } else if (scope === "member") {
-    tiers.push({ scope: "member", memberId: assertMemberId(options.memberId ?? ""), teamId });
-  } else {
-    tiers.push({ scope: "team", memberId: null, teamId });
-    if (options.memberId) {
-      assertMemberId(options.memberId);
-      if (memberExistsInTeam(options.memberId, teamId)) {
-        tiers.push({ scope: "member", memberId: options.memberId, teamId });
-      }
-    }
-  }
+  const tiers = resolveSearchTiers({
+    scope: options.scope,
+    memberId: options.memberId,
+    teamId: options.teamId ?? currentTeamId(),
+  });
   return retrieveFromTiers(tiers, options.query, { limit: options.limit });
 }
 
@@ -1476,11 +1338,7 @@ export function buildKnowledgeMemberTools(memberId: string): MemberAppTool[] {
         const scope = scopeRaw === "team" || scopeRaw === "member" ? scopeRaw : "all";
         const directory = normalizeKnowledgeDirectory(input.directory);
         const teamId = currentTeamId();
-        const tiers: TierRef[] = [];
-        if (scope === "team" || scope === "all") tiers.push({ scope: "team", memberId: null, teamId });
-        if ((scope === "member" || scope === "all") && memberExistsInTeam(memberId, teamId)) {
-          tiers.push({ scope: "member", memberId, teamId });
-        }
+        const tiers = memberTiersForScope(scope, memberId, teamId);
         const documents: Array<Record<string, unknown>> = [];
         const directories: string[] = [];
         for (const rawRef of tiers) {
@@ -1576,16 +1434,7 @@ export function buildKnowledgeMemberTools(memberId: string): MemberAppTool[] {
         const maxChars = Math.max(200, Math.min(Math.floor(maxRaw), 40_000));
         const requestedScope = typeof input.scope === "string" ? input.scope : "";
         const teamId = currentTeamId();
-        const tiers: TierRef[] = [];
-        if (requestedScope === "team") {
-          tiers.push({ scope: "team", memberId: null, teamId });
-        } else if (requestedScope === "member") {
-          if (!memberExistsInTeam(memberId, teamId)) throw new Error(`Unknown member "${memberId}".`);
-          tiers.push({ scope: "member", memberId, teamId });
-        } else {
-          tiers.push({ scope: "team", memberId: null, teamId });
-          if (memberExistsInTeam(memberId, teamId)) tiers.push({ scope: "member", memberId, teamId });
-        }
+        const tiers = memberLookupTiers({ scope: requestedScope, memberId, teamId });
         for (const rawRef of tiers) {
           const ref = makeTierRef(rawRef.scope, rawRef.memberId, teamId);
           const root = tierRoot(ref);

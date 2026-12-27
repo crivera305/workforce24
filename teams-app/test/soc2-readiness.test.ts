@@ -159,82 +159,88 @@ describe("SOC 2 readiness summary", () => {
   it("wires the Super Admin SOC 2 page into navigation, client UI, and API RBAC", () => {
     const html = publicHtml();
     assert.match(html, /href="\/admin\/compliance\/soc2"/);
+    assert.match(html, /href="\/admin\/compliance\/hipaa"/);
     assert.match(html, /data-super-admin-page="soc2"/);
+    assert.match(html, /data-super-admin-page="hipaa"/);
     assert.match(html, /id="hs-nav-compliance"/);
     assert.match(html, /id="hs-compliance-subnav"/);
     assert.match(html, /data-super-admin-group="compliance"/);
-    assert.match(html, /id="admin-soc2-panel"/);
-    assert.match(html, /id="soc2-content"/);
+    assert.match(html, /id="admin-compliance-panel"/);
+    assert.match(html, /id="compliance-content"/);
 
     const app = readClientAsset("app.js").text;
     assert.match(app, /adminSection === "soc2"/);
+    assert.match(app, /adminSection === "hipaa"/);
     assert.match(app, /\/admin\/compliance\/soc2/);
+    assert.match(app, /\/admin\/compliance\/hipaa/);
     assert.match(app, /setComplianceNavExpanded/);
-    assert.match(app, /loadSoc2Readiness/);
-    assert.match(app, /api\("\/api\/soc2"\)/);
-    assert.match(app, /soc2-refresh-btn/);
-    assert.match(app, /\/api\/soc2\/settings/);
-    assert.match(app, /\/api\/soc2\/records/);
-    assert.match(app, /\/api\/soc2\/backups\/run/);
-    assert.match(app, /\/api\/soc2\/backups\/drill/);
-    assert.match(app, /\/api\/soc2\/policies\//);
-    assert.match(app, /id="soc2-settings-form"/);
-    assert.match(app, /soc2-record-form/);
-    assert.match(app, /soc2-policy-link/);
-    assert.match(app, /soc2-policy-modal/);
-    assert.match(app, /soc2-wizard-card/);
-    assert.match(app, /data-soc2-wizard-overview/);
-    assert.match(app, /data-soc2-wizard-next/);
-    assert.match(app, /data-soc2-wizard-jump/);
-    assert.match(app, /data-soc2-step-details/);
-    assert.match(app, /data-soc2-check-detail/);
-    assert.match(app, /openSoc2CheckDetails/);
-    assert.match(app, /soc2-step-modal/);
-    assert.match(app, /openSoc2StepDetailsModal/);
+    assert.match(app, /loadComplianceReadiness/);
+    assert.match(app, /complianceApiBase/);
+    assert.match(app, /compliance-refresh-btn/);
+    assert.match(app, /\/settings/);
+    assert.match(app, /\/records/);
+    assert.match(app, /\/backups\/run/);
+    assert.match(app, /\/backups\/drill/);
+    assert.match(app, /\/policies\//);
+    assert.match(app, /id="compliance-settings-form"|compliance-settings-form/);
+    assert.match(app, /compliance-record-form/);
+    assert.match(app, /compliance-policy-link/);
+    assert.match(app, /compliance-policy-modal/);
+    assert.match(app, /compliance-wizard-card/);
+    assert.match(app, /data-compliance-wizard-overview/);
+    assert.match(app, /data-compliance-wizard-next/);
+    assert.match(app, /data-compliance-wizard-jump/);
+    assert.match(app, /data-compliance-step-details/);
+    assert.match(app, /data-compliance-check-detail/);
+    assert.match(app, /openComplianceCheckDetails/);
+    assert.match(app, /compliance-step-modal/);
+    assert.match(app, /openComplianceStepDetailsModal/);
 
     const styles = readClientAsset("styles.css").text;
-    assert.match(styles, /\.soc2-hero\s*\{/);
-    assert.match(styles, /\.soc2-task\s*\{/);
-    assert.match(styles, /\.soc2-settings-form\s*\{/);
-    assert.match(styles, /\.soc2-record-panel\s*\{/);
-    assert.match(styles, /\.soc2-policy-modal\s*\{/);
-    assert.match(styles, /\.soc2-wizard\s*\{/);
-    assert.match(styles, /\.soc2-wizard-card\s*\{/);
-    assert.match(styles, /\.soc2-wizard-modal\s*\{/);
-    assert.match(styles, /\.soc2-step-modal\s*\{/);
-    assert.match(styles, /\.soc2-check-button\s*\{/);
+    assert.match(styles, /\.compliance-hero\s*\{/);
+    assert.match(styles, /\.compliance-task\s*\{/);
+    assert.match(styles, /\.compliance-settings-form\s*\{/);
+    assert.match(styles, /\.compliance-record-panel\s*\{/);
+    assert.match(styles, /\.compliance-policy-modal\s*\{/);
+    assert.match(styles, /\.compliance-wizard\s*\{/);
+    assert.match(styles, /\.compliance-wizard-card\s*\{/);
+    assert.match(styles, /\.compliance-wizard-modal\s*\{/);
+    assert.match(styles, /\.compliance-step-modal\s*\{/);
+    assert.match(styles, /\.compliance-check-button\s*\{/);
 
-    const superAllowed = authorizePortalRequest("team_admin", "GET", "/api/soc2", {
-      superAdmin: true,
-    });
-    assert.equal(superAllowed.allowed, true);
-    const teamAdminDenied = authorizePortalRequest("team_admin", "GET", "/api/soc2");
-    assert.equal(teamAdminDenied.allowed, false);
-    if (!teamAdminDenied.allowed) assert.equal(teamAdminDenied.status, 403);
-    const teamAdminPatchDenied = authorizePortalRequest(
-      "team_admin",
-      "PATCH",
-      "/api/soc2/settings",
-    );
-    assert.equal(teamAdminPatchDenied.allowed, false);
-    const teamAdminRecordsDenied = authorizePortalRequest(
-      "team_admin",
-      "PATCH",
-      "/api/soc2/records",
-    );
-    assert.equal(teamAdminRecordsDenied.allowed, false);
-    const teamAdminDrillDenied = authorizePortalRequest(
-      "team_admin",
-      "POST",
-      "/api/soc2/backups/drill",
-    );
-    assert.equal(teamAdminDrillDenied.allowed, false);
-    const teamAdminPolicyDenied = authorizePortalRequest(
-      "team_admin",
-      "GET",
-      "/api/soc2/policies/incident-response-policy",
-    );
-    assert.equal(teamAdminPolicyDenied.allowed, false);
+    for (const apiBase of ["/api/soc2", "/api/hipaa"]) {
+      const superAllowed = authorizePortalRequest("team_admin", "GET", apiBase, {
+        superAdmin: true,
+      });
+      assert.equal(superAllowed.allowed, true);
+      const teamAdminDenied = authorizePortalRequest("team_admin", "GET", apiBase);
+      assert.equal(teamAdminDenied.allowed, false);
+      if (!teamAdminDenied.allowed) assert.equal(teamAdminDenied.status, 403);
+      const teamAdminPatchDenied = authorizePortalRequest(
+        "team_admin",
+        "PATCH",
+        `${apiBase}/settings`,
+      );
+      assert.equal(teamAdminPatchDenied.allowed, false);
+      const teamAdminRecordsDenied = authorizePortalRequest(
+        "team_admin",
+        "PATCH",
+        `${apiBase}/records`,
+      );
+      assert.equal(teamAdminRecordsDenied.allowed, false);
+      const teamAdminDrillDenied = authorizePortalRequest(
+        "team_admin",
+        "POST",
+        `${apiBase}/backups/drill`,
+      );
+      assert.equal(teamAdminDrillDenied.allowed, false);
+      const teamAdminPolicyDenied = authorizePortalRequest(
+        "team_admin",
+        "GET",
+        `${apiBase}/policies/incident-response-policy`,
+      );
+      assert.equal(teamAdminPolicyDenied.allowed, false);
+    }
   });
 });
 

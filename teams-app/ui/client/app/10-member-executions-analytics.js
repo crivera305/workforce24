@@ -34,55 +34,6 @@ function formatLogCostCell(analytics) {
   return "—";
 }
 
-function formatExecDuration(ms) {
-  if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) return "—";
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
-  const mins = Math.floor(ms / 60_000);
-  const secs = Math.round((ms % 60_000) / 1000);
-  return `${mins}m ${secs}s`;
-}
-
-function formatExecCost(cost) {
-  if (typeof cost !== "number" || !Number.isFinite(cost) || cost < 0) return "—";
-  if (cost === 0) return "$0.00";
-  return `$${cost < 0.01 ? cost.toFixed(4) : cost.toFixed(2)}`;
-}
-
-function formatExecTokens(tokens) {
-  const total = typeof tokens === "number" ? tokens : Number(tokens?.total) || 0;
-  if (!total) return "—";
-  if (total >= 1_000_000) return `${(total / 1_000_000).toFixed(2)}M`;
-  if (total >= 1_000) return `${(total / 1_000).toFixed(1)}k`;
-  return String(total);
-}
-
-function formatExecWhen(iso) {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return String(iso);
-  return d.toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
-
-function formatExecSteps(steps) {
-  if (!steps || typeof steps !== "object") return "—";
-  const total = Number(steps.total) || 0;
-  const ok = Number(steps.succeeded) || 0;
-  const fail = Number(steps.failed) || 0;
-  if (!total && !ok && !fail) return "—";
-  const label = `${ok}/${total || ok + fail}`;
-  return fail ? `${label} · ${fail} failed` : label;
-}
-
-function execWorkflowLabel(ex) {
-  return ex.workflow_name || workflowLabel(ex.workflow_id) || ex.workflow_id || "—";
-}
-
 function memberExecutionMatchesFilters(ex) {
   const status = String(ex.status || "").toLowerCase();
   const statusFilter = memberExecFilters.status;
@@ -93,55 +44,11 @@ function memberExecutionMatchesFilters(ex) {
   }
   const q = memberExecFilters.search.trim().toLowerCase();
   if (!q) return true;
-  const hay = [
-    ex.id,
-    ex.status,
-    ex.workflow_id,
-    execWorkflowLabel(ex),
-    ...(Array.isArray(ex.apps) ? ex.apps : []),
-    formatExecSteps(ex.steps),
-    formatExecCost(ex.cost_usd),
-    formatExecTokens(ex.tokens),
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
-  return hay.includes(q);
+  return executionSearchHaystack(ex).includes(q);
 }
 
 function sortMemberExecutions(list) {
-  const sorted = [...list];
-  const key = memberExecFilters.sort || "created_desc";
-  const byStr = (a, b, getter, dir = 1) =>
-    String(getter(a) || "").localeCompare(String(getter(b) || ""), undefined, { sensitivity: "base" }) * dir;
-  const byNum = (a, b, getter, dir = 1) => {
-    const av = getter(a);
-    const bv = getter(b);
-    const an = typeof av === "number" && Number.isFinite(av) ? av : dir > 0 ? -Infinity : Infinity;
-    const bn = typeof bv === "number" && Number.isFinite(bv) ? bv : dir > 0 ? -Infinity : Infinity;
-    return (an - bn) * dir;
-  };
-  switch (key) {
-    case "created_asc":
-      return sorted.sort((a, b) => byStr(a, b, (x) => x.created_at, 1));
-    case "updated_desc":
-      return sorted.sort((a, b) => byStr(a, b, (x) => x.updated_at || x.created_at, -1));
-    case "duration_desc":
-      return sorted.sort((a, b) => byNum(a, b, (x) => x.duration_ms, -1));
-    case "duration_asc":
-      return sorted.sort((a, b) => byNum(a, b, (x) => x.duration_ms, 1));
-    case "cost_desc":
-      return sorted.sort((a, b) => byNum(a, b, (x) => x.cost_usd, -1));
-    case "cost_asc":
-      return sorted.sort((a, b) => byNum(a, b, (x) => x.cost_usd, 1));
-    case "status":
-      return sorted.sort((a, b) => byStr(a, b, (x) => x.status, 1) || byStr(a, b, (x) => x.created_at, -1));
-    case "workflow":
-      return sorted.sort((a, b) => byStr(a, b, execWorkflowLabel, 1) || byStr(a, b, (x) => x.created_at, -1));
-    case "created_desc":
-    default:
-      return sorted.sort((a, b) => byStr(a, b, (x) => x.created_at, -1));
-  }
+  return sortExecutionRows(list, memberExecFilters.sort);
 }
 
 function syncMemberExecToolbar() {
@@ -161,24 +68,8 @@ function renderMemberExecKpis(list) {
     host.innerHTML = "";
     return;
   }
-  const completed = list.filter((ex) => String(ex.status).toLowerCase() === "completed").length;
-  const running = list.filter((ex) => ["running", "queued", "pending"].includes(String(ex.status).toLowerCase())).length;
-  const failed = list.filter((ex) => String(ex.status).toLowerCase() === "failed").length;
-  const durations = list.map((ex) => ex.duration_ms).filter((n) => typeof n === "number" && Number.isFinite(n) && n >= 0);
-  const avg =
-    durations.length > 0 ? durations.reduce((sum, n) => sum + n, 0) / durations.length : null;
-  const costs = list
-    .map((ex) => ex.cost_usd)
-    .filter((n) => typeof n === "number" && Number.isFinite(n) && n >= 0);
-  const totalCost = costs.length ? costs.reduce((sum, n) => sum + n, 0) : null;
-  const totalTokens = list.reduce((sum, ex) => sum + (Number(ex.tokens?.total) || 0), 0);
   host.hidden = false;
-  host.innerHTML = `
-    <div class="emp-kpi"><span class="meta">Total</span><strong>${list.length}</strong></div>
-    <div class="emp-kpi"><span class="meta">Completed</span><strong>${completed}</strong><span class="meta">${failed} failed · ${running} active</span></div>
-    <div class="emp-kpi"><span class="meta">Tokens</span><strong>${escapeHtml(formatExecTokens(totalTokens))}</strong><span class="meta">${avg != null ? `avg ${formatExecDuration(avg)}` : "duration n/a"}</span></div>
-    <div class="emp-kpi"><span class="meta">Cost</span><strong>${escapeHtml(formatExecCost(totalCost))}</strong><span class="meta">${costs.length} priced run${costs.length === 1 ? "" : "s"}</span></div>
-  `;
+  host.innerHTML = executionKpisHtml(list);
 }
 
 function renderMemberExecutions(executions) {
@@ -190,7 +81,7 @@ function renderMemberExecutions(executions) {
   renderMemberExecKpis(list);
   if (!list.length) {
     if (countEl) countEl.textContent = "";
-    host.innerHTML = `<p class="empty">No executions yet. Run a workflow or schedule to create one.</p>`;
+    host.innerHTML = `<p class="empty">No executions yet. Run a workflow or automation to create one.</p>`;
     return;
   }
   const filtered = sortMemberExecutions(list.filter(memberExecutionMatchesFilters));
@@ -204,70 +95,14 @@ function renderMemberExecutions(executions) {
     host.innerHTML = `<p class="empty">No executions match these filters.</p>`;
     return;
   }
-  const sortKey = memberExecFilters.sort;
-  const thSort = (col, label) => {
-    const active =
-      (col === "created" && (sortKey === "created_desc" || sortKey === "created_asc")) ||
-      (col === "updated" && sortKey === "updated_desc") ||
-      (col === "duration" && (sortKey === "duration_desc" || sortKey === "duration_asc")) ||
-      (col === "cost" && (sortKey === "cost_desc" || sortKey === "cost_asc")) ||
-      (col === "status" && sortKey === "status") ||
-      (col === "workflow" && sortKey === "workflow");
-    const asc = sortKey.endsWith("_asc") || sortKey === "status" || sortKey === "workflow";
-    return `<th class="sortable${active ? ` is-sorted${asc ? " is-sorted-asc" : ""}` : ""}" data-exec-sort-col="${col}" scope="col">${label}</th>`;
-  };
-  host.innerHTML = `
-    <div class="emp-exec-table-wrap">
-      <table class="emp-exec-table">
-        <thead>
-          <tr>
-            <th scope="col">Execution</th>
-            ${thSort("status", "Status")}
-            ${thSort("workflow", "Workflow")}
-            <th scope="col">Steps</th>
-            ${thSort("duration", "Duration")}
-            <th scope="col">Tokens</th>
-            ${thSort("cost", "Cost")}
-            <th scope="col">Apps</th>
-            ${thSort("created", "Created")}
-            ${thSort("updated", "Updated")}
-          </tr>
-        </thead>
-        <tbody>
-          ${filtered
-            .map((ex) => {
-              const apps = Array.isArray(ex.apps) ? ex.apps : [];
-              const appsHtml = apps.length
-                ? apps.map((a) => `<span class="badge">${escapeHtml(a)}</span>`).join("")
-                : `<span class="meta">—</span>`;
-              return `
-            <tr class="exec-clickable" role="button" tabindex="0" data-execution-id="${escapeHtml(ex.id)}">
-              <td>
-                <button type="button" class="exec-chip" data-execution-id="${escapeHtml(ex.id)}" title="Open execution">
-                  <span class="exec-chip-id">${escapeHtml(ex.id)}</span>
-                </button>
-              </td>
-              <td><span class="badge ${escapeHtml(ex.status || "")}">${escapeHtml(ex.status || "unknown")}</span></td>
-              <td>
-                <div class="emp-exec-workflow">
-                  <strong>${escapeHtml(execWorkflowLabel(ex))}</strong>
-                  <span class="meta">${escapeHtml(ex.workflow_id || "")}</span>
-                </div>
-              </td>
-              <td>${escapeHtml(formatExecSteps(ex.steps))}</td>
-              <td>${escapeHtml(formatExecDuration(ex.duration_ms))}</td>
-              <td>${escapeHtml(formatExecTokens(ex.tokens))}</td>
-              <td><strong>${escapeHtml(formatExecCost(ex.cost_usd))}</strong></td>
-              <td><div class="emp-exec-apps">${appsHtml}</div></td>
-              <td title="${escapeHtml(ex.created_at || "")}">${escapeHtml(formatExecWhen(ex.created_at))}</td>
-              <td title="${escapeHtml(ex.updated_at || ex.created_at || "")}">${escapeHtml(formatExecWhen(ex.updated_at || ex.created_at))}</td>
-            </tr>`;
-            })
-            .join("")}
-        </tbody>
-      </table>
-    </div>`;
+  host.innerHTML = renderExecutionTableHtml(filtered, {
+    tableId: "member-exec",
+    sortKey: memberExecFilters.sort,
+    sortAttr: "data-exec-sort-col",
+  });
 }
+
+registerTableRenderer("member-exec", () => renderMemberExecutions(memberExecutionsCache));
 
 async function loadMemberExecutions() {
   if (!activeMemberId) return;
@@ -279,13 +114,11 @@ async function loadMemberExecutions() {
   renderMemberExecutions(memberExecutionsCache);
 }
 
-async function loadMemberAnalytics() {
-  if (!activeMemberId) return;
+let memberAnalyticsCache = null;
+
+function renderMemberAnalytics(data) {
   const host = document.getElementById("detail-analytics");
   if (!host) return;
-  host.innerHTML = `<p class="meta">Loading AI analytics…</p>`;
-  const payload = await api(`/api/members/${encodeURIComponent(activeMemberId)}/analytics`);
-  const data = payload.analytics;
   const s = data?.summary || {};
   const byModel = Array.isArray(data?.by_model) ? data.by_model : [];
   const byExecution = Array.isArray(data?.by_execution) ? data.by_execution : [];
@@ -320,7 +153,11 @@ async function loadMemberAnalytics() {
       </div>
     </div>`;
 
-  const modelRows = byModel
+  const filteredModels = byModel.filter((m) =>
+    matchesTableQuery("member-analytics-model", [m.model, m.provider]),
+  );
+  const modelPage = sliceTablePage("member-analytics-model", filteredModels);
+  const modelRows = modelPage.rows
     .map(
       (m) => `<tr>
         <td><strong>${escapeHtml(m.model)}</strong> <span class="meta">${escapeHtml(m.provider)}</span></td>
@@ -334,21 +171,35 @@ async function loadMemberAnalytics() {
     )
     .join("");
 
-  const executionRows = byExecution.length
-    ? byExecution
-        .map(
-          (ex) => `<tr>
-            <td><button type="button" class="emp-analytics-chat-link" data-execution-id="${escapeHtml(ex.execution_id)}">${escapeHtml(ex.execution_id)}</button></td>
-            <td class="meta">${escapeHtml(ex.workflow_id || "—")}</td>
-            <td>${ex.turns}</td>
-            <td><strong>${formatAnalyticsTokens(ex.total_tokens)}</strong></td>
-            <td>${ex.priced_turns ? formatAnalyticsCost(ex.cost_usd) : "n/a"}</td>
-          </tr>`,
-        )
-        .join("")
-    : `<tr><td colspan="5" class="meta">No AI turns attributed to executions yet.</td></tr>`;
+  const filteredExecutions = byExecution.filter((ex) =>
+    matchesTableQuery("member-analytics-exec", [ex.execution_id, ex.workflow_id]),
+  );
+  const executionPage = sliceTablePage("member-analytics-exec", filteredExecutions);
+  const executionRows = executionPage.rows
+    .map(
+      (ex) => `<tr>
+        <td><button type="button" class="emp-analytics-chat-link" data-execution-id="${escapeHtml(ex.execution_id)}">${escapeHtml(ex.execution_id)}</button></td>
+        <td class="meta">${escapeHtml(ex.workflow_id || "—")}</td>
+        <td>${ex.turns}</td>
+        <td><strong>${formatAnalyticsTokens(ex.total_tokens)}</strong></td>
+        <td>${ex.priced_turns ? formatAnalyticsCost(ex.cost_usd) : "n/a"}</td>
+      </tr>`,
+    )
+    .join("");
 
-  const turnRows = turns
+  const filteredTurns = turns.filter((t) =>
+    matchesTableQuery("member-analytics-turns", [
+      t.execution_id,
+      t.step_id,
+      t.chat_title,
+      t.model,
+      t.provider,
+      t.at,
+      t.attribution,
+    ]),
+  );
+  const turnPage = sliceTablePage("member-analytics-turns", filteredTurns);
+  const turnRows = turnPage.rows
     .map((t) => {
       const executionCell = t.execution_id
         ? `<button type="button" class="emp-analytics-chat-link" data-execution-id="${escapeHtml(t.execution_id)}" title="${escapeHtml(t.attribution || "stored")}">${escapeHtml(t.execution_id)}</button>${
@@ -371,41 +222,69 @@ async function loadMemberAnalytics() {
     })
     .join("");
 
+  const tableSection = (id, title, filtered, page, headHtml, rowsHtml, colspan, emptyMessage) => `
+    <section class="emp-analytics-block">
+      <h3>${title} (${filtered.length}${filtered.length !== (id === "member-analytics-model" ? byModel.length : id === "member-analytics-exec" ? byExecution.length : turns.length) ? ` of ${id === "member-analytics-model" ? byModel.length : id === "member-analytics-exec" ? byExecution.length : turns.length}` : ""})</h3>
+      ${renderTableSearchHtml(id, "Search analytics…")}
+      ${
+        filtered.length
+          ? `<div class="emp-analytics-table-wrap">
+        <table class="emp-analytics-table">
+          <thead><tr>${headHtml}</tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+      ${renderTablePagerHtml({ id, ...page })}`
+          : `<p class="empty">${emptyMessage}</p>`
+      }
+    </section>`;
+
   host.innerHTML = `
     ${kpis}
-    <section class="emp-analytics-block">
-      <h3>By Model</h3>
-      <div class="emp-analytics-table-wrap">
-        <table class="emp-analytics-table">
-          <thead>
-            <tr><th>Model</th><th>Turns</th><th>Input</th><th>Output</th><th>Cache Read</th><th>Total</th><th>Cost</th></tr>
-          </thead>
-          <tbody>${modelRows}</tbody>
-        </table>
-      </div>
-    </section>
-    <section class="emp-analytics-block">
-      <h3>By Execution (${byExecution.length})</h3>
-      <div class="emp-analytics-table-wrap">
-        <table class="emp-analytics-table">
-          <thead>
-            <tr><th>Execution</th><th>Workflow</th><th>Turns</th><th>Tokens</th><th>Cost</th></tr>
-          </thead>
-          <tbody>${executionRows}</tbody>
-        </table>
-      </div>
-    </section>
-    <section class="emp-analytics-block">
-      <h3>Recent AI Turns (${turns.length})</h3>
-      <div class="emp-analytics-table-wrap">
-        <table class="emp-analytics-table">
-          <thead>
-            <tr><th>Time (UTC)</th><th>Execution</th><th>Chat</th><th>Model</th><th>In / Out</th><th>Total</th><th>Cost</th><th>Duration</th></tr>
-          </thead>
-          <tbody>${turnRows}</tbody>
-        </table>
-      </div>
-    </section>`;
+    ${tableSection(
+      "member-analytics-model",
+      "By Model",
+      filteredModels,
+      modelPage,
+      `<th>Model</th><th>Turns</th><th>Input</th><th>Output</th><th>Cache Read</th><th>Total</th><th>Cost</th>`,
+      modelRows,
+      7,
+      "No models match your filter.",
+    )}
+    ${tableSection(
+      "member-analytics-exec",
+      "By Execution",
+      filteredExecutions,
+      executionPage,
+      `<th>Execution</th><th>Workflow</th><th>Turns</th><th>Tokens</th><th>Cost</th>`,
+      byExecution.length ? executionRows : `<tr><td colspan="5" class="meta">No AI turns attributed to executions yet.</td></tr>`,
+      5,
+      "No executions match your filter.",
+    )}
+    ${tableSection(
+      "member-analytics-turns",
+      "Recent AI Turns",
+      filteredTurns,
+      turnPage,
+      `<th>Time (UTC)</th><th>Execution</th><th>Chat</th><th>Model</th><th>In / Out</th><th>Total</th><th>Cost</th><th>Duration</th>`,
+      turnRows,
+      8,
+      "No AI turns match your filter.",
+    )}`;
+}
+
+registerTableRenderer("member-analytics-model", () => renderMemberAnalytics(memberAnalyticsCache));
+registerTableRenderer("member-analytics-exec", () => renderMemberAnalytics(memberAnalyticsCache));
+registerTableRenderer("member-analytics-turns", () => renderMemberAnalytics(memberAnalyticsCache));
+
+async function loadMemberAnalytics() {
+  if (!activeMemberId) return;
+  const host = document.getElementById("detail-analytics");
+  if (!host) return;
+  host.innerHTML = `<p class="meta">Loading AI analytics…</p>`;
+  const payload = await api(`/api/members/${encodeURIComponent(activeMemberId)}/analytics`);
+  memberAnalyticsCache = payload.analytics || null;
+  renderMemberAnalytics(memberAnalyticsCache);
 }
 
 

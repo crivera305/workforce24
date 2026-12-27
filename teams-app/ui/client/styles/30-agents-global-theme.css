@@ -1,0 +1,4193 @@
+/* 30-agents-global-theme.css — Workforce24 Agents design language applied to every
+   authenticated Teams page (not just Members and member Home).
+
+   The Agents tokens (canvas #f6f7f4, ink greens, 14px bordered cards, pill buttons,
+   Inter / Instrument Serif / JetBrains Mono) are hoisted to :root here so all legacy
+   pages inherit the same foundation. Rules that restyle legacy chrome are scoped to
+   body:not(:has(#member-view…)):not(:has(#members-view…)) so the already-converted
+   member workspace (#member-view) and Members directory (#members-view) keep their
+   dedicated stylesheets (26/28/29) untouched. */
+
+/* ==========================================================================
+   1. Agents tokens — hoisted to :root for every page
+   ========================================================================== */
+
+:root {
+  --ag-bg: #f6f7f4;
+  --ag-surface: #ffffff;
+  --ag-surface-2: #fbfbf9;
+  --ag-line: #e7e8e1;
+  --ag-line-strong: #d3d6ca;
+  --ag-ink: #1f2a20;
+  --ag-ink-2: #4a5347;
+  --ag-muted: #6c7568;
+  --ag-primary: #254731;
+  --ag-primary-hover: #1d3a27;
+  --ag-accent-soft: #e8efe9;
+  --ag-accent-ink: #254731;
+  --ag-accent-border: #cfdccf;
+  --ag-success: #2f7a3d;
+  --ag-success-bg: #e7f4e6;
+  --ag-warn-ink: #8a5a11;
+  --ag-warn-bg: #f7eedb;
+  --ag-danger-ink: #96402b;
+  --ag-danger-bg: #fbe7e3;
+  --ag-danger-border: #f0c9c0;
+  --ag-font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --ag-serif: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+  --ag-mono: "JetBrains Mono", ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --ag-r-xs: 8px;
+  --ag-r-sm: 10px;
+  --ag-r-md: 12px;
+  --ag-r-lg: 16px;
+  --ag-r-pill: 999px;
+  --ag-shadow-xs: 0 1px 2px rgba(31, 42, 32, 0.05);
+  --ag-shadow-sm: 0 1px 2px rgba(31, 42, 32, 0.05), 0 4px 12px rgba(31, 42, 32, 0.04);
+  --ag-shadow-md: 0 12px 28px rgba(31, 42, 32, 0.12);
+
+  /* Legacy design-system aliases mapped onto the Agents palette so every part
+     that still reads --hs-* / --ink / --paper picks up the new look. */
+  --hs-orange: var(--ag-primary);
+  --hs-orange-hover: var(--ag-primary-hover);
+  --hs-orange-dark: var(--ag-primary-hover);
+  --hs-blue: var(--ag-primary);
+  --hs-blue-hover: var(--ag-primary-hover);
+  --hs-teal: var(--ag-success);
+  --hs-canvas: var(--ag-bg);
+  --hs-card-bg: var(--ag-surface);
+  --hs-border: var(--ag-line-strong);
+  --hs-border-light: var(--ag-line);
+  --hs-border-dark: #c4c8bb;
+  --hs-text-dark: var(--ag-ink);
+  --hs-text-muted: var(--ag-muted);
+  --hs-text-subtle: #8b9388;
+  --hs-red: var(--ag-danger-ink);
+  --hs-red-dark: #7d3322;
+  --ink: var(--ag-ink);
+  --ink-soft: var(--ag-muted);
+  --paper: var(--ag-bg);
+  --paper-2: var(--ag-surface-2);
+  --line: var(--ag-line);
+  --accent: var(--ag-primary);
+  --accent-deep: var(--ag-primary-hover);
+  --warn: var(--ag-warn-ink);
+  --ok: var(--ag-success);
+  --panel: var(--ag-surface);
+  --shadow: var(--ag-shadow-xs);
+  --shadow-hover: var(--ag-shadow-sm);
+  --radius: 10px;
+  --radius-pill: var(--ag-r-pill);
+  --font: var(--ag-font);
+  --mono: var(--ag-mono);
+}
+
+html {
+  background: var(--ag-bg);
+}
+
+body,
+body.hs-app {
+  margin: 0;
+  font-family: var(--ag-font);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ag-ink);
+  background: var(--ag-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: var(--ag-accent-soft);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--ag-font);
+  color: var(--ag-ink);
+  letter-spacing: -0.015em;
+}
+
+code,
+pre,
+.mono {
+  font-family: var(--ag-mono);
+}
+
+/* ==========================================================================
+   2. Shell — same dark chrome as Members, retuned to the Agents typography
+   ========================================================================== */
+
+.hs-topbar,
+.hs-sidebar {
+  font-family: var(--ag-font);
+}
+
+.hs-brand-text {
+  font-family: var(--ag-serif);
+  font-size: 1.38rem;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.hs-account-pill {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--ag-r-pill);
+  font-family: var(--ag-font);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.hs-account-pill:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.hs-account-avatar {
+  color: #9fd0a8;
+}
+
+.hs-status-pill {
+  font-family: var(--ag-mono);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  font-weight: 500;
+}
+
+.hs-nav-item {
+  font-family: var(--ag-font);
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: var(--ag-r-sm);
+  color: #c3ceda;
+}
+
+.hs-nav-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+}
+
+.hs-nav-item.active {
+  background: rgba(159, 208, 168, 0.16);
+  color: #d9f0dd;
+  font-weight: 600;
+}
+
+.hs-nav-section-label {
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  color: rgba(203, 214, 226, 0.55);
+}
+
+.hs-nav-count {
+  font-family: var(--ag-mono);
+  font-size: 9.5px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #d9e4ef;
+}
+
+.hs-nav-subitem {
+  font-size: 12.5px;
+}
+
+.hs-team-menu {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: var(--ag-shadow-md);
+  padding: 6px;
+}
+
+.hs-team-menu .hs-team-menu-item,
+.hs-team-menu-empty {
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  border-radius: var(--ag-r-xs);
+  color: var(--ag-ink-2);
+  padding: 8px 10px;
+}
+
+.hs-team-menu .hs-team-menu-item:hover,
+.hs-team-menu .hs-team-menu-item.active {
+  background: var(--ag-accent-soft);
+  color: var(--ag-primary);
+}
+
+.hs-canvas-header {
+  margin-bottom: 18px;
+}
+
+.hs-canvas-header .brand-block h1 {
+  font-family: var(--ag-serif);
+  font-size: clamp(28px, 2.6vw, 34px);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  color: var(--ag-ink);
+}
+
+.hs-canvas-header .lede {
+  max-width: 640px;
+  color: var(--ag-ink-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+/* ==========================================================================
+   3. Canvas + page layout for all non-member / non-members views
+   ========================================================================== */
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .hs-main-canvas {
+  background: var(--ag-bg);
+  padding: 26px 24px 40px;
+  font-family: var(--ag-font);
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .hs-main-canvas > .hs-canvas-header,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .hs-main-canvas > main {
+  width: 100%;
+  max-width: 1040px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(
+  #home-view,
+  #workflows-view,
+  #schedules-view,
+  #executions-view,
+  #workspace-apps-view,
+  #workspace-marketplace-view,
+  #execution-view,
+  #workflow-view,
+  #workflow-new-view,
+  #member-new-view,
+  #team-settings-view,
+  #knowledge-base-view,
+  #memory-view,
+  #admin-view,
+  #builder-view
+) {
+  padding: 0;
+  max-width: 1040px;
+  width: 100%;
+  margin: 0 auto;
+  background: transparent;
+}
+
+/* ==========================================================================
+   4. Shared typography, buttons, inputs, cards, badges, tables
+   ========================================================================== */
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .eyebrow {
+  margin: 0 0 6px;
+  font-family: var(--ag-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.lede, .meta) {
+  font-family: var(--ag-font);
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .lede {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .meta {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(h1, h2, h3, h4) {
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(h2, h3, h4) strong {
+  color: var(--ag-ink);
+}
+
+/* Buttons — pill primary, soft outlined secondary */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.primary, .ghost, .danger) {
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  font-weight: 600;
+  min-height: 34px;
+  height: 34px;
+  padding: 0 14px;
+  gap: 6px;
+  box-shadow: none;
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .primary {
+  background: var(--ag-primary);
+  border: 1px solid var(--ag-primary);
+  border-radius: var(--ag-r-pill);
+  color: #ffffff;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .primary:hover {
+  background: var(--ag-primary-hover);
+  border-color: var(--ag-primary-hover);
+  color: #ffffff;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .primary:active {
+  background: var(--ag-primary-hover);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .ghost {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .ghost:hover {
+  background: var(--ag-accent-soft);
+  border-color: var(--ag-line-strong);
+  color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .danger {
+  background: var(--ag-danger-ink);
+  border: 1px solid var(--ag-danger-ink);
+  border-radius: var(--ag-r-pill);
+  color: #ffffff;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .danger:hover {
+  background: #7d3322;
+  border-color: #7d3322;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .ghost.danger {
+  background: var(--ag-surface);
+  border-color: var(--ag-danger-border);
+  color: var(--ag-danger-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .ghost.danger:hover {
+  background: var(--ag-danger-bg);
+  border-color: var(--ag-danger-border);
+  color: var(--ag-danger-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.primary.small, .ghost.small) {
+  min-height: 29px;
+  height: 29px;
+  padding: 0 11px;
+  font-size: 11.5px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.compact-btn, .ghost.compact-btn) {
+  min-height: 30px;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 11.5px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(button, a, input, select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--ag-primary);
+  box-shadow: 0 0 0 3px var(--ag-accent-soft);
+}
+
+/* Form controls */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) label {
+  font-family: var(--ag-font);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  color: var(--ag-ink);
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  box-shadow: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select) {
+  height: 34px;
+  padding: 0 10px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) textarea {
+  padding: 9px 11px;
+  line-height: 1.5;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(input, select, textarea)::placeholder {
+  color: #98a094;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(input, select, textarea):focus {
+  outline: none;
+  border-color: var(--ag-primary);
+  box-shadow: 0 0 0 3px var(--ag-accent-soft);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(input[type="checkbox"], input[type="radio"]) {
+  accent-color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .form {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+/* Cards */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .panel {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+  padding: 16px 18px;
+  margin-bottom: 0;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .panel-head {
+  border-bottom: 1px solid var(--ag-line);
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .panel-head :is(h2, h3) {
+  font-family: var(--ag-font);
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .item {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+  padding: 13px 15px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .item:hover {
+  border-color: var(--ag-line-strong);
+  box-shadow: var(--ag-shadow-xs);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .item-title strong {
+  font-family: var(--ag-font);
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .desc {
+  color: var(--ag-ink-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .empty {
+  color: var(--ag-muted);
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  font-style: normal;
+  padding: 18px 14px;
+  border: 1px dashed var(--ag-line-strong);
+  border-radius: 14px;
+  background: var(--ag-surface-2);
+  text-align: center;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .member-avatar {
+  border-radius: 12px;
+  font-family: var(--ag-font);
+  font-weight: 600;
+}
+
+/* Badges / status pills */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .badge {
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: var(--ag-r-pill);
+  border: 1px solid var(--ag-line);
+  background: var(--ag-surface-2);
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.badge.completed, .badge.active, .badge.online) {
+  background: var(--ag-success-bg);
+  border-color: transparent;
+  color: var(--ag-success);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.badge.failed, .badge.error) {
+  background: var(--ag-danger-bg);
+  border-color: transparent;
+  color: var(--ag-danger-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.badge.running, .badge.pending, .badge.active-run) {
+  background: var(--ag-warn-bg);
+  border-color: transparent;
+  color: var(--ag-warn-ink);
+}
+
+/* Tabs (workflows / executions / schedules / apps / marketplace) */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .wh-tabs {
+  border-bottom: 1px solid var(--ag-line);
+  gap: 20px;
+  margin-bottom: 14px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .wh-tab {
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ag-muted);
+  padding: 8px 2px 10px;
+  border-bottom: 2px solid transparent;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .wh-tab:hover {
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .wh-tab.is-active {
+  color: var(--ag-ink);
+  border-bottom-color: var(--ag-primary);
+  font-weight: 650;
+}
+
+/* Toolbars */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.emp-toolbar, .emp-exec-toolbar, .toolbar) {
+  padding: 0;
+  margin: 0 0 14px;
+  background: transparent;
+  border: 0;
+  gap: 8px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .emp-toolbar input[type="search"] {
+  height: 34px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  background: var(--ag-surface);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .emp-toolbar select {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  background: var(--ag-surface);
+  font-size: 12.5px;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.compact-search, .compact-select) {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  background: var(--ag-surface);
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  color: var(--ag-ink);
+}
+
+/* Tables */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.emp-exec-table-wrap, .emp-analytics-table-wrap) {
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  background: var(--ag-surface);
+  box-shadow: none;
+  overflow-x: auto;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) table {
+  border-collapse: collapse;
+  width: 100%;
+  font-family: var(--ag-font);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) table th {
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ag-muted);
+  background: var(--ag-surface-2);
+  border-bottom: 1px solid var(--ag-line);
+  text-align: left;
+  padding: 10px 12px;
+  white-space: nowrap;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) table td {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ag-ink-2);
+  border-bottom: 1px solid var(--ag-line);
+  padding: 10px 12px;
+  vertical-align: middle;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) table tbody tr {
+  transition: background 0.12s ease;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) table tbody tr:hover {
+  background: var(--ag-surface-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) table :is(th, td) strong {
+  color: var(--ag-ink);
+  font-weight: 600;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .exec-clickable:hover {
+  background: var(--ag-accent-soft);
+}
+
+/* KPIs shared by analytics strips */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .emp-analytics-kpis {
+  gap: 11px;
+  margin: 0 0 14px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .emp-kpi {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+  padding: 13px 15px;
+  gap: 2px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .emp-kpi strong {
+  font-family: var(--ag-serif);
+  font-size: 27px;
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .emp-kpi .meta {
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ag-muted);
+}
+
+/* Toggle switches */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .skill-toggle input:checked + .skill-toggle-track {
+  background: var(--ag-primary);
+  border-color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .skill-toggle input:focus-visible + .skill-toggle-track {
+  box-shadow: 0 0 0 3px var(--ag-accent-soft);
+}
+
+/* Back navigation on detail pages */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .detail-nav {
+  margin: 0 0 14px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .detail-nav .ghost {
+  height: 30px;
+  min-height: 30px;
+  padding: 0 11px;
+  border-radius: var(--ag-r-sm);
+  background: var(--ag-surface);
+  border-color: var(--ag-line);
+  color: var(--ag-muted);
+  font-family: var(--ag-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .detail-nav .ghost:hover {
+  background: var(--ag-accent-soft);
+  border-color: var(--ag-line-strong);
+  color: var(--ag-primary);
+}
+
+/* Hero headings (dashboard + detail/wizard pages) */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.dash-hero, .detail-hero) {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 0 0 4px;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.dash-hero, .detail-hero) h2 {
+  margin: 2px 0 8px;
+  font-family: var(--ag-serif);
+  font-size: clamp(28px, 2.5vw, 34px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.dash-hero, .detail-hero) h2 em {
+  font-style: italic;
+  color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.dash-hero, .detail-hero) .lede {
+  margin: 0;
+  max-width: 640px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ag-ink-2);
+}
+
+/* ==========================================================================
+   5. Team dashboard (#home-view)
+   ========================================================================== */
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view {
+  display: grid;
+  gap: 18px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view .kpi-grid {
+  gap: 11px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view .kpi-card {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-top: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+  padding: 13px 15px;
+  gap: 2px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view .kpi-card:hover {
+  border-color: var(--ag-line-strong);
+  box-shadow: var(--ag-shadow-xs);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view .kpi-label {
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view .kpi-value {
+  font-family: var(--ag-serif);
+  font-size: 30px;
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view .kpi-sub {
+  font-family: var(--ag-font);
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view :is(.dash-upcoming-row, .dash-person, .dash-exec) {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: 12px;
+  box-shadow: none;
+  padding: 10px 12px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view :is(.dash-upcoming-row, .dash-person, .dash-exec):hover {
+  border-color: var(--ag-line-strong);
+  background: var(--ag-accent-soft);
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view .dash-upcoming-heading {
+  font-family: var(--ag-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view .dash-upcoming-title,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view .dash-person-text strong {
+  color: var(--ag-ink);
+  font-weight: 600;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view :is(.dash-upcoming-meta, .dash-person-meta, .dash-person-when, .dash-upcoming-time .meta) {
+  color: var(--ag-muted);
+  font-family: var(--ag-mono);
+  font-size: 9.5px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view .contrib-graph {
+  font-family: var(--ag-mono);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view .contrib-cell {
+  border-radius: 3px;
+  background: #eceee8;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view .contrib-cell.level-1 {
+  background: #dcebdf;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view .contrib-cell.level-2 {
+  background: #b7d8bf;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view .contrib-cell.level-3 {
+  background: #6ea77d;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view .contrib-cell.level-4 {
+  background: #2f6b45;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view .contrib-cell.is-future {
+  background: transparent;
+}
+
+/* ==========================================================================
+   6. Knowledge Base + Brain (#knowledge-base-view, #memory-view)
+   ========================================================================== */
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-shell {
+  gap: 16px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-head {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0 0 2px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-title {
+  font-family: var(--ag-serif);
+  font-size: clamp(28px, 2.5vw, 34px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: var(--ag-ink);
+  gap: 10px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-title-icon {
+  color: var(--ag-primary);
+  width: 22px;
+  height: 22px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-sub {
+  margin-top: 8px;
+  max-width: 640px;
+  color: var(--ag-ink-2);
+  font-family: var(--ag-font);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-head-actions .primary {
+  background: var(--ag-primary);
+  border-color: var(--ag-primary);
+  color: #ffffff;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-head-actions .primary:hover {
+  background: var(--ag-primary-hover);
+  border-color: var(--ag-primary-hover);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-head-actions :is(.primary, .ghost) {
+  padding: 0 14px;
+  font-size: 12.5px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-tabs {
+  display: flex;
+  gap: 20px;
+  margin-top: 16px;
+  padding: 0;
+  border-radius: 0;
+  border: 0;
+  border-bottom: 1px solid var(--ag-line);
+  background: transparent;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-tab {
+  border-radius: 0;
+  padding: 8px 2px 10px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--ag-muted);
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-tab:hover {
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-tab.is-active {
+  background: transparent;
+  color: var(--ag-ink);
+  border-bottom-color: var(--ag-primary);
+  box-shadow: none;
+  font-weight: 650;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-scope-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--ag-r-pill);
+  border: 1px solid var(--ag-line);
+  background: var(--ag-surface-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-scope-tab {
+  border-radius: var(--ag-r-pill);
+  padding: 5px 12px;
+  font-family: var(--ag-font);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ag-muted);
+  background: transparent;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-scope-tab:hover {
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-scope-tab.is-active {
+  background: var(--ag-surface);
+  color: var(--ag-ink);
+  box-shadow: var(--ag-shadow-xs);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) :is(.kb-counts, .kb-crumb-row .meta, .kb-crumb-sep) {
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-member-picker {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  padding: 4px 8px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-dir-panel {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+  padding: 12px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-dir-head {
+  border-bottom: 1px solid var(--ag-line);
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-dir-title {
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-dir-item {
+  border-radius: var(--ag-r-xs);
+  color: var(--ag-ink-2);
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) :is(.kb-dir-item:hover, .kb-dir-row.is-active, .kb-dir-row.is-active .kb-dir-item, .kb-dir-item.is-active) {
+  background: var(--ag-accent-soft);
+  color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-dir-icon {
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-dir-hint {
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-search input {
+  height: 34px;
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  background: var(--ag-surface);
+  color: var(--ag-ink);
+  font-size: 12.5px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-search svg {
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-filter-select {
+  height: 34px;
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  background: var(--ag-surface);
+  color: var(--ag-ink-2);
+  font-size: 12.5px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-crumb-btn {
+  border-radius: var(--ag-r-xs);
+  color: var(--ag-ink-2);
+  font-family: var(--ag-font);
+  font-size: 12px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-crumb-btn:hover {
+  background: var(--ag-accent-soft);
+  color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-crumb-btn.is-current,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-crumb-static {
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-dropzone {
+  background: var(--ag-surface-2);
+  border: 1px dashed var(--ag-line-strong);
+  border-radius: 14px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-dropzone:hover,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-dropzone.is-dragover {
+  background: var(--ag-accent-soft);
+  border-color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-dropzone:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ag-accent-soft);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-dropzone-icon {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-dropzone-text strong {
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-dropzone-text span {
+  color: var(--ag-muted);
+  font-size: 11.5px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-upload-status {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-upload-head,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-upload-name {
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-upload-item {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-selection-bar {
+  background: var(--ag-accent-soft);
+  border: 1px solid var(--ag-accent-border);
+  border-radius: var(--ag-r-sm);
+  color: var(--ag-accent-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-selection-count {
+  color: var(--ag-accent-ink);
+  font-family: var(--ag-font);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-selection-actions .primary,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-selection-actions .primary.small {
+  background: var(--ag-primary);
+  border-color: var(--ag-primary);
+  color: #ffffff;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-selection-actions .primary:hover {
+  background: var(--ag-primary-hover);
+  border-color: var(--ag-primary-hover);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-table-wrap,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #memory-view .mem-table-wrap {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-table-head,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #memory-view .mem-table-head {
+  background: var(--ag-surface-2);
+  border-bottom: 1px solid var(--ag-line);
+  color: var(--ag-muted);
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-doc-row,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #memory-view .mem-row {
+  border-bottom: 1px solid var(--ag-line);
+  color: var(--ag-ink-2);
+  font-size: 12.5px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-doc-row:hover,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #memory-view .mem-row:hover {
+  background: var(--ag-surface-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-doc-row.is-selected,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #memory-view .mem-row.is-selected {
+  background: var(--ag-accent-soft);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) :is(.kb-doc-name, .kb-doc-name-btn, .mem-title, .mem-upload-name) {
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+  font-weight: 600;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) :is(.kb-doc-path, .kb-col-available, .guide, .mem-preview, .mem-row-sub, .mem-col-author, .mem-col-updated, .kb-crumb-sep) {
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-badge {
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-radius: var(--ag-r-pill);
+  border: 1px solid var(--ag-line);
+  background: var(--ag-surface-2);
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #knowledge-base-view .kb-badge-team {
+  background: var(--ag-accent-soft);
+  border-color: transparent;
+  color: var(--ag-accent-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #knowledge-base-view .kb-badge-member {
+  background: var(--ag-surface-2);
+  border-color: var(--ag-line);
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) :is(.kb-download-link, .kb-col-actions .ghost) {
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  background: var(--ag-surface);
+  color: var(--ag-ink-2);
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) :is(.kb-download-link, .kb-col-actions .ghost):hover {
+  border-color: var(--ag-line-strong);
+  background: var(--ag-accent-soft);
+  color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) :is(.kb-col-actions .ghost.danger, .mem-col-actions .mem-danger) {
+  color: var(--ag-danger-ink);
+  border-color: var(--ag-danger-border);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) :is(.kb-col-actions .ghost.danger, .mem-col-actions .mem-danger):hover {
+  background: var(--ag-danger-bg);
+  color: var(--ag-danger-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-retrieval-card {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+  padding: 18px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-retrieval-card h3 {
+  font-family: var(--ag-font);
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-example-query {
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-pill);
+  background: var(--ag-surface-2);
+  color: var(--ag-ink-2);
+  font-family: var(--ag-font);
+  font-size: 11.5px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) .kb-example-query:hover {
+  border-color: transparent;
+  background: var(--ag-accent-soft);
+  color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#knowledge-base-view, #memory-view) :is(.kb-retrieval-placeholder, .kb-retrieval-empty, .kb-empty) {
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #memory-view .mem-tag {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-pill);
+  color: var(--ag-ink-2);
+  font-family: var(--ag-font);
+  font-size: 10.5px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #memory-view :is(.mem-empty, .mem-view-body, .mem-member-head, .mem-member-row) {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-md);
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #memory-view .mem-empty {
+  background: var(--ag-surface-2);
+  border: 1px dashed var(--ag-line-strong);
+  border-radius: 14px;
+  padding: 20px;
+}
+
+/* Usage dashboard shared by Knowledge Base and Brain */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .usage-dashboard {
+  gap: 16px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .usage-kpi {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+  padding: 13px 15px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .usage-kpi-label {
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .usage-kpi-value {
+  font-family: var(--ag-serif);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .usage-kpi-sub,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.usage-note, .usage-last, .usage-empty, .usage-item-loc, .usage-activity-sub, .usage-section-head .meta) {
+  color: var(--ag-muted);
+  font-family: var(--ag-font);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.usage-section, .usage-rank-list, .usage-activity-list, .usage-two-col > *) {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+  padding: 14px 16px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .usage-section-head h3 {
+  font-family: var(--ag-font);
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.usage-rank-row, .usage-activity-row, .usage-rank-head) {
+  border-top: 1px solid var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .usage-rank-head {
+  border-top: 0;
+  color: var(--ag-muted);
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.usage-item-name, .usage-activity-title) {
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+  font-weight: 600;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.usage-rank-num, .usage-activity-time, .usage-source) {
+  font-family: var(--ag-mono);
+  color: var(--ag-muted);
+}
+
+/* ==========================================================================
+   7. Workflows, Automations, Executions (team dashboards)
+   ========================================================================== */
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(
+  #workflows-view,
+  #schedules-view,
+  #executions-view
+) > .panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(
+  #workflows-view,
+  #schedules-view,
+  #executions-view
+) > .panel > .panel-head {
+  border-bottom: 0;
+  padding: 0 0 4px;
+  margin: 0 0 14px;
+  align-items: flex-start;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(
+  #workflows-view,
+  #schedules-view,
+  #executions-view
+) > .panel > .panel-head h2 {
+  font-family: var(--ag-serif);
+  font-size: clamp(28px, 2.5vw, 34px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: var(--ag-ink);
+  margin: 0;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(
+  #workflows-view,
+  #schedules-view,
+  #executions-view
+) > .panel > .panel-head .meta {
+  margin: 6px 0 0;
+  max-width: 640px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .ws-exec-day-filter {
+  background: var(--ag-accent-soft);
+  border: 1px solid var(--ag-accent-border);
+  border-radius: var(--ag-r-sm);
+  color: var(--ag-accent-ink);
+  font-family: var(--ag-font);
+  font-size: 12px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #executions-view .ws-exec-tab-panel {
+  display: grid;
+  gap: 14px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #executions-view .ws-exec-tab-panel[hidden] {
+  display: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #executions-view .ws-exec-analytics-block {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+  padding: 16px 18px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #executions-view :is(.exec-viz-card, .contrib-panel.ws-exec-analytics-block) {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #executions-view :is(.contrib-panel-head h3, .exec-viz-head h3) {
+  font-family: var(--ag-font);
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ag-ink);
+}
+
+/* Error heatmap (Executions → Analytics): red palette for failed runs */
+#executions-view .contrib-graph--errors .contrib-cell {
+  background: #f1ece9;
+  outline-color: rgba(150, 64, 43, 0.08);
+}
+
+#executions-view .contrib-graph--errors .contrib-cell.level-1 {
+  background: #f7d9d1;
+}
+
+#executions-view .contrib-graph--errors .contrib-cell.level-2 {
+  background: #eeb4a4;
+}
+
+#executions-view .contrib-graph--errors .contrib-cell.level-3 {
+  background: #d97a62;
+}
+
+#executions-view .contrib-graph--errors .contrib-cell.level-4 {
+  background: #aa3f2b;
+}
+
+#executions-view .contrib-graph--errors .contrib-cell.is-future {
+  background: transparent;
+}
+
+#executions-view .contrib-graph--errors .contrib-cell.is-selected {
+  outline-color: var(--ag-danger-ink);
+}
+
+/* ==========================================================================
+   8. Apps + Marketplace dashboards (#workspace-apps-view, #workspace-marketplace-view)
+   ========================================================================== */
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#workspace-apps-view, #workspace-marketplace-view) .panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#workspace-apps-view, #workspace-marketplace-view) .panel > .panel-head {
+  border-bottom: 0;
+  padding: 0 0 4px;
+  margin: 0 0 14px;
+  align-items: flex-start;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#workspace-apps-view, #workspace-marketplace-view) .panel > .panel-head h2 {
+  font-family: var(--ag-serif);
+  font-size: clamp(28px, 2.5vw, 34px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#workspace-apps-view, #workspace-marketplace-view) .panel > .panel-head .meta {
+  margin-top: 6px;
+  max-width: 640px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#workspace-apps-view, #workspace-marketplace-view) .panel-head-actions {
+  gap: 8px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#workspace-apps-view, #workspace-marketplace-view) .toolbar label.ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(#workspace-apps-view, #workspace-marketplace-view) .ws-apps-empty {
+  background: var(--ag-surface-2);
+  border: 1px dashed var(--ag-line-strong);
+  border-radius: 14px;
+  padding: 22px 16px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .ws-apps-grid {
+  gap: 12px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .ws-app-card {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .ws-app-card:hover {
+  border-color: var(--ag-line-strong);
+  box-shadow: var(--ag-shadow-xs);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .ws-app-card-icon {
+  background: var(--ag-accent-soft);
+  color: var(--ag-primary);
+  border-radius: var(--ag-r-md);
+}
+
+/* ==========================================================================
+   9. Detail pages + workflow studio
+   ========================================================================== */
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #execution-view,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-new-view,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view {
+  display: grid;
+  gap: 14px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #execution-view .exec-detail-head {
+  border-bottom-color: var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #execution-view .exec-detail-title-row h2 {
+  font-family: var(--ag-serif);
+  font-size: 27px;
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #execution-view :is(.exec-stat, .exec-meta-grid > div) {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-md);
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #execution-view .exec-stat strong {
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #execution-view .exec-stat .meta {
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #execution-view .exec-event-row {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: 12px;
+  box-shadow: none;
+  padding: 12px 14px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #execution-view .exec-event-row.exec-event-failed {
+  background: var(--ag-danger-bg);
+  border-color: var(--ag-danger-border);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #execution-view .exec-event-head {
+  border-bottom-color: var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #execution-view :is(.exec-event-code, .exec-detail-page pre) {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  color: var(--ag-ink-2);
+  font-family: var(--ag-mono);
+  font-size: 11.5px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #execution-view :is(.exec-event-subtab, .exec-modal-tab) {
+  border-radius: 0;
+  font-family: var(--ag-font);
+  color: var(--ag-muted);
+  border-bottom: 2px solid transparent;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #execution-view :is(.exec-event-subtab.is-active, .exec-modal-tab.is-active) {
+  color: var(--ag-ink);
+  border-bottom-color: var(--ag-primary);
+}
+
+/* Workflow studio */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-detail-shell {
+  display: grid;
+  gap: 16px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-studio-head {
+  border-bottom: 1px solid var(--ag-line);
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  align-items: flex-start;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-studio-title {
+  font-family: var(--ag-serif);
+  font-size: clamp(26px, 2.3vw, 32px);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  color: var(--ag-ink);
+  margin: 2px 0 6px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-studio-apps .wf-app-chip,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-app-chip {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-pill);
+  color: var(--ag-ink-2);
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-view-toggle {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-pill);
+  padding: 3px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-view-btn {
+  border: 0;
+  border-radius: var(--ag-r-pill);
+  background: transparent;
+  color: var(--ag-muted);
+  font-family: var(--ag-font);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 12px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-view-btn.is-active,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-view-btn[aria-pressed="true"] {
+  background: var(--ag-surface);
+  color: var(--ag-ink);
+  box-shadow: var(--ag-shadow-xs);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-studio-meta {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view :is(.wf-workflow-id .meta, .wf-workflow-runs .meta, .wf-field-label, .wf-studio-meta label) {
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .workflow-id-chip {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  color: var(--ag-ink-2);
+  font-family: var(--ag-mono);
+  font-size: 11px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view :is(.wf-run-inputs, .wf-webhook-box) {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-webhook-summary,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wh-code-box > summary {
+  color: var(--ag-ink);
+  font-weight: 600;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view :is(.wf-webhook-url, .wf-exec-json) {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  color: var(--ag-ink-2);
+  font-family: var(--ag-mono);
+  font-size: 11.5px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wh-code-box {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-md);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wh-code-box > summary {
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-node {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-node:hover {
+  border-color: var(--ag-line-strong);
+  box-shadow: var(--ag-shadow-xs);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-node.is-ok {
+  border-color: var(--ag-accent-border);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-node.is-err {
+  border-color: var(--ag-danger-border);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-node-head {
+  background: var(--ag-surface-2);
+  border-bottom: 1px solid var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-node-icon {
+  background: var(--ag-accent-soft);
+  color: var(--ag-primary);
+  border-radius: var(--ag-r-sm);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-node-title strong {
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+  font-weight: 650;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-node-title span {
+  color: var(--ag-muted);
+  font-family: var(--ag-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-adv-node {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-adv-node.is-selected {
+  border-color: var(--ag-primary);
+  box-shadow: 0 0 0 3px var(--ag-accent-soft);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-exec-rail {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-exec-rail-head {
+  border-bottom: 1px solid var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-inspector {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view :is(.wf-inspector-tab, .exec-event-subtab) {
+  color: var(--ag-muted);
+  font-family: var(--ag-font);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-view .wf-inspector-tab.is-active {
+  color: var(--ag-ink);
+  border-bottom-color: var(--ag-primary);
+}
+
+/* New workflow + member wizard */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-new-view .template-picker-label {
+  font-family: var(--ag-font);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-new-view .template-pick-card {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-new-view .template-pick-card:hover {
+  border-color: var(--ag-line-strong);
+  box-shadow: var(--ag-shadow-xs);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #workflow-new-view .template-pick-card.is-selected {
+  border-color: var(--ag-primary);
+  background: var(--ag-accent-soft);
+  box-shadow: 0 0 0 1px var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-new-panel {
+  max-width: 820px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-kicker {
+  font-family: var(--ag-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-step h3 {
+  font-family: var(--ag-serif);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-progress-step {
+  font-family: var(--ag-font);
+  font-size: 11.5px;
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-progress-step.is-active,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-progress-step.is-done {
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-progress-dot {
+  border: 1px solid var(--ag-line-strong);
+  background: var(--ag-surface);
+  font-family: var(--ag-mono);
+  font-size: 9px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-progress-step.is-active .member-wizard-progress-dot,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-progress-step.is-done .member-wizard-progress-dot {
+  background: var(--ag-primary);
+  border-color: var(--ag-primary);
+  color: #ffffff;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-progress-sep {
+  background: var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view :is(.member-wizard-choice, .member-wizard-toggle-row) {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: 12px;
+  box-shadow: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view :is(.member-wizard-choice, .member-wizard-toggle-row):hover {
+  border-color: var(--ag-line-strong);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-choice.is-selected,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-toggle-row.is-on {
+  border-color: var(--ag-primary);
+  background: var(--ag-accent-soft);
+  box-shadow: 0 0 0 1px var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-choice-title {
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+  font-weight: 650;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-choice-meta,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-group-choice .member-wizard-choice-meta {
+  font-family: var(--ag-mono);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  border-radius: var(--ag-r-pill);
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-choice-desc {
+  color: var(--ag-muted);
+  font-size: 12px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-field input,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-field textarea,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-field select {
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  background: var(--ag-surface);
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-field :is(input, textarea, select):focus {
+  border-color: var(--ag-primary);
+  box-shadow: 0 0 0 3px var(--ag-accent-soft);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #member-new-view .member-wizard-review-block {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: 12px;
+}
+
+/* ==========================================================================
+   10. Team settings (#team-settings-view)
+   ========================================================================== */
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .team-settings-tabbar {
+  border-bottom: 1px solid var(--ag-line);
+  gap: 20px;
+  margin-bottom: 16px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .team-settings-tabbar.team-settings-subtabbar {
+  margin-top: -8px;
+  margin-bottom: 14px;
+  border-bottom-color: var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .team-settings-tab {
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ag-muted);
+  padding: 8px 2px 10px;
+  border-bottom: 2px solid transparent;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .team-settings-tab:hover {
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .team-settings-tab.is-active,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .team-settings-tab[aria-selected="true"] {
+  color: var(--ag-ink);
+  border-bottom-color: var(--ag-primary);
+  font-weight: 650;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .team-settings-grid {
+  gap: 16px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .settings-panel {
+  padding: 18px 20px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .settings-page-head {
+  border-bottom: 1px solid var(--ag-line);
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view :is(.settings-page-heading h2, .providers-panel-heading h2, .priority-panel-head h2) {
+  font-family: var(--ag-serif);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .settings-section-head {
+  border-bottom: 1px solid var(--ag-line);
+  padding-bottom: 8px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .settings-section-head h3 {
+  font-family: var(--ag-font);
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view :is(.team-provider-priority-row, .skill-toggle-row, .provider-card, .team-user-row, .item.settings-app-card) {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view :is(.team-provider-priority-row, .skill-toggle-row, .provider-card, .team-user-row, .item.settings-app-card):hover {
+  border-color: var(--ag-line-strong);
+  background: var(--ag-surface);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view :is(.provider-card.is-on, .skill-toggle-row.is-on) {
+  background: var(--ag-surface);
+  border-color: var(--ag-accent-border);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .skill-toggle-row.is-on.is-health-attention {
+  border-color: var(--ag-warn-bg);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .provider-name {
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+  font-weight: 650;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .provider-blurb {
+  color: var(--ag-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view :is(.provider-status, .provider-default-pill) {
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-radius: var(--ag-r-pill);
+  border: 1px solid var(--ag-line);
+  background: var(--ag-surface-2);
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .provider-status.is-ready {
+  background: var(--ag-success-bg);
+  border-color: transparent;
+  color: var(--ag-success);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .provider-status.is-setup {
+  background: var(--ag-warn-bg);
+  border-color: transparent;
+  color: var(--ag-warn-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .provider-config-btn {
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  background: var(--ag-surface-2);
+  color: var(--ag-ink-2);
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .provider-config-btn:hover,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .provider-config-btn.is-active {
+  border-color: var(--ag-line-strong);
+  background: var(--ag-accent-soft);
+  color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .app-settings-panel,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .providers-panel .provider-config {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .provider-config-head h4,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .provider-server-head h4 {
+  font-family: var(--ag-font);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .priority-rank {
+  background: var(--ag-accent-soft);
+  color: var(--ag-primary);
+  border-radius: var(--ag-r-sm);
+  font-family: var(--ag-mono);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .team-user-row {
+  padding: 12px 14px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .team-user-copy strong {
+  color: var(--ag-ink);
+  font-weight: 600;
+}
+
+/* Lander preview + onboarding keep their layout but adopt Agents tokens */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view :is(.lander-panel, .lander-how, .lander-how-card, .lander-how-panel, .onboarding-step) {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view :is(.lander-eyebrow, .onboarding-progress-label) {
+  font-family: var(--ag-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-step.is-complete {
+  border-color: var(--ag-accent-border);
+  background: var(--ag-surface);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view :is(.onboarding-step-num, .onboarding-check-mark) {
+  background: var(--ag-accent-soft);
+  color: var(--ag-primary);
+  border-color: var(--ag-accent-border);
+  font-family: var(--ag-mono);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-step.is-complete :is(.onboarding-step-num, .onboarding-check-mark) {
+  background: var(--ag-success-bg);
+  color: var(--ag-success);
+  border-color: transparent;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-progress > span {
+  background: var(--ag-primary);
+}
+
+/* Filesystem panel */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-files-panel :is(.gh-code-layout, .gh-blob-box) {
+  border-radius: 14px;
+  border-color: var(--ag-line);
+  background: var(--ag-surface);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-files-panel .gh-code-sidebar {
+  background: var(--ag-surface-2);
+  border-right: 1px solid var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-files-panel :is(.gh-tree-item:hover .gh-tree-content, .gh-tree-item.is-selected .gh-tree-content, .gh-tree-item[aria-current="true"] .gh-tree-content) {
+  background: var(--ag-accent-soft);
+  color: var(--ag-primary);
+}
+
+/* ==========================================================================
+   11. Super Admin (#admin-view) + Compliance (#admin-compliance-panel)
+   ========================================================================== */
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view.admin-shell {
+  display: grid;
+  gap: 18px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .admin-home {
+  gap: 18px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .admin-hero {
+  background:
+    radial-gradient(520px 240px at 92% -30%, var(--ag-accent-soft), transparent 65%),
+    var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 16px;
+  padding: 28px 30px;
+  color: var(--ag-ink);
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .admin-hero-orbs {
+  display: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .admin-hero-badge {
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ag-primary);
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  padding: 3px 9px;
+  border-radius: var(--ag-r-pill);
+  backdrop-filter: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .admin-hero h2 {
+  margin: 14px 0 10px;
+  font-family: var(--ag-serif);
+  font-size: clamp(32px, 3.4vw, 42px);
+  font-weight: 400;
+  line-height: 1.06;
+  letter-spacing: -0.015em;
+  color: var(--ag-ink);
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  -webkit-text-fill-color: currentColor;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .admin-hero p {
+  max-width: 520px;
+  font-family: var(--ag-font);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view :is(.admin-primary, .admin-library) {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+  padding: 16px 18px;
+  gap: 14px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .admin-library h2 {
+  font-family: var(--ag-font);
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .admin-primary .panel-head {
+  border-bottom: 1px solid var(--ag-line);
+  padding-bottom: 12px;
+  margin-bottom: 0;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .team-card {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+  padding: 12px 14px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .team-card::before {
+  display: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .team-card:hover {
+  border-color: var(--ag-line-strong);
+  box-shadow: var(--ag-shadow-xs);
+  transform: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .team-avatar {
+  background: var(--ag-accent-soft);
+  color: var(--ag-primary);
+  border-radius: var(--ag-r-md);
+  font-family: var(--ag-font);
+  font-weight: 700;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .team-row-text strong {
+  font-family: var(--ag-font);
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .team-row-desc {
+  color: var(--ag-muted);
+  font-size: 12.5px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .team-row-id {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-pill);
+  color: var(--ag-muted);
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  padding: 1px 8px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .team-row-cta {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-pill);
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .team-card:hover .team-row-cta {
+  background: var(--ag-primary);
+  border-color: var(--ag-primary);
+  color: #ffffff;
+  gap: 6px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view :is(#new-team-btn, .admin-library-page #new-member-template-btn, .admin-library-page #new-workflow-template-btn, .admin-library-page #new-skill-btn) {
+  background: var(--ag-primary);
+  border-color: var(--ag-primary);
+  color: #ffffff;
+  box-shadow: none;
+  transform: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view :is(#new-team-btn, .admin-library-page #new-member-template-btn, .admin-library-page #new-workflow-template-btn, .admin-library-page #new-skill-btn):hover {
+  background: var(--ag-primary-hover);
+  border-color: var(--ag-primary-hover);
+  box-shadow: none;
+  transform: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .library-door {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+  padding: 12px 14px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .library-door:hover {
+  border-color: var(--ag-line-strong);
+  background: var(--ag-accent-soft);
+  box-shadow: none;
+  transform: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .library-door-icon {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  color: var(--ag-primary);
+  font-size: 18px;
+  filter: none;
+  width: 30px;
+  height: 30px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .library-door-kicker {
+  font-family: var(--ag-mono);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .library-door strong {
+  font-family: var(--ag-serif);
+  font-size: 27px;
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .library-door-copy {
+  color: var(--ag-muted);
+  font-size: 12px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .admin-library-page {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 14px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .admin-library-page > .panel-head {
+  border-bottom: 0;
+  padding: 0 0 4px;
+  margin: 0;
+  align-items: flex-start;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .admin-library-page > .panel-head h2 {
+  font-family: var(--ag-serif);
+  font-size: clamp(28px, 2.5vw, 34px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .admin-library-page > .panel-head .meta {
+  margin-top: 6px;
+  max-width: 640px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .admin-list-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .admin-list-toolbar .meta {
+  font-family: var(--ag-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .skillmd-import {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  background: var(--ag-surface);
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .skillmd-import h3 {
+  font-family: var(--ag-font);
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .skillmd-import form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .skillmd-import form input {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .admin-dense-row {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+/* Compliance readiness */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel .compliance-hero {
+  background:
+    radial-gradient(460px 220px at 92% -30%, var(--ag-accent-soft), transparent 65%),
+    var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 16px;
+  color: var(--ag-ink);
+  box-shadow: none;
+  padding: 24px 26px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel .compliance-eyebrow {
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ag-primary);
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  padding: 3px 9px;
+  border-radius: var(--ag-r-pill);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel .compliance-hero h3 {
+  font-family: var(--ag-serif);
+  font-size: clamp(27px, 2.7vw, 34px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel .compliance-hero p {
+  color: var(--ag-ink-2);
+  font-family: var(--ag-font);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel .compliance-hero .compliance-artifacts {
+  color: var(--ag-muted);
+  font-family: var(--ag-mono);
+  font-size: 10px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel .compliance-progress-card {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel .compliance-progress-head {
+  color: var(--ag-ink-2);
+  font-family: var(--ag-font);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel .compliance-progress-head strong {
+  font-family: var(--ag-serif);
+  font-size: 30px;
+  font-weight: 400;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel .compliance-progress-track {
+  background: var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel .compliance-progress-track span {
+  background: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel .compliance-progress-legend {
+  color: var(--ag-muted);
+  font-family: var(--ag-font);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel .compliance-progress-legend b {
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel :is(.compliance-section-card, .compliance-check, .compliance-setting-card, .compliance-block .item, .compliance-record-panel, .compliance-wizard-card, .compliance-overview-section) {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel :is(.compliance-check, .compliance-task) {
+  border-radius: 12px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel :is(.compliance-block-head h3, .compliance-section-card-head h4, .compliance-wizard-card-head h3, .compliance-setting-card-head h4) {
+  font-family: var(--ag-font);
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel :is(.compliance-check-head strong, .compliance-task-title strong, .compliance-wizard-ready-box strong) {
+  color: var(--ag-ink);
+  font-weight: 600;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel :is(.compliance-task-desc, .compliance-task-how span, .compliance-step-modal-desc, .compliance-disclaimer) {
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel .compliance-badge {
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: var(--ag-r-pill);
+  border: 1px solid var(--ag-line);
+  background: var(--ag-surface-2);
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel .compliance-badge-done {
+  background: var(--ag-success-bg);
+  border-color: transparent;
+  color: var(--ag-success);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel .compliance-badge-in_progress {
+  background: var(--ag-warn-bg);
+  border-color: transparent;
+  color: var(--ag-warn-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel :is(.compliance-check-dot, .compliance-task-dot) {
+  border-color: var(--ag-line-strong);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel .compliance-check-ok .compliance-check-dot,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel .compliance-task-done .compliance-task-dot {
+  background: var(--ag-success);
+  border-color: var(--ag-success);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel table th {
+  background: var(--ag-surface-2);
+  border-bottom: 1px solid var(--ag-line);
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel table td {
+  border-bottom: 1px solid var(--ag-line);
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-compliance-panel .compliance-policy-link strong {
+  color: var(--ag-primary);
+}
+
+/* ==========================================================================
+   12. Builder Studio (#builder-view)
+   ========================================================================== */
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view.builder-shell {
+  display: grid;
+  gap: 16px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 0 4px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-header h2 {
+  font-family: var(--ag-serif);
+  font-size: clamp(28px, 2.5vw, 34px) !important;
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-header .meta {
+  max-width: 640px;
+  color: var(--ag-ink-2) !important;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-header-controls select {
+  min-width: 170px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-split {
+  gap: 16px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view :is(.builder-chat-pane, .builder-right-pane) {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-chat-feed {
+  gap: 10px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-empty h3 {
+  font-family: var(--ag-serif);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-msg {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: 12px;
+  color: var(--ag-ink-2);
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  line-height: 1.55;
+  padding: 11px 13px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-msg-user {
+  background: var(--ag-accent-soft);
+  border-color: var(--ag-accent-border);
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-msg-error {
+  background: var(--ag-danger-bg);
+  border-color: var(--ag-danger-border);
+  color: var(--ag-danger-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-msg-meta strong {
+  color: var(--ag-ink);
+  font-weight: 600;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-tool-pill {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-pill);
+  color: var(--ag-ink-2);
+  font-family: var(--ag-mono);
+  font-size: 9.5px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-tool-pill.is-ok {
+  border-color: transparent;
+  background: var(--ag-success-bg);
+  color: var(--ag-success);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-tool-pill.is-err {
+  border-color: transparent;
+  background: var(--ag-danger-bg);
+  color: var(--ag-danger-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-composer {
+  border-top: 1px solid var(--ag-line);
+  padding: 12px 14px;
+  background: var(--ag-surface);
+  gap: 8px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-composer textarea {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-md);
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  color: var(--ag-ink);
+  padding: 10px 12px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-right-body {
+  padding: 16px;
+  gap: 14px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-boundary-banner {
+  background: var(--ag-accent-soft);
+  border: 1px solid var(--ag-accent-border);
+  border-radius: 12px;
+  color: var(--ag-accent-ink);
+  padding: 12px 14px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-boundary-banner strong {
+  color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-section h4 {
+  font-family: var(--ag-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view :is(.builder-artifact-row, .builder-card) {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: 12px;
+  box-shadow: none;
+  padding: 11px 12px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-artifact-row strong {
+  color: var(--ag-ink);
+  font-weight: 600;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-card-head strong {
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-pill {
+  font-family: var(--ag-mono);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  border-radius: var(--ag-r-pill);
+  border: 1px solid var(--ag-line);
+  background: var(--ag-surface);
+  color: var(--ag-muted);
+  padding: 1px 7px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-pill.is-ok {
+  background: var(--ag-success-bg);
+  border-color: transparent;
+  color: var(--ag-success);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-pill.is-warn {
+  background: var(--ag-warn-bg);
+  border-color: transparent;
+  color: var(--ag-warn-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-pill.is-err {
+  background: var(--ag-danger-bg);
+  border-color: transparent;
+  color: var(--ag-danger-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-q-chip {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-pill);
+  color: var(--ag-ink-2);
+  font-family: var(--ag-font);
+  font-size: 11.5px;
+  padding: 5px 11px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-q-chip:hover {
+  border-color: var(--ag-line-strong);
+  background: var(--ag-accent-soft);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #builder-view .builder-q-chip.is-selected {
+  background: var(--ag-accent-soft);
+  border-color: var(--ag-primary);
+  color: var(--ag-primary);
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   13. Dialogs, modals, menus, toasts — harmonized everywhere
+   ========================================================================== */
+
+:is(.exec-modal-backdrop, .wf-adv-modal-backdrop, .prompt-schedule-backdrop, .mw-prompt-modal-backdrop, .kb-modal-backdrop, .compliance-modal-backdrop) {
+  background: rgba(20, 28, 22, 0.46);
+  backdrop-filter: blur(3px);
+}
+
+:is(.exec-modal, .wf-adv-modal, .prompt-schedule-modal, .mw-prompt-modal, .kb-modal, .compliance-step-modal, .compliance-policy-modal, .compliance-wizard-modal, .compliance-settings-modal, .compliance-checks-modal) {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 20px;
+  box-shadow: 0 24px 70px rgba(16, 24, 16, 0.18);
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+}
+
+:is(.exec-modal, .wf-adv-modal, .prompt-schedule-modal, .mw-prompt-modal) :is(h2, h3) {
+  font-family: var(--ag-serif);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--ag-ink);
+}
+
+:is(.exec-modal, .wf-adv-modal, .prompt-schedule-modal) :is(.exec-modal-head, .wf-adv-modal-head, .prompt-schedule-head) {
+  border-bottom: 1px solid var(--ag-line);
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+}
+
+:is(.exec-modal, .wf-adv-modal, .prompt-schedule-modal) :is(.exec-modal-head h2, .wf-adv-modal-title-row h3, .prompt-schedule-head h2) {
+  font-family: var(--ag-serif);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.12;
+  color: var(--ag-ink);
+}
+
+:is(.exec-modal, .wf-adv-modal, .prompt-schedule-modal) :is(.prompt-schedule-hint, .meta) {
+  color: var(--ag-muted);
+  font-family: var(--ag-font);
+  font-size: 12px;
+}
+
+:is(.exec-modal, .wf-adv-modal, .prompt-schedule-modal) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  color: var(--ag-ink);
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+}
+
+:is(.exec-modal, .wf-adv-modal, .prompt-schedule-modal) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select) {
+  height: 34px;
+  padding: 0 10px;
+}
+
+:is(.exec-modal, .wf-adv-modal, .prompt-schedule-modal) :is(input, select, textarea):focus {
+  border-color: var(--ag-primary);
+  box-shadow: 0 0 0 3px var(--ag-accent-soft);
+  outline: none;
+}
+
+:is(.exec-modal, .wf-adv-modal, .prompt-schedule-modal) .primary {
+  background: var(--ag-primary);
+  border-color: var(--ag-primary);
+  color: #ffffff;
+  border-radius: var(--ag-r-pill);
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+:is(.exec-modal, .wf-adv-modal, .prompt-schedule-modal) .primary:hover {
+  background: var(--ag-primary-hover);
+  border-color: var(--ag-primary-hover);
+}
+
+:is(.exec-modal, .wf-adv-modal, .prompt-schedule-modal) .ghost {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  color: var(--ag-ink-2);
+  border-radius: var(--ag-r-sm);
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: none;
+}
+
+:is(.exec-modal, .wf-adv-modal, .prompt-schedule-modal) .ghost:hover {
+  background: var(--ag-accent-soft);
+  border-color: var(--ag-line-strong);
+  color: var(--ag-primary);
+}
+
+:is(.exec-modal-tabs, .wf-adv-modal-tabs, .exec-detail-tabs, .exec-event-subtabs) {
+  border-bottom: 1px solid var(--ag-line);
+  background: transparent;
+  gap: 18px;
+}
+
+:is(.exec-modal-tab, .wf-adv-modal-tab, .exec-event-subtab) {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--ag-font);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ag-muted);
+  padding: 8px 2px 10px;
+}
+
+:is(.exec-modal-tab, .wf-adv-modal-tab, .exec-event-subtab):hover {
+  color: var(--ag-ink);
+}
+
+:is(.exec-modal-tab.is-active, .wf-adv-modal-tab.is-active, .wf-adv-modal-tab[aria-selected="true"], .exec-event-subtab.is-active) {
+  color: var(--ag-ink);
+  border-bottom-color: var(--ag-primary);
+}
+
+.exec-modal .exec-event-row {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: 12px;
+}
+
+.exec-modal .exec-event-code,
+.exec-modal pre {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  font-family: var(--ag-mono);
+  font-size: 11.5px;
+  color: var(--ag-ink-2);
+}
+
+.toast {
+  left: 50%;
+  right: auto;
+  bottom: 20px;
+  transform: translateX(-50%);
+  max-width: 92vw;
+  padding: 9px 16px;
+  border-radius: var(--ag-r-pill);
+  background: #1b241d;
+  color: #f2f5f1;
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  font-weight: 500;
+  box-shadow: 0 24px 70px rgba(16, 24, 16, 0.18);
+}
+
+.toast.bad {
+  background: var(--ag-danger-ink);
+  color: #ffffff;
+}
+
+/* ==========================================================================
+   14. Responsive adjustments
+   ========================================================================== */
+
+@media (max-width: 900px) {
+  body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) .hs-main-canvas {
+    padding: 20px 16px 32px;
+  }
+
+  body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .admin-home {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #admin-view .admin-hero {
+    padding: 24px 20px;
+  }
+}
+
+@media (max-width: 560px) {
+  body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #home-view .kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) :is(.dash-hero, .detail-hero) {
+    align-items: flex-start;
+  }
+}
+
+/* ==========================================================================
+   14. Member workspace legacy controls — remaining bits not covered by 26
+   ========================================================================== */
+
+#member-view :is(.emp-exec-table-wrap, .emp-analytics-table-wrap) {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+/* Instructions / AGENTS.md editor (member Settings + /instructions) */
+#member-view .mw-instr-head h3,
+#member-view .mw-instr-head h4 {
+  font-family: var(--ag-font);
+  color: var(--ag-ink);
+}
+
+#member-view .mw-instr-tabs {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  padding: 3px;
+}
+
+#member-view .mw-instr-tab {
+  border-radius: var(--ag-r-xs);
+  color: var(--ag-muted);
+  font-family: var(--ag-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+#member-view .mw-instr-tab:hover:not(.active) {
+  color: var(--ag-ink);
+}
+
+#member-view .mw-instr-tab.active {
+  background: var(--ag-surface);
+  color: var(--ag-ink);
+  box-shadow: var(--ag-shadow-xs);
+}
+
+#member-view .mw-instr-path-bar {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  color: var(--ag-ink-2);
+  font-family: var(--ag-mono);
+  font-size: 11.5px;
+}
+
+/* Member chat slash (/) action menu — mounted on <body>, so unscoped here */
+.mw-slash-menu {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: var(--ag-shadow-md);
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+}
+
+.mw-slash-group + .mw-slash-group {
+  border-top: 1px solid var(--ag-line);
+}
+
+.mw-slash-group-label {
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ag-muted);
+}
+
+.mw-slash-item {
+  border-radius: var(--ag-r-xs);
+  color: var(--ag-ink);
+}
+
+.mw-slash-item.is-active,
+.mw-slash-item:hover {
+  background: var(--ag-accent-soft);
+}
+
+.mw-slash-label {
+  color: var(--ag-ink);
+  font-weight: 600;
+}
+
+.mw-slash-desc {
+  color: var(--ag-muted);
+}
+
+.mw-slash-enter {
+  font-family: var(--ag-mono);
+  font-size: 10px;
+  color: var(--ag-muted);
+}
+
+.mw-slash-empty {
+  color: var(--ag-muted);
+  font-family: var(--ag-font);
+}
+
+.mw-slash-empty code {
+  font-family: var(--ag-mono);
+  color: var(--ag-ink-2);
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: 6px;
+}
+
+.mw-slash-foot {
+  border-top: 1px solid var(--ag-line);
+  background: var(--ag-surface-2);
+  color: var(--ag-muted);
+  font-family: var(--ag-mono);
+  font-size: 9.5px;
+}
+
+.mw-slash-kbd {
+  border: 1px solid var(--ag-line);
+  background: var(--ag-surface);
+  color: var(--ag-muted);
+  border-radius: 6px;
+}
+
+/* Prompt Library modal inner controls (member Home + Members quick view) */
+.mw-prompt-modal {
+  border-color: var(--ag-line);
+  border-radius: 20px;
+  background: var(--ag-surface);
+  box-shadow: 0 24px 70px rgba(16, 24, 16, 0.18);
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+}
+
+.mw-prompt-modal-head {
+  border-bottom-color: var(--ag-line);
+}
+
+.mw-prompt-modal-eyebrow {
+  font-family: var(--ag-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  color: var(--ag-muted);
+}
+
+.mw-prompt-modal-hint {
+  color: var(--ag-ink-2);
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+}
+
+.mw-prompt-modal-search-wrap {
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  background: var(--ag-surface);
+  color: var(--ag-muted);
+}
+
+.mw-prompt-modal-search-wrap:focus-within {
+  border-color: var(--ag-primary);
+  box-shadow: 0 0 0 3px var(--ag-accent-soft);
+}
+
+.mw-prompt-modal-search {
+  border: 0;
+  background: transparent;
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  box-shadow: none;
+}
+
+.mw-prompt-modal-select,
+.mw-prompt-modal-clear {
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  background: var(--ag-surface);
+  color: var(--ag-ink-2);
+  font-family: var(--ag-font);
+  font-size: 12px;
+}
+
+.mw-prompt-modal-clear:hover {
+  background: var(--ag-accent-soft);
+  border-color: var(--ag-line-strong);
+  color: var(--ag-primary);
+}
+
+.mw-prompt-modal-item {
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  background: var(--ag-surface);
+  color: var(--ag-ink);
+}
+
+.mw-prompt-modal-item:hover {
+  background: var(--ag-surface-2);
+  border-color: var(--ag-line-strong);
+}
+
+.mw-prompt-modal-item-text {
+  color: var(--ag-ink-2);
+  font-family: var(--ag-font);
+}
+
+.mw-prompt-modal-badge {
+  padding: 2px 8px;
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-pill);
+  background: var(--ag-surface-2);
+  color: var(--ag-muted);
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mw-prompt-modal-badge.is-rec {
+  border-color: transparent;
+  background: var(--ag-success-bg);
+  color: var(--ag-success);
+}
+
+.mw-prompt-modal-empty {
+  color: var(--ag-muted);
+  font-family: var(--ag-font);
+}
+
+/* ==========================================================================
+   15. Team files (GitHub-style view) + onboarding / lander — Agents tokens
+   ========================================================================== */
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view #team-files-panel.gh-files-panel {
+  --gh-border: var(--ag-line);
+  --gh-border-muted: var(--ag-line);
+  --gh-canvas: var(--ag-surface);
+  --gh-subtle: var(--ag-surface-2);
+  --gh-link: var(--ag-primary);
+  --gh-fg: var(--ag-ink);
+  --gh-muted: var(--ag-muted);
+  --gh-folder: var(--ag-primary);
+  --gh-file: var(--ag-muted);
+  --gh-icon: var(--ag-muted);
+  --gh-selected: var(--ag-accent-soft);
+  --gh-mono: var(--ag-mono);
+  --gh-sans: var(--ag-font);
+  background: var(--ag-surface) !important;
+  border: 1px solid var(--ag-line) !important;
+  border-radius: 14px !important;
+  box-shadow: none !important;
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view #team-files-panel.gh-files-panel > .settings-page-head {
+  border-bottom: 1px solid var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view #team-files-panel :is(.gh-code-sidebar, .gh-blob-box, .gh-blob-panel, .gh-code-layout) {
+  background: var(--ag-surface);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view #team-files-panel .gh-code-sidebar {
+  background: var(--ag-surface-2);
+  border-right: 1px solid var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view #team-files-panel :is(.gh-files-heading, .gh-code-sidebar-head, .gh-files-count, .gh-blob-heading) {
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view #team-files-panel :is(.gh-sidebar-toolbar, .gh-sidebar-search, .gh-blob-head, .gh-blob-meta) {
+  border-color: var(--ag-line);
+  background: var(--ag-surface-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view #team-files-panel :is(.gh-branch-btn, .gh-go-to-file-wrap, .gh-go-to-file) {
+  border-color: var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  background: var(--ag-surface);
+  color: var(--ag-ink-2);
+  font-family: var(--ag-font);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view #team-files-panel .gh-tree-item:hover .gh-tree-content {
+  background: var(--ag-accent-soft);
+}
+
+/* Onboarding page: replace the legacy dark card styling with the paper/ink system */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page {
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page :is(.meta, .onboarding-hero .settings-lede, .onboarding-section-head .meta, .onboarding-step-summary, .hp-step-head .meta, .hp-field, .team-app-config > .meta) {
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-hero .eyebrow {
+  font-family: var(--ag-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-setup-title {
+  font-family: var(--ag-serif);
+  font-size: clamp(28px, 2.6vw, 34px);
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-total-label {
+  color: var(--ag-ink-2);
+  font-family: var(--ag-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-total-bar {
+  background: var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-total-bar > span {
+  background: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-section + .onboarding-section {
+  border-top-color: var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-section-head h3 {
+  font-family: var(--ag-serif);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1.12;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page :is(.onboarding-step, .hp-step) {
+  background: var(--ag-surface);
+  border-color: var(--ag-line);
+  border-radius: 14px;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page :is(.onboarding-step:hover, .hp-step:hover) {
+  border-color: var(--ag-line-strong);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page :is(.onboarding-step.is-complete, .hp-step.is-done) {
+  background: var(--ag-surface);
+  border-color: var(--ag-accent-border);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page :is(.onboarding-step-head h3, .hp-step-head h4) {
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+  font-weight: 650;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page :is(.onboarding-step-num, .hp-step-num) {
+  background: var(--ag-accent-soft);
+  border-color: var(--ag-accent-border);
+  color: var(--ag-primary);
+  font-family: var(--ag-mono);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page :is(.onboarding-step.is-complete .onboarding-step-num, .hp-step.is-done .hp-step-num) {
+  background: var(--ag-success-bg);
+  border-color: transparent;
+  color: var(--ag-success);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .step-done-mark {
+  background: var(--ag-success-bg);
+  color: var(--ag-success);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-checks li {
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-checks li.is-done {
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-check-mark {
+  border-color: var(--ag-line-strong);
+  background: var(--ag-surface);
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-checks li.is-done .onboarding-check-mark {
+  border-color: transparent;
+  background: var(--ag-success-bg);
+  color: var(--ag-success);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-step-link {
+  color: var(--ag-primary);
+  font-weight: 600;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-step-link:hover {
+  color: var(--ag-primary-hover);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page :is(.hp-progress-label, .team-app-config label, .team-app-config-title strong) {
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .hp-progress-bar {
+  background: var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .hp-progress-bar > span {
+  background: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page :is(.hp-field input, .hp-field select, .team-app-config input, .team-app-config select, .team-app-config textarea) {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page :is(.hp-field input, .team-app-config input, .team-app-config textarea)::placeholder {
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page :is(.hp-field input, .hp-field select, .team-app-config input, .team-app-config select, .team-app-config textarea):focus {
+  border-color: var(--ag-primary);
+  box-shadow: 0 0 0 3px var(--ag-accent-soft);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page :is(.hp-field select option, .team-app-config select option) {
+  background: var(--ag-surface);
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .hp-chip {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .hp-chip:hover {
+  background: var(--ag-surface);
+  border-color: var(--ag-line-strong);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .hp-chip.is-selected {
+  background: var(--ag-accent-soft);
+  border-color: var(--ag-primary);
+  box-shadow: 0 0 0 2px var(--ag-accent-soft);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .hp-chip-tag {
+  background: var(--ag-accent-soft);
+  color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page :is(.hp-config, .hp-app-config) {
+  border-top-color: var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .hp-config-done {
+  border-top-color: var(--ag-accent-border);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .hp-step-star {
+  background: var(--ag-primary);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .hp-step.hp-value-step {
+  border-color: var(--ag-line);
+  background: var(--ag-surface-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .hp-step.hp-value-step.is-ready {
+  border-color: var(--ag-accent-border);
+  background: var(--ag-surface-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .hp-prompt-card {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .hp-prompt-card:hover {
+  background: var(--ag-surface-2);
+  border-color: var(--ag-line-strong);
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .hp-prompt-card-text {
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .hp-prompt-card-go {
+  color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page :is(.hp-badge, .hp-badge-rec, .hp-badge-app) {
+  padding: 2px 8px;
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-pill);
+  background: var(--ag-surface-2);
+  color: var(--ag-muted);
+  font-family: var(--ag-mono);
+  font-size: 9px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .hp-badge-rec {
+  border-color: transparent;
+  background: var(--ag-success-bg);
+  color: var(--ag-success);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .hp-badge-app {
+  border-color: transparent;
+  background: var(--ag-accent-soft);
+  color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .ghost {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .ghost:hover {
+  background: var(--ag-accent-soft);
+  border-color: var(--ag-line-strong);
+  color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-footer {
+  border-top-color: var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-dont-show {
+  color: var(--ag-ink-2);
+  font-family: var(--ag-font);
+}
+
+/* Simplified onboarding: one welcome header and four compact step rows */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0;
+  padding: 28px 30px 24px !important;
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  box-shadow: none;
+  color-scheme: light;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-hero {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-hero .eyebrow {
+  margin: 0;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-setup-title {
+  margin: 0;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-setup-title em {
+  font-style: italic;
+  color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-hero .settings-lede {
+  margin: 0;
+  max-width: 56ch;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-total {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  max-width: 320px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-total-bar {
+  height: 4px;
+  border-radius: var(--ag-r-pill);
+  background: var(--ag-line);
+  overflow: hidden;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-total-bar > span {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: var(--ag-primary);
+  transition: width 0.25s ease;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page #team-onboarding-body {
+  margin-top: 4px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-steps {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+  align-items: stretch;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-step {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 4px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--ag-line);
+  border-radius: 0;
+  box-shadow: none;
+  transition: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-step:last-child {
+  border-bottom: 0;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-step:hover,
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-step.is-complete {
+  background: transparent;
+  border-color: var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-step-num {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--ag-r-pill);
+  border: 1px solid var(--ag-accent-border);
+  background: var(--ag-accent-soft);
+  color: var(--ag-primary);
+  font-family: var(--ag-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-step.is-complete .onboarding-step-num {
+  background: var(--ag-success-bg);
+  border-color: transparent;
+  color: var(--ag-success);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-step-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-step-copy h3 {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  font-family: var(--ag-font);
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-step-copy .onboarding-step-summary {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-step-link {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-pill);
+  background: var(--ag-surface-2);
+  color: var(--ag-primary);
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-step-link::after {
+  content: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-step-link:hover {
+  text-decoration: none;
+  background: var(--ag-accent-soft);
+  border-color: var(--ag-accent-border);
+  color: var(--ag-primary-hover);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-dont-show {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+/* Lander hero + tabs */
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-panel h2 {
+  font-family: var(--ag-serif);
+  font-size: clamp(30px, 3vw, 40px);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.018em;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-tagline {
+  font-family: var(--ag-font);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  color: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-lede {
+  color: var(--ag-ink-2);
+  font-family: var(--ag-font);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-eyebrow {
+  font-family: var(--ag-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-how-title {
+  font-family: var(--ag-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-how-tab {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: 10px;
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-how-tab:hover {
+  background: var(--ag-surface);
+  border-color: var(--ag-line-strong);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-how-tab.is-active {
+  background: var(--ag-surface);
+  border-color: var(--ag-primary);
+  box-shadow: 0 0 0 2px var(--ag-accent-soft);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-how-tab-title {
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+  font-weight: 650;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-how-tab-desc {
+  color: var(--ag-muted);
+  font-family: var(--ag-font);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-step-num {
+  background: var(--ag-accent-soft);
+  border: 1px solid var(--ag-accent-border);
+  color: var(--ag-primary);
+  font-family: var(--ag-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-how-panels {
+  border-top: 1px solid var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view :is(.lander-how-hire, .lander-how-apps, .lander-wf, .lander-exe) {
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  background: var(--ag-surface);
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view :is(.lander-how-hire-side, .lander-how-app-side, .lander-wf-side, .lander-exe-side) {
+  background: var(--ag-surface-2);
+  border-color: var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-how-side-head {
+  border-bottom-color: var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-how-side-kicker {
+  color: var(--ag-muted);
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-how-side-title {
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+  font-weight: 650;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-how-side-sub {
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view :is(.lander-how-member-filter-select, .lander-how-app-filter-select) {
+  background-color: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  color: var(--ag-ink);
+  font-family: var(--ag-font);
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view :is(.lander-how-member-filter-select, .lander-how-app-filter-select):hover {
+  border-color: var(--ag-line-strong);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-example {
+  border: 1px solid var(--ag-line);
+  border-radius: 14px;
+  background: var(--ag-surface);
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-example-tabs {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-example-tab {
+  border-radius: var(--ag-r-xs);
+  color: var(--ag-muted);
+  font-family: var(--ag-font);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-example-tab.is-active {
+  background: var(--ag-surface);
+  border-color: var(--ag-line);
+  color: var(--ag-ink);
+  box-shadow: var(--ag-shadow-xs);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-example-panel {
+  border-top-color: var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-example-title {
+  font-family: var(--ag-font);
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-example-sub {
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-example-cta {
+  background: var(--ag-primary);
+  border: 1px solid var(--ag-primary);
+  border-radius: var(--ag-r-pill);
+  color: #ffffff;
+  font-family: var(--ag-font);
+  font-weight: 600;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-example-cta:hover {
+  background: var(--ag-primary-hover);
+  border-color: var(--ag-primary-hover);
+  box-shadow: none;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-example-block {
+  background: var(--ag-surface-2);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-example-block h4 {
+  color: var(--ag-muted);
+  font-family: var(--ag-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-example-block li {
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-example-block li strong {
+  color: var(--ag-ink);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view :is(.lander-example-apps span, .lander-example-flow li) {
+  background: var(--ag-surface);
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-pill);
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-example-flow li + li::before {
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-example-note {
+  color: var(--ag-muted);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-future {
+  border-top-color: var(--ag-line);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-future-title {
+  color: var(--ag-muted);
+  font-family: var(--ag-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-future-points li {
+  color: var(--ag-ink-2);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-future-points li::before {
+  background: var(--ag-primary);
+}
+
+body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-future-points strong {
+  color: var(--ag-ink);
+}
+
+@media (max-width: 900px) {
+  body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .lander-panel h2 {
+    font-size: 28px;
+  }
+  body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-setup-title {
+    font-size: 26px;
+  }
+}
+
+@media (max-width: 640px) {
+  body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page {
+    padding: 20px 18px !important;
+  }
+  body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-step {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-step-copy {
+    flex-basis: calc(100% - 42px);
+  }
+  body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) #team-settings-view .onboarding-page .onboarding-step-link {
+    margin-left: 42px;
+  }
+}

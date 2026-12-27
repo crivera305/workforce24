@@ -55,9 +55,37 @@ npm run verify         # typecheck + tests
 The UI is the primary surface: manage team settings, members, workflows,
 executions, schedules, apps, and the marketplace at `/team/<id>/…`.
 
+### Agents (separate product, separate container)
+
+Workforce24 **Agents** is the standalone product for separate AI agents. It
+runs in its own container (`agents-app`) with its own image and compose file,
+served at `http://agents.localhost:4190`. It shares the host state root and
+`teams-app/team`, so accounts and workspaces carry over in place when a user
+upgrades to Teams.
+
+```bash
+make agents-up         # build + start Agents at http://agents.localhost:4190
+make agents-logs       # follow logs
+make agents-verify     # tsc --noEmit + npm test in a throwaway container
+make agents-down       # stop the Agents container
+```
+
+Or directly from `agents-app/`:
+
+```bash
+cd agents-app
+docker compose up -d --build   # http://agents.localhost:4190
+docker compose down
+```
+
+Agents reads `teams-app/.env.local` for `TEAMS_SECRETS_KEY` and provider keys;
+put Agents-only overrides in `agents-app/.env.local` (see
+[`agents-app/.env.example`](agents-app/.env.example)).
+
 ## Layout
 
 ```text
+agents-app/       # standalone Agents product: Dockerfile, compose, HTTP UI
 teams-app/
   bot/            # Agent SDK agent (tools, skills, lib domain code)
   ui/             # HTTP server, routes, browser client

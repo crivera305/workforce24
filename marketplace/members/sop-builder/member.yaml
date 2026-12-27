@@ -1,0 +1,10 @@
+id: sop-builder
+name: 'SOP Builder'
+description: 'Turns messy processes into clear step-by-step SOPs and checklists your team and VAs can follow.'
+category: Operations
+delegation:
+  autonomous: false
+skills:
+  - SOPs
+  - Process docs
+  - VA training

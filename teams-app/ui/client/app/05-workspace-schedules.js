@@ -85,30 +85,25 @@ function renderWorkspaceSchedules(schedules) {
   const list = Array.isArray(schedules) ? schedules : [];
   syncWorkspaceScheduleFilters(list);
   const filtered = sortWorkspaceSchedules(list.filter(workspaceScheduleMatchesFilters));
-  const active = list.filter((sch) => sch.enabled).length;
-  const paused = list.length - active;
-  const recurring = list.filter((sch) => sch.mode === "recurring").length;
   if (kpisEl) {
     kpisEl.hidden = false;
-    kpisEl.innerHTML = `
-      <div class="emp-kpi"><span class="meta">Schedules</span><strong>${list.length}</strong></div>
-      <div class="emp-kpi"><span class="meta">Active</span><strong>${active}</strong><span class="meta">${paused} paused</span></div>
-      <div class="emp-kpi"><span class="meta">Recurring</span><strong>${recurring}</strong></div>
-      <div class="emp-kpi"><span class="meta">One-time</span><strong>${list.length - recurring}</strong></div>`;
+    kpisEl.innerHTML = automationKpiCardsHtml(list);
   }
   if (countEl) {
-    countEl.textContent = `Showing ${filtered.length} of ${list.length} schedule${list.length === 1 ? "" : "s"}`;
+    countEl.textContent = `Showing ${filtered.length} of ${list.length} automation${list.length === 1 ? "" : "s"}`;
   }
   if (!filtered.length) {
-    host.innerHTML = `<p class="empty">${list.length ? "No schedules match these filters." : "No scheduled workflows yet."}</p>`;
+    host.innerHTML = `<p class="empty">${list.length ? "No automations match these filters." : "No automations yet."}</p>`;
     return;
   }
+  const page = sliceTablePage("ws-sch", filtered);
   host.innerHTML = `
+    <div class="table-pagination-block">
     <div class="emp-exec-table-wrap">
       <table class="emp-exec-table">
         <thead>
           <tr>
-            <th scope="col">Schedule</th>
+            <th scope="col">Automation</th>
             <th scope="col">Status</th>
             <th scope="col">Member</th>
             <th scope="col">Cadence</th>
@@ -120,32 +115,15 @@ function renderWorkspaceSchedules(schedules) {
           </tr>
         </thead>
         <tbody>
-          ${filtered
+          ${page.rows
             .map((sch) => {
-              const nextLocal = toDatetimeLocalValue(sch.next_run_at || sch.run_at);
-              const runCount = Number(sch.run_count) || 0;
-              const lastHtml = sch.last_execution_id
-                ? `<button type="button" class="exec-chip" data-execution-id="${escapeHtml(sch.last_execution_id)}" title="Open execution">
-                    <span class="exec-chip-id">${escapeHtml(sch.last_execution_id)}</span>
-                    ${
-                      sch.last_status
-                        ? `<span class="badge ${escapeHtml(sch.last_status)}">${escapeHtml(sch.last_status)}</span>`
-                        : ""
-                    }
-                  </button>`
-                : `<span class="meta">—</span>`;
               const memberHref = sch.member_id
                 ? teamHash(`/members/${encodeURIComponent(sch.member_id)}/scheduler`)
                 : "";
               return `
             <tr>
-              <td>
-                <div class="emp-exec-workflow">
-                  <strong>${escapeHtml(sch.name || sch.workflow_id || sch.id)}</strong>
-                  <span class="meta">${escapeHtml(sch.id || "")}</span>
-                </div>
-              </td>
-              <td><span class="badge ${sch.enabled ? "completed" : "pending"}">${sch.enabled ? "active" : "paused"}</span></td>
+              ${automationNameCellHtml(sch)}
+              ${automationStatusCellHtml(sch)}
               <td>
                 ${
                   memberHref
@@ -153,47 +131,36 @@ function renderWorkspaceSchedules(schedules) {
                     : escapeHtml(scheduleMemberLabel(sch))
                 }
               </td>
+              ${automationCadenceCellHtml(sch)}
+              ${automationWorkflowCellHtml(sch)}
               <td>
-                <div class="emp-exec-workflow">
-                  <strong>${escapeHtml(sch.mode || "—")}</strong>
-                  <span class="meta">${escapeHtml(formatCadence(sch))}</span>
-                </div>
+                ${automationNextRunInputHtml(
+                  sch,
+                  `data-ws-sch-next-run="${escapeHtml(sch.id)}" data-ws-sch-member="${escapeHtml(sch.member_id || "")}"`,
+                )}
               </td>
-              <td>
-                <div class="emp-exec-workflow">
-                  <strong>${escapeHtml(sch.workflow_name || scheduleWorkflowLabel(sch))}</strong>
-                  <span class="meta">${escapeHtml(sch.workflow_id || "")}</span>
-                </div>
-              </td>
-              <td>
-                <input
-                  type="datetime-local"
-                  class="emp-sch-next-run-input"
-                  data-ws-sch-next-run="${escapeHtml(sch.id)}"
-                  data-ws-sch-member="${escapeHtml(sch.member_id || "")}"
-                  value="${escapeHtml(nextLocal)}"
-                  title="${escapeHtml(sch.next_run_at || "Set next run")}"
-                  aria-label="Next run for ${escapeHtml(sch.name || sch.id)}"
-                />
-              </td>
-              <td>${lastHtml}</td>
-              <td><strong title="Executions for this member + workflow">${runCount}</strong></td>
+              ${automationLastRunCellHtml(sch)}
+              ${automationRunsCellHtml(sch)}
               <td>
                 <button type="button" class="ghost small" data-ws-sch-open="${escapeHtml(sch.member_id || "")}" data-ws-sch-id="${escapeHtml(sch.id)}">Open</button>
                 <button type="button" class="ghost small" data-ws-sch-run="${escapeHtml(sch.id)}" data-ws-sch-member="${escapeHtml(sch.member_id || "")}">Run now</button>
                 <button type="button" class="ghost small" data-ws-sch-toggle="${escapeHtml(sch.id)}" data-ws-sch-member="${escapeHtml(sch.member_id || "")}" data-ws-sch-enabled="${sch.enabled ? "1" : "0"}">${sch.enabled ? "Pause" : "Resume"}</button>
               </td>
-            </tr>`;
+            </tr>          `;
             })
             .join("")}
         </tbody>
       </table>
+    </div>
+    ${renderTablePagerHtml({ id: "ws-sch", ...page })}
     </div>`;
 }
 
+registerTableRenderer("ws-sch", () => renderWorkspaceSchedules(workspaceSchedulesCache));
+
 async function loadWorkspaceSchedules() {
   const host = document.getElementById("workspace-schedules");
-  if (host) host.innerHTML = `<p class="meta">Loading schedules…</p>`;
+  if (host) host.innerHTML = `<p class="meta">Loading automations…</p>`;
   const payload = await api("/api/schedules");
   workspaceSchedulesCache = Array.isArray(payload.schedules) ? payload.schedules : [];
   renderWorkspaceSchedules(workspaceSchedulesCache);
@@ -209,11 +176,11 @@ function showSchedulesPage() {
   activeWorkflowId = null;
   setChromeMode("team");
   setWorkspaceNavActive("hs-nav-schedules");
-  document.title = `Schedules · ${document.getElementById("team-name").textContent || "Team"} · Team`;
+  document.title = `Automations · ${document.getElementById("team-name").textContent || "Team"} · Team`;
   loadWorkspaceSchedules().catch((err) => {
     toast(err.message, true);
     const host = document.getElementById("workspace-schedules");
-    if (host) host.innerHTML = `<p class="empty">Could not load schedules.</p>`;
+    if (host) host.innerHTML = `<p class="empty">Could not load automations.</p>`;
   });
 }
 

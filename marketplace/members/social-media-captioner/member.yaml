@@ -1,0 +1,10 @@
+id: social-media-captioner
+name: 'Social Media Captioner'
+description: 'Writes scroll-stopping captions, hooks, and short-video scripts for every platform.'
+category: Marketing
+delegation:
+  autonomous: false
+skills:
+  - Captions
+  - Short-video hooks
+  - Hashtags

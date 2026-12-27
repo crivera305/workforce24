@@ -109,11 +109,6 @@ document.getElementById("admin-view").addEventListener("click", (event) => {
   navigate(section === "home" ? "/admin" : `/admin/${section}`);
 });
 
-document.getElementById("back-home").addEventListener("click", () => {
-  navigate(teamHash(memberBasePath()));
-});
-
-
 document.getElementById("new-team-btn").addEventListener("click", () => {
   const form = document.getElementById("new-team-form");
   const opening = form.classList.contains("hidden");
@@ -360,6 +355,7 @@ document.getElementById("skillmd-clear")?.addEventListener("click", () => {
 });
 
 document.getElementById("admin-skills-filter")?.addEventListener("input", () => {
+  resetTablePage("admin-skills");
   renderAdminSkills();
 });
 
@@ -369,6 +365,7 @@ document.getElementById("team-apps-marketplace-link")?.addEventListener("click",
 });
 
 document.getElementById("admin-skillmd-filter")?.addEventListener("input", () => {
+  resetTablePage("admin-skillmd");
   renderAdminSkills();
 });
 

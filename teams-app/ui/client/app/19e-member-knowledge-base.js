@@ -31,6 +31,7 @@ function mkbSyncMemberForActiveMember() {
   mkbState.selected = new Map();
   mkbState.loading = false;
   mkbState.loadToken += 1;
+  resetTablePage("mkb-docs");
   const badge = mkbEl("mw-nav-knowledge-count");
   if (badge) badge.textContent = "0";
   const host = mkbEl("mkb-doc-list");
@@ -102,8 +103,18 @@ function mkbRenderMemberKnowledgeBase() {
     return;
   }
 
+  const filteredDocs = docs.filter((doc) =>
+    matchesTableQuery("mkb-docs", [doc.name, doc.path, doc.directory, doc.file_type]),
+  );
+  const page = sliceTablePage("mkb-docs", filteredDocs);
+  const filterHtml = renderTableSearchHtml("mkb-docs", "Search member documents…");
+  if (!filteredDocs.length) {
+    host.innerHTML = `${filterHtml}<div class="kb-empty"><strong>No documents match your filter</strong><p class="meta">Try a different search term or clear the filter.</p></div>`;
+    mkbSyncToolbarUi();
+    return;
+  }
   const usageMap = resourceUsageItemMap(mkbState.usage);
-  host.innerHTML = docs
+  const rowsHtml = page.rows
     .map((doc) => {
       const selected = mkbState.selected.has(doc.path);
       const downloadUrl = `${kbTeamApiBase()}/knowledge-base/download${kbQ({
@@ -149,8 +160,11 @@ function mkbRenderMemberKnowledgeBase() {
       `;
     })
     .join("");
+  host.innerHTML = `${filterHtml}<div class="table-pagination-block">${rowsHtml}${renderTablePagerHtml({ id: "mkb-docs", ...page })}</div>`;
   mkbSyncToolbarUi();
 }
+
+registerTableRenderer("mkb-docs", () => mkbRenderMemberKnowledgeBase());
 
 async function loadMemberKnowledgeBase(memberId = activeMemberId) {
   if (!memberId) return;

@@ -1,0 +1,39 @@
+services:
+  agents-app:
+    container_name: agents-app
+    image: agents-app:latest
+    build:
+      # Repo root: the Agents image ships the shared teams-app backend modules.
+      context: ..
+      dockerfile: agents-app/Dockerfile
+    # Same non-root uid as teams-app so bind-mounted team/state stay writable.
+    user: "${TEAMS_UID:-1000}:${TEAMS_GID:-1000}"
+    ports:
+      # Loopback only; the Agents portal enforces its own sign-in.
+      - "127.0.0.1:${AGENTS_UI_PORT:-4190}:4190"
+    environment:
+      AGENTS_UI_HOST: "0.0.0.0"
+      AGENTS_UI_PORT: "4190"
+      TEAMS_STATE_ROOT: "/state"
+      TEAMS_MARKETPLACE_ROOT: "/marketplace"
+      # The Teams plan lives in the cloud-hosted Teams app; "Upgrade to Teams" opens this URL.
+      TEAMS_CLOUD_URL: "${TEAMS_CLOUD_URL:-https://teams.workforce24.dev}"
+      CURSOR_API_KEY: "${CURSOR_API_KEY:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
+    env_file:
+      # Shared secrets: TEAMS_SECRETS_KEY and provider keys (same file Teams uses).
+      - path: ../teams-app/.env.local
+        required: true
+      - path: .env.local
+        required: false
+    volumes:
+      # Shared platform storage: an Agents workspace is a real team under
+      # teams-app/team, and accounts/sessions live in the shared state root so
+      # the same account can sign in to the separate Teams app.
+      - ../teams-app/team:/app/teams-app/team
+      - ../teams-app/catalog:/app/teams-app/catalog:ro
+      - ../marketplace:/marketplace:ro
+      - "${TEAMS_STATE_HOST_DIR:-${HOME}/.local/state/teams-app}:/state"
+    restart: unless-stopped

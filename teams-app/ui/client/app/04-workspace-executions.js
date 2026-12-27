@@ -1,8 +1,4 @@
 // 04-workspace-executions.js — Workspace executions page (filters, KPIs, charts, heatmap, tabs). (source lines 1583-2051; concatenated in filename order into /app.js)
-function execMemberLabel(ex) {
-  return ex.member_name || ex.member_id || "—";
-}
-
 function formatWorkspaceExecDayLabel(dayKey) {
   if (!dayKey) return "";
   const d = new Date(`${dayKey}T12:00:00`);
@@ -33,59 +29,11 @@ function workspaceExecutionMatchesFilters(ex, options = {}) {
   if (memberFilter && String(ex.member_id || "") !== memberFilter) return false;
   const q = workspaceExecFilters.search.trim().toLowerCase();
   if (!q) return true;
-  const hay = [
-    ex.id,
-    ex.status,
-    ex.workflow_id,
-    execWorkflowLabel(ex),
-    ex.member_id,
-    ex.member_name,
-    ...(Array.isArray(ex.apps) ? ex.apps : []),
-    formatExecSteps(ex.steps),
-    formatExecCost(ex.cost_usd),
-    formatExecTokens(ex.tokens),
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
-  return hay.includes(q);
+  return executionSearchHaystack(ex, [ex.member_id, ex.member_name]).includes(q);
 }
 
 function sortWorkspaceExecutions(list) {
-  const sorted = [...list];
-  const key = workspaceExecFilters.sort || "created_desc";
-  const byStr = (a, b, getter, dir = 1) =>
-    String(getter(a) || "").localeCompare(String(getter(b) || ""), undefined, { sensitivity: "base" }) * dir;
-  const byNum = (a, b, getter, dir = 1) => {
-    const av = getter(a);
-    const bv = getter(b);
-    const an = typeof av === "number" && Number.isFinite(av) ? av : dir > 0 ? -Infinity : Infinity;
-    const bn = typeof bv === "number" && Number.isFinite(bv) ? bv : dir > 0 ? -Infinity : Infinity;
-    return (an - bn) * dir;
-  };
-  switch (key) {
-    case "created_asc":
-      return sorted.sort((a, b) => byStr(a, b, (x) => x.created_at, 1));
-    case "updated_desc":
-      return sorted.sort((a, b) => byStr(a, b, (x) => x.updated_at || x.created_at, -1));
-    case "duration_desc":
-      return sorted.sort((a, b) => byNum(a, b, (x) => x.duration_ms, -1));
-    case "duration_asc":
-      return sorted.sort((a, b) => byNum(a, b, (x) => x.duration_ms, 1));
-    case "cost_desc":
-      return sorted.sort((a, b) => byNum(a, b, (x) => x.cost_usd, -1));
-    case "cost_asc":
-      return sorted.sort((a, b) => byNum(a, b, (x) => x.cost_usd, 1));
-    case "status":
-      return sorted.sort((a, b) => byStr(a, b, (x) => x.status, 1) || byStr(a, b, (x) => x.created_at, -1));
-    case "workflow":
-      return sorted.sort((a, b) => byStr(a, b, execWorkflowLabel, 1) || byStr(a, b, (x) => x.created_at, -1));
-    case "member":
-      return sorted.sort((a, b) => byStr(a, b, execMemberLabel, 1) || byStr(a, b, (x) => x.created_at, -1));
-    case "created_desc":
-    default:
-      return sorted.sort((a, b) => byStr(a, b, (x) => x.created_at, -1));
-  }
+  return sortExecutionRows(list, workspaceExecFilters.sort);
 }
 
 function syncWorkspaceExecToolbar() {
@@ -108,26 +56,7 @@ function syncWorkspaceExecToolbar() {
       dayWrap.hidden = true;
     }
   }
-  if (member) {
-    const members = (state.members || []).slice().sort((a, b) =>
-      String(a.name || a.id).localeCompare(String(b.name || b.id), undefined, { sensitivity: "base" }),
-    );
-    const current = workspaceExecFilters.member;
-    member.innerHTML =
-      `<option value="">All members</option>` +
-      members
-        .map(
-          (m) =>
-            `<option value="${escapeHtml(m.id)}"${m.id === current ? " selected" : ""}>${escapeHtml(m.name || m.id)}</option>`,
-        )
-        .join("");
-    if (current && !members.some((m) => m.id === current)) {
-      member.insertAdjacentHTML(
-        "beforeend",
-        `<option value="${escapeHtml(current)}" selected>${escapeHtml(current)}</option>`,
-      );
-    }
-  }
+  if (member) fillMemberFilterOptions(member, workspaceExecFilters.member, { sortByName: true });
 }
 
 function renderWorkspaceExecKpis(list) {
@@ -139,20 +68,7 @@ function renderWorkspaceExecKpis(list) {
     return;
   }
   host.hidden = false;
-  const completed = list.filter((ex) => String(ex.status).toLowerCase() === "completed").length;
-  const failed = list.filter((ex) => String(ex.status).toLowerCase() === "failed").length;
-  const running = list.filter((ex) => ["running", "queued", "pending"].includes(String(ex.status).toLowerCase())).length;
-  const totalTokens = list.reduce((sum, ex) => sum + (Number(ex.tokens?.total) || 0), 0);
-  const costs = list.map((ex) => ex.cost_usd).filter((c) => typeof c === "number" && Number.isFinite(c));
-  const totalCost = costs.reduce((sum, c) => sum + c, 0);
-  const durations = list.map((ex) => ex.duration_ms).filter((d) => typeof d === "number" && Number.isFinite(d) && d >= 0);
-  const avg = durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : null;
-  host.innerHTML = `
-    <div class="emp-kpi"><span class="meta">Total</span><strong>${list.length}</strong></div>
-    <div class="emp-kpi"><span class="meta">Completed</span><strong>${completed}</strong><span class="meta">${failed} failed · ${running} active</span></div>
-    <div class="emp-kpi"><span class="meta">Tokens</span><strong>${escapeHtml(formatExecTokens(totalTokens))}</strong><span class="meta">${avg != null ? `avg ${formatExecDuration(avg)}` : "duration n/a"}</span></div>
-    <div class="emp-kpi"><span class="meta">Cost</span><strong>${escapeHtml(formatExecCost(totalCost))}</strong><span class="meta">${costs.length} priced run${costs.length === 1 ? "" : "s"}</span></div>
-  `;
+  host.innerHTML = executionKpisHtml(list);
 }
 
 function buildExecutionStatusBreakdown(list) {
@@ -338,76 +254,19 @@ function renderWorkspaceExecutions(executions) {
       : `<p class="empty">No executions match these filters.</p>`;
     return;
   }
-  const sortKey = workspaceExecFilters.sort;
-  const thSort = (col, label) => {
-    const active =
-      (col === "created" && (sortKey === "created_desc" || sortKey === "created_asc")) ||
-      (col === "updated" && sortKey === "updated_desc") ||
-      (col === "duration" && (sortKey === "duration_desc" || sortKey === "duration_asc")) ||
-      (col === "cost" && (sortKey === "cost_desc" || sortKey === "cost_asc")) ||
-      (col === "status" && sortKey === "status") ||
-      (col === "workflow" && sortKey === "workflow") ||
-      (col === "member" && sortKey === "member");
-    const asc = sortKey.endsWith("_asc") || sortKey === "status" || sortKey === "workflow" || sortKey === "member";
-    return `<th class="sortable${active ? ` is-sorted${asc ? " is-sorted-asc" : ""}` : ""}" data-ws-exec-sort-col="${col}" scope="col">${label}</th>`;
-  };
-  host.innerHTML = `
-    <div class="emp-exec-table-wrap">
-      <table class="emp-exec-table">
-        <thead>
-          <tr>
-            <th scope="col">Execution</th>
-            ${thSort("status", "Status")}
-            ${thSort("member", "Member")}
-            ${thSort("workflow", "Workflow")}
-            <th scope="col">Steps</th>
-            ${thSort("duration", "Duration")}
-            <th scope="col">Tokens</th>
-            ${thSort("cost", "Cost")}
-            <th scope="col">Apps</th>
-            ${thSort("created", "Created")}
-            ${thSort("updated", "Updated")}
-          </tr>
-        </thead>
-        <tbody>
-          ${filtered
-            .map((ex) => {
-              const apps = Array.isArray(ex.apps) ? ex.apps : [];
-              const appsHtml = apps.length
-                ? apps.map((a) => `<span class="badge">${escapeHtml(a)}</span>`).join("")
-                : `<span class="meta">—</span>`;
-              const memberHtml = ex.member_id
-                ? `<button type="button" class="ghost small" data-open-exec-member="${escapeHtml(ex.member_id)}">${escapeHtml(execMemberLabel(ex))}</button>`
-                : `<span class="meta">—</span>`;
-              return `
-            <tr class="exec-clickable" role="button" tabindex="0" data-execution-id="${escapeHtml(ex.id)}">
-              <td>
-                <button type="button" class="exec-chip" data-execution-id="${escapeHtml(ex.id)}" title="Open execution">
-                  <span class="exec-chip-id">${escapeHtml(ex.id)}</span>
-                </button>
-              </td>
-              <td><span class="badge ${escapeHtml(ex.status || "")}">${escapeHtml(ex.status || "unknown")}</span></td>
-              <td>${memberHtml}</td>
-              <td>
-                <div class="emp-exec-workflow">
-                  <strong>${escapeHtml(execWorkflowLabel(ex))}</strong>
-                  <span class="meta">${escapeHtml(ex.workflow_id || "")}</span>
-                </div>
-              </td>
-              <td>${escapeHtml(formatExecSteps(ex.steps))}</td>
-              <td>${escapeHtml(formatExecDuration(ex.duration_ms))}</td>
-              <td>${escapeHtml(formatExecTokens(ex.tokens))}</td>
-              <td><strong>${escapeHtml(formatExecCost(ex.cost_usd))}</strong></td>
-              <td><div class="emp-exec-apps">${appsHtml}</div></td>
-              <td title="${escapeHtml(ex.created_at || "")}">${escapeHtml(formatExecWhen(ex.created_at))}</td>
-              <td title="${escapeHtml(ex.updated_at || ex.created_at || "")}">${escapeHtml(formatExecWhen(ex.updated_at || ex.created_at))}</td>
-            </tr>`;
-            })
-            .join("")}
-        </tbody>
-      </table>
-    </div>`;
+  host.innerHTML = renderExecutionTableHtml(filtered, {
+    tableId: "ws-exec",
+    sortKey: workspaceExecFilters.sort,
+    sortAttr: "data-ws-exec-sort-col",
+    includeMember: true,
+  });
 }
+
+function resetWorkspaceExecPage() {
+  resetTablePage("ws-exec");
+}
+
+registerTableRenderer("ws-exec", () => renderWorkspaceExecutions(workspaceExecutionsCache));
 
 async function loadWorkspaceExecutions() {
   const host = document.getElementById("workspace-executions");

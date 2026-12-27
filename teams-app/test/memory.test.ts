@@ -587,7 +587,7 @@ describe("memory API (real UI server)", () => {
 
     const admin = read("ui/client/app/14-admin.js");
     assert.equal(admin.includes("showMemoryPage()"), true);
-    assert.equal(admin.includes("(workspace|knowledge|settings(?:\\/(?:ai|memory|voice|apps))?|"), true);
+    assert.equal(admin.includes("(chats|workspace|knowledge|settings(?:\\/(?:ai|memory|voice|apps))?|"), true);
 
     const nav = read("ui/client/app/12-navigation-and-member-wizard.js");
     assert.equal(nav.includes('document.getElementById("memory-view")?.classList.add("hidden")'), true);

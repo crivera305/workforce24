@@ -33,7 +33,7 @@
 
   const LOG_KIND = {
     trigger: "Trigger",
-    schedule: "Schedule",
+    schedule: "Automation",
     member: "Member",
     tool: "Tool",
     draft: "Draft",
@@ -74,7 +74,7 @@
         m("$0.06", "Est. cost", "so far"),
       ],
       logs: [
-        l("schedule", "done", "01:20:00", "Queue sweep started", "Every 30 minutes · triggered from scheduler"),
+        l("schedule", "done", "01:20:00", "Queue sweep started", "Every 30 minutes · triggered by automation"),
         l("tool", "done", "01:20:04", "hubspot.tickets.search called", "Fetched 24 open tickets"),
         l("tool", "done", "01:20:19", "slack.channel called", "Checked #support for unanswered threads"),
         l("member", "running", "01:20:31", "Support Specialist reviewing SLA risks", "Drafting summary for #support-ops"),
@@ -702,7 +702,7 @@
         m("$0.11", "Est. cost", "1 member run"),
       ],
       logs: [
-        l("schedule", "done", "10:05:00", "Backlog sweep started", "Monday 10:00 · triggered from scheduler"),
+        l("schedule", "done", "10:05:00", "Backlog sweep started", "Monday 10:00 · triggered by automation"),
         l("tool", "done", "10:05:05", "hubspot.tickets.search called", "Fetched 31 unanswered tickets"),
         l("member", "done", "10:05:31", "Support Specialist prioritized stale tickets", "Flagged 5 oldest conversations"),
         l("action", "done", "10:05:58", "Summary posted to #support-ops", "5 tickets need human review"),
@@ -730,7 +730,7 @@
         m("$0.09", "Est. cost", "1 member run"),
       ],
       logs: [
-        l("schedule", "done", "06:12:00", "Daily handoff started", "Daily 6:00 · triggered from scheduler"),
+        l("schedule", "done", "06:12:00", "Daily handoff started", "Daily 6:00 · triggered by automation"),
         l("tool", "done", "06:12:04", "hubspot.tickets.search called", "Loaded tickets updated in last 24h"),
         l("member", "done", "06:12:26", "Support Specialist summarized day", "Solved work, open risks, next priorities"),
         l("action", "done", "06:12:55", "Handoff posted to #support", "Next shift notified in Slack"),

@@ -20,13 +20,11 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
-  readFileSync,
   renameSync,
   rmSync,
   statSync,
-  writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname } from "node:path";
 import { readEncryptedTextFile, writeEncryptedJsonFile } from "./data-crypto.js";
 import type { MemberAppTool } from "./app-plugin.js";
 import {
@@ -35,13 +33,30 @@ import {
   listMemberConfigIds,
   memberMemoryDir,
   teamMemoryDir,
-  teamPaths,
 } from "./paths.js";
 import {
   migrateUsageTarget,
   recordUsageReference,
   recordUsageSearch,
 } from "./resource-usage.js";
+import {
+  buildSnippet,
+  makeTierRef,
+  memberAccessibleTiers,
+  memberDisplayName,
+  memberExistsInTeam,
+  memberLookupTiers,
+  memberTiersForScope,
+  resolvePathInRoot,
+  resolveSearchTiers,
+  retrieveFromTiers as retrieveTiered,
+  scoreFields,
+  tierRoot as tieredRoot,
+  tokenizeQuery,
+  type RetrievalOptions,
+  type TierDirs,
+  type TierRef,
+} from "./tiered-docs.js";
 
 export type MemoryTier = "team" | "member";
 export type MemoryScope = "all" | "team" | "member";
@@ -121,7 +136,7 @@ export const MEMORY_MAX_TAGS = 20;
 export const MEMORY_MAX_TAG_CHARS = 40;
 export const MEMORY_MAX_MOVE_ITEMS = 500;
 
-type TierRef = { scope: MemoryTier; memberId: string | null; teamId: string };
+const MEMORY_TIER_DIRS: TierDirs = { team: teamMemoryDir, member: memberMemoryDir };
 
 type StoredMemoryFile = {
   version?: number;
@@ -141,50 +156,13 @@ const MEMORY_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,100}$/;
 /* Helpers                                                                    */
 /* -------------------------------------------------------------------------- */
 
-function memberExistsInTeam(memberId: string, teamId: string): boolean {
-  try {
-    assertMemberId(memberId);
-  } catch {
-    return false;
-  }
-  return existsSync(join(teamPaths(teamId).membersRoot, memberId, "member.yaml"));
-}
-
-function memberDisplayName(memberId: string, teamId: string): string {
-  try {
-    const yaml = readFileSync(join(teamPaths(teamId).membersRoot, memberId, "member.yaml"), "utf8");
-    const match = /^name:\s*(.+)$/m.exec(yaml);
-    if (match) return match[1].trim().replace(/^["']|["']$/g, "");
-  } catch {
-    // fall through to id
-  }
-  return memberId;
-}
-
 function normalizeTier(input: unknown, label = "scope"): MemoryTier {
   if (input === "team" || input === "member") return input;
   throw new Error(`Invalid ${label} "${String(input)}": use "team" or "member".`);
 }
 
-function makeTierRef(
-  scope: MemoryTier,
-  memberId: string | null | undefined,
-  teamId: string = currentTeamId(),
-): TierRef {
-  if (scope === "member") {
-    const member = assertMemberId(memberId ?? "");
-    if (!memberExistsInTeam(member, teamId)) {
-      throw new Error(`Unknown member "${member}".`);
-    }
-    return { scope: "member", memberId: member, teamId };
-  }
-  return { scope: "team", memberId: null, teamId };
-}
-
 function tierRoot(ref: TierRef): string {
-  return ref.scope === "team"
-    ? teamMemoryDir(ref.teamId)
-    : memberMemoryDir(ref.memberId as string, ref.teamId);
+  return tieredRoot(ref, MEMORY_TIER_DIRS);
 }
 
 export function validateMemoryId(input: unknown): string {
@@ -197,12 +175,7 @@ export function validateMemoryId(input: unknown): string {
 
 function resolveInRoot(root: string, id: string): string {
   validateMemoryId(id);
-  const rootResolved = resolve(root);
-  const full = resolve(rootResolved, `${id}.json`);
-  if (full !== rootResolved && !full.startsWith(rootResolved + sep)) {
-    throw new Error("Path escapes the memory root.");
-  }
-  return full;
+  return resolvePathInRoot(root, `${id}.json`, "Path escapes the memory root.");
 }
 
 function sanitizeTitle(input: unknown, content: string): string {
@@ -715,109 +688,34 @@ export function moveMemories(options: {
 /* Search                                                                     */
 /* -------------------------------------------------------------------------- */
 
-const STOP_WORDS = new Set([
-  "the", "and", "for", "with", "that", "this", "from", "are", "was", "were", "have", "has",
-  "had", "what", "which", "who", "whom", "how", "when", "where", "why", "does", "did", "can",
-  "could", "should", "would", "will", "shall", "about", "into", "onto", "our", "your", "their",
-  "its", "is", "of", "to", "in", "on", "a", "an", "be", "by", "or", "as", "at", "it", "we",
-  "you", "they", "i", "me", "my", "not", "but", "if", "then", "than", "so", "do", "tell",
-  "give", "show", "find", "please", "any", "all", "there", "here",
-]);
-
 export function tokenizeMemoryQuery(query: string): string[] {
-  const raw = query
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((token) => token.length >= 2);
-  const filtered = raw.filter((token) => !STOP_WORDS.has(token));
-  return [...new Set(filtered.length ? filtered : raw)];
-}
-
-function countOccurrences(haystack: string, needle: string, cap = 20): { count: number; first: number } {
-  let count = 0;
-  let first = -1;
-  let from = 0;
-  while (count < cap) {
-    const idx = haystack.indexOf(needle, from);
-    if (idx < 0) break;
-    if (first < 0) first = idx;
-    count += 1;
-    from = idx + needle.length;
-  }
-  return { count, first };
-}
-
-function buildSnippet(text: string, tokens: string[], phrase: string, maxChars: number): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  if (!flat) return "";
-  const lower = flat.toLowerCase();
-  let idx = phrase ? lower.indexOf(phrase) : -1;
-  if (idx < 0) {
-    for (const token of tokens) {
-      const found = lower.indexOf(token);
-      if (found >= 0 && (idx < 0 || found < idx)) idx = found;
-    }
-  }
-  if (idx < 0) return flat.length > maxChars ? `${flat.slice(0, maxChars - 1)}…` : flat;
-  const start = Math.max(0, idx - Math.floor(maxChars * 0.35));
-  const end = Math.min(flat.length, start + maxChars);
-  const slice = flat.slice(start, end);
-  return `${start > 0 ? "…" : ""}${slice}${end < flat.length ? "…" : ""}`;
+  return tokenizeQuery(query);
 }
 
 function scoreMemory(entry: MemoryEntry, tokens: string[], phrase: string): number {
-  const titleLower = entry.title.toLowerCase();
-  const tagsLower = entry.tags.join(" ").toLowerCase();
-  const contentLower = entry.content.toLowerCase();
-  let score = 0;
-  let matched = 0;
-  for (const token of tokens) {
-    const titleHits = countOccurrences(titleLower, token, 3).count;
-    const tagHits = countOccurrences(tagsLower, token, 3).count;
-    const contentHits = countOccurrences(contentLower, token, 20).count;
-    if (titleHits || tagHits || contentHits) matched += 1;
-    score += titleHits * 8 + tagHits * 4 + contentHits;
-  }
-  if (phrase && phrase.length >= 4) {
-    if (titleLower.includes(phrase)) score += 20;
-    if (contentLower.includes(phrase)) score += 12;
-  }
-  if (matched === 0) return 0;
-  score += matched * 4;
-  return score;
+  return scoreFields(
+    [
+      { text: entry.title, weight: 8, cap: 3, phraseWeight: 20 },
+      { text: entry.tags.join(" "), weight: 4, cap: 3 },
+      { text: entry.content, weight: 1, cap: 20, phraseWeight: 12 },
+    ],
+    tokens,
+    phrase,
+  );
 }
 
 function retrieveFromTiers(
   tiers: TierRef[],
   query: string,
-  options?: { limit?: number; maxSnippetChars?: number },
+  options?: RetrievalOptions,
 ): MemorySearchResult {
-  const cleanQuery = String(query ?? "").trim();
-  if (!cleanQuery) return { query: cleanQuery, hits: [] };
-  const tokens = tokenizeMemoryQuery(cleanQuery);
-  if (!tokens.length) return { query: cleanQuery, hits: [] };
-  const phrase = cleanQuery.toLowerCase().replace(/\s+/g, " ");
-  const limit =
-    typeof options?.limit === "number" && Number.isFinite(options.limit)
-      ? Math.max(1, Math.min(Math.floor(options.limit), 25))
-      : 8;
-  const maxSnippetChars =
-    typeof options?.maxSnippetChars === "number" && Number.isFinite(options.maxSnippetChars)
-      ? Math.max(80, Math.min(Math.floor(options.maxSnippetChars), 1000))
-      : 260;
-
-  const hits: MemoryHit[] = [];
-  for (const rawRef of tiers) {
-    let ref: TierRef;
-    try {
-      ref = makeTierRef(rawRef.scope, rawRef.memberId, rawRef.teamId);
-    } catch {
-      continue;
-    }
-    const entries = readTierEntries(ref);
-    for (const entry of entries) {
-      const score = scoreMemory(entry, tokens, phrase);
-      if (score <= 0) continue;
+  return retrieveTiered<MemoryEntry, MemoryHit>({
+    tiers,
+    query,
+    options,
+    list: (ref) => readTierEntries(ref).map((entry) => ({ entry, text: entry.content })),
+    score: (entry, _text, tokens, phrase) => scoreMemory(entry, tokens, phrase),
+    toHit: ({ entry, text, score, tokens, phrase, maxSnippetChars }) => {
       const hit: MemoryHit = {
         scope: entry.scope,
         member_id: entry.member_id,
@@ -825,15 +723,14 @@ function retrieveFromTiers(
         title: entry.title,
         tags: entry.tags,
         score,
-        snippet: buildSnippet(entry.content, tokens, phrase, maxSnippetChars),
+        snippet: buildSnippet(text, tokens, phrase, maxSnippetChars),
         updated_at: entry.updated_at,
       };
       if (entry.member_name !== undefined) hit.member_name = entry.member_name;
-      hits.push(hit);
-    }
-  }
-  hits.sort((a, b) => b.score - a.score || a.title.localeCompare(b.title));
-  return { query: cleanQuery, hits: hits.slice(0, limit) };
+      return hit;
+    },
+    tieBreak: (a, b) => a.title.localeCompare(b.title),
+  });
 }
 
 /** Search the tiers a member can see: team memory plus their own member memory. */
@@ -843,12 +740,7 @@ export function retrieveMemoriesForMember(
   options?: { limit?: number; maxSnippetChars?: number; teamId?: string },
 ): MemorySearchResult {
   const teamId = options?.teamId ?? currentTeamId();
-  assertMemberId(memberId);
-  const tiers: TierRef[] = [{ scope: "team", memberId: null, teamId }];
-  if (memberExistsInTeam(memberId, teamId)) {
-    tiers.push({ scope: "member", memberId, teamId });
-  }
-  return retrieveFromTiers(tiers, query, options);
+  return retrieveFromTiers(memberAccessibleTiers(memberId, teamId), query, options);
 }
 
 /** Operator-portal search across a specific tier (or team + one member). */
@@ -859,25 +751,11 @@ export function retrieveMemoriesForScope(options: {
   limit?: number;
   teamId?: string;
 }): MemorySearchResult {
-  const teamId = options.teamId ?? currentTeamId();
-  const scope: MemoryScope =
-    options.scope === "team" || options.scope === "member" || options.scope === "all"
-      ? options.scope
-      : "all";
-  const tiers: TierRef[] = [];
-  if (scope === "team") {
-    tiers.push({ scope: "team", memberId: null, teamId });
-  } else if (scope === "member") {
-    tiers.push({ scope: "member", memberId: assertMemberId(options.memberId ?? ""), teamId });
-  } else {
-    tiers.push({ scope: "team", memberId: null, teamId });
-    if (options.memberId) {
-      assertMemberId(options.memberId);
-      if (memberExistsInTeam(options.memberId, teamId)) {
-        tiers.push({ scope: "member", memberId: options.memberId, teamId });
-      }
-    }
-  }
+  const tiers = resolveSearchTiers({
+    scope: options.scope,
+    memberId: options.memberId,
+    teamId: options.teamId ?? currentTeamId(),
+  });
   return retrieveFromTiers(tiers, options.query, { limit: options.limit });
 }
 
@@ -910,11 +788,7 @@ export function buildMemoryMemberTools(memberId: string): MemberAppTool[] {
         const scopeRaw = typeof input.scope === "string" ? input.scope : "all";
         const scope: MemoryScope = scopeRaw === "team" || scopeRaw === "member" ? scopeRaw : "all";
         const teamId = currentTeamId();
-        const tiers: TierRef[] = [];
-        if (scope === "team" || scope === "all") tiers.push({ scope: "team", memberId: null, teamId });
-        if ((scope === "member" || scope === "all") && memberExistsInTeam(memberId, teamId)) {
-          tiers.push({ scope: "member", memberId, teamId });
-        }
+        const tiers = memberTiersForScope(scope, memberId, teamId);
         const memories: MemorySummary[] = [];
         for (const rawRef of tiers) {
           const ref = makeTierRef(rawRef.scope, rawRef.memberId, teamId);
@@ -999,16 +873,7 @@ export function buildMemoryMemberTools(memberId: string): MemberAppTool[] {
         const id = validateMemoryId(input.id);
         const requestedScope = typeof input.scope === "string" ? input.scope : "";
         const teamId = currentTeamId();
-        const tiers: TierRef[] = [];
-        if (requestedScope === "team") {
-          tiers.push({ scope: "team", memberId: null, teamId });
-        } else if (requestedScope === "member") {
-          if (!memberExistsInTeam(memberId, teamId)) throw new Error(`Unknown member "${memberId}".`);
-          tiers.push({ scope: "member", memberId, teamId });
-        } else {
-          tiers.push({ scope: "team", memberId: null, teamId });
-          if (memberExistsInTeam(memberId, teamId)) tiers.push({ scope: "member", memberId, teamId });
-        }
+        const tiers = memberLookupTiers({ scope: requestedScope, memberId, teamId });
         for (const rawRef of tiers) {
           try {
             const entry = getMemory({ scope: rawRef.scope, memberId: rawRef.memberId, id, teamId });
@@ -1102,16 +967,12 @@ export function buildMemoryMemberTools(memberId: string): MemberAppTool[] {
         const id = validateMemoryId(input.id);
         const scopeRaw = typeof input.scope === "string" ? input.scope : "";
         const teamId = currentTeamId();
-        const tiers: TierRef[] = [];
-        if (scopeRaw === "team") {
-          tiers.push({ scope: "team", memberId: null, teamId });
-        } else if (scopeRaw === "member") {
-          if (!memberExistsInTeam(memberId, teamId)) throw new Error(`Unknown member "${memberId}".`);
-          tiers.push({ scope: "member", memberId, teamId });
-        } else {
-          if (memberExistsInTeam(memberId, teamId)) tiers.push({ scope: "member", memberId, teamId });
-          tiers.push({ scope: "team", memberId: null, teamId });
-        }
+        const tiers = memberLookupTiers({
+          scope: scopeRaw,
+          memberId,
+          teamId,
+          fallbackOrder: "member-first",
+        });
         for (const rawRef of tiers) {
           try {
             return deleteMemory({ scope: rawRef.scope, memberId: rawRef.memberId, id, teamId });

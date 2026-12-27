@@ -2,6 +2,7 @@
 function bindMemberFilter(id, key) {
   document.getElementById(id)?.addEventListener("change", (e) => {
     memberFilters[key] = e.target.value;
+    resetTablePage("members-directory");
     renderMembers();
   });
 }
@@ -14,6 +15,7 @@ document.getElementById("members-filter-clear")?.addEventListener("click", () =>
   const search = document.getElementById("members-search");
   if (search) search.value = "";
   populateMemberFilters();
+  resetTablePage("members-directory");
   renderMembers();
 });
 

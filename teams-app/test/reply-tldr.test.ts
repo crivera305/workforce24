@@ -158,7 +158,12 @@ describe("reply TL;DR derivation", () => {
     assert.match(renderScript, /class="chat-tldr"/);
     assert.match(renderScript, /<span class="chat-tldr-label">TL;DR<\/span>/);
 
-    const voiceScript = readFileSync(join(ROOT, "ui/client/app/19-member-voice.js"), "utf8");
+    const voiceScript = [
+      "19-member-voice.js",
+      "19v3-member-voice-summary.js",
+    ]
+      .map((file) => readFileSync(join(ROOT, "ui/client/app", file), "utf8"))
+      .join("\n");
     assert.match(voiceScript, /function memberVoiceMessageTldr/);
     assert.match(voiceScript, /function memberVoiceMessageBodyForDisplay/);
     assert.match(voiceScript, /memberVoiceSpeak\(config, msg\.content, \{ key: `msg:\$\{idx\}`, tldr: memberVoiceMessageTldr\(msg\) \}\);/);

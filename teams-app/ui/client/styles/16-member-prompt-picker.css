@@ -663,16 +663,24 @@
   }
 }
 
-/* Narrower screens: stack the prompt library under the chat so both stay full width. */
-@media (max-width: 1360px) {
+/* Narrower screens: stack the prompt library under the chat so the chat column
+   and the right-hand Agent details sidebar keep a comfortable width. */
+@media (max-width: 1680px) {
   .mw-chat-page .mw-chat-layout {
     flex-direction: column;
     overflow-y: auto;
   }
 
-  .mw-chat-page .mw-chat-main {
+  .mw-chat-page .mw-chat-body {
     order: 1;
     flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .mw-chat-page .mw-chat-main {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
     overflow: visible;
   }
 

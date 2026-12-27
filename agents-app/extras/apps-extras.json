@@ -1,0 +1,74 @@
+[
+  {
+    "id": "hubspot",
+    "name": "HubSpot",
+    "mark": "H",
+    "tone": "clay",
+    "category": "CRM",
+    "desc": "Work CRM contacts, deals, and tickets — create records, update pipelines, and log notes."
+  },
+  {
+    "id": "github",
+    "name": "GitHub",
+    "mark": "G",
+    "tone": "slate",
+    "category": "Engineering",
+    "desc": "Access repositories, search and read code, inspect issues and pull requests, and review changes."
+  },
+  {
+    "id": "slack",
+    "name": "Slack",
+    "mark": "S",
+    "tone": "plum",
+    "category": "Communication",
+    "desc": "Send channel and direct messages, look up users, list channels, and run support-ops Slack workflows."
+  },
+  {
+    "id": "browser",
+    "name": "Browser",
+    "mark": "B",
+    "tone": "sky",
+    "category": "Web",
+    "desc": "Browse websites with a headless browser — open pages, read content, click and type, search the web, and capture screenshots."
+  },
+  {
+    "id": "openai",
+    "name": "OpenAI Image",
+    "mark": "O",
+    "tone": "sage",
+    "category": "Media",
+    "desc": "Generate and edit images with OpenAI-compatible APIs — save results to the workspace and embed them in chat or workflows."
+  },
+  {
+    "id": "elevenlabs",
+    "name": "ElevenLabs",
+    "mark": "E",
+    "tone": "violet",
+    "category": "Voice",
+    "desc": "Manage Conversational AI voice agents, voices, text-to-speech synthesis, and outbound voice calls."
+  },
+  {
+    "id": "runway",
+    "name": "Runway",
+    "mark": "R",
+    "tone": "rose",
+    "category": "Media",
+    "desc": "Generate AI videos from text prompts and multiple images with Runway models — save results to the workspace."
+  },
+  {
+    "id": "twilio",
+    "name": "Twilio",
+    "mark": "T",
+    "tone": "teal",
+    "category": "Messaging",
+    "desc": "Send and read SMS messages, place voice calls, and pair numbers with voice agents."
+  },
+  {
+    "id": "ftp",
+    "name": "FTP",
+    "mark": "F",
+    "tone": "sand",
+    "category": "Files",
+    "desc": "Upload and download files from the team's remote FTP/FTPS server."
+  }
+]

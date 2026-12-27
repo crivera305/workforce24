@@ -1,0 +1,14 @@
+# Build context is the repo root (see docker-compose.yml). Keep the context
+# small and never send local secrets into the daemon.
+**/node_modules
+**/.git
+**/.env
+**/.env.*
+**/*.log
+**/.DS_Store
+**/secrets.json
+
+# Not shipped in the Agents image.
+agents-app/index.html
+compliance
+marketing

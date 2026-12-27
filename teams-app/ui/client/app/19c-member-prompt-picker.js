@@ -226,8 +226,8 @@ function memberPromptPickerProactivityCardHtml(item) {
       type="button"
       class="mw-prompt-schedule-btn"
       data-mw-prompt-schedule="${escapeHtml(item.id || "")}"
-      title="Schedule this prompt"
-      aria-label="Schedule ${escapeHtml(item.title || "prompt")}"
+      title="Automate this prompt"
+      aria-label="Automate ${escapeHtml(item.title || "prompt")}"
     >
       ${memberPromptPickerScheduleIcon()}
     </button>
@@ -475,12 +475,12 @@ function openPromptScheduleModal({
   daysOfWeek = [],
 } = {}) {
   if (!activeMemberId) {
-    toast("Open a member before scheduling a prompt.", true);
+    toast("Open a member before creating an automation.", true);
     return;
   }
   const promptText = String(prompt || "").trim();
   if (!promptText) {
-    toast("This prompt has no text to schedule.", true);
+    toast("This prompt has no text to automate.", true);
     return;
   }
   document.getElementById("prompt-schedule-backdrop")?.remove();
@@ -500,8 +500,8 @@ function openPromptScheduleModal({
     <div class="prompt-schedule-modal" role="dialog" aria-modal="true" aria-labelledby="prompt-schedule-title">
       <div class="prompt-schedule-head">
         <div>
-          <h2 id="prompt-schedule-title">Schedule prompt</h2>
-          <p class="prompt-schedule-hint">Runs this prompt with ${escapeHtml(memberName)} on your schedule.</p>
+          <h2 id="prompt-schedule-title">New automation</h2>
+          <p class="prompt-schedule-hint">Automatically runs this prompt with ${escapeHtml(memberName)} on your schedule.</p>
         </div>
         <button type="button" class="ghost" data-prompt-schedule-cancel aria-label="Close">Close</button>
       </div>
@@ -555,7 +555,7 @@ function openPromptScheduleModal({
         <div class="prompt-schedule-actions">
           <button type="button" class="ghost prompt-schedule-preview-btn" data-prompt-schedule-preview>Preview in new chat</button>
           <button type="button" class="ghost" data-prompt-schedule-cancel>Cancel</button>
-          <button type="submit" class="primary" id="prompt-schedule-submit">Schedule prompt</button>
+          <button type="submit" class="primary" id="prompt-schedule-submit">Create automation</button>
         </div>
       </form>
     </div>`;
@@ -686,7 +686,7 @@ function openPromptScheduleModal({
     const submit = backdrop.querySelector("#prompt-schedule-submit");
     if (submit) {
       submit.disabled = true;
-      submit.textContent = "Scheduling…";
+      submit.textContent = "Creating…";
     }
     try {
       const created = await api(`/api/members/${encodeURIComponent(activeMemberId)}/schedules`, {
@@ -718,12 +718,12 @@ function openPromptScheduleModal({
         }
       }
       close();
-      toast(`Prompt scheduled — ${labelVal}`);
+      toast(`Automation created — ${labelVal}`);
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err), true);
       if (submit) {
         submit.disabled = false;
-        submit.textContent = "Schedule prompt";
+        submit.textContent = "Create automation";
       }
     }
   });

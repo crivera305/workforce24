@@ -1,4 +1,4 @@
-// 18b-resource-usage.js — Shared rendering for Knowledge Base and Memory usage analytics (searches, search hits, and references).
+// 18b-resource-usage.js — Shared rendering for Knowledge Base and Brain usage analytics (searches, search hits, and references).
 
 function resourceUsageItemKey(resourceType, target) {
   const scope = target?.scope === "member" ? "member" : "team";
@@ -37,7 +37,7 @@ function resourceUsageLocation(item, resourceType) {
     const owner = item.member_name || kbMemberName(item.member_id) || item.member_id || "Member";
     return `${owner}${location ? ` · ${location}` : ""}`;
   }
-  return location || (resourceType === "memory" ? "Shared memory" : "Team knowledge");
+  return location || (resourceType === "memory" ? "Shared Brain" : "Team knowledge");
 }
 
 function resourceUsageInlineHtml(usage) {
@@ -140,7 +140,7 @@ function resourceUsageSummaryHtml(summary, options = {}) {
   const rankHead = `
     <div class="usage-rank-head" aria-hidden="true">
       <span>#</span>
-      <span>${resourceType === "memory" ? "Memory" : "Document"}</span>
+      <span>${resourceType === "memory" ? "Brain" : "Document"}</span>
       <span>Tier</span>
       <span>Search hits</span>
       <span>References</span>

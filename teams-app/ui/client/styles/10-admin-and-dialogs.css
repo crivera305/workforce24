@@ -688,10 +688,6 @@
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.onboarding-step:hover {
-  border-color: var(--hs-border-dark, #99acc2);
-}
-
 .onboarding-step.is-complete {
   border-color: var(--hs-border-light, #dfe3eb);
   background: #fff;

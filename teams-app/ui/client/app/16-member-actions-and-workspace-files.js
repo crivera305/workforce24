@@ -22,16 +22,19 @@ document.getElementById("duplicate-member-btn").addEventListener("click", () => 
 
 document.getElementById("emp-exec-search")?.addEventListener("input", (event) => {
   memberExecFilters.search = String(event.target.value || "");
+  resetTablePage("member-exec");
   renderMemberExecutions(memberExecutionsCache);
 });
 
 document.getElementById("emp-exec-status")?.addEventListener("change", (event) => {
   memberExecFilters.status = String(event.target.value || "");
+  resetTablePage("member-exec");
   renderMemberExecutions(memberExecutionsCache);
 });
 
 document.getElementById("emp-exec-sort")?.addEventListener("change", (event) => {
   memberExecFilters.sort = String(event.target.value || "created_desc");
+  resetTablePage("member-exec");
   renderMemberExecutions(memberExecutionsCache);
 });
 
@@ -39,6 +42,7 @@ document.getElementById("emp-exec-clear")?.addEventListener("click", () => {
   memberExecFilters.search = "";
   memberExecFilters.status = "";
   memberExecFilters.sort = "created_desc";
+  resetTablePage("member-exec");
   renderMemberExecutions(memberExecutionsCache);
 });
 
@@ -56,6 +60,7 @@ document.getElementById("detail-executions")?.addEventListener("click", (event) 
   };
   if (!map[col]) return;
   memberExecFilters.sort = map[col];
+  resetTablePage("member-exec");
   renderMemberExecutions(memberExecutionsCache);
 });
 
@@ -71,17 +76,20 @@ document.getElementById("member-logs-type-filter")?.addEventListener("change", (
   ].includes(value)
     ? value
     : "all";
+  resetTablePage("member-logs");
   renderMemberLogs(memberLogsCache, { force: true });
 });
 
 document.getElementById("member-logs-search")?.addEventListener("input", (event) => {
   memberLogsSearch = String(event.target.value || "");
+  resetTablePage("member-logs");
   renderMemberLogs(memberLogsCache, { force: true });
 });
 
 document.getElementById("member-logs-clear")?.addEventListener("click", () => {
   memberLogsSearch = "";
   memberLogsTypeFilter = "all";
+  resetTablePage("member-logs");
   renderMemberLogs(memberLogsCache, { force: true });
 });
 
@@ -111,6 +119,7 @@ document.getElementById("detail-section-select").addEventListener("change", (eve
   if (!activeMemberId) return;
   const target = event.target.value;
   if (target === "chat") setMemberChatViewMode("home");
+  else if (target === "chats") setMemberChatViewMode("list");
   navigate(teamHash(`${memberBasePath()}/${activeMemberId}/${target}`));
 });
 
@@ -181,6 +190,33 @@ document.getElementById("mw-sidebar")?.addEventListener("click", (event) => {
   }
   navigate(teamHash(`${memberBasePath()}/${activeMemberId}/${section}`));
   closeMemberSidebarDrawer();
+});
+
+document.getElementById("mw-nav-chat")?.addEventListener("click", () => {
+  if (!activeMemberId) return;
+  memberChatScope = "chat";
+  if (typeof syncMemberChatScopeToggle === "function") syncMemberChatScopeToggle();
+  const listSearch = document.getElementById("mw-chat-list-search");
+  if (listSearch) listSearch.value = "";
+  activeChatId = null;
+  setMemberChatViewMode("list");
+  navigate(teamHash(`${memberBasePath()}/${encodeURIComponent(activeMemberId)}/chats`));
+  closeMemberSidebarDrawer();
+});
+
+document.getElementById("mw-chat-list-search")?.addEventListener("input", () => {
+  renderChatList();
+});
+
+document.getElementById("mw-chat-list-new-btn")?.addEventListener("click", () => {
+  if (!activeMemberId) return;
+  setMemberChatViewMode("home");
+  if (activeMemberSection !== "chat") {
+    navigate(teamHash(`${memberBasePath()}/${encodeURIComponent(activeMemberId)}/chat`));
+  } else {
+    syncMemberChatUrl(null);
+  }
+  setTimeout(() => document.getElementById("mw-hero-input")?.focus(), 40);
 });
 
 document.getElementById("mw-sidebar-toggle")?.addEventListener("click", () => {
@@ -633,57 +669,16 @@ function ensureWorkspaceDirsExpandedFor(path) {
 }
 
 function renderWorkspaceTreeNodes(node, depth = 0) {
-  const level = depth + 1;
-  return sortedTeamTreeChildren(node)
-    .map((child) => {
-      if (child.kind === "dir") {
-        const open = workspaceState.expandedDirs.has(child.path);
-        return `
-          <div class="gh-tree-group" role="group">
-            <button type="button" class="gh-tree-item is-dir${open ? " is-open" : ""}" role="treeitem" aria-expanded="${open}" aria-level="${level}" data-workspace-toggle-dir="${escapeHtml(child.path)}" style="--level:${level}">
-              <span class="gh-tree-spacer" aria-hidden="true"></span>
-              <span class="gh-tree-toggle" aria-hidden="true">${GH_ICON_CHEVRON}</span>
-              <span class="gh-tree-content">
-                <span class="gh-tree-visual" aria-hidden="true">${GH_ICON_DIR}</span>
-                <span class="gh-tree-label">${escapeHtml(child.name)}</span>
-              </span>
-            </button>
-            ${open ? `<div class="gh-tree-children">${renderWorkspaceTreeNodes(child, depth + 1)}</div>` : ""}
-          </div>`;
-      }
-      const selected = child.path === workspaceState.selectedPath;
-      return `
-        <button type="button" class="gh-tree-item is-file${selected ? " is-selected" : ""}" role="treeitem"${selected ? ' aria-current="true"' : ""} aria-selected="${selected}" aria-level="${level}" data-view-workspace-file="${escapeHtml(child.path)}" style="--level:${level}" title="${escapeHtml(child.path)}">
-          <span class="gh-tree-spacer" aria-hidden="true"></span>
-          <span class="gh-tree-toggle is-empty" aria-hidden="true"></span>
-          <span class="gh-tree-content">
-            <span class="gh-tree-visual" aria-hidden="true">${GH_ICON_FILE}</span>
-            <span class="gh-tree-label">${escapeHtml(child.name)}</span>
-          </span>
-        </button>`;
-    })
-    .join("");
+  return renderGhTreeNodes(node, depth, {
+    expandedDirs: workspaceState.expandedDirs,
+    selectedPath: workspaceState.selectedPath,
+    dirAttr: "data-workspace-toggle-dir",
+    fileAttr: "data-view-workspace-file",
+  });
 }
 
 function renderWorkspaceFilePathCrumbs(filePath) {
-  const el = document.getElementById("workspace-file-path-crumbs");
-  if (!el) return;
-  const repo = workspaceState.relativeRoot || "workspace";
-  if (!filePath) {
-    el.innerHTML = `<span class="gh-crumb-current">${escapeHtml(repo)}</span>`;
-    return;
-  }
-  const parts = filePath.split("/").filter(Boolean);
-  const bits = [`<span class="gh-crumb-root">${escapeHtml(repo)}</span>`];
-  parts.forEach((part, index) => {
-    bits.push(`<span class="gh-crumb-sep">/</span>`);
-    if (index === parts.length - 1) {
-      bits.push(`<strong class="gh-crumb-current">${escapeHtml(part)}</strong>`);
-    } else {
-      bits.push(`<span class="gh-crumb-seg">${escapeHtml(part)}</span>`);
-    }
-  });
-  el.innerHTML = bits.join("");
+  renderGhFilePathCrumbs("workspace-file-path-crumbs", filePath, workspaceState.relativeRoot || "workspace");
 }
 
 function showWorkspacePreviewPlaceholder(message) {
@@ -906,11 +901,16 @@ async function viewWorkspaceFile(filePath) {
 function openConfirmModal({ title, message, confirmLabel = "Confirm", danger = false }) {
   return new Promise((resolve) => {
     document.getElementById("confirm-modal-backdrop")?.remove();
-    const backdrop = document.createElement("div");
-    backdrop.id = "confirm-modal-backdrop";
-    backdrop.className = "exec-modal-backdrop";
-    backdrop.innerHTML = `
-      <div class="exec-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title" style="max-width:440px;">
+    let settled = false;
+    const settle = (accepted) => {
+      if (settled) return;
+      settled = true;
+      resolve(accepted);
+    };
+    const shell = openModalShell({
+      id: "confirm-modal-backdrop",
+      labelledBy: "confirm-modal-title",
+      html: `
         <div class="exec-modal-head">
           <h2 id="confirm-modal-title">${escapeHtml(title)}</h2>
           <button type="button" class="ghost" data-confirm-cancel>Close</button>
@@ -920,26 +920,13 @@ function openConfirmModal({ title, message, confirmLabel = "Confirm", danger = f
           <button type="button" class="ghost" data-confirm-cancel>Cancel</button>
           <button type="button" class="${danger ? "danger" : "primary"}" data-confirm-ok>${escapeHtml(confirmLabel)}</button>
         </div>
-      </div>
-    `;
-    const finish = (accepted) => {
-      window.removeEventListener("keydown", onKey);
-      backdrop.remove();
-      resolve(accepted);
-    };
-    const onKey = (e) => {
-      if (e.key === "Escape") finish(false);
-    };
-    window.addEventListener("keydown", onKey);
-    backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop) finish(false);
+      `,
+      closeSelector: "[data-confirm-cancel]",
+      focusSelector: "[data-confirm-ok]",
+      onClose: (reason) => settle(reason === "ok"),
     });
-    backdrop.querySelectorAll("[data-confirm-cancel]").forEach((btn) => {
-      btn.addEventListener("click", () => finish(false));
-    });
-    backdrop.querySelector("[data-confirm-ok]")?.addEventListener("click", () => finish(true));
-    document.body.appendChild(backdrop);
-    backdrop.querySelector("[data-confirm-ok]")?.focus();
+    shell.dialog.style.maxWidth = "440px";
+    shell.dialog.querySelector("[data-confirm-ok]")?.addEventListener("click", () => shell.close("ok"));
   });
 }
 

@@ -1,0 +1,12 @@
+{
+  "name": "agents-app",
+  "private": true,
+  "type": "module",
+  "description": "Workforce24 Agents — hire and run separate AI agents (Teams is a separate app)",
+  "scripts": {
+    "start": "cd ../teams-app && node --import ./scripts/load-env.mjs --import tsx ../agents-app/lib/server.ts",
+    "dev": "cd ../teams-app && node --import ./scripts/load-env.mjs --import tsx ../agents-app/lib/server.ts",
+    "check": "../teams-app/node_modules/.bin/tsc --noEmit -p tsconfig.json",
+    "test": "cd ../teams-app && node --import ./scripts/load-env.mjs --import tsx --import ./test/setup-env.ts --test ../agents-app/test/*.test.ts"
+  }
+}

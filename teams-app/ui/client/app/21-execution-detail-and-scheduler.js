@@ -386,12 +386,30 @@ function renderExecutionEventsTab(events, tasks, retryOpts = null) {
   return `<div class="exec-events-list">${eventRows}</div>${taskBlock}`;
 }
 
+let lastExecutionDetailLogs = [];
 function renderExecutionLogsTab(logs) {
   const list = Array.isArray(logs) ? logs : [];
+  if (Array.isArray(logs)) lastExecutionDetailLogs = list;
   if (!list.length) {
     return `<p class="empty">No member logs reference this execution yet.</p>`;
   }
-  const rows = list
+  const filtered = list.filter((entry) =>
+    matchesTableQuery("exec-detail-logs", [
+      entry.at,
+      entry.level,
+      entry.source,
+      entry.message,
+      entry.details?.step_id,
+      entry.details?.analytics?.model,
+    ]),
+  );
+  const page = sliceTablePage("exec-detail-logs", filtered);
+  if (!filtered.length) {
+    return `<p class="meta" style="margin:0 0 8px;">Member activity linked to this execution (${list.length}).</p>
+      ${renderTableSearchHtml("exec-detail-logs", "Search execution logs…")}
+      <p class="empty">No logs match your filter.</p>`;
+  }
+  const rows = page.rows
     .map((entry) => {
       const details = entry.details || {};
       const analytics = details.analytics || null;
@@ -451,25 +469,35 @@ function renderExecutionLogsTab(logs) {
     .join("");
   return `
     <p class="meta" style="margin:0 0 8px;">Member activity linked to this execution (${list.length}).</p>
-    <div class="emp-logs-table-wrap exec-logs-table-wrap">
-      <table class="emp-logs-table exec-logs-table">
-        <thead>
-          <tr>
-            <th scope="col">When</th>
-            <th scope="col">Level</th>
-            <th scope="col">Source</th>
-            <th scope="col">Message</th>
-            <th scope="col">Model</th>
-            <th scope="col">Tokens</th>
-            <th scope="col" title="Step cost; Σ is agent cumulative when recorded that way">Cost</th>
-            <th scope="col">Duration</th>
-            <th scope="col"></th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
+    <div class="table-pagination-block">
+      ${renderTableSearchHtml("exec-detail-logs", "Search execution logs…")}
+      <div class="emp-logs-table-wrap exec-logs-table-wrap">
+        <table class="emp-logs-table exec-logs-table">
+          <thead>
+            <tr>
+              <th scope="col">When</th>
+              <th scope="col">Level</th>
+              <th scope="col">Source</th>
+              <th scope="col">Message</th>
+              <th scope="col">Model</th>
+              <th scope="col">Tokens</th>
+              <th scope="col" title="Step cost; Σ is agent cumulative when recorded that way">Cost</th>
+              <th scope="col">Duration</th>
+              <th scope="col"></th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      ${renderTablePagerHtml({ id: "exec-detail-logs", ...page })}
     </div>`;
 }
+
+registerTableRenderer("exec-detail-logs", () => {
+  const panel = document.querySelector(".exec-modal-tab-panel[data-exec-panel='logs']");
+  if (!panel) return;
+  panel.innerHTML = renderExecutionLogsTab(lastExecutionDetailLogs);
+});
 
 function openExecutionDetail(executionId) {
   if (!executionId) return;
@@ -810,14 +838,14 @@ function resetSchedulerForm() {
   const editId = document.getElementById("emp-sch-edit-id");
   if (editId) editId.value = "";
   const title = document.getElementById("emp-sch-form-title");
-  if (title) title.textContent = "Add to Scheduler";
+  if (title) title.textContent = "New automation";
   const hint = document.getElementById("emp-sch-edit-hint");
   if (hint) {
     hint.textContent = "";
     hint.classList.add("hidden");
   }
   const btn = document.getElementById("emp-sch-create-btn");
-  if (btn) btn.textContent = "Create schedule";
+  if (btn) btn.textContent = "Create automation";
   document.getElementById("emp-sch-cancel-btn")?.classList.add("hidden");
   const modeSel = document.getElementById("emp-sch-mode");
   if (modeSel) modeSel.value = "once";
@@ -841,7 +869,7 @@ function beginEditSchedule(sch) {
   const editId = document.getElementById("emp-sch-edit-id");
   if (editId) editId.value = sch.id;
   const title = document.getElementById("emp-sch-form-title");
-  if (title) title.textContent = "Edit in Scheduler";
+  if (title) title.textContent = "Edit automation";
   const hint = document.getElementById("emp-sch-edit-hint");
   if (hint) {
     hint.textContent = `Editing ${sch.name || sch.id}. Save to update label, cadence, next run, workflow, or input.`;
@@ -915,32 +943,43 @@ async function saveScheduleNextRun(scheduleId, localValue, memberId = activeMemb
   }
 }
 
-async function loadMemberSchedules(memberId = activeMemberId) {
+let memberSchedulesMemberId = "";
+function renderMemberSchedulesTable() {
   const listEl = document.getElementById("emp-sch-list");
-  if (!listEl || !memberId) return;
-  try {
-    const data = await api(`/api/members/${encodeURIComponent(memberId)}/schedules`);
-    const items = Array.isArray(data.schedules) ? data.schedules : [];
-    memberSchedulesState = items;
-    if (!items.length) {
-      listEl.innerHTML = `<p class="empty">No scheduled workflows yet.</p>`;
-      return;
-    }
-    const active = items.filter((sch) => sch.enabled).length;
-    const paused = items.length - active;
-    listEl.innerHTML = `
-      <div class="emp-analytics-kpis emp-exec-kpis">
-        <div class="emp-kpi"><span class="meta">Schedules</span><strong>${items.length}</strong></div>
-        <div class="emp-kpi"><span class="meta">Active</span><strong>${active}</strong><span class="meta">${paused} paused</span></div>
-        <div class="emp-kpi"><span class="meta">Recurring</span><strong>${items.filter((s) => s.mode === "recurring").length}</strong></div>
-        <div class="emp-kpi"><span class="meta">One-time</span><strong>${items.filter((s) => s.mode !== "recurring").length}</strong></div>
-      </div>
-      <p class="meta">Showing ${items.length} schedule${items.length === 1 ? "" : "s"}</p>
+  if (!listEl) return;
+  const items = Array.isArray(memberSchedulesState) ? memberSchedulesState : [];
+  if (!items.length) {
+    listEl.innerHTML = `<p class="empty">No automations yet — create one to put this member on a schedule.</p>`;
+    return;
+  }
+  const filtered = items.filter((sch) =>
+    matchesTableQuery("member-sch", [
+      sch.id,
+      sch.name,
+      sch.workflow_id,
+      sch.workflow_name,
+      sch.mode,
+      sch.last_status,
+      sch.last_execution_id,
+    ]),
+  );
+  const page = sliceTablePage("member-sch", filtered);
+  const filterHtml = renderTableSearchHtml("member-sch", "Search automations…");
+  const countHtml = `<p class="meta">Showing ${filtered.length === items.length ? items.length : `${filtered.length} of ${items.length}`} automation${items.length === 1 ? "" : "s"}</p>`;
+  if (!filtered.length) {
+    listEl.innerHTML = `<div class="emp-analytics-kpis emp-exec-kpis">${automationKpiCardsHtml(items)}</div>${countHtml}${filterHtml}<p class="empty">No automations match your filter.</p>`;
+    return;
+  }
+  listEl.innerHTML = `
+    <div class="emp-analytics-kpis emp-exec-kpis">${automationKpiCardsHtml(items)}</div>
+    ${countHtml}
+    <div class="table-pagination-block">
+      ${filterHtml}
       <div class="emp-exec-table-wrap">
         <table class="emp-exec-table">
           <thead>
             <tr>
-              <th scope="col">Schedule</th>
+              <th scope="col">Automation</th>
               <th scope="col">Status</th>
               <th scope="col">Cadence</th>
               <th scope="col">Workflow</th>
@@ -951,53 +990,19 @@ async function loadMemberSchedules(memberId = activeMemberId) {
             </tr>
           </thead>
           <tbody>
-            ${items
+            ${page.rows
               .map((sch) => {
-                const nextLocal = toDatetimeLocalValue(sch.next_run_at || sch.run_at);
-                const runCount = Number(sch.run_count) || 0;
-                const lastHtml = sch.last_execution_id
-                  ? `<button type="button" class="exec-chip" data-execution-id="${escapeHtml(sch.last_execution_id)}" title="Open execution">
-                      <span class="exec-chip-id">${escapeHtml(sch.last_execution_id)}</span>
-                      ${
-                        sch.last_status
-                          ? `<span class="badge ${escapeHtml(sch.last_status)}">${escapeHtml(sch.last_status)}</span>`
-                          : ""
-                      }
-                    </button>`
-                  : `<span class="meta">—</span>`;
                 return `
               <tr>
+                ${automationNameCellHtml(sch)}
+                ${automationStatusCellHtml(sch)}
+                ${automationCadenceCellHtml(sch)}
+                ${automationWorkflowCellHtml(sch)}
                 <td>
-                  <div class="emp-exec-workflow">
-                    <strong>${escapeHtml(sch.name || sch.workflow_id)}</strong>
-                    <span class="meta">${escapeHtml(sch.id || "")}</span>
-                  </div>
+                  ${automationNextRunInputHtml(sch, `data-sch-next-run="${escapeHtml(sch.id)}"`)}
                 </td>
-                <td><span class="badge ${sch.enabled ? "completed" : "pending"}">${sch.enabled ? "active" : "paused"}</span></td>
-                <td>
-                  <div class="emp-exec-workflow">
-                    <strong>${escapeHtml(sch.mode || "—")}</strong>
-                    <span class="meta">${escapeHtml(formatCadence(sch))}</span>
-                  </div>
-                </td>
-                <td>
-                  <div class="emp-exec-workflow">
-                    <strong>${escapeHtml(scheduleWorkflowLabel(sch))}</strong>
-                    <span class="meta">${escapeHtml(sch.workflow_id || "")}</span>
-                  </div>
-                </td>
-                <td>
-                  <input
-                    type="datetime-local"
-                    class="emp-sch-next-run-input"
-                    data-sch-next-run="${escapeHtml(sch.id)}"
-                    value="${escapeHtml(nextLocal)}"
-                    title="${escapeHtml(sch.next_run_at || "Set next run")}"
-                    aria-label="Next run for ${escapeHtml(sch.name || sch.id)}"
-                  />
-                </td>
-                <td>${lastHtml}</td>
-                <td><strong title="Executions for this member + workflow">${runCount}</strong></td>
+                ${automationLastRunCellHtml(sch)}
+                ${automationRunsCellHtml(sch)}
                 <td>
                   <button type="button" class="ghost small" data-sch-edit="${escapeHtml(sch.id)}">Edit</button>
                   <button type="button" class="ghost small" data-sch-run="${escapeHtml(sch.id)}">Run now</button>
@@ -1009,7 +1014,26 @@ async function loadMemberSchedules(memberId = activeMemberId) {
               .join("")}
           </tbody>
         </table>
-      </div>`;
+      </div>
+      ${renderTablePagerHtml({ id: "member-sch", ...page })}
+    </div>`;
+}
+
+registerTableRenderer("member-sch", () => renderMemberSchedulesTable());
+
+async function loadMemberSchedules(memberId = activeMemberId) {
+  const listEl = document.getElementById("emp-sch-list");
+  if (!listEl || !memberId) return;
+  try {
+    const data = await api(`/api/members/${encodeURIComponent(memberId)}/schedules`);
+    const items = Array.isArray(data.schedules) ? data.schedules : [];
+    if (memberId !== memberSchedulesMemberId) {
+      memberSchedulesMemberId = memberId;
+      resetTablePage("member-sch");
+    }
+    memberSchedulesState = items;
+    if (typeof mwAgentPanelSyncSchedules === "function") mwAgentPanelSyncSchedules(memberId, items);
+    renderMemberSchedulesTable();
   } catch (err) {
     memberSchedulesState = [];
     listEl.innerHTML = `<p class="empty">${escapeHtml(err instanceof Error ? err.message : String(err))}</p>`;
@@ -1068,7 +1092,7 @@ document.getElementById("emp-sch-form")?.addEventListener("submit", async (e) =>
         method: "PATCH",
         body: JSON.stringify(payload),
       });
-      toast("Schedule updated.");
+      toast("Automation updated.");
       resetSchedulerForm();
     } else {
       await api(`/api/members/${encodeURIComponent(activeMemberId)}/schedules`, {
@@ -1080,7 +1104,7 @@ document.getElementById("emp-sch-form")?.addEventListener("submit", async (e) =>
           next_run_at: nextRunIso,
         }),
       });
-      toast("Schedule created.");
+      toast("Automation created.");
       resetSchedulerForm();
     }
     await loadMemberSchedules(activeMemberId);
@@ -1111,7 +1135,7 @@ document.getElementById("emp-sch-list")?.addEventListener("click", async (e) => 
     const id = editBtn.getAttribute("data-sch-edit");
     const sch = memberSchedulesState.find((s) => s.id === id);
     if (!sch) {
-      toast("Schedule not found. Refresh and try again.");
+      toast("Automation not found. Refresh and try again.");
       return;
     }
     beginEditSchedule(sch);
@@ -1126,7 +1150,7 @@ document.getElementById("emp-sch-list")?.addEventListener("click", async (e) => 
       await api(`/api/members/${encodeURIComponent(activeMemberId)}/schedules/${encodeURIComponent(id)}/run`, {
         method: "POST",
       });
-      toast("Scheduled workflow ran.");
+      toast("Automation ran.");
       await loadMemberSchedules(activeMemberId);
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err));
@@ -1154,7 +1178,7 @@ document.getElementById("emp-sch-list")?.addEventListener("click", async (e) => 
     await api(`/api/members/${encodeURIComponent(activeMemberId)}/schedules/${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
-    toast("Schedule deleted.");
+    toast("Automation deleted.");
     await loadMemberSchedules(activeMemberId);
   }
 });

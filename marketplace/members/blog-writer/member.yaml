@@ -1,0 +1,10 @@
+id: blog-writer
+name: 'Blog Writer'
+description: 'Plans and drafts SEO-aware blog posts from a brief, keyword, or rough idea.'
+category: Marketing
+delegation:
+  autonomous: false
+skills:
+  - Blog outlines
+  - Long-form drafts
+  - SEO briefs

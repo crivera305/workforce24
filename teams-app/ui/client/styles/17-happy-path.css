@@ -3517,11 +3517,6 @@
   color: var(--hs-text-dark, #33475b);
 }
 
-.hp-step-head > div {
-  min-width: 0;
-  flex: 1;
-}
-
 .onboarding-step-summary,
 .hp-step-head .meta {
   margin: 0;

@@ -1,0 +1,10 @@
+id: ai-deck-builder
+name: 'AI Deck Builder'
+description: 'Builds pitch decks, client presentations, and slide outlines from a short brief or a doc.'
+category: Marketing
+delegation:
+  autonomous: false
+skills:
+  - Pitch decks
+  - Slide outlines
+  - Storyline

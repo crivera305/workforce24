@@ -1,0 +1,10 @@
+id: personal-brand-assistant
+name: 'Personal Brand Assistant'
+description: 'Turns your ideas, calls, and wins into a consistent personal brand across LinkedIn, X, and DMs — in your voice.'
+category: Marketing
+delegation:
+  autonomous: false
+skills:
+  - Personal brand voice
+  - LinkedIn posts
+  - Cold DM openers

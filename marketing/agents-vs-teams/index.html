@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Workforce24 Agents vs Teams — Choose the right start</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  @font-face {
+    font-family: "Inter";
+    src: url("../fonts/Inter-var.woff2") format("woff2");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "Instrument Serif";
+    src: url("../fonts/InstrumentSerif-400.woff2") format("woff2");
+    font-weight: 400;
+    font-style: normal;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "Instrument Serif";
+    src: url("../fonts/InstrumentSerif-400-italic.woff2") format("woff2");
+    font-weight: 400;
+    font-style: italic;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "JetBrains Mono";
+    src: url("../fonts/JetBrainsMono-var.woff2") format("woff2");
+    font-weight: 100 800;
+    font-style: normal;
+    font-display: block;
+  }
+
+  :root {
+    --bg: #fcfcfc;
+    --ink: #101010;
+    --ink-strong: #050505;
+    --muted: #6e7770;
+    --line: #e4e8e1;
+    --surface: #ffffff;
+    --surface-2: #f4f6f2;
+    --accent: #3f6148;
+    --accent-soft: #e8f1e9;
+    --accent-deep: #2f4b37;
+    --success: #2a6a4a;
+    --success-bg: #e7f4ec;
+    --coral: #bb633b;
+    --wash-a: rgba(63, 97, 72, 0.11);
+    --wash-b: rgba(187, 99, 59, 0.06);
+  }
+
+  * { box-sizing: border-box; }
+
+  @page {
+    size: 8.5in 11in;
+    margin: 0;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 8.5in;
+    height: 11in;
+    background: #e9ece7;
+  }
+
+  body {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .page {
+    position: relative;
+    width: 8.5in;
+    height: 11in;
+    overflow: hidden;
+    padding: 0.38in 0.46in 0.3in;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .page::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(520px 360px at 96% -6%, var(--wash-a), transparent 72%),
+      radial-gradient(460px 360px at -4% 104%, var(--wash-b), transparent 74%);
+  }
+
+  .page::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: radial-gradient(#dfe4dc 1px, transparent 1px);
+    background-size: 26px 26px;
+    opacity: 0.55;
+    -webkit-mask-image: radial-gradient(75% 68% at 50% 45%, transparent 24%, #000 100%);
+    mask-image: radial-gradient(75% 68% at 50% 45%, transparent 24%, #000 100%);
+  }
+
+  .page > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ---------- Header ---------- */
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    white-space: nowrap;
+  }
+
+  .brand svg { display: block; flex: none; }
+
+  .brand .word {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-size: 27px;
+    line-height: 1;
+    letter-spacing: -0.005em;
+    color: var(--ink-strong);
+  }
+
+  .brand .badge {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 8px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: 999px;
+    padding: 5px 8px;
+    line-height: 1;
+  }
+
+  .top-pill {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 8px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 6px 10px;
+    white-space: nowrap;
+  }
+
+  .hero {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .hero-copy { max-width: 590px; }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 8.5px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .eyebrow .dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 2.5px var(--accent-soft);
+  }
+
+  h1 {
+    margin: 0;
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 51px;
+    line-height: 0.97;
+    letter-spacing: -0.018em;
+    color: var(--ink-strong);
+  }
+
+  h1 em {
+    font-style: italic;
+    color: var(--accent);
+  }
+
+  .hero-side {
+    flex: none;
+    width: 134px;
+    padding-bottom: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    align-items: flex-end;
+    text-align: right;
+  }
+
+  .hero-side strong {
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-style: italic;
+    font-size: 19px;
+    line-height: 1.05;
+    color: var(--accent);
+  }
+
+  .hero-side span {
+    font-size: 9.5px;
+    line-height: 1.42;
+    color: var(--muted);
+  }
+
+  .lede {
+    margin: 8px 0 0;
+    max-width: 640px;
+    font-size: 12.2px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  .lede strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  /* ---------- Plan cards ---------- */
+
+  .plans {
+    display: grid;
+    grid-template-columns: 1fr 1.12fr;
+    gap: 12px;
+    align-items: stretch;
+  }
+
+  .plan {
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: 0 1px 2px rgba(16, 24, 16, 0.04), 0 10px 26px rgba(16, 24, 16, 0.055);
+    padding: 16px 17px 14px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .plan--teams {
+    border-color: rgba(63, 97, 72, 0.32);
+    background:
+      linear-gradient(155deg, rgba(232, 241, 233, 0.95), rgba(255, 255, 255, 0.98) 58%);
+  }
+
+  .plan-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .plan-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .plan-kicker {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 8.6px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: 999px;
+    padding: 4px 8px;
+    line-height: 1;
+  }
+
+  .plan--agents .plan-kicker {
+    color: #5d675f;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
+
+  .plan-tag {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 8px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+    padding-top: 1px;
+  }
+
+  .plan h2 {
+    margin: 0;
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 34px;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    color: var(--ink-strong);
+  }
+
+  .plan-sub {
+    margin: 6px 0 0;
+    font-size: 11.4px;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  .plan ul {
+    list-style: none;
+    margin: 13px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .plan li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 11.7px;
+    line-height: 1.36;
+    color: var(--ink);
+  }
+
+  .plan li .check {
+    width: 15px;
+    height: 15px;
+    margin-top: 0.5px;
+    border-radius: 50%;
+    background: var(--success-bg);
+    color: var(--success);
+    display: grid;
+    place-items: center;
+    flex: none;
+    font-size: 8.5px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .plan--teams li .check {
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .plan li em {
+    font-style: normal;
+    font-weight: 600;
+    color: var(--ink-strong);
+  }
+
+  .plan-foot {
+    margin-top: auto;
+    padding-top: 12px;
+  }
+
+  .plan-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .chip {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 8.6px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    line-height: 1;
+    padding: 5px 7px;
+    border-radius: 6px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .plan--teams .chip {
+    background: rgba(255, 255, 255, 0.72);
+    border-color: rgba(63, 97, 72, 0.18);
+  }
+
+  .plan-note {
+    margin: 9px 0 0;
+    font-size: 10.8px;
+    line-height: 1.4;
+    color: var(--muted);
+  }
+
+  .plan-note strong { color: var(--ink); font-weight: 600; }
+
+  /* ---------- Decision guide ---------- */
+
+  .choose {
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.86);
+    padding: 14px 17px 15px;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .section-head h3 {
+    margin: 0;
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 26px;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    color: var(--ink-strong);
+  }
+
+  .section-head span {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 8px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .choose-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .choose-col {
+    border-radius: 12px;
+    padding: 11px 13px 12px;
+    background: var(--surface-2);
+    border: 1px solid transparent;
+  }
+
+  .choose-col--teams {
+    background: var(--accent-soft);
+    border-color: rgba(63, 97, 72, 0.16);
+  }
+
+  .choose-col h4 {
+    margin: 0 0 7px;
+    font-size: 11.5px;
+    font-weight: 650;
+    letter-spacing: 0.01em;
+    color: var(--ink-strong);
+  }
+
+  .choose-col h4 span {
+    color: var(--accent);
+  }
+
+  .choose-col ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .choose-col li {
+    position: relative;
+    padding-left: 12px;
+    font-size: 11.1px;
+    line-height: 1.38;
+    color: var(--ink);
+  }
+
+  .choose-col li::before {
+    content: "";
+    position: absolute;
+    left: 1px;
+    top: 5px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0.7;
+  }
+
+  .choose-col--agents li::before {
+    background: #8f9a90;
+  }
+
+  /* ---------- Upgrade band ---------- */
+
+  .upgrade {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 16px;
+    border-radius: 14px;
+    background: var(--ink-strong);
+    color: #f2f5f0;
+    box-shadow: 0 10px 26px rgba(16, 24, 16, 0.16);
+  }
+
+  .upgrade-mark {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(159, 208, 168, 0.16);
+    color: #a9d7b2;
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+
+  .upgrade-copy {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .upgrade-copy strong {
+    display: block;
+    font-size: 12px;
+    font-weight: 650;
+    letter-spacing: 0.01em;
+    color: #ffffff;
+  }
+
+  .upgrade-copy p {
+    margin: 3px 0 0;
+    font-size: 10.8px;
+    line-height: 1.42;
+    color: #c6d0c7;
+  }
+
+  .upgrade-copy p b {
+    color: #e4efe5;
+    font-weight: 600;
+  }
+
+  .upgrade-arrow {
+    flex: none;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 8px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    line-height: 1.35;
+    color: #a9d7b2;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  /* ---------- Footer ---------- */
+
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-top: 2px;
+    border-top: 1px solid var(--line);
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 8px;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+
+  .foot strong { color: var(--ink); font-weight: 600; }
+
+  .foot-right { text-align: right; }
+
+  @media screen {
+    body {
+      width: auto;
+      height: auto;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .page {
+      box-shadow: 0 24px 70px rgba(16, 24, 16, 0.16);
+    }
+  }
+
+  @media print {
+    html, body {
+      width: 8.5in;
+      height: 11in;
+      background: #fff;
+    }
+    .page {
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="topbar">
+    <span class="brand">
+      <svg width="25" height="25" viewBox="0 0 28 28" aria-hidden="true">
+        <rect x="1" y="1" width="26" height="26" rx="8" fill="#f6f6f8" stroke="#e4e8e1"/>
+        <path d="M9.2 19.6 14 8.2l4.8 11.4M11 16.1h6" fill="none" stroke="#090a0c" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="21.4" cy="7.2" r="2" fill="#2fff86"/>
+      </svg>
+      <span class="word">Workforce24</span>
+      <span class="badge">Product guide</span>
+    </span>
+    <span class="top-pill">Same backend · Same agents · Your choice of start</span>
+  </header>
+
+  <section class="hero">
+    <div class="hero-copy">
+      <span class="eyebrow"><span class="dot"></span>Agents vs. Teams</span>
+      <h1>Start with <em>agents</em>.<br />Grow into a <em>team.</em></h1>
+      <p class="lede">
+        Workforce24 <strong>Agents</strong> gives you up to three separate AI teammates with private chats,
+        shared knowledge, apps, and automations. Workforce24 <strong>Teams</strong> turns those same agents
+        into a coordinated team — with delegation, multi-step workflows, guardrails, and a step-level
+        record of every run.
+      </p>
+    </div>
+    <div class="hero-side">
+      <strong>One platform.<br />Two ways to work.</strong>
+      <span>Upgrade in place whenever your work outgrows separate chats.</span>
+    </div>
+  </section>
+
+  <section class="plans" aria-label="Plan comparison">
+    <article class="plan plan--agents">
+      <div class="plan-head">
+        <div>
+          <div class="plan-title-row">
+            <span class="plan-kicker">Agents</span>
+            <span class="plan-tag">Start here</span>
+          </div>
+          <h2>Separate agents.</h2>
+          <p class="plan-sub">For solo owners and small teams who want help today.</p>
+        </div>
+      </div>
+      <ul>
+        <li><span class="check">✓</span><span><em>Up to 3 agents</em> — catalog roles or custom-built</span></li>
+        <li><span class="check">✓</span><span><em>Private chat, instructions, and apps</em> per agent</span></li>
+        <li><span class="check">✓</span><span><em>Shared Brain</em> for company docs and durable memory</span></li>
+        <li><span class="check">✓</span><span><em>9 app integrations</em> with per-agent permissions</span></li>
+        <li><span class="check">✓</span><span><em>Scheduled &amp; event automations</em> — one agent at a time</span></li>
+      </ul>
+      <div class="plan-foot">
+        <div class="plan-meta">
+          <span class="chip">250 monthly credits</span>
+          <span class="chip">Top up 100 anytime</span>
+        </div>
+        <p class="plan-note"><strong>Best when:</strong> each job is owned by one agent and you want quick help without building a process.</p>
+      </div>
+    </article>
+
+    <article class="plan plan--teams">
+      <div class="plan-head">
+        <div>
+          <div class="plan-title-row">
+            <span class="plan-kicker">Teams</span>
+            <span class="plan-tag">Upgrade when ready</span>
+          </div>
+          <h2>Agents as a team.</h2>
+          <p class="plan-sub">For teams that need agents working together — with proof.</p>
+        </div>
+      </div>
+      <ul>
+        <li><span class="check">✓</span><span><em>Everything in Agents</em>, plus unlimited agents &amp; members</span></li>
+        <li><span class="check">✓</span><span><em>Team Chat</em> — Team Leader delegates goals across specialists</span></li>
+        <li><span class="check">✓</span><span><em>Multi-step YAML workflows</em> with conditions, app-only or AI</span></li>
+        <li><span class="check">✓</span><span><em>Step-level execution trail</em> — tools, model route, failures</span></li>
+        <li><span class="check">✓</span><span><em>Webhooks, API, and cron schedules</em></span></li>
+        <li><span class="check">✓</span><span><em>Per-member tool permissions, RBAC, SSO, 2FA, passkeys</em></span></li>
+        <li><span class="check">✓</span><span><em>Self-hosted or dedicated cloud</em> · compliance package</span></li>
+      </ul>
+      <div class="plan-foot">
+        <div class="plan-meta">
+          <span class="chip">1,000 monthly credits</span>
+          <span class="chip">3 starter workflows seeded</span>
+        </div>
+        <p class="plan-note"><strong>Best when:</strong> multiple agents hand work to each other, follow a repeatable process, and leave an audit trail.</p>
+      </div>
+    </article>
+  </section>
+
+  <section class="choose" aria-label="How to choose">
+    <div class="section-head">
+      <h3>Which one should you choose?</h3>
+      <span>Match your work, not the feature list</span>
+    </div>
+    <div class="choose-grid">
+      <div class="choose-col choose-col--agents">
+        <h4>Pick <span>Agents</span> if…</h4>
+        <ul>
+          <li>You're solo or a small team hiring your first agents.</li>
+          <li>Each agent works in its own chat with its own apps.</li>
+          <li>Recurring work is one agent, one task, one schedule.</li>
+          <li>You want quick help now and can upgrade later.</li>
+        </ul>
+      </div>
+      <div class="choose-col choose-col--teams">
+        <h4>Pick <span>Teams</span> if…</h4>
+        <ul>
+          <li>Several agents need to collaborate on one goal.</li>
+          <li>Work has multiple steps, branches, or app-only steps.</li>
+          <li>You need an audit trail of what ran and what failed.</li>
+          <li>You need webhooks, RBAC, SSO, 2FA, or self-hosting.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="upgrade" aria-label="Upgrade note">
+    <span class="upgrade-mark" aria-hidden="true">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 20V4"/>
+        <path d="m6 10 6-6 6 6"/>
+      </svg>
+    </span>
+    <div class="upgrade-copy">
+      <strong>Upgrading is in place — not a migration.</strong>
+      <p>
+        Your agents, Brain, connected apps, and automations stay exactly as they are.
+        Teams unlocks <b>Team Chat, multi-step workflows, execution trails, and controls</b>,
+        adds <b>1,000 monthly credits</b>, and seeds three starter workflows so you can run one immediately.
+      </p>
+    </div>
+    <span class="upgrade-arrow">Keep everything<br />unlock more →</span>
+  </section>
+
+  <footer class="foot">
+    <span><strong>Workforce24</strong> · Agents → Teams</span>
+    <span class="foot-right">Plan limits and credit allowances reflect the current build. · workforce24.dev</span>
+  </footer>
+</main>
+</body>
+</html>

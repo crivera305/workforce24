@@ -1,0 +1,367 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-26",
+  "owner": "Security Owner",
+  "framework": "HIPAA",
+  "criteria_scope": [
+    "164.308 — Administrative safeguards",
+    "164.310 — Physical safeguards",
+    "164.312 — Technical safeguards",
+    "164.314 — Organizational requirements",
+    "164.316 — Policies, procedures, and documentation",
+    "164.400–414 — Breach notification",
+    "164.520–528 — Privacy Rule individual rights and notice"
+  ],
+  "controls": [
+    {
+      "id": "HIP-01",
+      "title": "HIPAA program governance and policy set",
+      "description": "Management-adopted HIPAA policy set mapped to 45 CFR Part 164 requirements and cross-referenced to the shared SOC 2 control program.",
+      "criteria": ["164.316 — Policies, procedures, and documentation"],
+      "soc2_controls": ["GOV-01", "GOV-06"],
+      "owner": "Security Owner",
+      "policies": [
+        "hipaa/policies/hipaa-security-rule-policy.md",
+        "hipaa/policies/hipaa-privacy-policy.md"
+      ],
+      "evidence": [
+        "compliance/hipaa/controls.json and compliance/hipaa/control-matrix.md",
+        "compliance/hipaa/approvals.md with management sign-off"
+      ],
+      "cadence": "Annual and upon material change",
+      "automated": true
+    },
+    {
+      "id": "HIP-02",
+      "title": "Policy approvals and annual review",
+      "description": "Every HIPAA policy is approved by management, versioned, and reviewed at least annually.",
+      "criteria": ["164.316 — Policies, procedures, and documentation"],
+      "soc2_controls": ["GOV-01"],
+      "owner": "Security Owner",
+      "policies": [
+        "hipaa/policies/hipaa-security-rule-policy.md",
+        "hipaa/policies/hipaa-records-retention-policy.md"
+      ],
+      "evidence": [
+        "UI HIPAA policy approvals record",
+        "compliance/hipaa/approvals.md"
+      ],
+      "cadence": "Annual and per policy change",
+      "automated": true
+    },
+    {
+      "id": "HIP-03",
+      "title": "HIPAA roles, Security Officer, and Privacy Officer",
+      "description": "Named roles for the HIPAA Security Officer, Privacy Officer, breach response, BAA ownership, and workforce training.",
+      "criteria": ["164.308 — Administrative safeguards"],
+      "soc2_controls": ["GOV-02"],
+      "owner": "Security Owner",
+      "policies": ["hipaa/policies/hipaa-security-rule-policy.md"],
+      "evidence": [
+        "UI HIPAA role assignments",
+        "compliance/hipaa/roles-and-responsibilities.md"
+      ],
+      "cadence": "Annual and on personnel change",
+      "automated": true
+    },
+    {
+      "id": "HIP-04",
+      "title": "HIPAA risk analysis and risk management",
+      "description": "Accurate and thorough assessment of risks and vulnerabilities to ePHI confidentiality, integrity, and availability, with a documented management plan.",
+      "criteria": ["164.308 — Administrative safeguards"],
+      "soc2_controls": ["GOV-04"],
+      "owner": "Security Owner",
+      "policies": [
+        "hipaa/policies/hipaa-security-rule-policy.md",
+        "policies/risk-management-policy.md"
+      ],
+      "evidence": [
+        "UI HIPAA risk analysis completion record",
+        "compliance/hipaa/risk-analysis.md",
+        "compliance/risk-register.json"
+      ],
+      "cadence": "Annual and upon environmental or operational change",
+      "automated": false
+    },
+    {
+      "id": "HIP-05",
+      "title": "Workforce training, authorization, and sanctions",
+      "description": "Workforce members receive HIPAA training, acknowledge policies, are authorized for ePHI access based on role, and are subject to documented sanctions.",
+      "criteria": ["164.308 — Administrative safeguards"],
+      "soc2_controls": ["GOV-03"],
+      "owner": "Operations Lead",
+      "policies": ["hipaa/policies/hipaa-security-rule-policy.md"],
+      "evidence": [
+        "UI HIPAA training completion record",
+        "compliance/templates/hr-onboarding-checklist.md",
+        "compliance/evidence/hr-training-log.md"
+      ],
+      "cadence": "On hire and annually",
+      "automated": false
+    },
+    {
+      "id": "HIP-06",
+      "title": "Business associate agreements",
+      "description": "Written BAA with every business associate and covered-entity customer before ePHI is created, received, maintained, or transmitted.",
+      "criteria": ["164.314 — Organizational requirements"],
+      "soc2_controls": ["GOV-05"],
+      "owner": "Security Owner",
+      "policies": ["hipaa/policies/hipaa-baa-policy.md"],
+      "evidence": [
+        "UI BAA execution records",
+        "compliance/hipaa/baa-register.md"
+      ],
+      "cadence": "Before onboarding any counterparty and reviewed annually",
+      "automated": false
+    },
+    {
+      "id": "HIP-10",
+      "title": "Unique user identification and least-privilege access",
+      "description": "Unique portal identities, per-team RBAC memberships, and documented emergency access procedures.",
+      "criteria": ["164.312 — Technical safeguards"],
+      "soc2_controls": ["ACC-01", "ACC-03"],
+      "owner": "Engineering Lead",
+      "policies": [
+        "hipaa/policies/hipaa-security-rule-policy.md",
+        "policies/access-control-policy.md"
+      ],
+      "evidence": [
+        "teams-app/ui/rbac.ts",
+        "Automated RBAC and auth tests"
+      ],
+      "cadence": "Continuous and quarterly access review",
+      "automated": true
+    },
+    {
+      "id": "HIP-11",
+      "title": "Authentication and multi-factor authentication",
+      "description": "Password sign-in supports TOTP, passkeys, and OIDC SSO; administrators are required to enroll a second factor.",
+      "criteria": ["164.312 — Technical safeguards"],
+      "soc2_controls": ["ACC-02"],
+      "owner": "Engineering Lead",
+      "policies": [
+        "hipaa/policies/hipaa-security-rule-policy.md",
+        "policies/access-control-policy.md"
+      ],
+      "evidence": [
+        "Live admin MFA environment check",
+        "Login and security event logs"
+      ],
+      "cadence": "Continuous and quarterly admin review",
+      "automated": true
+    },
+    {
+      "id": "HIP-12",
+      "title": "Encryption at rest and transmission security",
+      "description": "AES-256-GCM envelope encryption for persisted secrets and customer data, encrypted backups, and TLS termination at the reverse proxy.",
+      "criteria": ["164.312 — Technical safeguards"],
+      "soc2_controls": ["OPS-01", "ACC-06"],
+      "owner": "Engineering Lead",
+      "policies": [
+        "hipaa/policies/hipaa-security-rule-policy.md",
+        "policies/asset-data-classification-policy.md"
+      ],
+      "evidence": [
+        "Live encryption-at-rest environment check",
+        "GET /api/data-protection/status",
+        "compliance/data-map.md"
+      ],
+      "cadence": "Continuous and upon infrastructure change",
+      "automated": true
+    },
+    {
+      "id": "HIP-13",
+      "title": "Audit controls and tamper-evident logging",
+      "description": "Authentication, authorization, backup, key-management, and data-protection events are recorded in an encrypted, hash-chained security event log.",
+      "criteria": ["164.312 — Technical safeguards"],
+      "soc2_controls": ["OPS-02"],
+      "owner": "Operations Lead",
+      "policies": [
+        "hipaa/policies/hipaa-security-rule-policy.md",
+        "policies/monitoring-logging-policy.md"
+      ],
+      "evidence": [
+        "teams-app/bot/lib/security-events.ts",
+        "Monthly log review evidence in compliance/hipaa/evidence-calendar.md"
+      ],
+      "cadence": "Continuous and monthly review",
+      "automated": true
+    },
+    {
+      "id": "HIP-14",
+      "title": "Automatic logoff and session management",
+      "description": "Server-side portal sessions enforce an absolute TTL and idle timeout, with revocation on logout, offboarding, password change, and disablement.",
+      "criteria": ["164.312 — Technical safeguards"],
+      "soc2_controls": ["ACC-04"],
+      "owner": "Engineering Lead",
+      "policies": ["hipaa/policies/hipaa-security-rule-policy.md"],
+      "evidence": [
+        "teams-app/ui/sessions.ts",
+        "teams-app/ui/auth.ts"
+      ],
+      "cadence": "Continuous and upon auth configuration change",
+      "automated": true
+    },
+    {
+      "id": "HIP-15",
+      "title": "Integrity controls and contingency backups",
+      "description": "Authenticated encryption, hash-chained audit logs, strict security headers, encrypted backups, restore drills, and documented DR procedures.",
+      "criteria": ["164.312 — Technical safeguards", "164.310 — Physical safeguards"],
+      "soc2_controls": ["OPS-04", "DATA-04", "BCP-01"],
+      "owner": "Operations Lead",
+      "policies": [
+        "hipaa/policies/hipaa-security-rule-policy.md",
+        "policies/business-continuity-dr-policy.md"
+      ],
+      "evidence": [
+        "Live encrypted-backups environment check",
+        "UI restore drill record and compliance/evidence/restore-test-log.md",
+        "compliance/runbooks/dr-runbook.md"
+      ],
+      "cadence": "Daily backups, monthly drills, quarterly DR test",
+      "automated": true
+    },
+    {
+      "id": "HIP-20",
+      "title": "Physical and device safeguards",
+      "description": "Hosting and device controls rely on the cloud/hosting provider's physical safeguards attestation and full-disk encryption for operator-managed hosts.",
+      "criteria": ["164.310 — Physical safeguards"],
+      "soc2_controls": ["OPS-01", "GOV-05"],
+      "owner": "Operations Lead",
+      "policies": ["hipaa/policies/hipaa-security-rule-policy.md"],
+      "evidence": [
+        "Hosting provider security attestation (record in compliance/hipaa/baa-register.md vendor review)",
+        "Full-disk encryption configuration evidence"
+      ],
+      "cadence": "Annual vendor review",
+      "automated": true
+    },
+    {
+      "id": "HIP-21",
+      "title": "Security incident procedures",
+      "description": "Documented incident response, identification, mitigation, and breach determination procedures with alert routing to on-call.",
+      "criteria": ["164.308 — Administrative safeguards"],
+      "soc2_controls": ["OPS-03"],
+      "owner": "Security Owner",
+      "policies": [
+        "hipaa/policies/hipaa-security-rule-policy.md",
+        "policies/incident-response-policy.md"
+      ],
+      "evidence": [
+        "Live alert-routing environment check",
+        "teams-app/ops/alert-rules.yml",
+        "compliance/hipaa/breach-response.md"
+      ],
+      "cadence": "Annual tabletop and per incident",
+      "automated": true
+    },
+    {
+      "id": "HIP-22",
+      "title": "Annual HIPAA evaluation",
+      "description": "Periodic technical and non-technical evaluation of safeguards after environmental or operational changes.",
+      "criteria": ["164.308 — Administrative safeguards"],
+      "soc2_controls": ["GOV-04", "OPS-05"],
+      "owner": "Security Owner",
+      "policies": ["hipaa/policies/hipaa-security-rule-policy.md"],
+      "evidence": [
+        "UI HIPAA evaluation record",
+        "compliance/hipaa/evidence-calendar.md"
+      ],
+      "cadence": "Annual and after material change",
+      "automated": false
+    },
+    {
+      "id": "HIP-30",
+      "title": "Breach risk assessment and individual notification",
+      "description": "Four-factor breach risk assessment and written notice to affected individuals within 60 days of discovery.",
+      "criteria": ["164.400–414 — Breach notification"],
+      "soc2_controls": ["OPS-03"],
+      "owner": "Privacy Owner",
+      "policies": ["hipaa/policies/hipaa-breach-notification-policy.md"],
+      "evidence": [
+        "compliance/hipaa/breach-response.md",
+        "compliance/hipaa/templates/breach-risk-assessment.md",
+        "compliance/hipaa/evidence/breach-log.md"
+      ],
+      "cadence": "Per incident and annual tabletop",
+      "automated": false
+    },
+    {
+      "id": "HIP-31",
+      "title": "HHS and media breach notifications",
+      "description": "Notification to HHS within 60 days for breaches affecting 500+ individuals (annual log otherwise) and media notice for 500+ residents of a state or jurisdiction.",
+      "criteria": ["164.400–414 — Breach notification"],
+      "soc2_controls": ["OPS-03", "BCP-02"],
+      "owner": "Privacy Owner",
+      "policies": ["hipaa/policies/hipaa-breach-notification-policy.md"],
+      "evidence": [
+        "compliance/hipaa/breach-response.md",
+        "compliance/hipaa/evidence/breach-log.md"
+      ],
+      "cadence": "Per breach and annual tabletop",
+      "automated": false
+    },
+    {
+      "id": "HIP-40",
+      "title": "Notice of Privacy Practices",
+      "description": "Notice of Privacy Practices describing uses and disclosures, individual rights, and the right to receive notice.",
+      "criteria": ["164.520–528 — Privacy Rule individual rights and notice"],
+      "soc2_controls": ["DATA-03"],
+      "owner": "Privacy Owner",
+      "policies": ["hipaa/policies/hipaa-privacy-policy.md"],
+      "evidence": [
+        "UI HIPAA privacy notice checklist and publication record",
+        "compliance/hipaa/privacy-notice.md"
+      ],
+      "cadence": "Annual and upon material change",
+      "automated": false
+    },
+    {
+      "id": "HIP-41",
+      "title": "Individual rights: access, amendment, accounting of disclosures",
+      "description": "Process and evidence for individual access, amendment, restriction requests, and accounting of disclosures.",
+      "criteria": ["164.520–528 — Privacy Rule individual rights and notice"],
+      "soc2_controls": ["DATA-02"],
+      "owner": "Privacy Owner",
+      "policies": ["hipaa/policies/hipaa-privacy-policy.md"],
+      "evidence": [
+        "UI HIPAA individual rights record",
+        "compliance/dsar-register.md",
+        "compliance/hipaa/privacy-notice.md"
+      ],
+      "cadence": "Per request and quarterly review",
+      "automated": false
+    },
+    {
+      "id": "HIP-50",
+      "title": "Six-year documentation and audit evidence retention",
+      "description": "Policies, procedures, BAAs, training records, evaluations, breach logs, and audit evidence are retained for six years from creation or last effective date.",
+      "criteria": ["164.316 — Policies, procedures, and documentation"],
+      "soc2_controls": ["DATA-01"],
+      "owner": "Security Owner",
+      "policies": ["hipaa/policies/hipaa-records-retention-policy.md"],
+      "evidence": [
+        "Live security-event-retention environment check",
+        "TEAMS_SECURITY_EVENT_RETENTION_DAYS configuration",
+        "compliance/data-map.md"
+      ],
+      "cadence": "Continuous and quarterly retention review",
+      "automated": true
+    },
+    {
+      "id": "HIP-51",
+      "title": "Evidence calendar and document control",
+      "description": "Recurring HIPAA evidence is scheduled, collected, reviewed, and retained in an access-controlled system.",
+      "criteria": ["164.316 — Policies, procedures, and documentation"],
+      "soc2_controls": ["GOV-05"],
+      "owner": "Security Owner",
+      "policies": ["hipaa/policies/hipaa-records-retention-policy.md"],
+      "evidence": [
+        "UI HIPAA evidence record",
+        "compliance/hipaa/evidence-calendar.md"
+      ],
+      "cadence": "Monthly, quarterly, and annual",
+      "automated": false
+    }
+  ]
+}

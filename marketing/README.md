@@ -37,6 +37,14 @@ Copy lives in `copy/`:
 | `ads.md` | Google Search headlines/descriptions with char counts, LinkedIn/X/Meta ads, testing notes |
 | `email.md` | Launch email, short version, follow-up sequence, compliance rules |
 
+Battle card research lives in `battle-cards/`:
+
+| File | Contents |
+| --- | --- |
+| `workforce24-vs-sintra.md` | Internal battle-card build draft for Workforce24 vs Sintra AI, including Sintra's own fit/non-fit checklist |
+
+Public comparison page: `/vs/sintra` (source `teams-app/ui/public/landing/vs-sintra.html`) — public-safe cut of the battle card, linked from the landing footer.
+
 ## Regenerating graphics
 
 Requirements: Node 22+ and Google Chrome (or set `CHROME_PATH`). No npm dependencies.

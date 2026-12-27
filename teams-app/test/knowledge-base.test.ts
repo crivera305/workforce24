@@ -1164,7 +1164,7 @@ describe("knowledge base API (real UI server)", () => {
     assert.equal(chat.includes('loadMemberKnowledgeBase(activeMemberId)'), true);
 
     const admin = read("ui/client/app/14-admin.js");
-    assert.equal(admin.includes("(workspace|knowledge|settings(?:\\/(?:ai|memory|voice|apps))?"), true);
+    assert.equal(admin.includes("(chats|workspace|knowledge|settings(?:\\/(?:ai|memory|voice|apps))?|"), true);
     assert.equal(admin.includes("memberKnowledgeMatch"), false);
 
     const memberKb = read("ui/client/app/19e-member-knowledge-base.js");

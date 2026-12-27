@@ -22,13 +22,21 @@ function addLocalDays(date, days) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
+/** Failed/errored workflow runs counted by the error heatmap. */
+function isFailedExecution(ex) {
+  return String(ex?.status || "").toLowerCase() === "failed";
+}
+
 /**
  * Build a GitHub-style contribution calendar for the last ~52 weeks.
  * Weeks start on Sunday; intensity is based on executions that day.
+ * Pass `{ include }` to restrict counting to a subset (e.g. failures only).
  */
-function buildExecutionContributionData(executions) {
+function buildExecutionContributionData(executions, options = {}) {
+  const include = typeof options.include === "function" ? options.include : null;
   const byDay = new Map();
   for (const ex of executions || []) {
+    if (include && !include(ex)) continue;
     const key = toLocalDateKey(ex.created_at);
     if (!key) continue;
     const list = byDay.get(key) || [];
@@ -91,6 +99,17 @@ function buildExecutionContributionData(executions) {
   return { weeks, monthLabels, total, start: toLocalDateKey(start), end: toLocalDateKey(today) };
 }
 
+/** Contribution calendar for failed executions only (error heatmap). */
+function buildErrorContributionData(executions) {
+  return buildExecutionContributionData(executions, { include: isFailedExecution });
+}
+
+function contribKindAttrs(kind) {
+  return kind === "errors"
+    ? { noun: "failed execution", plural: "failed executions", learn: "How errors are counted" }
+    : { noun: "execution", plural: "executions", learn: "How executions are counted" };
+}
+
 function formatContribDayLabel(day) {
   return new Date(`${day.date}T12:00:00`).toLocaleDateString(undefined, {
     weekday: "short",
@@ -100,28 +119,36 @@ function formatContribDayLabel(day) {
   });
 }
 
-function formatContribTooltip(day) {
-  if (day.future) return "No executions yet";
+function formatContribTooltip(day, kind = "activity") {
+  const { noun, plural } = contribKindAttrs(kind);
+  if (day.future) return `No ${plural} yet`;
   const when = formatContribDayLabel(day);
-  if (!day.count) return `No executions on ${when}`;
-  return `${day.count} execution${day.count === 1 ? "" : "s"} on ${when}`;
+  if (!day.count) return `No ${plural} on ${when}`;
+  return `${day.count} ${noun}${day.count === 1 ? "" : "s"} on ${when}`;
 }
 
 /** Count + date only for the floating day hover tip. */
-function formatContribTooltipHtml(day) {
+function formatContribTooltipHtml(day, kind = "activity") {
+  const { noun, plural } = contribKindAttrs(kind);
   if (day.future) {
-    return `<div class="contrib-tip-title">No executions yet</div>`;
+    return `<div class="contrib-tip-title">No ${escapeHtml(plural)} yet</div>`;
   }
   const when = formatContribDayLabel(day);
   if (!day.count) {
-    return `<div class="contrib-tip-title">No executions on ${escapeHtml(when)}</div>`;
+    return `<div class="contrib-tip-title">No ${escapeHtml(plural)} on ${escapeHtml(when)}</div>`;
   }
-  return `<div class="contrib-tip-title">${day.count} execution${day.count === 1 ? "" : "s"} on ${escapeHtml(when)}</div>`;
+  return `<div class="contrib-tip-title">${day.count} ${escapeHtml(noun)}${day.count === 1 ? "" : "s"} on ${escapeHtml(when)}</div>`;
 }
 
-/** Day lookup for hover tips; rebuilt whenever the graph renders. */
-let contribDayByDate = new Map();
+/** Day lookups for hover tips per graph kind; rebuilt whenever the graphs render. */
+let contribDaysByGraph = { activity: new Map(), errors: new Map() };
 let contribTipHideTimer = 0;
+
+function contribGraphKind(el) {
+  return el?.closest?.("[data-contrib-graph]")?.getAttribute("data-contrib-graph") === "errors"
+    ? "errors"
+    : "activity";
+}
 
 function getContribTooltipEl() {
   let tip = document.getElementById("dash-contrib-tooltip");
@@ -165,11 +192,12 @@ function showContribTooltip(cell) {
   window.clearTimeout(contribTipHideTimer);
   const date = cell.getAttribute("data-date");
   if (!date) return;
-  const day = contribDayByDate.get(date);
+  const kind = contribGraphKind(cell);
+  const day = (contribDaysByGraph[kind] || contribDaysByGraph.activity).get(date);
   if (!day) return;
 
   const tip = getContribTooltipEl();
-  tip.innerHTML = formatContribTooltipHtml(day);
+  tip.innerHTML = formatContribTooltipHtml(day, kind);
   tip.hidden = false;
   tip.classList.add("is-visible");
   // Measure then place (tip may change size when content updates).
@@ -201,21 +229,8 @@ function syncVisibleContribScrolls() {
   });
 }
 
-function renderExecutionContributionGraph(executions) {
-  const hosts = document.querySelectorAll("[data-contrib-graph]");
-  if (!hosts.length) return;
-
-  hideContribTooltip();
-  const { weeks, monthLabels, total } = buildExecutionContributionData(executions);
-  const selectedDay = workspaceExecFilters.day || "";
-
-  contribDayByDate = new Map();
-  for (const week of weeks) {
-    for (const day of week) {
-      contribDayByDate.set(day.date, day);
-    }
-  }
-
+function buildContributionGraphMarkup({ weeks, monthLabels, kind = "activity", selectedDay = "" }) {
+  const { learn } = contribKindAttrs(kind);
   const monthRow = monthLabels
     .map(
       (m) =>
@@ -234,7 +249,7 @@ function renderExecutionContributionGraph(executions) {
             class="contrib-cell level-${day.level}${day.future ? " is-future" : ""}${selected}"
             data-date="${escapeHtml(day.date)}"
             data-count="${day.count}"
-            aria-label="${escapeHtml(formatContribTooltip(day))}"
+            aria-label="${escapeHtml(formatContribTooltip(day, kind))}"
             ${selected ? 'aria-pressed="true"' : ""}
           ></button>`;
         })
@@ -243,9 +258,9 @@ function renderExecutionContributionGraph(executions) {
     })
     .join("");
 
-  const html = `
+  return `
     <div class="contrib-scroll">
-      <div class="contrib-months" style="grid-template-columns: 28px repeat(${weeks.length}, 11px);">${monthRow}</div>
+      <div class="contrib-months" style="--contrib-weeks: ${weeks.length};">${monthRow}</div>
       <div class="contrib-body">
         <div class="contrib-dow" aria-hidden="true">
           <span></span><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span>
@@ -254,7 +269,7 @@ function renderExecutionContributionGraph(executions) {
       </div>
     </div>
     <div class="contrib-footer">
-      <button type="button" class="contrib-link contrib-learn">How executions are counted</button>
+      <button type="button" class="contrib-link contrib-learn">${escapeHtml(learn)}</button>
       <div class="contrib-legend" aria-hidden="true">
         <span>Less</span>
         <span class="contrib-cell level-0"></span>
@@ -265,12 +280,40 @@ function renderExecutionContributionGraph(executions) {
         <span>More</span>
       </div>
     </div>`;
+}
+
+function renderExecutionContributionGraph(executions) {
+  const hosts = document.querySelectorAll("[data-contrib-graph]");
+  if (!hosts.length) return;
+
+  hideContribTooltip();
+  const selectedDay = workspaceExecFilters.day || "";
+  const datasets = {
+    activity: buildExecutionContributionData(executions),
+    errors: buildErrorContributionData(executions),
+  };
+
+  contribDaysByGraph = { activity: new Map(), errors: new Map() };
+  for (const [kind, data] of Object.entries(datasets)) {
+    for (const week of data.weeks) {
+      for (const day of week) {
+        contribDaysByGraph[kind].set(day.date, day);
+      }
+    }
+  }
 
   hosts.forEach((host) => {
-    host.innerHTML = html;
+    const kind = host.getAttribute("data-contrib-graph") === "errors" ? "errors" : "activity";
+    const data = datasets[kind];
+    host.innerHTML = buildContributionGraphMarkup({
+      weeks: data.weeks,
+      monthLabels: data.monthLabels,
+      kind,
+      selectedDay,
+    });
     const panel = host.closest(".contrib-panel");
     panel?.querySelectorAll("[data-contrib-total]").forEach((el) => {
-      el.textContent = String(total);
+      el.textContent = String(data.total);
     });
     host.querySelectorAll(".contrib-scroll").forEach((scroll) => {
       scrollContribScrollToActivity(scroll, selectedDay);
@@ -479,9 +522,9 @@ function renderDashUpcoming() {
 
   if (summaryEl) {
     if (!all.length) {
-      summaryEl.textContent = "No scheduled runs yet.";
+      summaryEl.textContent = "No automations yet.";
     } else if (!nextRun) {
-      summaryEl.textContent = `All ${paused} schedule${paused === 1 ? " is" : "s are"} paused — nothing is scheduled to run.`;
+      summaryEl.textContent = `All ${paused} automation${paused === 1 ? " is" : "s are"} paused — nothing is scheduled to run.`;
     } else {
       const parts = [
         `Next: ${titleOf(nextRun)} ${formatDashRunCountdown(nextRun.nextMs, nowMs)}`,
@@ -497,8 +540,8 @@ function renderDashUpcoming() {
   if (nextEl) {
     if (!active.length) {
       nextEl.innerHTML = all.length
-        ? `<p class="empty dash-upcoming-empty">All schedules are paused.</p>`
-        : `<p class="empty dash-upcoming-empty">No scheduled runs yet. Add one from a member's Scheduler.</p>`;
+        ? `<p class="empty dash-upcoming-empty">All automations are paused.</p>`
+        : `<p class="empty dash-upcoming-empty">No automations yet. Add one from a member's Automations.</p>`;
     } else {
       const visible = active.slice(0, 5);
       const hidden = active.length - visible.length;
@@ -513,7 +556,7 @@ function renderDashUpcoming() {
           })
           .join("") +
         (hidden > 0
-          ? `<p class="meta dash-upcoming-more">+${hidden} more scheduled workflow${hidden === 1 ? "" : "s"}</p>`
+          ? `<p class="meta dash-upcoming-more">+${hidden} more automation${hidden === 1 ? "" : "s"}</p>`
           : "");
     }
   }
@@ -544,7 +587,7 @@ function renderDashUpcoming() {
           })
           .join("") +
         (hidden > 0
-          ? `<p class="meta dash-upcoming-more">+${hidden} more scheduled workflow${hidden === 1 ? "" : "s"} today</p>`
+          ? `<p class="meta dash-upcoming-more">+${hidden} more automation${hidden === 1 ? "" : "s"} today</p>`
           : "");
     }
   }
@@ -570,7 +613,7 @@ function renderDashboard() {
   setKpi("kpi-providers-value", providers.length);
   setKpi("kpi-providers-sub", providers.join(", ") || "none enabled");
   setKpi("kpi-apps-value", apps.length);
-  setKpi("kpi-apps-sub", "Connectable by members");
+  setKpi("kpi-apps-sub", apps.length ? "Connectable by members" : "Add an app to get started");
   setKpi("kpi-users-value", users.length);
   setKpi("kpi-users-sub", `${admins} admin${admins === 1 ? "" : "s"}`);
 
@@ -591,7 +634,7 @@ function renderDashboard() {
             const appsLabel = apps.length ? apps.join(", ") : "None";
             return `
         <button type="button" class="dash-person" data-dash-open-member="${escapeHtml(e.id)}">
-          <span class="member-avatar" aria-hidden="true">${escapeHtml((e.name || "E").slice(0, 1).toUpperCase())}</span>
+          <span class="member-avatar ${memberToneClass(e)}" aria-hidden="true">${escapeHtml((e.name || "E").slice(0, 1).toUpperCase())}</span>
           <span class="dash-person-text">
             <strong>${escapeHtml(e.name)}</strong>
             ${

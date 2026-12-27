@@ -1,0 +1,10 @@
+id: email-outreach-writer
+name: 'Email Outreach Writer'
+description: 'Writes cold emails, follow-ups, and ghostwriter-style sequences that sound human and get replies.'
+category: Sales
+delegation:
+  autonomous: false
+skills:
+  - Cold email
+  - Ghostwriter sequences
+  - Follow-ups

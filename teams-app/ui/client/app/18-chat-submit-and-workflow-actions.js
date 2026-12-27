@@ -494,6 +494,7 @@ document.getElementById("new-chat-btn").addEventListener("click", () => {
 
 document.getElementById("chat-list")?.addEventListener("click", handleMemberChatListClick);
 document.getElementById("exec-chat-list")?.addEventListener("click", handleMemberChatListClick);
+document.getElementById("mw-chat-list-main")?.addEventListener("click", handleMemberChatListClick);
 
 async function submitMemberChatText(rawMessage, pendingAttachments = [], attachmentScope = "thread") {
   if (typeof memberDictationCancel === "function") memberDictationCancel();
@@ -749,6 +750,11 @@ document.getElementById("dash-open-onboarding")?.addEventListener("click", (e) =
   navigate(workspaceHashFor("/onboarding"));
 });
 
+document.getElementById("dash-add-app")?.addEventListener("click", (e) => {
+  e.preventDefault();
+  navigate(workspaceHashFor("/apps/install"));
+});
+
 document.getElementById("hs-nav-users")?.addEventListener("click", (e) => {
   e.preventDefault();
   navigate(workspaceHashFor("/users"));
@@ -774,16 +780,27 @@ function goToWorkspaceExecutions() {
   navigate(workspaceHashFor("/executions"));
 }
 
-function applyWorkspaceExecDayFilter(dateKey) {
+function applyWorkspaceExecDayFilter(dateKey, { status = "" } = {}) {
   const day = String(dateKey || "").trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
   const onExecutionsPage = Boolean(executionsViewEl && !executionsViewEl.classList.contains("hidden"));
-  if (onExecutionsPage && workspaceExecFilters.day === day) {
+  const sameDay = onExecutionsPage && workspaceExecFilters.day === day;
+  if (status) {
+    // Error heatmap: clicking the same error day clears both the day and error filter.
+    if (sameDay && workspaceExecFilters.status === status) {
+      workspaceExecFilters.day = "";
+      workspaceExecFilters.status = "";
+    } else {
+      workspaceExecFilters.day = day;
+      workspaceExecFilters.status = status;
+    }
+  } else if (sameDay) {
     workspaceExecFilters.day = "";
   } else {
     workspaceExecFilters.day = day;
   }
   hideContribTooltip();
+  resetTablePage("ws-exec");
   setWorkspaceExecTab("details");
   if (onExecutionsPage) {
     const source = workspaceExecutionsCache.length ? workspaceExecutionsCache : state.executions || [];

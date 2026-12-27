@@ -141,7 +141,7 @@ describe("member chat prompt picker", () => {
     assert.equal(src.includes('class="mw-prompt-card-wrap"'), true);
     assert.equal(src.includes('class="mw-prompt-schedule-btn"'), true);
     assert.equal(src.includes("data-mw-prompt-schedule"), true);
-    assert.equal(src.includes("Schedule this prompt"), true);
+    assert.equal(src.includes("Automate this prompt"), true);
     // The schedule control must be a sibling of the card button, never nested inside it.
     assert.match(
       src,
@@ -175,7 +175,7 @@ describe("member chat prompt picker", () => {
     assert.equal(src.includes("days_of_week: days.length ? days : null"), true);
     assert.equal(src.includes("timezone_offset_minutes: -new Date().getTimezoneOffset()"), true);
     assert.equal(src.includes("run_at: runAt.toISOString()"), true);
-    assert.equal(src.includes("Prompt scheduled — ${labelVal}"), true);
+    assert.equal(src.includes("Automation created — ${labelVal}"), true);
 
     assert.match(styles, /\.mw-prompt-schedule-btn\s*\{/);
     assert.match(styles, /\.prompt-schedule-backdrop\s*\{/);
@@ -235,6 +235,6 @@ describe("member chat prompt picker", () => {
     );
     assert.match(styles, /\.mw-prompt-picker\s*\{[^}]*flex: 1 1 0;/);
     assert.match(styles, /\.mw-prompt-list\s*\{[^}]*flex: 1 1 0;[^}]*min-height: 0;/);
-    assert.match(styles, /@media \(max-width: 1360px\)[\s\S]*\.mw-prompt-sidebar\s*\{[^}]*width: 100%;[^}]*border-right: 0;/);
+    assert.match(styles, /@media \(max-width: 1680px\)[\s\S]*\.mw-prompt-sidebar\s*\{[^}]*width: 100%;[^}]*border-right: 0;/);
   });
 });

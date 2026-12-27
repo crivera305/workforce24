@@ -86,4 +86,12 @@ describe("member sidebar Apps & Tools group", () => {
     assert.match(css, /#member-view \.mw-side-app-row\.active/);
     assert.equal(css.includes(".mw-side-app-tools"), false);
   });
+
+  it("keeps the sidebar inner content aligned inside the sidebar padding", () => {
+    const base = read("ui/client/styles/13-chat-and-responsive.css");
+    const theme = read("ui/client/styles/26-member-agents-theme.css");
+    assert.match(base, /\.mw-sidebar-inner\s*\{[^}]*width:\s*100%;/s);
+    assert.match(base, /\.mw-sidebar-inner\s*\{[^}]*min-width:\s*0;/s);
+    assert.match(theme, /#member-view \.mw-sidebar\s*\{[^}]*padding:\s*0;/s);
+  });
 });

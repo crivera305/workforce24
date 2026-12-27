@@ -13,9 +13,9 @@ apps:
   - twilio
   - elevenlabs
   - slack
-  - hubspot
   - openai
   - browser
+  - hubspot
 skills: []
 voice:
   enabled: true
