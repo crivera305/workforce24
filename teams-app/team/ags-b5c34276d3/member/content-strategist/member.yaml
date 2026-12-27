@@ -1,0 +1,15 @@
+id: content-strategist
+name: Content Strategist
+description: >-
+  Plans, creates, and manages content that communicates the team's value, supports marketing
+  objectives, and engages target audiences.
+category: Marketing
+language: en
+provider: deepseek
+model: deepseek-flash
+delegation:
+  autonomous: false
+apps:
+  - browser
+skills: []
+memory_enabled: true

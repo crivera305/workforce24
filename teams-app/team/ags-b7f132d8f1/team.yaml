@@ -8,8 +8,8 @@ settings:
     - cursor
     - deepseek
   provider_priority:
-    - cursor
     - deepseek
+    - cursor
     - local
   enabled_apps:
     - hubspot

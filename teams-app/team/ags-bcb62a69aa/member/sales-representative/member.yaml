@@ -1,0 +1,16 @@
+id: sales-representative
+name: Sales Representative
+description: >-
+  Identifies potential customers, manages sales opportunities, builds relationships, and helps
+  convert prospects into customers.
+category: Sales
+language: en
+provider: deepseek
+model: deepseek-flash
+delegation:
+  autonomous: false
+apps:
+  - hubspot
+  - slack
+skills: []
+memory_enabled: true

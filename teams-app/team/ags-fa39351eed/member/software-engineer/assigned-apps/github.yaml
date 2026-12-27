@@ -1,0 +1,12 @@
+app_id: github
+permissions:
+  tools:
+    - github.repo
+    - github.file
+    - github.pull-request
+    - github.issue
+  procedures:
+    - github.repo.read
+    - github.file.search
+    - github.pull-request.inspect
+    - github.pull-request.open
