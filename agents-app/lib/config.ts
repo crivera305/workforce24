@@ -23,7 +23,7 @@ export const HOST = process.env.AGENTS_UI_HOST?.trim() || "127.0.0.1";
  * the cloud app. Override with TEAMS_CLOUD_URL when deploying to another host.
  */
 export const TEAMS_CLOUD_URL = (
-  process.env.TEAMS_CLOUD_URL || "https://teams.workforce24.dev"
+  process.env.TEAMS_CLOUD_URL || "https://teams.workforce24.com"
 ).trim().replace(/\/$/, "");
 export const TEAMS_PUBLIC_URL = TEAMS_CLOUD_URL;
 
