@@ -277,7 +277,6 @@ img,svg{display:block}
   display:inline-flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:9.5px;
   color:var(--green-ink);letter-spacing:.03em;margin-bottom:5px;
 }
-.auth-aside-foot{font-size:11.5px;color:#345041;line-height:1.5}
 .auth-main{
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
   padding:36px 24px;

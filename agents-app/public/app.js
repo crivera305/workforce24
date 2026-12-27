@@ -753,7 +753,6 @@
             </div>
           </div>
         </div>
-        <p class="auth-aside-foot">Same account as Workforce24 Teams — cloud-hosted or run locally. Start with Agents; when your team outgrows separate agents, upgrade to Teams for Team Chat, multi-step workflows, and shared execution trails.</p>
       </aside>
       <section class="auth-main">
         <a class="auth-mobile-brand" href="/" aria-label="Workforce24 Agents home">
