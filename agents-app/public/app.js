@@ -494,19 +494,6 @@
     return Boolean(app && app.connected && !appNeedsSetup(app));
   }
 
-  function modelInfo() {
-    return (ws() && ws().model) || {};
-  }
-
-  function providerNeedsSetup() {
-    return Boolean(modelInfo().needsSetup);
-  }
-
-  function providerName(id) {
-    const provider = (modelInfo().providers || []).find((p) => p.id === id);
-    return (provider && provider.label) || id || 'AI provider';
-  }
-
   function appConfigModalHtml(m) {
     const app = appById(m.appId);
     if (!app) return '';
@@ -741,17 +728,6 @@
             <li><span class="pt-ic">${icon('bolt')}</span><div><strong>Create separate agents and automate them</strong><span>Hire from the catalog or build your own, then put each agent on a schedule.</span></div></li>
             <li><span class="pt-ic">${icon('workflow')}</span><div><strong>Need them working as a team?</strong><span>Upgrade to Workforce24 Teams — cloud-hosted or run locally — for Team Chat delegation, workflows, execution trails, RBAC, and SSO.</span></div></li>
           </ul>
-          <div class="auth-preview" aria-hidden="true">
-            <div class="ap-head">
-              <span class="avatar avatar--sm tone-rose">CS</span>
-              <div><strong>Content Strategist</strong><span>Reads from Brain · HubSpot connected</span></div>
-              <span class="pill pill--accent">Agent</span>
-            </div>
-            <div class="ap-bubble">
-              <span class="ap-step">${icon('check')} Brain · Brand voice</span>
-              Here's next week's 3-post plan — Mon teaser, Wed product note, Thu customer checklist…
-            </div>
-          </div>
         </div>
       </aside>
       <section class="auth-main">
@@ -1773,13 +1749,6 @@
           <div class="sec-head" style="margin-bottom:0"><h2>Connected apps</h2><span class="pill">${connected.length} of ${apps.length}</span></div>
           <p>${connected.map((a) => esc(a.name)).join(', ') || 'No apps connected yet.'}</p>
           <div><button class="link-btn" type="button" data-action="nav" data-view="apps">Manage apps ${icon('arrow-right')}</button></div>
-        </div>
-        <div class="card setting-card">
-          <div class="sec-head" style="margin-bottom:0"><h2>Model routing</h2><span class="pill ${providerNeedsSetup() ? 'pill--warn' : 'pill--success'}">${providerNeedsSetup() ? 'Unavailable' : esc(providerName(modelInfo().provider))}</span></div>
-          ${providerNeedsSetup()
-            ? '<p>The platform AI provider is not available right now. Workforce24 manages the model provider for your workspace, so there is nothing to configure here.</p>'
-            : `<p>Your agents run on <code>${esc(providerName(modelInfo().provider))}</code>, configured and managed by Workforce24. Every reply uses your workspace credits.</p>`}
-          <p class="small">Provider credentials are managed by the platform and are never stored in or editable from your workspace.</p>
         </div>
         <div class="card setting-card">
           <div class="sec-head" style="margin-bottom:0"><h2>Workforce24 Teams</h2><span class="pill pill--soft">Cloud-hosted or local</span></div>

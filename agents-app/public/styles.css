@@ -260,23 +260,6 @@ img,svg{display:block}
 .pt-ic .ic{width:15px;height:15px}
 .auth-points strong{display:block;font-size:13px;font-weight:700;color:var(--ink);margin-bottom:1px}
 .auth-points div span{font-size:12.5px;color:#33463a;line-height:1.5}
-.auth-preview{
-  border:1px solid rgba(255,255,255,.92);border-radius:18px;padding:12px 14px;
-  background:rgba(255,255,255,.74);backdrop-filter:blur(8px);max-width:420px;
-  box-shadow:0 18px 40px rgba(16,40,24,.14);
-}
-.ap-head{display:flex;align-items:center;gap:9px;margin-bottom:10px}
-.ap-head div{display:flex;flex-direction:column;line-height:1.25;flex:1}
-.ap-head strong{font-size:12.5px;font-weight:700;color:var(--ink)}
-.ap-head span:not(.avatar):not(.pill){font-size:10.5px;color:#4e5e52}
-.ap-bubble{
-  font-size:12px;line-height:1.5;color:var(--ink-2);background:#fff;
-  border:1px solid var(--line);border-radius:12px;padding:9px 11px;
-}
-.ap-step{
-  display:inline-flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:9.5px;
-  color:var(--green-ink);letter-spacing:.03em;margin-bottom:5px;
-}
 .auth-main{
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;
   padding:36px 24px;
