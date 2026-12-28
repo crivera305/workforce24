@@ -293,30 +293,8 @@ button {
 }
 
 .brand-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  background: var(--ink);
-  color: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 800;
-  font-size: 0.95rem;
-  letter-spacing: -0.03em;
-  position: relative;
-}
-
-.brand-mark::after {
-  content: "";
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--green);
-  border: 2px solid var(--bg);
+  display: block;
+  flex: none;
 }
 
 .brand-name {
@@ -327,15 +305,27 @@ button {
 }
 
 .brand-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: 4px 8px;
-  border-radius: 999px;
-  background: var(--green-soft);
-  color: var(--green-ink);
+  font-weight: 600;
+  letter-spacing: 0.07em;
   line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.brand-badge .ic {
+  width: 11px;
+  height: 11px;
+  stroke-width: 2;
 }
 
 .primary-nav {
@@ -1842,6 +1832,8 @@ body.landing main p {
 
 .compare-badge {
   display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 4px 9px;
   border-radius: 999px;
   font-family: var(--font-mono);
@@ -1852,9 +1844,16 @@ body.landing main p {
   margin-bottom: 10px;
 }
 
+.compare-badge .ic {
+  width: 12px;
+  height: 12px;
+  stroke-width: 2;
+}
+
 .compare-badge--green {
   background: var(--green-soft);
   color: var(--green-ink);
+  border: 1px solid #c7eed6;
 }
 
 .compare-badge--indigo {

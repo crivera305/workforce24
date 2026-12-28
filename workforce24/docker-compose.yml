@@ -1,0 +1,21 @@
+services:
+  workforce24:
+    container_name: workforce24
+    build: .
+    image: workforce24-site:latest
+    ports:
+      # Loopback only; reachable at http://workforce24.localhost (port 80 via
+      # the local Apache proxy) or directly at http://workforce24.localhost:4100.
+      # Put a TLS reverse proxy in front for production.
+      - "127.0.0.1:${WORKFORCE24_PORT:-4100}:4100"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "4100"
+      # Read-only checkout used by GET /install/source.tar.gz.
+      WORKFORCE24_SOURCE_ROOT: "/source"
+    volumes:
+      - ../install.sh:/source/install.sh:ro
+      - ../teams-app:/source/teams-app:ro
+      - ../marketplace:/source/marketplace:ro
+      - ../compliance:/source/compliance:ro
+    restart: unless-stopped

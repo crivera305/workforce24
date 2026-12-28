@@ -209,6 +209,8 @@ describe("UI portal login and sessions (real server)", () => {
       assert.match(landingHtml, /Workforce24/);
       assert.match(landingHtml, /\/landing\/landing\.css/);
       assert.match(landingHtml, /\/landing\/landing\.js/);
+      assert.match(landingHtml, /<html lang="en" data-color-scheme="dark">/);
+      assert.doesNotMatch(landingHtml, /theme-toggle|theme\.js|data-theme-pref/);
       assert.match(String(root.headers.get("content-security-policy")), /script-src 'self'/);
       assert.doesNotMatch(landingHtml, /id="app-loader"/);
 
@@ -223,6 +225,8 @@ describe("UI portal login and sessions (real server)", () => {
       assert.match(compareHtml, /id="hero-title"/);
       assert.match(compareHtml, /Sintra AI/);
       assert.match(compareHtml, /\/landing\/compare\.css/);
+      assert.match(compareHtml, /<html lang="en" data-color-scheme="dark">/);
+      assert.doesNotMatch(compareHtml, /theme-toggle|theme\.js|data-theme-pref/);
       assert.match(String(compareRoute.headers.get("content-security-policy")), /script-src 'self'/);
       assert.doesNotMatch(compareHtml, /id="app-loader"/);
       assert.equal((await fetch(`${base}/vs/sintra/`, { redirect: "manual" })).status, 200);
@@ -295,6 +299,8 @@ describe("UI portal login and sessions (real server)", () => {
       assert.match(loginHtml, /name="username"/);
       assert.match(loginHtml, /name="password"/);
       assert.match(loginHtml, /name="next" value="\/team\/1\/members"/);
+      assert.match(loginHtml, /<html lang="en" data-color-scheme="dark">/);
+      assert.doesNotMatch(loginHtml, /theme-toggle|theme\.js|data-theme-pref/);
 
       // Wrong password is rejected without setting a cookie.
       const badLogin = await fetch(`${base}/login`, {

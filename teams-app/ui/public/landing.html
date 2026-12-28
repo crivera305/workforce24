@@ -1,14 +1,15 @@
 <!doctype html>
-<html lang="en" data-theme-pref="system" data-color-scheme="light">
+<html lang="en" data-color-scheme="dark">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
     <title>Workforce24 — Members your team can actually delegate to</title>
     <meta
       name="description"
       content="Workforce24 Teams is cloud-hosted or can run locally. Give each member real apps, skills, and permissions, run AI or app-only workflows, and review every step."
     />
-    <meta name="theme-color" content="#fcfcfc" />
+    <meta name="theme-color" content="#141714" />
     <meta property="og:title" content="Workforce24 — Members your team can actually delegate to" />
     <meta
       property="og:description"
@@ -34,9 +35,8 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
-    <script src="/landing/theme.js"></script>
-    <link rel="stylesheet" href="/landing/theme.css?v=3" />
-    <link rel="stylesheet" href="/landing/landing.css?v=10" />
+    <link rel="stylesheet" href="/landing/theme.css?v=5" />
+    <link rel="stylesheet" href="/landing/landing.css?v=12" />
     <script src="/landing/landing.js?v=4" defer></script>
   </head>
   <body class="landing">
@@ -91,6 +91,12 @@
         <path d="m16 8 2.5 2.5" />
         <path d="m13.5 10.5 2 2" />
       </symbol>
+      <symbol id="ic-users" viewBox="0 0 24 24">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </symbol>
     </svg>
 
     <a class="skip-link" href="#main">Skip to content</a>
@@ -106,7 +112,23 @@
       <div class="header-inner">
         <a class="brand" href="/" aria-label="Workforce24 home">
           <span class="brand-name">Workforce24</span>
-          <span class="brand-badge">Teams</span>
+          <span class="brand-badge">
+            <svg
+              class="brand-badge-icon"
+              viewBox="0 0 24 24"
+              width="11"
+              height="11"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <use href="#ic-users"></use>
+            </svg>
+            Teams
+          </span>
         </a>
 
         <nav class="primary-nav" aria-label="Main">
@@ -121,39 +143,6 @@
           <a class="nav-link" href="/login">Sign in</a>
           <a class="btn btn-primary btn-sm" href="#install">Install</a>
         </div>
-
-        <button
-          class="icon-button theme-toggle"
-          id="theme-toggle"
-          type="button"
-          aria-label="Theme preference: system. Switch to light theme."
-          title="Theme preference"
-          aria-live="polite"
-        >
-          <svg class="theme-icon theme-icon--system" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-            <rect x="2.5" y="4" width="15" height="10" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4" />
-            <path d="M7.5 17h5M10 14v3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-          </svg>
-          <svg class="theme-icon theme-icon--light" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-            <circle cx="10" cy="10" r="3.4" fill="none" stroke="currentColor" stroke-width="1.4" />
-            <path
-              d="M10 2.2v1.6M10 16.2v1.6M2.2 10h1.6M16.2 10h1.6M4.5 4.5l1.1 1.1M14.4 14.4l1.1 1.1M15.5 4.5l-1.1 1.1M5.6 14.4l-1.1 1.1"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.4"
-              stroke-linecap="round"
-            />
-          </svg>
-          <svg class="theme-icon theme-icon--dark" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-            <path
-              d="M16.4 12.3A7 7 0 1 1 7.7 3.6a5.6 5.6 0 0 0 8.7 8.7Z"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.4"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </button>
 
         <button
           class="icon-button menu-toggle"
@@ -1414,8 +1403,36 @@ Log both steps and return the updated ticket.</template>
         <div class="footer-top">
           <div class="footer-brand">
             <a class="brand" href="/" aria-label="Workforce24 home">
+              <svg class="brand-mark" width="27" height="27" viewBox="0 0 28 28" aria-hidden="true">
+                <rect x="1" y="1" width="26" height="26" rx="8" fill="#f6f6f8" stroke="#e4e8e1" />
+                <path
+                  d="M9.2 19.6 14 8.2l4.8 11.4M11 16.1h6"
+                  fill="none"
+                  stroke="#090a0c"
+                  stroke-width="2.1"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+                <circle cx="21.4" cy="7.2" r="2" fill="#1bc65c" />
+              </svg>
               <span class="brand-name">Workforce24</span>
-              <span class="brand-badge">Teams</span>
+              <span class="brand-badge">
+                <svg
+                  class="brand-badge-icon"
+                  viewBox="0 0 24 24"
+                  width="11"
+                  height="11"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <use href="#ic-users"></use>
+                </svg>
+                Teams
+              </span>
             </a>
             <p>
               The cloud-hosted or run-locally operating system for modern teams. Define members

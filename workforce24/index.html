@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Workforce24 — The operating system that agents and teams run on</title>
+    <meta
+      name="description"
+      content="Workforce24 is the operating system that AI agents and teams run on. Hire separate AI agents with Agents, or run coordinated teams with workflows, guardrails, and execution trails with Teams. Cloud-hosted or run locally."
+    />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#fcfcfc" />
+    <link rel="canonical" href="https://workforce24.dev/" />
+    <meta property="og:title" content="Workforce24 — The operating system that agents and teams run on" />
+    <meta
+      property="og:description"
+      content="Start with separate AI agents. Grow into a coordinated team. One platform with a shared Brain, real apps, workflows, and an audit trail behind every run."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Workforce24" />
+    <meta property="og:url" content="https://workforce24.dev/" />
+    <meta property="og:image" content="https://workforce24.dev/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Workforce24 — The operating system that agents and teams run on."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Workforce24 — The operating system that agents and teams run on" />
+    <meta
+      name="twitter:description"
+      content="Start with separate AI agents. Grow into a coordinated team. One platform with a shared Brain, real apps, workflows, and an audit trail behind every run."
+    />
+    <meta name="twitter:image" content="https://workforce24.dev/og-image.png" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="/fonts/InstrumentSerif-400.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="preload" href="/fonts/Inter-var.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="/styles.css?v=3" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body class="site">
+    <svg class="icon-sprite" aria-hidden="true" focusable="false">
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="m4 12.5 5 5L20 6.5" />
+      </symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24">
+        <path d="M5 12h14" />
+        <path d="m13 5 7 7-7 7" />
+      </symbol>
+      <symbol id="i-arrow-up-right" viewBox="0 0 24 24">
+        <path d="M7 17 17 7" />
+        <path d="M8 7h9v9" />
+      </symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24">
+        <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3Z" />
+        <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z" />
+      </symbol>
+      <symbol id="i-users" viewBox="0 0 24 24">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="9" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+      </symbol>
+      <symbol id="i-workflow" viewBox="0 0 24 24">
+        <circle cx="6" cy="6" r="3" />
+        <circle cx="6" cy="18" r="3" />
+        <circle cx="18" cy="6" r="3" />
+        <path d="M6 9v6" />
+        <path d="M18 9a9 9 0 0 1-9 9" />
+      </symbol>
+      <symbol id="i-brain" viewBox="0 0 24 24">
+        <path d="M9 18h6" />
+        <path d="M10 22h4" />
+        <path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2Z" />
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M12 3 5 6v6c0 4.2 2.8 7.5 7 9 4.2-1.5 7-4.8 7-9V6l-7-3Z" />
+        <path d="m9 12 2 2 4-4" />
+      </symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3.5 2" />
+      </symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24">
+        <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+        <path d="m3 13 9 5 9-5" />
+        <path d="m3 17 9 5 9-5" />
+      </symbol>
+      <symbol id="i-plug" viewBox="0 0 24 24">
+        <path d="M9 3v5M15 3v5" />
+        <path d="M6 8h12v3a6 6 0 0 1-6 6 6 6 0 0 1-6-6V8Z" />
+        <path d="M12 17v4" />
+      </symbol>
+      <symbol id="i-trail" viewBox="0 0 24 24">
+        <circle cx="5" cy="6" r="1" />
+        <path d="M10 6h10" />
+        <circle cx="5" cy="12" r="1" />
+        <path d="M10 12h10" />
+        <circle cx="5" cy="18" r="1" />
+        <path d="M10 18h10" />
+      </symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect x="5" y="11" width="14" height="9" rx="2" />
+        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+        <path d="M12 15v2" />
+      </symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24">
+        <path d="M4 7h16M4 12h16M4 17h16" />
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24">
+        <path d="M6 6l12 12M18 6 6 18" />
+      </symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6" />
+      </symbol>
+    </svg>
+
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header" id="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="/" aria-label="Workforce24 home">
+          <span class="brand-name">Workforce24</span>
+        </a>
+
+        <nav class="primary-nav" aria-label="Main">
+          <div class="nav-dropdown" id="products-dropdown">
+            <button
+              class="nav-trigger"
+              id="products-menu-toggle"
+              type="button"
+              aria-expanded="false"
+              aria-controls="products-menu"
+            >
+              Products
+              <svg class="icon nav-caret" aria-hidden="true"><use href="#i-chevron"></use></svg>
+            </button>
+            <div class="nav-menu" id="products-menu" hidden>
+              <a class="nav-menu-item" href="https://agents.workforce24.dev">
+                <span class="nav-menu-icon" aria-hidden="true">
+                  <svg class="icon"><use href="#i-spark"></use></svg>
+                </span>
+                <span class="nav-menu-copy">
+                  <span class="nav-menu-title">
+                    Workforce24 Agents
+                    <svg class="icon nav-menu-arrow" aria-hidden="true">
+                      <use href="#i-arrow-up-right"></use>
+                    </svg>
+                  </span>
+                  <span class="nav-menu-desc">
+                    Separate AI agents with their own chats, apps, and automations. Cloud-hosted.
+                  </span>
+                </span>
+              </a>
+              <a class="nav-menu-item" href="https://teams.workforce24.dev">
+                <span class="nav-menu-icon" aria-hidden="true">
+                  <svg class="icon"><use href="#i-users"></use></svg>
+                </span>
+                <span class="nav-menu-copy">
+                  <span class="nav-menu-title">
+                    Workforce24 Teams
+                    <svg class="icon nav-menu-arrow" aria-hidden="true">
+                      <use href="#i-arrow-up-right"></use>
+                    </svg>
+                  </span>
+                  <span class="nav-menu-desc">
+                    Agents as a coordinated team with workflows, guardrails, and execution trails.
+                  </span>
+                </span>
+              </a>
+              <a class="nav-menu-foot" href="/choose">Compare Agents vs Teams &rarr;</a>
+            </div>
+          </div>
+          <a href="#platform">Platform</a>
+          <a href="#how-it-works">How it works</a>
+          <a href="#security">Security</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+
+        <div class="header-actions">
+          <a class="btn btn-primary btn-sm header-cta" href="/choose">Find my fit</a>
+          <button
+            class="icon-button menu-toggle"
+            id="menu-toggle"
+            type="button"
+            aria-label="Open menu"
+            aria-expanded="false"
+            aria-controls="mobile-menu"
+          >
+            <svg class="icon menu-icon menu-icon--open" aria-hidden="true"><use href="#i-menu"></use></svg>
+            <svg class="icon menu-icon menu-icon--close" aria-hidden="true"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="mobile-menu" id="mobile-menu" hidden>
+        <div class="container">
+          <nav class="mobile-nav" aria-label="Mobile primary">
+            <a href="#platform">Platform</a>
+            <a href="https://agents.workforce24.dev">
+              <span>Workforce24 Agents</span>
+              <span class="mobile-nav-hint">Separate AI agents</span>
+            </a>
+            <a href="https://teams.workforce24.dev">
+              <span>Workforce24 Teams</span>
+              <span class="mobile-nav-hint">Agents as a team</span>
+            </a>
+            <a href="#how-it-works">How it works</a>
+            <a href="#security">Security</a>
+            <a href="#faq">FAQ</a>
+          </nav>
+          <div class="mobile-menu-actions">
+            <a class="btn btn-primary" href="/choose">Find my fit</a>
+            <a class="btn btn-outline" href="/choose#compare">Compare products</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main id="main">
+      <!-- Hero -->
+      <section class="hero hero--home" id="top" aria-labelledby="hero-title">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow"><span class="dot" aria-hidden="true"></span>AI agents and teams on one platform</p>
+            <h1 id="hero-title">
+              The operating system that <em>agents and teams</em> run on.
+            </h1>
+            <p class="lede">
+              Workforce24 gives AI work the layer it needs to be dependable: named members, a
+              <strong>shared Brain</strong>, real apps with scoped permissions, repeatable workflows, and a
+              record of every step. Start with separate agents, or run the whole team.
+            </p>
+            <div class="hero-actions">
+              <a class="btn btn-dark btn-lg" href="/choose">
+                Find my fit in 30 seconds
+                <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"></use></svg>
+              </a>
+              <a class="btn btn-outline btn-lg" href="#products">Explore the products</a>
+            </div>
+            <ul class="hero-points" aria-label="At a glance">
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Cloud-hosted or run locally</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Agents upgrade to Teams in place</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>AI optional &middot; zero model calls</li>
+            </ul>
+          </div>
+
+          <div class="hero-visual" aria-hidden="true">
+            <div class="glow glow--a"></div>
+            <div class="glow glow--b"></div>
+            <div class="window hero-window hero-window--app">
+              <div class="window-bar">
+                <span class="window-dots"><i></i><i></i><i></i></span>
+                <span class="window-url">workforce24.dev / team / operations</span>
+              </div>
+              <div class="app-shell">
+                <aside class="app-side">
+                  <span class="app-brand">W24</span>
+                  <span class="app-nav-label">Workspace</span>
+                  <span class="app-nav-item is-active">Home</span>
+                  <span class="app-nav-item">Members <b>4</b></span>
+                  <span class="app-nav-item">Workflows <b>6</b></span>
+                  <span class="app-nav-item">Executions</span>
+                  <span class="app-nav-item">Marketplace</span>
+                </aside>
+                <div class="app-main">
+                  <div class="app-main-head">
+                    <span class="mini-eyebrow"><span class="dot"></span>Workflow run &middot; ticket triage</span>
+                    <span class="app-status">Completed</span>
+                  </div>
+                  <div class="app-steps">
+                    <div class="app-step is-done">
+                      <span class="app-step-mark">1</span>
+                      <span class="app-step-copy">
+                        <strong>HubSpot: Get Ticket</strong>
+                        <small>Ticket #4821 &middot; app step, no model call</small>
+                      </span>
+                      <span class="app-step-state">Done</span>
+                    </div>
+                    <div class="app-step is-ai">
+                      <span class="app-step-mark">2</span>
+                      <span class="app-step-copy">
+                        <strong>AI triage</strong>
+                        <small>Support Specialist &middot; model route recorded</small>
+                      </span>
+                      <span class="app-step-state">Done</span>
+                    </div>
+                    <div class="app-step is-done">
+                      <span class="app-step-mark">3</span>
+                      <span class="app-step-copy">
+                        <strong>Slack: Notify Channel</strong>
+                        <small>Posted the brief to #support</small>
+                      </span>
+                      <span class="app-step-state">Done</span>
+                    </div>
+                  </div>
+                  <div class="app-trail">
+                    <span>Execution trail</span>
+                    <span><b>3 steps</b> &middot; 1 AI step &middot; 0 failures</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="float-pill float-pill--one">
+              <span class="pill-ic"><svg class="icon"><use href="#i-shield"></use></svg></span>
+              <span><strong>Least privilege</strong><small>Per-member tool permissions</small></span>
+            </div>
+            <div class="float-pill float-pill--two">
+              <span class="pill-ic pill-ic--green"><svg class="icon"><use href="#i-layers"></use></svg></span>
+              <span><strong>AI optional</strong><small>App-only workflows &middot; zero model calls</small></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Integrations strip -->
+      <section class="stack-strip" aria-label="Integrations">
+        <div class="container stack-inner">
+          <p class="stack-label">Works with the apps you already run</p>
+          <ul class="stack-list">
+            <li>HubSpot</li>
+            <li>GitHub</li>
+            <li>Slack</li>
+            <li>Twilio</li>
+            <li>ElevenLabs</li>
+            <li>Browser</li>
+            <li>Runway</li>
+            <li>OpenAI Image</li>
+            <li>FTP</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Products -->
+      <section class="section section--products" id="products" aria-labelledby="products-title">
+        <div class="container">
+          <div class="section-head section-head--center">
+            <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Two products &middot; One platform</p>
+            <h2 id="products-title">Start with agents. <em>Grow into a team.</em></h2>
+            <p class="section-lede section-lede--center">
+              Agents is the cloud-hosted way to put separate AI agents to work today. Teams adds
+              collaboration, repeatable workflows, and enterprise controls on the same account &mdash;
+              cloud-hosted or run locally.
+            </p>
+          </div>
+
+          <div class="product-showcase">
+            <article class="product-card product-card--agents" aria-labelledby="agents-title">
+              <div class="product-top">
+                <span class="plan-kicker">
+                  <svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>
+                  Workforce24 Agents
+                </span>
+                <span class="product-num">01</span>
+              </div>
+              <h3 id="agents-title">Separate AI agents. <em>One clear job each.</em></h3>
+              <p class="product-lede">
+                Hire named AI agents with their own chat, instructions, apps, and automations &mdash; all
+                reading from a shared Brain that learns your business.
+              </p>
+              <ul class="product-points">
+                <li>
+                  <span class="check" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span>
+                  <span><em>Cloud-hosted</em> &mdash; sign in anywhere, nothing to install</span>
+                </li>
+                <li>
+                  <span class="check" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span>
+                  <span><em>Up to 3 agents</em> &mdash; catalog roles or custom-built</span>
+                </li>
+                <li>
+                  <span class="check" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span>
+                  <span><em>Private chat, apps, and automations</em> per agent</span>
+                </li>
+                <li>
+                  <span class="check" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span>
+                  <span><em>Shared Brain</em> for company docs and durable memory</span>
+                </li>
+              </ul>
+              <div class="product-foot">
+                <p class="product-for">
+                  <strong>Best for</strong>
+                  Solo owners and small teams who want help today.
+                </p>
+                <a class="btn btn-primary btn-lg btn-block" href="https://agents.workforce24.dev">
+                  Explore Workforce24 Agents
+                  <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg>
+                </a>
+              </div>
+            </article>
+
+            <article class="product-card product-card--teams" aria-labelledby="teams-title">
+              <div class="product-top">
+                <span class="plan-kicker">
+                  <svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg>
+                  Workforce24 Teams
+                </span>
+                <span class="product-num">02</span>
+              </div>
+              <h3 id="teams-title">Agents as a team. <em>With proof behind every run.</em></h3>
+              <p class="product-lede">
+                Give agents roles, bring them together in Team Chat, and run multi-step workflows across
+                real apps. Every step is recorded in an execution trail you can inspect.
+              </p>
+              <ul class="product-points">
+                <li>
+                  <span class="check" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span>
+                  <span><em>Everything in Agents</em>, plus unlimited agents &amp; members</span>
+                </li>
+                <li>
+                  <span class="check" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span>
+                  <span><em>Team Chat</em> &mdash; a Team Leader delegates goals across specialists</span>
+                </li>
+                <li>
+                  <span class="check" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span>
+                  <span><em>Multi-step YAML workflows</em> with conditions, webhooks, API, and cron</span>
+                </li>
+                <li>
+                  <span class="check" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span>
+                  <span><em>Execution trails, RBAC, SSO, 2FA, passkeys</em> &mdash; cloud or self-hosted</span>
+                </li>
+              </ul>
+              <div class="product-foot">
+                <p class="product-for">
+                  <strong>Best for</strong>
+                  Teams that need agents working together &mdash; with an audit trail.
+                </p>
+                <a class="btn btn-dark btn-lg btn-block" href="https://teams.workforce24.dev">
+                  Explore Workforce24 Teams
+                  <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg>
+                </a>
+              </div>
+            </article>
+          </div>
+
+          <p class="product-upgrade-note">
+            Agents and Teams share one account, so upgrading happens <strong>in place</strong> &mdash; your
+            agents, Brain, connected apps, and automations stay exactly as they are.
+            <a href="/choose">Not sure which fits? Find your start &rarr;</a>
+          </p>
+        </div>
+      </section>
+
+      <!-- Platform -->
+      <section class="section section--platform" id="platform" aria-labelledby="platform-title">
+        <div class="container">
+          <div class="platform-head">
+            <div>
+              <p class="eyebrow"><span class="dot" aria-hidden="true"></span>The platform</p>
+              <h2 id="platform-title">One operating system <em>under both.</em></h2>
+            </div>
+            <p class="section-lede">
+              Same backend, same members, same Brain. Workforce24 gives AI work what an operating system
+              gives programs: identity, memory, tools, permissions, scheduling, and an audit log.
+            </p>
+          </div>
+
+          <div class="feature-grid">
+            <article class="feature-card">
+              <span class="feature-icon" aria-hidden="true"><svg class="icon"><use href="#i-users"></use></svg></span>
+              <h3>Named members, not blank chats</h3>
+              <p>
+                Each agent or team member gets a role, instructions, a model provider, and its own
+                workspace &mdash; 25 role templates in the catalog, or build your own.
+              </p>
+            </article>
+            <article class="feature-card">
+              <span class="feature-icon" aria-hidden="true"><svg class="icon"><use href="#i-brain"></use></svg></span>
+              <h3>A shared Brain</h3>
+              <p>
+                Company docs, durable memory, and a two-tier knowledge base &mdash; shared across the team
+                and private to each member when it should be.
+              </p>
+            </article>
+            <article class="feature-card">
+              <span class="feature-icon" aria-hidden="true"><svg class="icon"><use href="#i-plug"></use></svg></span>
+              <h3>Real apps, scoped access</h3>
+              <p>
+                Nine integrations including HubSpot, GitHub, Slack, Twilio, and a headless Browser. Grant
+                each member exactly the tools it needs and nothing more.
+              </p>
+            </article>
+            <article class="feature-card">
+              <span class="feature-icon" aria-hidden="true"><svg class="icon"><use href="#i-workflow"></use></svg></span>
+              <h3>Workflows that finish the job</h3>
+              <p>
+                Plain YAML steps that call apps directly or run AI where judgment helps. Trigger them from
+                the UI, an API, a webhook, or a schedule.
+              </p>
+            </article>
+            <article class="feature-card">
+              <span class="feature-icon" aria-hidden="true"><svg class="icon"><use href="#i-trail"></use></svg></span>
+              <h3>Every run leaves a trail</h3>
+              <p>
+                Trigger, steps, tool calls, model route, token usage, outputs, and failures &mdash; recorded
+                for every run and ready to inspect.
+              </p>
+            </article>
+            <article class="feature-card">
+              <span class="feature-icon" aria-hidden="true"><svg class="icon"><use href="#i-spark"></use></svg></span>
+              <h3>Deterministic first</h3>
+              <p>
+                App-only workflows run with zero model calls. AI is a step you add, not the substrate
+                you&rsquo;re locked into &mdash; route it across providers or a local model.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- How it works -->
+      <section class="section section--how" id="how-it-works" aria-labelledby="how-title">
+        <div class="container how-grid">
+          <div class="section-copy">
+            <p class="eyebrow"><span class="dot" aria-hidden="true"></span>How it works</p>
+            <h2 id="how-title">From prompt to a running team, <em>in four steps.</em></h2>
+            <p class="section-lede">
+              Start in Builder Studio conversationally or from the Marketplace. Shape the result in plain
+              YAML you can version in Git and edit directly whenever you want.
+            </p>
+            <ol class="how-steps">
+              <li>
+                <span class="how-num">1</span>
+                <div>
+                  <strong>Hire members</strong>
+                  <span>Pick a role from the catalog or define a custom agent with instructions and apps.</span>
+                </div>
+              </li>
+              <li>
+                <span class="how-num">2</span>
+                <div>
+                  <strong>Connect apps and set permissions</strong>
+                  <span>Add credentials once, then grant the right apps and tools to each member.</span>
+                </div>
+              </li>
+              <li>
+                <span class="how-num">3</span>
+                <div>
+                  <strong>Shape a workflow</strong>
+                  <span>Chain app actions and optional AI steps with conditions, webhooks, or schedules.</span>
+                </div>
+              </li>
+              <li>
+                <span class="how-num">4</span>
+                <div>
+                  <strong>Run it and inspect the trail</strong>
+                  <span>Watch every step, output, model route, and failure show up in one place.</span>
+                </div>
+              </li>
+            </ol>
+          </div>
+
+          <div class="how-visual" aria-hidden="true">
+            <div class="code-card">
+              <div class="code-head">
+                <span class="window-dots"><i></i><i></i><i></i></span>
+                <span class="code-file">workflows/bug-ticket-triage.yaml</span>
+                <span class="code-badge">YAML</span>
+              </div>
+              <pre class="code-body"><code><span class="c-key">name:</span> <span class="c-val">Bug ticket triage</span>
+<span class="c-key">trigger:</span>
+  <span class="c-key">type:</span> <span class="c-val">webhook</span>
+<span class="c-key">steps:</span>
+  - <span class="c-key">type:</span> <span class="c-val">hubspot.get_ticket</span>
+  - <span class="c-key">type:</span> <span class="c-val">ai.run</span>
+    <span class="c-key">member:</span> <span class="c-val">support-specialist</span>
+  - <span class="c-key">type:</span> <span class="c-val">slack.send_channel</span>
+    <span class="c-key">when:</span> <span class="c-cond">priority == high</span></code></pre>
+              <div class="code-foot">
+                <span><b>3</b> steps</span>
+                <span>App + AI</span>
+                <span>Every step recorded</span>
+              </div>
+            </div>
+            <div class="how-chip how-chip--one">
+              <span class="pill-ic pill-ic--green"><svg class="icon"><use href="#i-clock"></use></svg></span>
+              <span><strong>Scheduled or triggered</strong><small>UI &middot; API &middot; webhook &middot; cron</small></span>
+            </div>
+            <div class="how-chip how-chip--two">
+              <span class="pill-ic"><svg class="icon"><use href="#i-check"></use></svg></span>
+              <span><strong>35 app workflow starters</strong><small>Plus 6 catalog workflows</small></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Security -->
+      <section class="section section--security" id="security" aria-labelledby="security-title">
+        <div class="container">
+          <div class="security-band">
+            <div class="security-copy">
+              <p class="upgrade-eyebrow">
+                <span class="upgrade-mark" aria-hidden="true">
+                  <svg class="icon"><use href="#i-shield"></use></svg>
+                </span>
+                Autonomy with guardrails
+              </p>
+              <h2 id="security-title">Let agents act. <em>Keep control.</em></h2>
+              <p>
+                Every member runs with the permissions you grant, inside an OS-sandboxed workspace. Secrets
+                are encrypted at rest, actions are auditable, and Teams can run cloud-hosted or in your own
+                environment &mdash; with a compliance control package behind it.
+              </p>
+              <div class="security-actions">
+                <a class="btn btn-light btn-lg" href="/choose">
+                  Find your fit
+                  <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
+                </a>
+                <a class="btn security-link" href="#install">Install Teams locally</a>
+              </div>
+            </div>
+            <ul class="security-grid">
+              <li>
+                <span class="security-ic" aria-hidden="true"><svg class="icon"><use href="#i-lock"></use></svg></span>
+                <div>
+                  <strong>Least privilege</strong>
+                  <span>Per-member app and tool permissions, delegate rosters, approval gates, and budget caps.</span>
+                </div>
+              </li>
+              <li>
+                <span class="security-ic" aria-hidden="true"><svg class="icon"><use href="#i-shield"></use></svg></span>
+                <div>
+                  <strong>Encrypted at rest</strong>
+                  <span>AES-256-GCM for credentials and customer data, with fail-closed reads.</span>
+                </div>
+              </li>
+              <li>
+                <span class="security-ic" aria-hidden="true"><svg class="icon"><use href="#i-users"></use></svg></span>
+                <div>
+                  <strong>Access controls</strong>
+                  <span>RBAC, OIDC SSO, TOTP 2FA, WebAuthn passkeys, sessions, and rate limiting.</span>
+                </div>
+              </li>
+              <li>
+                <span class="security-ic" aria-hidden="true"><svg class="icon"><use href="#i-layers"></use></svg></span>
+                <div>
+                  <strong>Cloud or local</strong>
+                  <span>Agents is cloud-hosted only. Teams is cloud-hosted or runs locally with Docker Desktop.</span>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Find your fit -->
+      <section class="section section--finder" id="choose" aria-labelledby="finder-title">
+        <div class="container finder-band">
+          <div class="finder-copy">
+            <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Find your starting point</p>
+            <h2 id="finder-title">Not sure which product fits? <em>Answer three questions.</em></h2>
+            <p class="section-lede">
+              The chooser picks Agents or Teams based on how your work is shaped &mdash; and explains why.
+              It takes under a minute and there is no wrong door.
+            </p>
+            <a class="btn btn-dark btn-lg" href="/choose">
+              Find my fit in 30 seconds
+              <svg class="icon icon--arrow" aria-hidden="true"><use href="#i-arrow"></use></svg>
+            </a>
+          </div>
+          <div class="finder-cards">
+            <a class="finder-card" href="/choose">
+              <span class="finder-tag">
+                <svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>
+                Choose Agents if&hellip;
+              </span>
+              <ul>
+                <li>Each agent owns its own chat and job.</li>
+                <li>Work is recurring tasks and simple automations.</li>
+                <li>You want a cloud-hosted start with nothing to install.</li>
+              </ul>
+              <span class="finder-link">Take the chooser &rarr;</span>
+            </a>
+            <a class="finder-card finder-card--teams" href="/choose">
+              <span class="finder-tag">
+                <svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg>
+                Choose Teams if&hellip;
+              </span>
+              <ul>
+                <li>Agents need to hand work to each other toward one goal.</li>
+                <li>Processes have branches or app-only steps.</li>
+                <li>You need audit trails, RBAC/SSO, or local hosting.</li>
+              </ul>
+              <span class="finder-link">Take the chooser &rarr;</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Install / CTA -->
+      <section class="section section--install" id="install" aria-labelledby="install-title">
+        <div class="container install-band">
+          <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Ready when you are</p>
+          <h2 id="install-title">One line to a running <em>team.</em></h2>
+          <p class="install-lede">
+            Start cloud-hosted with Agents or Teams, or run Teams locally in your own environment with one
+            command. AI optional, audit trail included.
+          </p>
+          <div class="install-snippet" data-install-snippet>
+            <pre><code><span class="snippet-prompt">$ </span><span data-install-command>curl -fsSL https://workforce24.dev/install.sh | sh</span></code></pre>
+            <button
+              type="button"
+              class="copy-button"
+              data-copy-install
+              aria-label="Copy install command"
+              title="Copy install command"
+            >
+              <svg class="copy-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                <rect x="7.5" y="7.5" width="8.5" height="8.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3" />
+                <path d="M12.5 4.5H5.5a1 1 0 0 0-1 1v7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+              </svg>
+              <svg class="check-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                <path d="m4 10.5 4 4 8-9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span class="copy-label">Copy</span>
+            </button>
+          </div>
+          <p class="install-note">
+            Requires Docker Desktop on macOS or Linux &middot; generates a login and secrets key for you
+          </p>
+          <div class="install-actions">
+            <a class="btn btn-primary btn-lg" href="https://agents.workforce24.dev">
+              Start with Agents
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg>
+            </a>
+            <a class="btn btn-outline btn-lg" href="https://teams.workforce24.dev">
+              Start with Teams
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg>
+            </a>
+            <a class="btn btn-ghost btn-lg" href="/choose">Still deciding? Find your fit</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section class="section section--faq" id="faq" aria-labelledby="faq-title">
+        <div class="container faq-wrap">
+          <div class="section-head section-head--center">
+            <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Good to know</p>
+            <h2 id="faq-title">Questions about <em>Workforce24.</em></h2>
+          </div>
+          <div class="faq-list">
+            <details open name="faq">
+              <summary>What is Workforce24?</summary>
+              <p>
+                Workforce24 is the operating system that agents and teams run on. It is one platform with
+                two products: Workforce24 Agents for separate, cloud-hosted AI agents, and Workforce24
+                Teams for agents working together with Team Chat, multi-step workflows, execution trails,
+                and controls.
+              </p>
+            </details>
+            <details name="faq">
+              <summary>What is the difference between Agents and Teams?</summary>
+              <p>
+                Agents gives you separate AI agents, each with its own chat, instructions, apps, and
+                automations, plus a shared Brain. Teams includes everything in Agents and adds a
+                coordinated team: Team Chat and delegation, multi-step YAML workflows, step-level
+                execution trails, webhooks, and access controls.
+              </p>
+            </details>
+            <details name="faq">
+              <summary>Can I use Workforce24 in the cloud or run it myself?</summary>
+              <p>
+                Both options exist for Teams: use it cloud-hosted, or run it locally with Docker Desktop
+                in one line: <code>curl -fsSL https://workforce24.dev/install.sh | sh</code>. Agents is
+                cloud-hosted only &mdash; there is nothing to install.
+              </p>
+            </details>
+            <details name="faq">
+              <summary>Does every step need AI?</summary>
+              <p>
+                No. Workflows are deterministic first &mdash; app-only workflows run with zero model calls.
+                AI is a step type you add where judgment helps, and it can route across your chosen model
+                providers or a local model.
+              </p>
+            </details>
+            <details name="faq">
+              <summary>Can I upgrade from Agents to Teams later?</summary>
+              <p>
+                Yes &mdash; upgrading happens in place on the same account. Your agents, Brain, connected
+                apps, and automations stay exactly as they are, and Teams adds collaboration, workflows,
+                execution trails, and controls on top.
+              </p>
+            </details>
+            <details name="faq">
+              <summary>What apps does Workforce24 connect to?</summary>
+              <p>
+                Nine real app integrations today: HubSpot, GitHub, Slack, Twilio, ElevenLabs, Browser,
+                Runway, OpenAI Image, and FTP. Each member gets only the apps and tools you grant it.
+              </p>
+            </details>
+            <details name="faq">
+              <summary>How is access and data protected?</summary>
+              <p>
+                Members run with least-privilege tool permissions inside OS-sandboxed workspaces, secrets
+                are encrypted at rest with AES-256-GCM, and Teams adds RBAC, OIDC SSO, TOTP 2FA, and
+                WebAuthn passkeys. The repository includes a compliance control package with a SOC 2
+                control program and HIPAA readiness materials.
+              </p>
+            </details>
+            <details name="faq">
+              <summary>Which one should I pick if I&rsquo;m still not sure?</summary>
+              <p>
+                Take the <a href="/choose">three-question chooser</a>, or start with Agents. It is
+                cloud-hosted, quick to set up, and fits a single agent owning a single job. When you need
+                agents handing work to each other, repeatable multi-step processes, or an audit trail,
+                upgrade to Teams in place.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="/" aria-label="Workforce24 home">
+            <svg class="brand-mark" width="27" height="27" viewBox="0 0 28 28" aria-hidden="true">
+              <rect x="1" y="1" width="26" height="26" rx="8" fill="#f6f6f8" stroke="#e4e8e1" />
+              <path
+                d="M9.2 19.6 14 8.2l4.8 11.4M11 16.1h6"
+                fill="none"
+                stroke="#090a0c"
+                stroke-width="2.1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <circle cx="21.4" cy="7.2" r="2" fill="#1bc65c" />
+            </svg>
+            <span class="brand-name">Workforce24</span>
+          </a>
+          <p>
+            The operating system that agents and teams run on. Start with separate AI agents, then grow
+            into a coordinated team whenever your work needs it.
+          </p>
+        </div>
+
+        <nav class="footer-col" aria-label="Products">
+          <h3>Products</h3>
+          <ul>
+            <li><a href="https://agents.workforce24.dev">Workforce24 Agents</a></li>
+            <li><a href="https://teams.workforce24.dev">Workforce24 Teams</a></li>
+            <li><a href="#products">What&rsquo;s included</a></li>
+            <li><a href="/choose">Find your fit</a></li>
+          </ul>
+        </nav>
+
+        <nav class="footer-col" aria-label="Platform">
+          <h3>Platform</h3>
+          <ul>
+            <li><a href="#platform">Overview</a></li>
+            <li><a href="#how-it-works">How it works</a></li>
+            <li><a href="#security">Security</a></li>
+            <li><a href="#faq">FAQ</a></li>
+          </ul>
+        </nav>
+
+        <div class="footer-col footer-col--install">
+          <h3>Run Teams locally</h3>
+          <p class="footer-install">
+            <code>curl -fsSL https://workforce24.dev/install.sh | sh</code>
+          </p>
+          <p class="footer-fine">Needs Docker Desktop on macOS or Linux. Agents is cloud-hosted only.</p>
+        </div>
+      </div>
+      <div class="container footer-bottom">
+        <span>&copy; <span data-current-year>2026</span> Workforce24 &middot; Agents &amp; Teams</span>
+        <span>Cloud-hosted or run locally &middot; AI optional &middot; Git-native</span>
+      </div>
+    </footer>
+  </body>
+</html>

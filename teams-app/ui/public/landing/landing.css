@@ -131,7 +131,7 @@ svg {
   max-width: 1120px;
   margin: 0 auto;
   padding: 0 24px;
-  height: 64px;
+  height: 68px;
   display: flex;
   align-items: center;
   gap: 18px;
@@ -2333,14 +2333,11 @@ body.is-animating .hero-app [data-preview-step].is-visible {
 
   .menu-toggle {
     display: inline-flex;
+    margin-left: auto;
   }
 
   .header-inner {
     gap: 10px;
-  }
-
-  .theme-toggle {
-    margin-left: auto;
   }
 
   .mobile-menu {

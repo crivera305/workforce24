@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://workforce24.dev/sitemap.xml

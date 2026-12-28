@@ -714,9 +714,8 @@
     <div class="auth-screen">
       <aside class="auth-aside">
         <a class="auth-brand" href="/" aria-label="Workforce24 Agents home">
-          <span class="auth-brand-mark" aria-hidden="true">W</span>
           <span class="auth-brand-name">Workforce24</span>
-          <span class="badge">Agents</span>
+          <span class="badge">${icon('spark')}Agents</span>
         </a>
         <div class="auth-aside-copy">
           <p class="eyebrow">Workforce24 Agents</p>
@@ -732,9 +731,8 @@
       </aside>
       <section class="auth-main">
         <a class="auth-mobile-brand" href="/" aria-label="Workforce24 Agents home">
-          <span class="auth-brand-mark" aria-hidden="true">W</span>
           <span class="auth-brand-name">Workforce24</span>
-          <span class="badge">Agents</span>
+          <span class="badge">${icon('spark')}Agents</span>
         </a>
         <form class="auth-card" data-form="auth" novalidate>
           <a class="auth-back" href="/">${icon('arrow-right')} Back to home</a>
@@ -770,7 +768,7 @@
     return `
     <div class="ob-screen">
       <header class="ob-top">
-        <div class="ob-brand"><span class="ob-brand-name">Workforce24</span><span class="badge">Agents</span></div>
+        <div class="ob-brand"><span class="ob-brand-name">Workforce24</span><span class="badge">${icon('spark')}Agents</span></div>
         <div class="ob-top-right">
           ${teamsLinkHtml('Want the Teams plan?', 'link-btn', 'onboarding')}
           <button class="link-btn" type="button" data-action="onboard-skip">Skip setup ${icon('arrow-right')}</button>
@@ -923,7 +921,7 @@
       <div class="sidebar-backdrop ${state.sidebarOpen ? 'is-open' : ''}" data-action="close-sidebar" aria-hidden="true"></div>
       <aside class="sidebar ${state.sidebarOpen ? 'is-open' : ''}" aria-label="Workspace navigation">
         <div class="sb-head">
-          <div class="sb-brand"><span class="sb-brand-name">Workforce24</span><span class="sb-badge">Agents</span></div>
+          <div class="sb-brand"><span class="sb-brand-name">Workforce24</span><span class="sb-badge">${icon('spark')}Agents</span></div>
           <button class="icon-btn sb-close" type="button" data-action="close-sidebar" aria-label="Close menu">${icon('x')}</button>
         </div>
         <button class="ws-switch" type="button" data-action="nav" data-view="settings">
@@ -1009,7 +1007,6 @@
       <header class="page-head">
         <p class="eyebrow">Workspace overview</p>
         <h1 class="page-title">${greeting()}, ${esc(firstName())}. <em>What's next?</em></h1>
-        <p class="page-sub">Your separate agents are ready. Hand one a task — or ${teamsLinkHtml('upgrade to Teams', 'link-btn')}${state.teamsUrl ? '' : 'upgrade to Workforce24 Teams'} when you want them working as a team.</p>
         <button class="link-btn home-tour-link" type="button" data-action="tour-open">${icon('help')}Show me how to use it</button>
       </header>
 

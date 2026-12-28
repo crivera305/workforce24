@@ -30,7 +30,7 @@
     <script>
       document.documentElement.classList.add("js");
     </script>
-    <link rel="stylesheet" href="/landing.css?v=1" />
+    <link rel="stylesheet" href="/landing.css?v=2" />
     <script src="/landing.js?v=1" defer></script>
   </head>
   <body class="landing">
@@ -95,9 +95,11 @@
     <header class="site-header" id="site-header">
       <div class="container header-inner">
         <a class="brand" href="/" aria-label="Workforce24 Agents home">
-          <span class="brand-mark" aria-hidden="true">W</span>
           <span class="brand-name">Workforce24</span>
-          <span class="brand-badge">Agents</span>
+          <span class="brand-badge">
+            <svg class="ic" aria-hidden="true"><use href="#ic-spark"></use></svg>
+            Agents
+          </span>
         </a>
 
         <nav class="primary-nav" aria-label="Main">
@@ -650,7 +652,10 @@
             </div>
             <div class="teams-compare" aria-label="Agents and Teams comparison">
               <div class="compare-col">
-                <span class="compare-badge compare-badge--green">Agents</span>
+                <span class="compare-badge compare-badge--green">
+                  <svg class="ic" aria-hidden="true"><use href="#ic-spark"></use></svg>
+                  Agents
+                </span>
                 <h3>Your separate AI employees</h3>
                 <ul>
                   <li><svg class="ic"><use href="#ic-check"></use></svg> Named agents, own chat &amp; briefing</li>
@@ -661,7 +666,10 @@
                 </ul>
               </div>
               <div class="compare-col compare-col--teams">
-                <span class="compare-badge compare-badge--indigo">Teams</span>
+                <span class="compare-badge compare-badge--indigo">
+                  <svg class="ic" aria-hidden="true"><use href="#ic-users"></use></svg>
+                  Teams
+                </span>
                 <h3>Your operating layer</h3>
                 <ul>
                   <li><svg class="ic"><use href="#ic-check"></use></svg> Team Chat &amp; delegation</li>
@@ -773,9 +781,23 @@
       <div class="container footer-inner">
         <div class="footer-brand">
           <a class="brand" href="/" aria-label="Workforce24 Agents home">
-            <span class="brand-mark" aria-hidden="true">W</span>
+            <svg class="brand-mark" width="27" height="27" viewBox="0 0 28 28" aria-hidden="true">
+              <rect x="1" y="1" width="26" height="26" rx="8" fill="#f6f6f8" stroke="#e4e8e1" />
+              <path
+                d="M9.2 19.6 14 8.2l4.8 11.4M11 16.1h6"
+                fill="none"
+                stroke="#090a0c"
+                stroke-width="2.1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <circle cx="21.4" cy="7.2" r="2" fill="#1bc65c" />
+            </svg>
             <span class="brand-name">Workforce24</span>
-            <span class="brand-badge">Agents</span>
+            <span class="brand-badge">
+              <svg class="ic" aria-hidden="true"><use href="#ic-spark"></use></svg>
+              Agents
+            </span>
           </a>
           <p>Named AI employees with their own chat, briefing, apps, and automations — all sharing one Brain.</p>
           <p class="footer-note">

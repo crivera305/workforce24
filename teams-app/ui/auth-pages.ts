@@ -20,87 +20,21 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
-const AUTH_THEME_TOGGLE = `<button
-  class="icon-button theme-toggle"
-  id="theme-toggle"
-  type="button"
-  aria-label="Theme preference: system. Switch to light theme."
-  title="Theme preference"
-  aria-live="polite"
->
-  <svg class="theme-icon theme-icon--system" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-    <rect x="2.5" y="4" width="15" height="10" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4" />
-    <path d="M7.5 17h5M10 14v3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
-  </svg>
-  <svg class="theme-icon theme-icon--light" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-    <circle cx="10" cy="10" r="3.4" fill="none" stroke="currentColor" stroke-width="1.4" />
-    <path
-      d="M10 2.2v1.6M10 16.2v1.6M2.2 10h1.6M16.2 10h1.6M4.5 4.5l1.1 1.1M14.4 14.4l1.1 1.1M15.5 4.5l-1.1 1.1M5.6 14.4l-1.1 1.1"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.4"
-      stroke-linecap="round"
-    />
-  </svg>
-  <svg class="theme-icon theme-icon--dark" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-    <path
-      d="M16.4 12.3A7 7 0 1 1 7.7 3.6a5.6 5.6 0 0 0 8.7 8.7Z"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.4"
-      stroke-linejoin="round"
-    />
-  </svg>
-</button>`;
-
-function authThemeScript(nonce: string): string {
-  return `<script nonce="${escapeHtml(nonce)}">
-(function () {
-  var PREF_LABELS = {
-    system: { next: "light", label: "Theme preference: system. Switch to light theme." },
-    light: { next: "dark", label: "Theme preference: light. Switch to dark theme." },
-    dark: { next: "system", label: "Theme preference: dark. Switch to system theme." },
-  };
-  var api = window.Workforce24Theme;
-  var button = document.getElementById("theme-toggle");
-  var meta = document.querySelector('meta[name="theme-color"]');
-  if (!api || !button) return;
-  function sync() {
-    var pref = api.read();
-    var resolved = api.apply(pref);
-    var labels = PREF_LABELS[pref] || PREF_LABELS.system;
-    button.setAttribute("aria-label", labels.label);
-    button.setAttribute("title", labels.label);
-    button.dataset.themePref = pref;
-    if (meta) meta.setAttribute("content", resolved === "dark" ? "#141714" : "#fcfcfc");
-  }
-  button.addEventListener("click", function () {
-    var current = api.read();
-    var next = (PREF_LABELS[current] || PREF_LABELS.system).next;
-    try {
-      window.localStorage.setItem(api.STORAGE_KEY, next);
-    } catch {}
-    api.apply(next);
-    sync();
-  });
-  sync();
-})();
-</script>`;
-}
+const TEAMS_BADGE_ICON = `<svg class="brand-badge-icon" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>`;
 
 function renderAuthShell(
   title: string,
   subtitle: string,
   body: string,
-  nonce?: string,
 ): string {
   return `<!doctype html>
-<html lang="en" data-theme-pref="system" data-color-scheme="light">
+<html lang="en" data-color-scheme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
   <meta name="robots" content="noindex, nofollow" />
-  <meta name="theme-color" content="#fcfcfc" />
+  <meta name="theme-color" content="#141714" />
   <title>${escapeHtml(title)} · Workforce24 Teams</title>
   <link rel="icon" href="/landing/favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -109,20 +43,18 @@ function renderAuthShell(
     href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet"
   />
-  <script src="/landing/theme.js"></script>
-  <link rel="stylesheet" href="/landing/theme.css?v=3" />
-  <link rel="stylesheet" href="/landing/auth.css?v=3" />
+  <link rel="stylesheet" href="/landing/theme.css?v=5" />
+  <link rel="stylesheet" href="/landing/auth.css?v=4" />
 </head>
 <body class="auth-page">
   <header class="auth-top">
     <div class="auth-top-inner">
       <a class="brand" href="/" aria-label="Workforce24 home">
         <span class="brand-name">Workforce24</span>
-        <span class="brand-badge">Teams</span>
+        <span class="brand-badge">${TEAMS_BADGE_ICON}Teams</span>
       </a>
       <div class="auth-top-actions">
         <a class="auth-nav-link" href="/">← Back to Workforce24</a>
-        ${AUTH_THEME_TOGGLE}
       </div>
     </div>
   </header>
@@ -163,7 +95,6 @@ function renderAuthShell(
   </main>
 
   <footer class="auth-foot">Cloud-hosted or run locally · Git-native · AI optional</footer>
-  ${nonce ? authThemeScript(nonce) : ""}
 </body>
 </html>
 `;
@@ -374,7 +305,6 @@ export function renderLoginPage(opts: {
       <input id="auth-password" name="password" type="password" autocomplete="current-password" required />
       <button type="submit">Sign in</button>
     </form>${passkey}${sso}`,
-    opts.scriptNonce,
   );
 }
 
@@ -421,7 +351,6 @@ export function renderMfaPage(opts: {
       <input id="auth-code" name="code" type="text" inputmode="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" required autofocus />
       <button type="submit">Verify code</button>
     </form>${passkeyBlock}`,
-    opts.scriptNonce,
   );
 }
 
@@ -452,7 +381,6 @@ export function renderPasskeyPage(opts: {
       buttonId: "auth-passkey-btn",
       errorId: "auth-passkey-error",
     })}`,
-    opts.scriptNonce,
   );
 }
 

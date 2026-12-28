@@ -1,0 +1,10 @@
+{
+  "name": "workforce24-site",
+  "private": true,
+  "type": "module",
+  "description": "Workforce24 main website — homepage for Workforce24 Agents and Teams, plus the product chooser",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}
