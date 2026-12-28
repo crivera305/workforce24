@@ -2,7 +2,7 @@ FROM node:22-bookworm-slim
 
 WORKDIR /app
 
-COPY --chown=node:node package.json server.mjs index.html choose.html styles.css app.js chooser.js favicon.svg og-image.png robots.txt sitemap.xml install.sh ./
+COPY --chown=node:node package.json server.mjs site-links.mjs index.html choose.html styles.css app.js chooser.js favicon.svg og-image.png robots.txt sitemap.xml install.sh ./
 COPY --chown=node:node fonts ./fonts
 COPY --chown=node:node test ./test
 

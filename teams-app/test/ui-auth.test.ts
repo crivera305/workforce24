@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -38,6 +39,30 @@ function extractChallenge(html: string): string {
   const match = html.match(/name="challenge" value="([^"]+)"/);
   assert.ok(match, "MFA page should contain a signed challenge token");
   return match[1];
+}
+
+function rawGet(
+  port: number,
+  path: string,
+  headers: Record<string, string>,
+): Promise<{ status: number; body: string }> {
+  return new Promise((resolveResponse, reject) => {
+    const req = request(
+      { host: "127.0.0.1", port, path, method: "GET", headers },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("end", () =>
+          resolveResponse({
+            status: res.statusCode ?? 0,
+            body: Buffer.concat(chunks).toString("utf8"),
+          }),
+        );
+      },
+    );
+    req.on("error", reject);
+    req.end();
+  });
 }
 
 describe("UI auth config and signed tokens", () => {
@@ -208,8 +233,34 @@ describe("UI portal login and sessions (real server)", () => {
       assert.match(landingHtml, /id="hero-title"/);
       assert.match(landingHtml, /Workforce24/);
       const landingSwitch = landingHtml.match(/<nav class="product-switch"[\s\S]*?<\/nav>/)?.[0] ?? "";
-      assert.match(landingSwitch, /href="https:\/\/agents\.workforce24\.dev"[^>]*>Agents</);
-      assert.match(landingSwitch, /href="\/"[^>]*aria-current="page"[^>]*>Teams</);
+      assert.match(landingSwitch, /href="http:\/\/agents\.localhost"[^>]*>[\s\S]*?#ic-spark[\s\S]*?Agents/);
+      assert.match(landingSwitch, /href="\/"[^>]*aria-current="page"[^>]*>[\s\S]*?#ic-users[\s\S]*?Teams/);
+      assert.match(
+        landingHtml,
+        /<a class="brand" href="http:\/\/workforce\.localhost" aria-label="Workforce24 home">/,
+        "landing brand links to the local Workforce24 site",
+      );
+      assert.match(
+        landingHtml,
+        /curl -fsSL http:\/\/teams\.localhost\/install\.sh \| sh/,
+        "landing install command uses the local Teams reference",
+      );
+      assert.match(
+        landingHtml,
+        /<span class="hero-app-address">teams\.localhost\/workflows\/bug-ticket-triage<\/span>/,
+        "landing hero address uses the local Teams reference",
+      );
+      const landingMobileNav = landingHtml.match(/<nav class="mobile-nav"[\s\S]*?<\/nav>/)?.[0] ?? "";
+      assert.match(
+        landingMobileNav,
+        /href="http:\/\/agents\.localhost"[^>]*>[\s\S]*?#ic-spark[\s\S]*?Agents/,
+        "Teams mobile menu matches the header product icon for Agents",
+      );
+      assert.match(
+        landingMobileNav,
+        /href="\/"[^>]*aria-current="page"[^>]*>[\s\S]*?#ic-users[\s\S]*?Teams/,
+        "Teams mobile menu matches the header product icon for Teams",
+      );
       assert.match(landingHtml, /\/landing\/landing\.css/);
       assert.match(landingHtml, /\/landing\/landing\.js/);
       assert.match(landingHtml, /<html lang="en" data-color-scheme="dark">/);
@@ -238,8 +289,11 @@ describe("UI portal login and sessions (real server)", () => {
       assert.match(compareHtml, /id="hero-title"/);
       assert.match(compareHtml, /Sintra AI/);
       const compareSwitch = compareHtml.match(/<nav class="product-switch"[\s\S]*?<\/nav>/)?.[0] ?? "";
-      assert.match(compareSwitch, /href="https:\/\/agents\.workforce24\.dev"[^>]*>Agents</);
-      assert.match(compareSwitch, /href="\/"[^>]*aria-current="page"[^>]*>Teams</);
+      assert.match(compareSwitch, /href="http:\/\/agents\.localhost"[^>]*>[\s\S]*?#ic-spark[\s\S]*?Agents/);
+      assert.match(compareSwitch, /href="\/"[^>]*aria-current="page"[^>]*>[\s\S]*?#ic-users[\s\S]*?Teams/);
+      const compareMobileNav = compareHtml.match(/<nav class="mobile-nav"[\s\S]*?<\/nav>/)?.[0] ?? "";
+      assert.match(compareMobileNav, /href="http:\/\/agents\.localhost"[^>]*>[\s\S]*?#ic-spark[\s\S]*?Agents/);
+      assert.match(compareMobileNav, /href="\/"[^>]*aria-current="page"[^>]*>[\s\S]*?#ic-users[\s\S]*?Teams/);
       assert.match(compareHtml, /\/landing\/compare\.css/);
       assert.match(compareHtml, /<html lang="en" data-color-scheme="dark">/);
       assert.doesNotMatch(compareHtml, /theme-toggle|theme\.js|data-theme-pref/);
@@ -250,6 +304,41 @@ describe("UI portal login and sessions (real server)", () => {
       assert.match(String(compareRoute.headers.get("content-security-policy")), /script-src 'self'/);
       assert.doesNotMatch(compareHtml, /id="app-loader"/);
       assert.equal((await fetch(`${base}/vs/sintra/`, { redirect: "manual" })).status, 200);
+
+      // Deployed hostnames render the deployed cross-product references.
+      const deployedHeaders = {
+        host: "teams.workforce24.dev",
+        "x-forwarded-proto": "https",
+      };
+      const deployedLanding = await rawGet(server.port, "/", deployedHeaders);
+      assert.equal(deployedLanding.status, 200);
+      assert.match(
+        deployedLanding.body,
+        /<a class="brand" href="https:\/\/workforce24\.dev" aria-label="Workforce24 home">/,
+        "deployed landing brand links to workforce24.dev",
+      );
+      assert.match(
+        deployedLanding.body,
+        /href="https:\/\/agents\.workforce24\.dev"[\s\S]*?#ic-spark[\s\S]*?Agents/,
+        "deployed landing Agents switch links to agents.workforce24.dev",
+      );
+      assert.match(
+        deployedLanding.body,
+        /curl -fsSL https:\/\/teams\.workforce24\.dev\/install\.sh \| sh/,
+        "deployed landing install command uses the deployed Teams reference",
+      );
+      assert.match(
+        deployedLanding.body,
+        /<span class="hero-app-address">teams\.workforce24\.dev\/workflows\/bug-ticket-triage<\/span>/,
+        "deployed landing hero address uses the deployed Teams reference",
+      );
+      assert.doesNotMatch(deployedLanding.body, /(?:workforce|agents|teams)\.localhost/);
+
+      const deployedLogin = await rawGet(server.port, "/login", deployedHeaders);
+      assert.equal(deployedLogin.status, 200);
+      assert.match(deployedLogin.body, /href="https:\/\/workforce24\.dev"/, "login brand/back links point to workforce24.dev");
+      assert.match(deployedLogin.body, /href="https:\/\/agents\.workforce24\.dev"/, "login Agents switch points to agents.workforce24.dev");
+      assert.doesNotMatch(deployedLogin.body, /(?:workforce|agents|teams)\.localhost/);
 
       const compareCss = await fetch(`${base}/landing/compare.css`);
       assert.equal(compareCss.status, 200);
@@ -333,6 +422,8 @@ describe("UI portal login and sessions (real server)", () => {
       assert.match(loginHtml, /name="password"/);
       assert.match(loginHtml, /name="next" value="\/team\/1\/members"/);
       assert.match(loginHtml, /<html lang="en" data-color-scheme="dark">/);
+      assert.match(loginHtml, /href="http:\/\/workforce\.localhost"/, "login brand/back links point to the local Workforce24 site");
+      assert.match(loginHtml, /href="http:\/\/agents\.localhost"/, "login Agents switch points to local Agents");
       assert.doesNotMatch(loginHtml, /theme-toggle|theme\.js|data-theme-pref/);
 
       // Wrong password is rejected without setting a cookie.
@@ -373,7 +464,24 @@ describe("UI portal login and sessions (real server)", () => {
       const cookie = cookieHeaderFrom(goodLogin);
       const authedRoot = await fetch(`${base}/`, { headers: { cookie } });
       assert.equal(authedRoot.status, 200);
-      assert.match(await authedRoot.text(), /id="app-loader"/);
+      const authedRootHtml = await authedRoot.text();
+      assert.match(authedRootHtml, /id="app-loader"/);
+      assert.match(
+        authedRootHtml,
+        /<a class="hs-brand" href="http:\/\/workforce\.localhost" aria-label="Workforce24 home">\s*<span class="hs-brand-text">Workforce24<\/span>/,
+        "Teams app top bar uses the Workforce24 wordmark",
+      );
+      const appSwitch = authedRootHtml.match(/<nav class="hs-product-switch"[\s\S]*?<\/nav>/)?.[0] ?? "";
+      assert.match(
+        appSwitch,
+        /href="http:\/\/agents\.localhost"[^>]*>[\s\S]*?<path[^>]*>[\s\S]*?<\/svg>\s*Agents/,
+        "Teams app top bar shows the spark icon before Agents",
+      );
+      assert.match(
+        appSwitch,
+        /href="\/"[^>]*aria-current="page"[^>]*>[\s\S]*?<circle[^>]*>[\s\S]*?<\/svg>\s*Teams/,
+        "Teams app top bar shows the users icon before Teams",
+      );
 
       const authedApi = await fetch(`${base}/api/team/1/team-settings`, {
         headers: { cookie },
@@ -390,6 +498,16 @@ describe("UI portal login and sessions (real server)", () => {
       const authedAppJs = await fetch(`${base}/app.js`, { headers: { cookie } });
       assert.equal(authedAppJs.status, 200);
       assert.match(String(authedAppJs.headers.get("content-type")), /javascript/);
+
+      const deployedApp = await rawGet(server.port, "/", {
+        cookie,
+        host: "teams.workforce24.dev",
+        "x-forwarded-proto": "https",
+      });
+      assert.equal(deployedApp.status, 200);
+      assert.match(deployedApp.body, /<a class="hs-brand" href="https:\/\/workforce24\.dev"/, "deployed app brand links to workforce24.dev");
+      assert.match(deployedApp.body, /href="https:\/\/agents\.workforce24\.dev"[\s\S]*?Agents/, "deployed app Agents switch links to agents.workforce24.dev");
+      assert.doesNotMatch(deployedApp.body, /(?:workforce|agents|teams)\.localhost/);
 
       const alreadySignedIn = await fetch(`${base}/login?next=%2Fteam%2F1`, {
         headers: { cookie },

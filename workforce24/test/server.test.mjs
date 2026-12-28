@@ -25,9 +25,9 @@ async function withServer(fn) {
   }
 }
 
-function rawRequest(port, path, method = "GET") {
+function rawRequest(port, path, method = "GET", headers = {}) {
   return new Promise((resolveResponse, reject) => {
-    const req = request({ host: "127.0.0.1", port, path, method }, (res) => {
+    const req = request({ host: "127.0.0.1", port, path, method, headers }, (res) => {
       const chunks = [];
       res.on("data", (chunk) => chunks.push(chunk));
       res.on("end", () =>
@@ -200,8 +200,8 @@ test("top bar pairs the Workforce24 brand with Agents and Teams options", () => 
     const html = readFileSync(join(SITE_DIR, page), "utf8");
     const header = html.match(/<header class="site-header"[\s\S]*?<\/header>/)?.[0] ?? "";
     const switcher = header.match(/<nav class="product-switch"[\s\S]*?<\/nav>/)?.[0] ?? "";
-    assert.match(switcher, /href="https:\/\/agents\.workforce24\.dev"[^>]*>Agents</);
-    assert.match(switcher, /href="https:\/\/teams\.workforce24\.dev"[^>]*>Teams</);
+    assert.match(switcher, /href="https:\/\/agents\.workforce24\.dev"[^>]*>[\s\S]*?#i-spark[\s\S]*?Agents/);
+    assert.match(switcher, /href="https:\/\/teams\.workforce24\.dev"[^>]*>[\s\S]*?#i-users[\s\S]*?Teams/);
   }
 });
 
@@ -235,6 +235,66 @@ test("homepage links to the chooser page and the chooser links back home", () =>
   const choose = readFileSync(join(SITE_DIR, "choose.html"), "utf8");
   assert.match(choose, /href="\/"/);
   assert.match(choose, /id="chooser-card"/);
+});
+
+test("links to local product references on local hostnames", async () => {
+  await withServer(async (_base, port) => {
+    for (const path of ["/", "/choose"]) {
+      const res = await rawRequest(port, path, "GET", { host: "workforce.localhost" });
+      assert.equal(res.status, 200);
+      const html = res.body.toString("utf8");
+      assert.match(html, /href="http:\/\/agents\.localhost"/, `${path} links to local Agents`);
+      assert.match(html, /href="http:\/\/teams\.localhost"/, `${path} links to local Teams`);
+      assert.doesNotMatch(
+        html,
+        /install\.sh \| sh/,
+        `${path} does not show the Teams installer command`,
+      );
+      assert.match(html, /rel="canonical" href="http:\/\/workforce\.localhost(?:\/choose)?\/?"/, `${path} canonical points locally`);
+      assert.match(html, /property="og:url" content="http:\/\/workforce\.localhost(?:\/choose)?\/?"/, `${path} og:url points locally`);
+      assert.doesNotMatch(html, /https:\/\/workforce24\.dev/);
+      assert.doesNotMatch(html, /href="https:\/\/agents\.workforce24\.dev"/);
+      assert.doesNotMatch(html, /href="https:\/\/teams\.workforce24\.dev"/);
+    }
+  });
+});
+
+test("links to deployed product references on deployed hostnames", async () => {
+  await withServer(async (_base, port) => {
+    const headers = { host: "workforce24.dev", "x-forwarded-proto": "https" };
+    for (const path of ["/", "/choose"]) {
+      const res = await rawRequest(port, path, "GET", headers);
+      assert.equal(res.status, 200);
+      const html = res.body.toString("utf8");
+      assert.match(html, /href="https:\/\/agents\.workforce24\.dev"/, `${path} links to deployed Agents`);
+      assert.match(html, /href="https:\/\/teams\.workforce24\.dev"/, `${path} links to deployed Teams`);
+      assert.doesNotMatch(
+        html,
+        /install\.sh \| sh/,
+        `${path} does not show the Teams installer command`,
+      );
+      assert.match(html, /rel="canonical" href="https:\/\/workforce24\.dev(?:\/choose)?\/?"/, `${path} canonical points to production`);
+      assert.match(html, /property="og:url" content="https:\/\/workforce24\.dev(?:\/choose)?\/?"/, `${path} og:url points to production`);
+      assert.doesNotMatch(html, /href="http:\/\/agents\.localhost"/);
+      assert.doesNotMatch(html, /href="http:\/\/teams\.localhost"/);
+    }
+  });
+});
+
+test("uses the forwarded host for page origins when behind a proxy", async () => {
+  await withServer(async (_base, port) => {
+    const res = await rawRequest(port, "/", "GET", {
+      host: "workforce.localhost",
+      "x-forwarded-host": "workforce24.dev",
+      "x-forwarded-proto": "https",
+    });
+    assert.equal(res.status, 200);
+    const html = res.body.toString("utf8");
+    assert.doesNotMatch(html, /install\.sh \| sh/);
+    assert.match(html, /rel="canonical" href="https:\/\/workforce24\.dev\/"/);
+    assert.match(html, /href="https:\/\/agents\.workforce24\.dev"/);
+    assert.doesNotMatch(html, /http:\/\/workforce\.localhost/);
+  });
 });
 
 test("serves the installer with the source URL filled in", async (t) => {
@@ -300,7 +360,7 @@ test("honors forwarded proto and host when building the installer source URL", a
   });
 });
 
-test("serves the installer for the local workforce24.localhost hostname", async (t) => {
+test("serves the installer for the local workforce.localhost hostname", async (t) => {
   const fixture = makeSourceFixture(t);
   const previous = process.env.WORKFORCE24_SOURCE_ROOT;
   process.env.WORKFORCE24_SOURCE_ROOT = fixture;
@@ -310,7 +370,7 @@ test("serves the installer for the local workforce24.localhost hostname", async 
   });
 
   await withServer(async (_base, port) => {
-    for (const host of ["workforce24.localhost", "workforce24.localhost:4100"]) {
+    for (const host of ["workforce.localhost", "workforce.localhost:4100"]) {
       const res = await new Promise((resolveResponse, reject) => {
         const req = request(
           { host: "127.0.0.1", port, path: "/install.sh", headers: { host } },

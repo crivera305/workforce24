@@ -43,6 +43,7 @@ import {
   renderMfaPage,
   renderPasskeyPage,
 } from "./auth-pages.js";
+import { applySiteLinks, resolveSiteLinksForRequest } from "./site-links.js";
 import type { PortalSessionStore } from "./sessions.js";
 import {
   buildOidcAuthorizationUrl,
@@ -487,6 +488,7 @@ function sendAuthPage(
   includeBody = true,
   scriptNonce?: string,
 ): void {
+  const rendered = applySiteLinks(html, resolveSiteLinksForRequest(res.req));
   res.writeHead(status, {
     "content-type": "text/html; charset=utf-8",
     "cache-control": "no-store",
@@ -494,9 +496,10 @@ function sendAuthPage(
     "x-frame-options": "DENY",
     "x-content-type-options": "nosniff",
     "referrer-policy": "no-referrer",
+    "content-length": String(Buffer.byteLength(rendered)),
     ...extraHeaders,
   });
-  res.end(includeBody ? html : undefined);
+  res.end(includeBody ? rendered : undefined);
 }
 
 function sendLoginPage(

@@ -355,11 +355,14 @@
     display: contents;
   }
 
-  .hs-brand {
+  .hs-brand-cluster {
     order: 1;
     flex: 0 0 auto;
   }
 
+  .hs-product-switch {
+    display: none;
+  }
 
   .hs-account-pill {
     order: 2;

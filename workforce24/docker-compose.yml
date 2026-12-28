@@ -4,8 +4,8 @@ services:
     build: .
     image: workforce24-site:latest
     ports:
-      # Loopback only; reachable at http://workforce24.localhost (port 80 via
-      # the local Apache proxy) or directly at http://workforce24.localhost:4100.
+      # Loopback only; reachable at http://workforce.localhost (port 80 via
+      # the local Apache proxy) or directly at http://workforce.localhost:4100.
       # Put a TLS reverse proxy in front for production.
       - "127.0.0.1:${WORKFORCE24_PORT:-4100}:4100"
     environment:

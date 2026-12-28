@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join } from "node:path";
@@ -6,6 +7,7 @@ import { redactSecrets } from "../bot/lib/app-credentials.js";
 import type { PortalUserStore } from "../bot/lib/portal-users.js";
 import type { KvStore } from "../bot/lib/runtime.js";
 import type { ComplianceRuntime } from "./compliance-runtime.js";
+import { applySiteLinks, resolveSiteLinksForRequest } from "./site-links.js";
 
 export type Json = Record<string, unknown> | unknown[] | string | number | boolean | null;
 
@@ -364,13 +366,22 @@ function isTextAsset(path: string): boolean {
 function serveStaticFile(req: IncomingMessage, res: ServerResponse, filePath: string): void {
   const st = statSync(filePath);
   const fileExt = extname(filePath).toLowerCase();
-  if (fileExt === ".html") {
+  const isHtml = fileExt === ".html";
+  if (isHtml) {
     res.setHeader("content-security-policy", HTML_SHELL_CSP);
   }
   const cacheControl = fileExt === ".woff2" || fileExt === ".woff"
     ? "public, max-age=31536000, immutable"
     : "no-cache";
-  const etag = `W/"${Math.floor(st.mtimeMs).toString(36)}-${st.size.toString(36)}"`;
+  const contentType = mime(filePath);
+  let body = readFileSync(filePath);
+  if (isHtml) {
+    const html = applySiteLinks(body.toString("utf8"), resolveSiteLinksForRequest(req));
+    body = Buffer.from(html, "utf8");
+  }
+  const etag = isHtml
+    ? `W/"${createHash("sha1").update(body).digest("base64url").slice(0, 22)}"`
+    : `W/"${Math.floor(st.mtimeMs).toString(36)}-${st.size.toString(36)}"`;
   if (req.headers["if-none-match"] === etag) {
     res.writeHead(304, {
       etag,
@@ -380,11 +391,9 @@ function serveStaticFile(req: IncomingMessage, res: ServerResponse, filePath: st
     return;
   }
 
-  const contentType = mime(filePath);
   if (isTextAsset(filePath)) {
-    const raw = readFileSync(filePath);
-    if (raw.length > 1024 && responseAcceptsGzip.get(res)) {
-      const compressed = gzipSync(raw);
+    if (body.length > 1024 && responseAcceptsGzip.get(res)) {
+      const compressed = gzipSync(body);
       res.writeHead(200, {
         "content-type": contentType,
         "content-encoding": "gzip",
@@ -398,23 +407,22 @@ function serveStaticFile(req: IncomingMessage, res: ServerResponse, filePath: st
     }
     res.writeHead(200, {
       "content-type": contentType,
-      "content-length": String(raw.length),
+      "content-length": String(body.length),
       etag,
       "cache-control": cacheControl,
     });
-    res.end(raw);
+    res.end(body);
     return;
   }
 
-  const bytes = readFileSync(filePath);
   res.writeHead(200, {
     "content-type": contentType,
-    "content-length": String(bytes.length),
+    "content-length": String(body.length),
     etag,
     "cache-control": cacheControl,
     "accept-ranges": "bytes",
   });
-  res.end(bytes);
+  res.end(body);
 }
 
 export function serveStatic(

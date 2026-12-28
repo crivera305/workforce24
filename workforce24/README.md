@@ -20,24 +20,31 @@ The site is static HTML/CSS/ES modules with no build step and no npm dependencie
 No install is needed — there are no dependencies. From `workforce24/`:
 
 ```bash
-yarn start             # http://workforce24.localhost (direct: :4100)
+yarn start             # http://workforce.localhost (direct: :4100)
 yarn test              # node --test test/*.test.mjs
 ```
 
-The site runs locally as <http://workforce24.localhost> — no port, no IP
+The site runs locally as <http://workforce.localhost> — no port, no IP
 address, no `/etc/hosts` edit. Browsers resolve `*.localhost` to loopback per
 RFC 6761, and the local Apache proxy (`vh-webserver`) on port 80 forwards
-`workforce24.localhost` to the host-mapped site on `127.0.0.1:4100`, the same
+`workforce.localhost` to the host-mapped site on `127.0.0.1:4100`, the same
 way it serves `agents.localhost` and `teams.localhost`. The server itself
 listens on both `127.0.0.1:4100` and `[::1]:4100`, so
-<http://workforce24.localhost:4100> works directly too (and is what `yarn start`
-prints). The chooser is at <http://workforce24.localhost/choose>. Set
+<http://workforce.localhost:4100> works directly too (and is what `yarn start`
+prints). The chooser is at <http://workforce.localhost/choose>. Set
 `WORKFORCE24_PUBLIC_HOST` to override the hostname printed at startup.
+
+Cross-product links resolve from the request host (`site-links.mjs`): local
+`*.localhost` requests link to `http://agents.localhost` and
+`http://teams.localhost`, while deployed requests link to
+`https://agents.workforce24.dev` and `https://teams.workforce24.dev`. Override
+with `AGENTS_PUBLIC_URL`, `TEAMS_CLOUD_URL`, or `WORKFORCE24_SITE_URL` when
+needed, or force a mode with `WORKFORCE24_ENV=local|production`.
 
 Or with Docker:
 
 ```bash
-make docker-up         # http://workforce24.localhost (direct: :4100)
+make docker-up         # http://workforce.localhost (direct: :4100)
 make docker-down
 make docker-test
 ```
@@ -61,8 +68,10 @@ make docker-test
 
 ## Install endpoints
 
-The homepage, chooser FAQ, and footer show `curl -fsSL https://workforce24.dev/install.sh | sh`,
-so the server also exposes the Teams installer on the same origin:
+The homepage, chooser FAQ, and footer show the installer command for the active origin
+(`curl -fsSL https://workforce24.dev/install.sh | sh` when deployed, or
+`curl -fsSL http://workforce.localhost/install.sh | sh` locally), so the server also
+exposes the Teams installer on the same origin:
 
 - `GET /install.sh` — serves `install.sh` with `WORKFORCE24_SOURCE_URL` pointing at
   `<origin>/install/source.tar.gz`, matching `teams-app/ui/install-routes.ts`.
@@ -104,12 +113,14 @@ Product URLs live in several places by design so the pages work without JavaScri
 - Header/nav links between `/` and `/choose`
 
 Keep them in sync. For production, deploy `workforce24/` behind TLS at
-`https://workforce24.dev` (the canonical, `og:url`, and `og:image` tags assume that
-origin), serving `/` → `index.html`, `/choose` → `choose.html`, and `/choose.html` as the
-file itself. Route `/install.sh` and `/install/source.tar.gz` to `server.mjs` (or to the
-Teams app's install routes, which behave the same). The site can also be hosted on any
-static host or CDN that can map `/choose` to `choose.html`, as long as those two install
-routes are handled somewhere.
+`https://workforce24.dev`, serving `/` → `index.html`, `/choose` → `choose.html`, and
+`/choose.html` as the file itself. `server.mjs` resolves product links, the install
+command, `og:url`, and `og:image` from the request host (local `*.localhost` versus
+deployed `*.workforce24.dev`), so no rebuild is needed between environments. Route
+`/install.sh` and `/install/source.tar.gz` to `server.mjs` (or to the Teams app's install
+routes, which behave the same). The site can also be hosted on any static host or CDN
+that can map `/choose` to `choose.html`, as long as those two install routes are handled
+somewhere.
 
 ## Content guardrails
 

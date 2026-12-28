@@ -51,7 +51,7 @@
     });
 
     if (window.matchMedia) {
-      const desktop = window.matchMedia("(min-width: 861px)");
+      const desktop = window.matchMedia("(min-width: 1025px)");
       const onChange = () => {
         if (desktop.matches) setMenu(false);
       };

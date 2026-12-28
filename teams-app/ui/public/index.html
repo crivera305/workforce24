@@ -17,9 +17,21 @@
     </div>
     <header class="hs-topbar">
       <div class="hs-topbar-left">
-        <a class="hs-brand" href="/">
-          <span class="hs-brand-text">Team</span>
-        </a>
+        <div class="hs-brand-cluster">
+          <a class="hs-brand" href="{{WORKFORCE_URL}}" aria-label="Workforce24 home">
+            <span class="hs-brand-text">Workforce24</span>
+          </a>
+          <nav class="hs-product-switch" aria-label="Products">
+            <a href="{{AGENTS_URL}}">
+              <svg class="hs-product-switch-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3Z" /><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z" /></svg>
+              Agents
+            </a>
+            <a href="/" aria-current="page">
+              <svg class="hs-product-switch-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>
+              Teams
+            </a>
+          </nav>
+        </div>
         <!-- Team Switcher Pill: opens the team menu -->
         <button type="button" class="hs-account-pill" id="hs-topbar-team-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="hs-team-menu" title="Switch team">
           <span class="hs-account-avatar">●</span>

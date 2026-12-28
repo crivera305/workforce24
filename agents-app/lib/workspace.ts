@@ -3,11 +3,15 @@ import { join } from "node:path";
 import {
   CHAT_PROVIDER_PRIORITY,
   DEFAULT_CREDITS,
-  MAX_AGENTS,
   PLATFORM_CHAT_PROVIDER,
-  TOPUP_CREDITS,
-  BILLING_CYCLE_DAYS,
 } from "./config.js";
+import {
+  chargeCreditsInMeta,
+  effectiveEntitlements,
+  ensureBilling,
+  maxAgentsForWorkspace,
+  reconcileCreditsIfDue,
+} from "./billing.js";
 import {
   CUSTOM_AGENT_TONES,
   customAgentToRole,
@@ -341,7 +345,7 @@ export function agentNameFor(meta: WorkspaceMeta, roleId: string): string {
 
 /**
  * Serialize agent-limit-sensitive mutations per workspace so concurrent
- * requests cannot both pass the limit check and exceed MAX_AGENTS.
+ * requests cannot both pass the limit check and exceed the plan's agent limit.
  */
 const workspaceLocks = new Map<string, Promise<unknown>>();
 
@@ -357,20 +361,24 @@ function withWorkspaceLock<T>(wsId: string, task: () => Promise<T> | T): Promise
 
 /**
  * Trim a workspace created by an older build (for example while Teams upgrades
- * were still offered) back to the Agents plan limit. Keeps the first
- * MAX_AGENTS agents and cleans up metadata + team members for any extras.
+ * were still offered) back to the effective plan limit. Keeps the first
+ * allowed agents and cleans up metadata + team members for any extras.
+ * Workspaces that have had a paid subscription keep their agents if a plan
+ * lapses; they just cannot hire past the limit until they renew.
  */
 export function pruneAgentsOverLimit(meta: WorkspaceMeta): WorkspaceMeta {
+  const maxAgents = maxAgentsForWorkspace(meta);
   const seen = new Set<string>();
   const unique = meta.agents.filter((id) => {
     if (!id || seen.has(id)) return false;
     seen.add(id);
     return true;
   });
-  if (unique.length <= MAX_AGENTS && unique.length === meta.agents.length) return meta;
+  if (unique.length <= maxAgents && unique.length === meta.agents.length) return meta;
+  if (ensureBilling(meta).subscription_id) return meta;
 
-  const kept = unique.slice(0, MAX_AGENTS);
-  const removed = unique.slice(MAX_AGENTS);
+  const kept = unique.slice(0, maxAgents);
+  const removed = unique.slice(maxAgents);
   meta.agents = kept;
   if (!removed.length) return writeWorkspace(meta);
 
@@ -393,17 +401,19 @@ export function pruneAgentsOverLimit(meta: WorkspaceMeta): WorkspaceMeta {
       );
     }
   }
-  pushActivity(meta, `Removed ${removedNames.join(", ")} over the ${MAX_AGENTS}-agent limit`);
+  pushActivity(meta, `Removed ${removedNames.join(", ")} over the ${maxAgents}-agent limit`);
   return writeWorkspace(meta);
 }
 
-/** Repair every stored workspace that exceeds MAX_AGENTS. */
+/** Repair every stored workspace that exceeds its plan's agent limit. */
 export function repairOverLimitWorkspaces(): string[] {
   const repaired: string[] = [];
   for (const meta of listWorkspaces()) {
-    if (meta.agents.length <= MAX_AGENTS) continue;
-    pruneAgentsOverLimit(meta);
-    repaired.push(meta.id);
+    const limit = maxAgentsForWorkspace(meta);
+    if (meta.agents.length <= limit) continue;
+    const beforeCount = meta.agents.length;
+    const result = pruneAgentsOverLimit(meta);
+    if (result.agents.length < beforeCount) repaired.push(meta.id);
   }
   return repaired;
 }
@@ -544,9 +554,14 @@ async function createCustomAgentInWorkspaceUnlocked(
   opts: { starter?: boolean } = {},
 ): Promise<{ meta: WorkspaceMeta; role: RosterRole }> {
   const clean = sanitizeCustomAgentInput(input);
-  if (!opts.starter && meta.agents.length >= MAX_AGENTS) {
+  const maxAgents = maxAgentsForWorkspace(meta);
+  if (!opts.starter && meta.agents.length >= maxAgents) {
+    const ent = effectiveEntitlements(meta);
+    const hint = ent.subscribed
+      ? "Remove an employee to hire another."
+      : "Start the plan in Billing for all 32 AI employees.";
     throw badRequest(
-      `Your Agents plan includes up to ${MAX_AGENTS} agents. Workforce24 Teams is a separate app for larger teams.`,
+      `Your ${ent.name} plan includes up to ${maxAgents} agents. ${hint}`,
       "agent_limit",
     );
   }
@@ -825,9 +840,14 @@ async function hireAgentInWorkspaceUnlocked(
   const role = getRosterRole(roleId);
   if (!role) throw notFound(`Unknown agent role "${roleId}".`, "unknown_role");
   if (meta.agents.includes(role.id)) return { meta, hired: false, role };
-  if (!opts.starter && meta.agents.length >= MAX_AGENTS) {
+  const maxAgents = maxAgentsForWorkspace(meta);
+  if (!opts.starter && meta.agents.length >= maxAgents) {
+    const ent = effectiveEntitlements(meta);
+    const hint = ent.subscribed
+      ? "Remove an employee to hire another."
+      : "Start the plan in Billing for all 32 AI employees.";
     throw badRequest(
-      `Your Agents plan includes up to ${MAX_AGENTS} agents. Workforce24 Teams is a separate app for larger teams.`,
+      `Your ${ent.name} plan includes up to ${maxAgents} agents. ${hint}`,
       "agent_limit",
     );
   }
@@ -991,8 +1011,9 @@ async function completeOnboardingUnlocked(
   const customDefs = Array.isArray(input.customAgents) ? input.customAgents : [];
   const wanted = [...new Set(input.agentIds.map((id) => String(id || "").trim()).filter(Boolean))];
   if (!wanted.length) throw badRequest("Hire at least one agent to finish setup.", "no_agents");
-  if (wanted.length > MAX_AGENTS) {
-    throw badRequest(`Choose up to ${MAX_AGENTS} agents to start.`, "too_many_agents");
+  const maxAgents = maxAgentsForWorkspace(meta);
+  if (wanted.length > maxAgents) {
+    throw badRequest(`Choose up to ${maxAgents} agents to start.`, "too_many_agents");
   }
   for (const roleId of wanted) {
     if (roleId.startsWith(CUSTOM_PLACEHOLDER_PREFIX)) {
@@ -1032,44 +1053,30 @@ async function completeOnboardingUnlocked(
   meta.automations = buildStarterAutomations(meta, meta.agents);
   meta.onboarded = true;
   meta.plan = "agents";
-  meta.credits = DEFAULT_CREDITS;
-  meta.billing_cycle_start = new Date().toISOString();
+  if (!effectiveEntitlements(meta).subscribed) {
+    meta.credits = DEFAULT_CREDITS;
+    meta.billing_cycle_start = new Date().toISOString();
+  }
   pushActivity(meta, `Workspace ${meta.name} is ready with ${meta.agents.length} agent${meta.agents.length === 1 ? "" : "s"}`);
-  return writeWorkspace(meta);
-}
-
-export function topUpCredits(meta: WorkspaceMeta): WorkspaceMeta {
-  meta.credits += TOPUP_CREDITS;
-  pushActivity(meta, `Added ${TOPUP_CREDITS} credits`);
   return writeWorkspace(meta);
 }
 
 export function requireCredits(meta: WorkspaceMeta, cost: number, actionLabel: string): void {
   if (meta.credits < cost) {
     throw paymentRequired(
-      `Not enough credits for ${actionLabel} (needs ${cost}). Add credits in Settings to keep going.`,
+      `Not enough credits for ${actionLabel} (needs ${cost}). Add credits or upgrade in Billing to keep going.`,
       "insufficient_credits",
     );
   }
 }
 
 export function chargeCredits(meta: WorkspaceMeta, cost: number): void {
-  meta.credits = Math.max(0, meta.credits - cost);
+  chargeCreditsInMeta(meta, cost);
 }
 
-/** Roll monthly credits on billing anniversary for active workspaces. */
+/** Roll monthly plan credits while a subscription is active (trial credits never renew). */
 export function resetCreditsIfDue(meta: WorkspaceMeta, nowMs: number = Date.now()): WorkspaceMeta | null {
-  const startMs = new Date(meta.billing_cycle_start).getTime();
-  if (!Number.isFinite(startMs)) return null;
-  const cycleMs = BILLING_CYCLE_DAYS * 86_400_000;
-  if (nowMs - startMs < cycleMs) return null;
-  const cycles = Math.floor((nowMs - startMs) / cycleMs);
-  const nextStart = new Date(startMs + cycles * cycleMs).toISOString();
-  const base = DEFAULT_CREDITS;
-  meta.credits = base;
-  meta.billing_cycle_start = nextStart;
-  pushActivity(meta, `Monthly credits renewed (${base})`);
-  return writeWorkspace(meta);
+  return reconcileCreditsIfDue(meta, nowMs);
 }
 
 export function reloadWorkspace(wsId: string): WorkspaceMeta {

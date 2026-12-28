@@ -5,6 +5,8 @@
  * in Node tests (test/chooser.test.mjs). No DOM access here.
  */
 
+import { resolveSiteLinksForHostname } from "./site-links.mjs";
+
 export const PRODUCTS = {
   agents: {
     id: "agents",
@@ -23,6 +25,18 @@ export const PRODUCTS = {
     tagline: "Agents as a coordinated team — with workflows, guardrails, and proof.",
   },
 };
+
+/**
+ * Product links for the current hostname: local *.localhost hosts point at the
+ * local containers and deployed hosts point at the *.workforce24.dev domains.
+ */
+export function productsForHostname(hostname) {
+  const links = resolveSiteLinksForHostname(hostname, {});
+  return {
+    agents: { ...PRODUCTS.agents, url: links.agents },
+    teams: { ...PRODUCTS.teams, url: links.teams },
+  };
+}
 
 export const QUESTIONS = [
   {
@@ -120,6 +134,7 @@ const TIPS = {
  * Unanswered or unknown answers throw so callers never show a bogus result.
  *
  * @param {Record<string, string>} answers
+ * @param {{ agents: typeof PRODUCTS.agents, teams: typeof PRODUCTS.teams }} [products]
  * @returns {{
  *   product: "agents" | "teams",
  *   productInfo: typeof PRODUCTS.agents,
@@ -133,7 +148,7 @@ const TIPS = {
  *   answers: Array<{questionId: string, question: string, optionId: string, label: string, detail: string, fit: "agents" | "teams", short: string}>
  * }}
  */
-export function recommend(answers) {
+export function recommend(answers, products = PRODUCTS) {
   const picked = [];
 
   for (const question of QUESTIONS) {
@@ -166,12 +181,12 @@ export function recommend(answers) {
 
   return {
     product,
-    productInfo: PRODUCTS[product],
+    productInfo: products[product],
     otherProduct: other,
-    otherInfo: PRODUCTS[other],
+    otherInfo: products[other],
     scores,
     total,
-    reason: `${winnerScore} of your ${total} answers point to ${PRODUCTS[product].name}.`,
+    reason: `${winnerScore} of your ${total} answers point to ${products[product].name}.`,
     summary: SUMMARIES[product][strength],
     tip: TIPS[product],
     answers: picked,

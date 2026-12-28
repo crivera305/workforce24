@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -53,6 +54,29 @@ async function api(
   return { status: res.status, json };
 }
 
+function rawGet(path: string, host: string, extraHeaders: Record<string, string> = {}): Promise<{ status: number; body: string }> {
+  return new Promise((resolveResponse, reject) => {
+    const req = request(
+      {
+        host: "127.0.0.1",
+        port: PORT,
+        path,
+        method: "GET",
+        headers: { host, ...extraHeaders },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("end", () =>
+          resolveResponse({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString("utf8") }),
+        );
+      },
+    );
+    req.on("error", reject);
+    req.end();
+  });
+}
+
 describe("Workforce24 Agents API", () => {
   before(async () => {
     stateDir = mkdtempSync(join(tmpdir(), "wf24-agents-test-"));
@@ -94,6 +118,9 @@ describe("Workforce24 Agents API", () => {
           DEEPSEEK_API_KEY: "",
           CURSOR_API_KEY: "",
           LOCAL_API_KEY: "",
+          // Forces the zero-config demo billing provider in tests.
+          STRIPE_SECRET_KEY: "",
+          STRIPE_WEBHOOK_SECRET: "",
           AGENTS_SCHEDULER_INTERVAL_MS: "3600000",
           AGENTS_COOKIE_SECURE: "false",
           NODE_ENV: "test",
@@ -118,13 +145,33 @@ describe("Workforce24 Agents API", () => {
     assert.equal(res.status, 401);
   });
 
-  it("exposes the cloud-hosted Teams URL for signed-out screens", async () => {
-    const res = await api("/api/config", { useCookie: false });
-    assert.equal(res.status, 200);
-    assert.equal(typeof res.json.teamsUrl, "string");
-    assert.ok(res.json.teamsUrl.length > 0);
-    assert.match(res.json.teamsUrl, /^https:\/\//);
-    assert.doesNotMatch(res.json.teamsUrl, /localhost|127\.0\.0\.1/);
+  it("resolves the Teams URL from the request host for signed-out screens", async () => {
+    const local = await api("/api/config", { useCookie: false });
+    assert.equal(local.status, 200);
+    assert.equal(typeof local.json.teamsUrl, "string");
+    assert.equal(local.json.teamsUrl, "http://teams.localhost");
+
+    const deployed = await rawGet("/api/config", "agents.workforce24.dev", {
+      "x-forwarded-proto": "https",
+    });
+    assert.equal(deployed.status, 200);
+    assert.equal(JSON.parse(deployed.body).teamsUrl, "https://teams.workforce24.dev");
+  });
+
+  it("renders local cross-product links locally and deployed links on deployed hosts", async () => {
+    const localLanding = await rawGet("/", "agents.localhost");
+    assert.equal(localLanding.status, 200);
+    assert.match(localLanding.body, /<a class="brand" href="http:\/\/workforce\.localhost" aria-label="Workforce24 home">/);
+    assert.match(localLanding.body, /href="http:\/\/teams\.localhost"/);
+    assert.doesNotMatch(localLanding.body, /https:\/\/teams\.workforce24\.dev/);
+
+    const deployedLanding = await rawGet("/", "agents.workforce24.dev", {
+      "x-forwarded-proto": "https",
+    });
+    assert.equal(deployedLanding.status, 200);
+    assert.match(deployedLanding.body, /<a class="brand" href="https:\/\/workforce24\.dev" aria-label="Workforce24 home">/);
+    assert.match(deployedLanding.body, /href="https:\/\/teams\.workforce24\.dev"/);
+    assert.doesNotMatch(deployedLanding.body, /(?:workforce|agents|teams)\.localhost/);
   });
 
   it("serves a product landing page at / for signed-out visitors and the app shell for auth routes", async () => {
@@ -136,21 +183,234 @@ describe("Workforce24 Agents API", () => {
     assert.match(html, /href="\/login"/);
     assert.match(html, /href="\/signup"/);
     assert.match(html, /\/landing\.css/);
+    assert.match(html, /\/landing\.js/);
+    assert.match(html, /Hire AI employees who/);
+    assert.match(html, /id="compare"/);
+    const compareSection =
+      html.match(/<section class="compare-section"[\s\S]*?<\/section>/)?.[0] ?? "";
+    const compareTables = [...compareSection.matchAll(/<table[\s\S]*?<\/table>/g)].map((m) => m[0]);
+    const compareTable = compareTables[0] ?? "";
+    const featureTable = compareTables[1] ?? "";
+    assert.equal(
+      (compareSection.match(/class="compare-card"/g) ?? []).length,
+      1,
+      "pricing and feature comparisons share a single card",
+    );
+    assert.match(
+      compareSection,
+      /class="compare-tabs" role="tablist"[\s\S]*?data-compare-tab="features" class="is-active">Feature comparison<\/button>[\s\S]*?data-compare-tab="pricing" tabindex="-1">Pricing comparison<\/button>/,
+      "feature comparison is the first tab and selected by default",
+    );
+    assert.match(
+      compareSection,
+      /class="compare-panel is-active" id="compare-panel-features"[^>]*data-compare-panel="features">[\s\S]*?class="compare-table compare-table--features"/,
+      "feature comparison is visible by default",
+    );
+    assert.match(
+      compareSection,
+      /class="compare-panel" id="compare-panel-pricing"[^>]*data-compare-panel="pricing" hidden>[\s\S]*?<table class="compare-table">/,
+      "pricing comparison lives in the hidden second tab panel",
+    );
+    assert.match(compareTable, /Sintra AI/, "comparison table includes Sintra AI");
+    assert.match(compareTable, /Lindy/, "comparison table includes Lindy");
+    assert.match(compareTable, /Marblism/, "comparison table includes Marblism");
+    assert.match(compareTable, /Best overall/, "comparison marks Workforce24 as the winner");
+    assert.match(compareTable, /\$48\.50\/mo/, "comparison cites Sintra's public monthly price");
+    assert.match(compareTable, /<td class="col-us"><strong>\$48\.50\/mo<\/strong>/, "Workforce24 matches Sintra's $48.50/mo entry price");
+    assert.match(compareTable, /<td class="col-us"><strong>\$23\.60\/mo<\/strong>/, "Workforce24 matches Sintra's $23.60/mo quarterly price");
+    assert.match(compareTable, /<td class="col-us"><strong>\$15\.60\/mo<\/strong>/, "Workforce24 matches Sintra's $15.60/mo annual price");
+    assert.match(compareTable, /Top-ups from \$19/, "comparison shows the repriced top-up entry point");
+    assert.match(compareTable, /\$49\.99\/seat\/mo/, "comparison cites Lindy's public Team price");
+    assert.match(compareTable, /\$44\/mo/, "comparison cites Marblism's public monthly price");
+    assert.match(compareSection, /Feature comparison/, "compare section includes a feature comparison");
+    assert.match(compareSection, /How Workforce24: Agents compares/);
+    assert.match(compareTable, /Workforce24: Agents/, "pricing comparison names Workforce24: Agents");
+    assert.match(featureTable, /Workforce24: Agents/, "feature comparison names Workforce24: Agents");
+    assert.match(featureTable, /class="compare-table compare-table--features"/);
+    assert.match(featureTable, /Sintra AI/, "feature comparison includes Sintra AI");
+    assert.match(featureTable, /Lindy/, "feature comparison includes Lindy");
+    assert.match(featureTable, /Marblism/, "feature comparison includes Marblism");
+    assert.doesNotMatch(featureTable, /Upgrade your AI team as you grow/, "retired plan-tier growth row is removed");
+    assert.doesNotMatch(featureTable, /3 → 10 → 30 employees/, "retired plan-tier ladder is removed");
+    assert.doesNotMatch(featureTable, /Upgradable credit plans/, "upgradable credit plans row is removed");
+    assert.match(compareSection, /One simple plan/);
+    assert.match(compareSection, /Everything included\. No tiers to compare\./);
+    assert.match(compareSection, /250 every month/);
+    assert.match(compareSection, /All 32 AI employees/);
+    assert.match(compareSection, /More credits anytime/);
+    assert.match(compareSection, /One plan, nothing held back/);
+    assert.doesNotMatch(compareSection, /Starter|Scale/, "retired tier names are gone from the compare section");
+    assert.match(featureTable, /30\+ ready-made AI employees/);
+    assert.match(featureTable, /Finance &amp; operations roles included/);
+    assert.match(featureTable, /Build your own employee/);
+    assert.match(featureTable, /Per-employee app access/);
+    assert.match(featureTable, /Shared business memory/);
+    assert.match(featureTable, /Approval before anything sends/);
+    assert.match(featureTable, /Scheduled tasks &amp; automations/);
+    assert.doesNotMatch(
+      featureTable,
+      /Three monthly credit plans|Free credits to start|Published top-up pricing|Monthly and annual billing/,
+      "feature comparison covers product features, not pricing rows",
+    );
+    assert.match(featureTable, /32 specialist roles/);
+    assert.match(featureTable, /17 role templates/);
+    assert.match(featureTable, /Fixed 7-person roster/);
+    assert.match(featureTable, /compare-mark--yes[\s\S]*#ic-check/, "feature comparison renders check marks");
+    assert.match(featureTable, /compare-mark--no[\s\S]*#ic-x/, "feature comparison renders X marks");
+    const featureRowsUs = featureTable.match(/<td class="col-us">[\s\S]*?<\/td>/g) ?? [];
+    assert.equal(featureRowsUs.length, 7);
+    assert.ok(
+      featureRowsUs.every((cell) => cell.includes("compare-mark--yes")),
+      "Workforce24 gets a check on every feature row",
+    );
+    const featureRowNames = [...featureTable.matchAll(/<th scope="row">([^<]+)<\/th>/g)].map((m) => m[1]);
+    assert.deepEqual(
+      featureRowNames,
+      [
+        "Shared business memory",
+        "Approval before anything sends",
+        "Scheduled tasks &amp; automations",
+        "Build your own employee",
+        "Finance &amp; operations roles included",
+        "30+ ready-made AI employees",
+        "Per-employee app access",
+      ],
+      "feature rows are ordered from basic to enterprise",
+    );
+    const competitorCheckCounts = [...featureTable.matchAll(/<tr>\s*<th scope="row">[\s\S]*?<\/tr>/g)].map(
+      (row) =>
+        row[0]
+          .split('<td class="col-them">')
+          .slice(1)
+          .map((cell) => cell.split("</td>")[0] ?? "")
+          .filter((cell) => cell.includes("#ic-check")).length,
+    );
+    assert.deepEqual(
+      competitorCheckCounts,
+      [3, 3, 3, 2, 1, 0, 0],
+      "competitor checks taper from top to bottom and finish with X rows",
+    );
+    let outsideTables = html;
+    for (const table of compareTables) outsideTables = outsideTables.split(table).join("");
+    assert.doesNotMatch(outsideTables, /Sintra/i, "Sintra is only named inside the comparison tables");
+    assert.match(html, /class="price-card/, "pricing cards are rendered server-side");
+    assert.equal((html.match(/class="price-card/g) ?? []).length, 1, "one simple plan card is rendered");
+    assert.match(html, /class="price-amount" data-price-monthly hidden>\$48\.50<\/span>/, "monthly pricing is hidden by default");
+    assert.match(html, /class="price-amount" data-price-quarterly hidden>\$23\.60<\/span>/, "quarterly pricing is hidden by default");
+    assert.match(html, /class="price-amount" data-price-annual>\$15\.60<\/span>/, "annual pricing is shown by default at the monthly rate");
+    assert.match(html, /data-billing-interval="quarterly"[^>]*>Quarterly/);
+    assert.match(html, /class="billing-toggle" role="group"[\s\S]*?data-billing-interval="annual" aria-pressed="true"/, "annual billing is selected by default");
+    assert.match(html, /data-plan-cta[\s\S]*?data-interval="annual"/, "plan CTAs default to annual billing");
+    assert.match(html, /class="price-period">\/month<\/span>/, "pricing cards always label the period as monthly");
+    assert.doesNotMatch(html, /\$187\.20|\$374\.40|\$748\.80|\$70\.80|\/year\b|per year/i, "pricing never shows a yearly or quarterly total");
+    assert.match(html, /class="topup-strip"/, "credit top-up packs are rendered server-side");
+    assert.match(html, /data-demo-tab=/, "interactive task demo is present");
+    const howSection =
+      html.match(/<section[^>]*id="how-it-works"[\s\S]*?<\/section>/)?.[0] ?? "";
+    assert.match(howSection, /Four simple steps\. Then it's <em>off your plate\.<\/em>/, "section heading reflects four steps");
+    const stepTabs = [...howSection.matchAll(/data-step-tab="([^"]+)"/g)].map((m) => m[1]);
+    assert.deepEqual(stepTabs, ["1", "2", "3", "4"], "four simple steps are clickable tabs");
+    assert.match(
+      howSection,
+      /class="step-card reveal is-active" role="tab" id="how-step-tab-1" aria-selected="true" aria-controls="how-step-panel-1" data-step-tab="1"/,
+      "step 1 is active by default",
+    );
+    assert.match(
+      howSection,
+      /class="step-panel is-active" id="how-step-panel-1" role="tabpanel" aria-labelledby="how-step-tab-1" data-step-panel="1">[\s\S]*?Your business profile[\s\S]*?Business profile saved/,
+      "step 1 shows the business profile setup example",
+    );
+    assert.match(
+      howSection,
+      /class="step-panel" id="how-step-panel-2" role="tabpanel" aria-labelledby="how-step-tab-2" data-step-panel="2" hidden>[\s\S]*?Hire your AI employees[\s\S]*?Content Strategist[\s\S]*?Each one arrives with a clear brief/,
+      "step 2 shows hiring ready-made AI employees",
+    );
+    assert.match(
+      howSection,
+      /class="step-panel step-panel--chat" id="how-step-panel-3" role="tabpanel" aria-labelledby="how-step-tab-3" data-step-panel="3" hidden>[\s\S]*?class="chat-window"[\s\S]*?class="chat-head"[\s\S]*?data-demo-tab="content"[\s\S]*?class="chat-composer"/,
+      "step 3 shows hand-over-work as a chat interface",
+    );
+    assert.match(
+      howSection,
+      /class="step-panel" id="how-step-panel-4" role="tabpanel" aria-labelledby="how-step-tab-4" data-step-panel="4" hidden>[\s\S]*?Schedule &amp; automate work[\s\S]*?Weekday morning brief[\s\S]*?Weekly content plan[\s\S]*?Lead follow-ups[\s\S]*?Runs automatically/,
+      "step 4 shows scheduled and automated work",
+    );
+    assert.match(
+      howSection,
+      /data-step-tab="4"[\s\S]*?Schedule &amp; automate work/,
+      "step 4 tab advertises scheduling and automation",
+    );
     assert.doesNotMatch(html, /<div id="app">/, "signed-out / must not be the bare login SPA");
     assert.doesNotMatch(html, /\{\{TEAMS_URL\}\}/, "Teams URL placeholder should be filled server-side");
+    assert.doesNotMatch(html, /\{\{PRICING_(CARDS|TOPUPS)\}\}/, "pricing placeholders should be filled server-side");
     const cfg = await api("/api/config", { useCookie: false });
     assert.ok(html.includes(`href="${cfg.json.teamsUrl}"`), "landing links to the configured Teams app");
-    const switcher = html.match(/<nav class="product-switch"[\s\S]*?<\/nav>/)?.[0] ?? "";
-    assert.match(switcher, /href="\/"[^>]*aria-current="page"[^>]*>Agents</);
+    const header = html.match(/<header class="site-header"[\s\S]*?<\/header>/)?.[0] ?? "";
+    const brand = header.match(/<a class="brand"[\s\S]*?<\/a>/)?.[0] ?? "";
+    assert.match(brand, /<span class="brand-name">Workforce24<\/span>/);
+    assert.match(brand, /href="http:\/\/workforce\.localhost"/, "header brand links to the local Workforce24 site");
+    assert.doesNotMatch(brand, /brand-mark|brand-badge|<svg/, "header brand is the wordmark only");
+    const switcher = header.match(/<nav class="product-switch"[\s\S]*?<\/nav>/)?.[0] ?? "";
+    assert.match(switcher, /href="\/"[^>]*aria-current="page"[^>]*>[\s\S]*?#ic-spark[\s\S]*?Agents/);
+    assert.match(switcher, /href="[^"]+"[^>]*>[\s\S]*?#ic-users[\s\S]*?Teams/);
     assert.ok(switcher.includes(`href="${cfg.json.teamsUrl}"`), "top bar switch links to Teams");
+    const headerNav = header.match(/<nav class="primary-nav"[\s\S]*?<\/nav>/)?.[0] ?? "";
+    assert.match(headerNav, /href="#compare">Why Agents<\/a>/, "header nav uses the short Why Agents label");
+    assert.doesNotMatch(headerNav, /Why Workforce24/, "header nav omits the long Why Workforce24 label");
+    const mobileNav = header.match(/<nav aria-label="Mobile"[\s\S]*?<\/nav>/)?.[0] ?? "";
+    assert.match(mobileNav, /href="#compare">Why Agents<\/a>/, "mobile header nav uses the short Why Agents label");
+    assert.doesNotMatch(mobileNav, /Why Workforce24/, "mobile header nav omits the long Why Workforce24 label");
+    assert.match(
+      mobileNav,
+      /href="\/"[^>]*aria-current="page"[^>]*>[\s\S]*?#ic-spark[\s\S]*?Agents/,
+      "mobile menu product tab matches the header spark icon for Agents",
+    );
+    assert.match(
+      mobileNav,
+      /href="[^"]+"[^>]*>[\s\S]*?#ic-users[\s\S]*?Teams/,
+      "mobile menu product tab matches the header users icon for Teams",
+    );
+    assert.equal((html.match(/Why Agents/g) ?? []).length, 2, "header and mobile nav use Why Agents");
+    assert.equal((html.match(/Why Workforce24: Agents/g) ?? []).length, 1, "footer still links to Why Workforce24: Agents");
+    assert.doesNotMatch(html, /Why Workforce24</, "old Why Workforce24 label is removed");
 
-    const landingAlias = await fetch(`${BASE}/landing`);
-    assert.equal(landingAlias.status, 200);
-    assert.match(await landingAlias.text(), /Hire your first AI employee/);
+    const landingRedirect = await fetch(`${BASE}/landing?compare=features`, { redirect: "manual" });
+    assert.equal(landingRedirect.status, 308, "the old /landing URL canonicalizes to the homepage");
+    assert.equal(landingRedirect.headers.get("location"), "/?compare=features");
 
     const css = await fetch(`${BASE}/landing.css`);
     assert.equal(css.status, 200);
     assert.match(css.headers.get("content-type") || "", /text\/css/);
+    const cssText = await css.text();
+    assert.doesNotMatch(html, /fonts\.(googleapis|gstatic)\.com/, "landing does not depend on third-party font hosts");
+    assert.match(cssText, /font-family: "Inter";[\s\S]*?url\("\/fonts\/Inter-var\.woff2"\)/, "Inter is self-hosted");
+    assert.match(cssText, /font-family: "Instrument Serif";[\s\S]*?InstrumentSerif-400-italic\.woff2/, "Instrument Serif italic is self-hosted");
+    for (const fontPath of ["/fonts/Inter-var.woff2", "/fonts/InstrumentSerif-400.woff2", "/fonts/InstrumentSerif-400-italic.woff2"]) {
+      const font = await fetch(`${BASE}${fontPath}`);
+      assert.equal(font.status, 200, fontPath);
+      assert.match(font.headers.get("content-type") || "", /font\/woff2/, fontPath);
+    }
+    assert.match(cssText, /\.cta-card > :not\(\.cta-blob\)/, "CTA copy sits above decorative blobs without pushing them into flow");
+    assert.doesNotMatch(cssText, /\.cta-card > \* \{/, "CTA blob elements stay absolutely positioned");
+    assert.match(cssText, /@media \(min-width: 961px\) \{\s*\.demo-card \{\s*min-height: 440px;/, "demo card reserves a stable height in two-column layouts");
+    assert.match(cssText, /\.compare-cta \.btn \{[\s\S]*?white-space: normal;/, "long compare CTA wraps on narrow phones instead of clipping");
+    assert.match(cssText, /@media \(max-width: 360px\) \{\s*\.compare-tabs button \{/, "compare tabs tighten on very narrow screens");
+    assert.match(html, /<h3>Product<\/h3>/, "footer headings continue the heading outline");
+    assert.doesNotMatch(html, /<h4>/, "footer no longer skips heading levels");
+    const appJs = await fetch(`${BASE}/app.js`);
+    assert.equal(appJs.status, 200);
+    const appJsText = await appJs.text();
+    assert.match(appJsText, /history\.replaceState\(null, '', '\/app'\)/, "sign-in moves users to the /app workspace route");
+    const js = await fetch(`${BASE}/landing.js`);
+    assert.equal(js.status, 200);
+    assert.match(js.headers.get("content-type") || "", /javascript/);
+    const jsText = await js.text();
+    assert.match(jsText, /\[data-compare-tab\]/, "landing JS wires comparison tabs");
+    assert.match(jsText, /\[data-compare-panel\]/, "landing JS toggles comparison panels");
+    assert.match(jsText, /\[data-step-tab\]/, "landing JS wires the four steps");
+    assert.match(jsText, /\[data-step-panel\]/, "landing JS swaps the step panels");
+    assert.match(jsText, /const STEP_INTERVAL = 5000;/, "steps loop every 5 seconds");
+    assert.match(jsText, /node\.style\.transitionDelay = "";/, "reveal stagger is cleared after animating");
 
     for (const path of ["/login", "/signup"]) {
       const auth = await fetch(`${BASE}${path}`);
@@ -183,13 +443,22 @@ describe("Workforce24 Agents API", () => {
     assert.ok(cookie.startsWith("wf24_agents_session="));
   });
 
-  it("serves the workspace shell at / once signed in", async () => {
-    const res = await fetch(`${BASE}/`, { headers: { cookie } });
-    assert.equal(res.status, 200);
-    const html = await res.text();
-    assert.match(html, /<div id="app">/);
-    assert.match(html, /\/app\.js/);
-    assert.doesNotMatch(html, /\/landing\.css/);
+  it("keeps the landing homepage at / and serves the workspace shell at /app once signed in", async () => {
+    const home = await fetch(`${BASE}/`, { headers: { cookie } });
+    assert.equal(home.status, 200);
+    const homeHtml = await home.text();
+    assert.match(homeHtml, /Hire AI employees who/);
+    assert.match(homeHtml, /\/landing\.css/);
+    assert.doesNotMatch(homeHtml, /<div id="app">/, "signed-in visitors still get the public homepage at /");
+
+    for (const path of ["/app", "/app/"]) {
+      const res = await fetch(`${BASE}${path}`, { headers: { cookie } });
+      assert.equal(res.status, 200, path);
+      const html = await res.text();
+      assert.match(html, /<div id="app">/);
+      assert.match(html, /\/app\.js/);
+      assert.doesNotMatch(html, /\/landing\.css/);
+    }
   });
 
   it("rejects duplicate registration and bad logins", async () => {
@@ -310,8 +579,7 @@ describe("Workforce24 Agents API", () => {
     assert.equal(boot.json.workspace.workflows, undefined);
     assert.equal(boot.json.workspace.executions, undefined);
     assert.equal(typeof boot.json.teamsUrl, "string");
-    assert.match(boot.json.teamsUrl, /^https:\/\//);
-    assert.doesNotMatch(boot.json.teamsUrl, /localhost|127\.0\.0\.1/);
+    assert.equal(boot.json.teamsUrl, "http://teams.localhost");
 
     const upgrade = await api("/api/workspace/upgrade", { body: {} });
     assert.equal(upgrade.status, 404);
@@ -584,6 +852,199 @@ describe("Workforce24 Agents API", () => {
     assert.equal(again.json.code, "agent_limit");
   });
 
+  it("exposes one plan with monthly, quarterly, and annual pricing plus repriced credit top-up packs", async () => {
+    const res = await api("/api/billing/pricing", { useCookie: false });
+    assert.equal(res.status, 200, JSON.stringify(res.json));
+    const { pricing, topups, trial, provider } = res.json;
+    assert.equal(provider, "demo");
+    assert.equal(pricing.length, 1, "one simple plan");
+    assert.deepEqual(pricing.map((t: any) => t.id), ["agents"]);
+    assert.deepEqual(pricing.map((t: any) => t.credits_per_month), [250]);
+    assert.deepEqual(pricing.map((t: any) => t.max_agents), [32]);
+    assert.deepEqual(pricing.map((t: any) => t.monthly_cents), [4850]);
+    assert.deepEqual(pricing.map((t: any) => t.quarterly_cents), [7080]);
+    assert.deepEqual(pricing.map((t: any) => t.annual_cents), [18720]);
+    assert.equal(pricing[0].monthly_cents, 4850, "monthly price matches Sintra's $48.50/mo");
+    assert.equal(pricing[0].quarterly_cents, 7080, "quarterly price matches $23.60/mo billed every three months");
+    assert.equal(pricing[0].annual_cents, 18720, "annual price matches $15.60/mo billed yearly");
+    assert.equal(topups.length, 3);
+    assert.deepEqual(topups.map((p: any) => p.credits), [250, 1000, 3000]);
+    assert.deepEqual(topups.map((p: any) => p.price_cents), [1900, 6900, 19500]);
+    const annualCostPerCredit = pricing[0].annual_cents / (pricing[0].credits_per_month * 12);
+    for (const pack of topups) {
+      assert.ok(
+        pack.price_cents / pack.credits > annualCostPerCredit,
+        `${pack.id} top-up must cost more per credit than the annual plan`,
+      );
+    }
+    assert.deepEqual(trial, { credits_per_month: 250, max_agents: 3 });
+  });
+
+  it("starts on the free trial and rejects invalid billing inputs", async () => {
+    const billing = await api("/api/billing");
+    assert.equal(billing.status, 200, JSON.stringify(billing.json));
+    assert.equal(billing.json.billing.subscribed, false);
+    assert.equal(billing.json.billing.tier, "trial");
+    assert.equal(billing.json.billing.provider, "demo");
+
+    const badTier = await api("/api/billing/checkout", {
+      body: { tier: "enterprise", interval: "monthly" },
+    });
+    assert.equal(badTier.status, 400);
+    assert.equal(badTier.json.code, "unknown_tier");
+
+    const badInterval = await api("/api/billing/checkout", {
+      body: { tier: "agents", interval: "weekly" },
+    });
+    assert.equal(badInterval.status, 400);
+    assert.equal(badInterval.json.code, "invalid_interval");
+
+    const badPack = await api("/api/billing/checkout", {
+      body: { kind: "topup", pack_id: "credits-999999" },
+    });
+    assert.equal(badPack.status, 400);
+    assert.equal(badPack.json.code, "unknown_pack");
+  });
+
+  it("tops up credits without losing them on subscription changes", async () => {
+    const before = await api("/api/bootstrap");
+    const creditsBefore = before.json.workspace.credits;
+
+    const topup = await api("/api/billing/checkout", {
+      body: { kind: "topup", pack_id: "credits-250" },
+    });
+    assert.equal(topup.status, 200, JSON.stringify(topup.json));
+    assert.equal(topup.json.demo, true);
+    assert.match(topup.json.url, /\/billing\?checkout=success&demo=1$/);
+    assert.equal(topup.json.workspace.credits, creditsBefore + 250);
+    assert.equal(topup.json.billing.topup_credits, 250);
+    assert.ok(topup.json.billing.payments.some((p: any) => p.type === "topup" && p.credits === 250));
+
+    const monthly = await api("/api/billing/checkout", {
+      body: { tier: "agents", interval: "monthly" },
+    });
+    assert.equal(monthly.status, 200, JSON.stringify(monthly.json));
+    assert.equal(monthly.json.demo, true);
+    assert.equal(monthly.json.billing.tier, "agents");
+    assert.equal(monthly.json.billing.interval, "monthly");
+    assert.equal(monthly.json.billing.subscribed, true);
+    assert.equal(monthly.json.billing.credits_per_month, 250);
+    assert.equal(monthly.json.billing.max_agents, 32);
+    // Plan credits reset to 250 while the 250 top-up credits carry over.
+    assert.equal(monthly.json.workspace.credits, 500);
+    assert.equal(monthly.json.billing.topup_credits, 250);
+    assert.equal(monthly.json.workspace.maxAgents, 32);
+    assert.ok(monthly.json.billing.payments.some((p: any) => p.type === "subscription" && p.amount_cents === 4850));
+
+    const quarterly = await api("/api/billing/checkout", {
+      body: { tier: "agents", interval: "quarterly" },
+    });
+    assert.equal(quarterly.status, 200, JSON.stringify(quarterly.json));
+    assert.equal(quarterly.json.billing.tier, "agents");
+    assert.equal(quarterly.json.billing.interval, "quarterly");
+    assert.equal(quarterly.json.billing.topup_credits, 250);
+    assert.ok(quarterly.json.billing.payments.some((p: any) => p.type === "subscription" && p.amount_cents === 7080));
+
+    const annual = await api("/api/billing/checkout", {
+      body: { tier: "agents", interval: "annual" },
+    });
+    assert.equal(annual.status, 200, JSON.stringify(annual.json));
+    assert.equal(annual.json.billing.tier, "agents");
+    assert.equal(annual.json.billing.interval, "annual");
+    assert.equal(annual.json.billing.credits_per_month, 250);
+    assert.equal(annual.json.billing.max_agents, 32);
+    assert.equal(annual.json.workspace.maxAgents, 32);
+    assert.equal(annual.json.billing.topup_credits, 250);
+    assert.ok(annual.json.billing.payments.some((p: any) => p.type === "subscription" && p.amount_cents === 18720));
+
+    // The plan unlocks all 32 employees beyond the 3-agent trial limit.
+    const extra = await api("/api/workspace/agents", { body: { roleId: "product-manager" } });
+    assert.equal(extra.status, 201, JSON.stringify(extra.json));
+    assert.ok(extra.json.workspace.agents.length >= 4);
+
+    // Retired tier ids from older links and workspaces resolve to the one plan.
+    const legacy = await api("/api/billing/checkout", {
+      body: { tier: "pro", interval: "monthly" },
+    });
+    assert.equal(legacy.status, 200, JSON.stringify(legacy.json));
+    assert.equal(legacy.json.billing.tier, "agents");
+    assert.equal(legacy.json.billing.max_agents, 32);
+  });
+
+  it("returns a billing portal URL and keeps payment history", async () => {
+    const portal = await api("/api/billing/portal", { body: {} });
+    assert.equal(portal.status, 200, JSON.stringify(portal.json));
+    assert.equal(portal.json.demo, true);
+    assert.equal(portal.json.url, `${BASE}/billing?portal=demo`);
+
+    const billing = await api("/api/billing");
+    assert.equal(billing.status, 200);
+    const types = new Set(billing.json.billing.payments.map((p: any) => p.type));
+    assert.ok(types.has("topup"));
+    assert.ok(types.has("subscription"));
+    assert.ok(billing.json.billing.payments.every((p: any) => p.status === "paid" && p.amount_cents > 0));
+  });
+
+  it("verifies Stripe signatures and funds top-ups idempotently from webhooks", async () => {
+    const secret = "whsec_test_secret";
+    const previous = process.env.STRIPE_WEBHOOK_SECRET;
+    process.env.STRIPE_WEBHOOK_SECRET = secret;
+    try {
+      const { handleStripeWebhook, verifyStripeSignature } = await import("../lib/billing.js");
+      const boot = await api("/api/bootstrap");
+      const wsId = boot.json.workspace.id;
+      assert.ok(wsId);
+      const creditsBefore = boot.json.workspace.credits;
+      const payload = JSON.stringify({
+        id: "evt_test_topup_1",
+        type: "checkout.session.completed",
+        data: {
+          object: {
+            id: "cs_test_topup_1",
+            mode: "payment",
+            payment_status: "paid",
+            amount_total: 6900,
+            currency: "usd",
+            metadata: {
+              workspace_id: wsId,
+              kind: "topup",
+              pack_id: "credits-1000",
+              credits: "1000",
+            },
+          },
+        },
+      });
+      const t = Math.floor(Date.now() / 1000);
+      const sign = (sig: string) => `t=${t},v1=${sig}`;
+      const goodSig = sign(createHmac("sha256", secret).update(`${t}.${payload}`).digest("hex"));
+      const badSig = sign("deadbeef");
+      assert.equal(verifyStripeSignature(payload, goodSig, secret), true);
+      assert.equal(verifyStripeSignature(payload, badSig, secret), false);
+
+      await assert.rejects(
+        () => handleStripeWebhook(payload, badSig),
+        /Invalid Stripe webhook signature/,
+      );
+      await handleStripeWebhook(payload, goodSig);
+
+      const afterWebhook = await api("/api/bootstrap");
+      assert.equal(afterWebhook.json.workspace.credits, creditsBefore + 1000);
+      assert.ok(
+        afterWebhook.json.workspace.billing.payments.some(
+          (p: any) => p.id === "checkout_cs_test_topup_1" && p.type === "topup" && p.credits === 1000,
+        ),
+      );
+
+      // Replaying the same Stripe event must not double-fund the workspace.
+      await handleStripeWebhook(payload, goodSig);
+      const afterReplay = await api("/api/bootstrap");
+      assert.equal(afterReplay.json.workspace.credits, creditsBefore + 1000);
+    } finally {
+      if (previous === undefined) delete process.env.STRIPE_WEBHOOK_SECRET;
+      else process.env.STRIPE_WEBHOOK_SECRET = previous;
+    }
+  });
+
   it("logs out and revokes the session", async () => {
     const out = await api("/api/auth/logout", { method: "POST", body: {} });
     assert.equal(out.status, 200);
@@ -591,7 +1052,7 @@ describe("Workforce24 Agents API", () => {
     assert.equal(after.status, 401);
   });
 
-  it("onboards a new account with a Sintra-style custom agent from scratch", async () => {
+  it("onboards a new account with a custom agent from scratch", async () => {
     const reg = await api("/api/auth/register", {
       body: { username: "solo", password: "supersecret123", name: "Solo", workspaceName: "Solo Studio" },
       useCookie: false,

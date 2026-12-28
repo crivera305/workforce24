@@ -1,7 +1,5 @@
-import {
-  CREDIT_COSTS,
-  MAX_AGENTS,
-} from "./config.js";
+import { CREDIT_COSTS } from "./config.js";
+import { billingSummary, maxAgentsForWorkspace, type BillingSummary } from "./billing.js";
 import {
   customAgentToRole,
   listApps,
@@ -72,6 +70,7 @@ export type WorkspaceView = {
   onboarded: boolean;
   maxAgents: number;
   creditCosts: typeof CREDIT_COSTS;
+  billing: BillingSummary;
   agents: AgentView[];
   apps: Array<{
     id: string;
@@ -315,8 +314,9 @@ export function serializeWorkspace(meta: WorkspaceMeta): WorkspaceView {
     plan: meta.plan,
     credits: meta.credits,
     onboarded: meta.onboarded,
-    maxAgents: MAX_AGENTS,
+    maxAgents: maxAgentsForWorkspace(meta),
     creditCosts: CREDIT_COSTS,
+    billing: billingSummary(meta),
     agents: meta.agents
       .map((roleId) => serializeAgent(meta, roleId))
       .filter((a): a is AgentView => Boolean(a)),

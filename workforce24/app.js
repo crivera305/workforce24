@@ -1,4 +1,4 @@
-import { QUESTIONS, PRODUCTS, recommend } from "./chooser.js";
+import { QUESTIONS, PRODUCTS, productsForHostname, recommend } from "./chooser.js";
 
 const CHECK_ICON =
   '<svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>';
@@ -114,7 +114,7 @@ function setupChooser() {
   function showResult() {
     let result;
     try {
-      result = recommend(state.answers);
+      result = recommend(state.answers, productsForHostname(window.location.hostname));
     } catch (error) {
       console.error("Unable to compute recommendation", error);
       return;
@@ -227,7 +227,7 @@ function setupMobileMenu() {
     setOpen(false);
   });
   if (window.matchMedia) {
-    const desktop = window.matchMedia("(min-width: 900px)");
+    const desktop = window.matchMedia("(min-width: 1025px)");
     const onChange = () => {
       if (desktop.matches) setOpen(false);
     };

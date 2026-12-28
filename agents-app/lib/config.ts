@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { projectRoot, stateRoot as teamsStateRoot } from "../../teams-app/bot/lib/paths.js";
+import { TRIAL_CREDITS, TRIAL_MAX_AGENTS } from "./pricing.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -20,16 +21,6 @@ export const workspacesDir = join(agentsStateDir, "workspaces");
 export const PORT = Number(process.env.AGENTS_UI_PORT || process.env.PORT || 4190);
 export const HOST = process.env.AGENTS_UI_HOST?.trim() || "127.0.0.1";
 
-/**
- * Workforce24 Teams. Agents is cloud-hosted; Teams is cloud-hosted or can run
- * locally on the same account. "Upgrade to Teams" in Agents sends users here.
- * Override with TEAMS_CLOUD_URL when deploying to another host.
- */
-export const TEAMS_CLOUD_URL = (
-  process.env.TEAMS_CLOUD_URL || "https://teams.workforce24.dev"
-).trim().replace(/\/$/, "");
-export const TEAMS_PUBLIC_URL = TEAMS_CLOUD_URL;
-
 export const SESSION_COOKIE = "wf24_agents_session";
 
 /** Credit pricing (mirrored client side for affordance checks). */
@@ -38,9 +29,10 @@ export const CREDIT_COSTS = {
   automation_run: 8,
 } as const;
 
-export const DEFAULT_CREDITS = 250;
-export const TOPUP_CREDITS = 100;
-export const MAX_AGENTS = 3;
+/** Welcome credits for a workspace before it subscribes. */
+export const DEFAULT_CREDITS = TRIAL_CREDITS;
+/** Default trial agent limit; the paid plan allows more. */
+export const MAX_AGENTS = TRIAL_MAX_AGENTS;
 
 export const DEFAULT_APP_IDS = ["hubspot", "github", "slack", "browser", "openai"] as const;
 

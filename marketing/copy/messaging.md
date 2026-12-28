@@ -63,7 +63,7 @@ Use only what you can show. Each point maps to the landing page or the repo.
 - **Deterministic automation is a feature.** Say "AI optional" and "zero model calls" proudly. Never hide the non-AI path to sound more modern.
 - **No hype words.** Avoid: revolutionary, supercharge, unleash, 10x, game-changing, seamless, effortless, magic, next-generation, all-in-one.
 - **No fabricated social proof.** No testimonials, customer logos, user counts, "trusted by", "join thousands", or press mentions until real. If asked about users, say it's an early working product and invite them to try it.
-- **No invented pricing.** Pricing is not finalized; don't quote tiers or "free forever" in ads. Say "install locally" / "self-hosted."
+- **No invented pricing.** Workforce24 Agents has one published simple plan: $48.50/mo monthly, $23.60/mo billed quarterly ($70.80 every 3 months), $15.60/mo billed annually ($187.20/year) — 250 credits/mo, all 32 AI employees, top-ups from $19. Teams pricing is not finalized; don't quote Teams tiers or "free forever" in ads. Say "install locally" / "self-hosted" for Teams.
 - **Second person, active voice.** "You define each member." "Every run records its steps."
 - **Em dashes and tight sentences** are on-brand. No emoji in the product's written copy (the landing page doesn't use any).
 

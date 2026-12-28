@@ -3,9 +3,10 @@ import { join } from "node:path";
 import { randomBytes } from "node:crypto";
 import { DEFAULT_APP_IDS, DEFAULT_CREDITS, workspacesDir } from "./config.js";
 import type { CustomAgentDef } from "./catalog.js";
+import { defaultWorkspaceBilling, type WorkspaceBilling } from "./pricing.js";
 import { readEncryptedJsonFile, writeEncryptedJsonFile } from "../../teams-app/bot/lib/data-crypto.js";
 
-/** Agents has a single plan; Teams is a separate product in the Teams app. */
+/** Agents is the product; pricing tiers and billing live under WorkspaceMeta.billing. */
 export type WorkspacePlan = "agents";
 
 export type WorkspaceAutomation = {
@@ -54,6 +55,8 @@ export type WorkspaceMeta = {
   custom_agents: Record<string, CustomAgentDef>;
   automations: WorkspaceAutomation[];
   activity: WorkspaceActivity[];
+  /** Plan tier, subscription state, and payment history. */
+  billing: WorkspaceBilling;
   created_at: string;
   updated_at: string;
 };
@@ -94,6 +97,13 @@ export function readWorkspace(wsId: string): WorkspaceMeta | null {
     if (!meta.agent_overrides || typeof meta.agent_overrides !== "object") meta.agent_overrides = {};
     // Older builds stored "starter"/"teams" plan values; Agents only has the Agents plan.
     if (meta.plan !== "agents") meta.plan = "agents";
+    meta.billing = {
+      ...defaultWorkspaceBilling(),
+      ...(meta.billing && typeof meta.billing === "object" ? meta.billing : {}),
+    };
+    if (!Array.isArray(meta.billing.payments)) meta.billing.payments = [];
+    if (!Number.isFinite(Number(meta.billing.topup_credits))) meta.billing.topup_credits = 0;
+    meta.billing.topup_credits = Math.max(0, Math.floor(Number(meta.billing.topup_credits) || 0));
     return meta;
   } catch {
     return null;
@@ -174,6 +184,7 @@ export function createInitialMeta(input: {
     agent_overrides: {},
     automations: [],
     activity: [],
+    billing: defaultWorkspaceBilling(),
     created_at: now,
     updated_at: now,
   };

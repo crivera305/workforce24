@@ -5,12 +5,11 @@ import { pathToFileURL } from "node:url";
 import {
   CREDIT_COSTS,
   HOST,
-  MAX_AGENTS,
   PORT,
   SCHEDULER_INTERVAL_MS,
-  TEAMS_PUBLIC_URL,
   teamsCoreDir,
 } from "./config.js";
+import { applySiteLinks, resolveSiteLinksForRequest } from "../../teams-app/ui/site-links.js";
 import {
   ApiError,
   assertSameOrigin,
@@ -19,11 +18,28 @@ import {
   conflict,
   notFound,
   readJsonBody,
+  readRawBody,
   sendJson,
   serveStaticFile,
   sessionCookieHeader,
   unauthorized,
 } from "./http.js";
+import {
+  billingProviderMode,
+  billingSummary,
+  confirmCheckoutSession,
+  createBillingPortal,
+  createCheckout,
+  handleStripeWebhook,
+  type CheckoutInput,
+} from "./billing.js";
+import {
+  PRICING_TIERS,
+  TOPUP_PACKS,
+  TRIAL_CREDITS,
+  TRIAL_MAX_AGENTS,
+} from "./pricing.js";
+import { renderPricingCardsHtml, renderPricingTopupsHtml } from "./pricing-page.js";
 import {
   getSessionFromRequest,
   portalSessions,
@@ -68,7 +84,6 @@ import {
   syncTeamApps,
   syncWorkspacePlatformProvider,
   toggleWorkspaceApp,
-  topUpCredits,
   updateAgentInWorkspace,
   type CustomAgentInput,
 } from "./workspace.js";
@@ -164,6 +179,18 @@ function cookieSecure(req: IncomingMessage): boolean {
   return String(req.headers["x-forwarded-proto"] || "").toLowerCase() === "https";
 }
 
+/** Public base URL for Stripe redirects; env override wins, then request headers. */
+function publicBaseUrl(req: IncomingMessage): string {
+  const explicit = process.env.AGENTS_PUBLIC_URL?.trim();
+  if (explicit) return explicit.replace(/\/+$/, "");
+  const forwardedProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0]?.trim();
+  const proto = forwardedProto || (cookieSecure(req) ? "https" : "http");
+  const forwardedHost = String(req.headers["x-forwarded-host"] || req.headers.host || "localhost")
+    .split(",")[0]
+    ?.trim();
+  return `${proto}://${forwardedHost || "localhost"}`;
+}
+
 function attachSessionCookie(
   res: ServerResponse,
   req: IncomingMessage,
@@ -220,13 +247,13 @@ function viewFor(meta: WorkspaceMeta) {
   return serializeWorkspace(readWorkspace(meta.id) ?? meta);
 }
 
-async function bootstrapPayload(session: AgentsSession) {
+async function bootstrapPayload(req: IncomingMessage, session: AgentsSession) {
   const meta = loadOrCreateWorkspace(session);
   await ensureWorkspaceAgentsProvisioned(meta);
   return {
     user: publicUser(session.user),
     workspace: viewFor(meta),
-    teamsUrl: TEAMS_PUBLIC_URL,
+    teamsUrl: resolveSiteLinksForRequest(req).teams,
   };
 }
 
@@ -324,7 +351,7 @@ async function handleAuth(
       sendJson(res, 201, {
         user: publicUser(user),
         workspace: viewFor(meta),
-        teamsUrl: TEAMS_PUBLIC_URL,
+        teamsUrl: resolveSiteLinksForRequest(req).teams,
       });
     } catch (err) {
       try {
@@ -355,7 +382,7 @@ async function handleAuth(
       userAgent: String(req.headers["user-agent"] || ""),
     });
     attachSessionCookie(res, req, session);
-    sendJson(res, 200, await bootstrapPayload({ sessionId: session.sessionId, user }));
+    sendJson(res, 200, await bootstrapPayload(req, { sessionId: session.sessionId, user }));
     return true;
   }
 
@@ -382,7 +409,30 @@ async function handleApi(
 
   // Public config so signed-out screens can still link to the Teams app.
   if (pathname === "/api/config" && req.method === "GET") {
-    sendJson(res, 200, { teamsUrl: TEAMS_PUBLIC_URL });
+    sendJson(res, 200, {
+      teamsUrl: resolveSiteLinksForRequest(req).teams,
+      billingProvider: billingProviderMode(),
+    });
+    return true;
+  }
+
+  // Public pricing catalog (used by the landing page and client UIs).
+  if (pathname === "/api/billing/pricing" && req.method === "GET") {
+    sendJson(res, 200, {
+      pricing: PRICING_TIERS,
+      topups: TOPUP_PACKS,
+      trial: { credits_per_month: TRIAL_CREDITS, max_agents: TRIAL_MAX_AGENTS },
+      provider: billingProviderMode(),
+    });
+    return true;
+  }
+
+  // Stripe webhook: unauthenticated, verified by Stripe-Signature.
+  if (pathname === "/api/billing/webhook" && req.method === "POST") {
+    const raw = await readRawBody(req);
+    const signature = req.headers["stripe-signature"];
+    await handleStripeWebhook(raw, typeof signature === "string" ? signature : undefined);
+    sendJson(res, 200, { received: true });
     return true;
   }
 
@@ -411,7 +461,7 @@ async function handleApi(
     sendJson(res, 200, {
       user: publicUser(session.user),
       workspace: viewFor(meta),
-      teamsUrl: TEAMS_PUBLIC_URL,
+      teamsUrl: resolveSiteLinksForRequest(req).teams,
     });
     return true;
   }
@@ -553,10 +603,49 @@ async function handleApi(
   }
 
   // ----- Billing -----------------------------------------------------------
-  if (req.method === "POST" && pathname === "/api/workspace/topup") {
+  if (req.method === "GET" && pathname === "/api/billing") {
     const meta = loadOrCreateWorkspace(session);
-    const updated = topUpCredits(meta);
-    sendJson(res, 200, { workspace: viewFor(updated), note: "Credits added (simulated payment in this build)." });
+    sendJson(res, 200, {
+      billing: billingSummary(meta),
+      workspace: viewFor(meta),
+    });
+    return true;
+  }
+
+  if (req.method === "POST" && pathname === "/api/billing/checkout") {
+    const meta = loadOrCreateWorkspace(session);
+    const body = await readJsonBody<CheckoutInput>(req);
+    const result = await createCheckout(meta, body, {
+      baseUrl: publicBaseUrl(req),
+      email: session.user.email?.trim() || null,
+    });
+    const fresh = readWorkspace(meta.id) ?? result.meta;
+    sendJson(res, 200, {
+      url: result.url,
+      demo: result.demo,
+      provider: billingProviderMode(),
+      workspace: viewFor(fresh),
+      billing: billingSummary(fresh),
+    });
+    return true;
+  }
+
+  if (req.method === "POST" && pathname === "/api/billing/confirm") {
+    const meta = loadOrCreateWorkspace(session);
+    const body = await readJsonBody<{ session_id?: string; sessionId?: string }>(req);
+    const sessionId = String(body.session_id ?? body.sessionId ?? "").trim();
+    const updated = await confirmCheckoutSession(meta, sessionId);
+    sendJson(res, 200, {
+      workspace: viewFor(updated),
+      billing: billingSummary(updated),
+    });
+    return true;
+  }
+
+  if (req.method === "POST" && pathname === "/api/billing/portal") {
+    const meta = loadOrCreateWorkspace(session);
+    const result = await createBillingPortal(meta, publicBaseUrl(req));
+    sendJson(res, 200, result);
     return true;
   }
 
@@ -916,10 +1005,12 @@ function escapeHtml(value: string): string {
 }
 
 /** Serve the public product landing page with server-side placeholders filled in. */
-function serveLandingPage(res: ServerResponse): boolean {
+function serveLandingPage(req: IncomingMessage, res: ServerResponse): boolean {
   const file = join(publicDir, "landing.html");
   if (!existsSync(file)) return false;
-  const html = readFileSync(file, "utf8").replaceAll("{{TEAMS_URL}}", escapeHtml(TEAMS_PUBLIC_URL));
+  const html = applySiteLinks(readFileSync(file, "utf8"), resolveSiteLinksForRequest(req))
+    .replaceAll("{{PRICING_CARDS}}", renderPricingCardsHtml())
+    .replaceAll("{{PRICING_TOPUPS}}", renderPricingTopupsHtml());
   res.writeHead(200, {
     "Content-Type": "text/html; charset=utf-8",
     "Content-Length": Buffer.byteLength(html),
@@ -940,20 +1031,27 @@ export async function handleRequest(req: IncomingMessage, res: ServerResponse): 
       return;
     }
     if (req.method === "GET" || req.method === "HEAD") {
-      // Signed-out visitors get the product website at `/`; signed-in users get
-      // the workspace shell. `/landing` is always available.
+      // The product landing page is the homepage for every visitor, signed in
+      // or not. The workspace app lives at `/app` (and the auth entry points).
       if (pathname === "/") {
-        if (!getSessionFromRequest(req) && serveLandingPage(res)) return;
+        if (serveLandingPage(req, res)) return;
         if (serveStaticFile(res, publicDir, "index.html")) return;
       }
       if (pathname === "/landing" || pathname === "/landing/" || pathname === "/landing.html") {
-        if (serveLandingPage(res)) return;
+        res.writeHead(308, { Location: `/${url.search}`, "Cache-Control": "no-store" });
+        res.end();
+        return;
+      }
+      if (pathname === "/pricing" || pathname === "/pricing/") {
+        if (serveLandingPage(req, res)) return;
       }
       if (pathname === "/index.html") {
         if (serveStaticFile(res, publicDir, "index.html")) return;
       }
-      // Auth entry points share the SPA shell, which opens on sign-in / sign-up.
+      // Auth entry points and the workspace app share the SPA shell.
       if (
+        pathname === "/app" ||
+        pathname === "/app/" ||
         pathname === "/login" ||
         pathname === "/login/" ||
         pathname === "/signup" ||
@@ -1036,7 +1134,7 @@ export async function startServer(port: number = PORT, host: string = HOST): Pro
     const repaired = repairOverLimitWorkspaces();
     if (repaired.length) {
       console.log(
-        `[agents] repaired ${repaired.length} workspace(s) over the ${MAX_AGENTS}-agent limit: ${repaired.join(", ")}`,
+        `[agents] repaired ${repaired.length} workspace(s) over their plan's agent limit: ${repaired.join(", ")}`,
       );
     }
   } catch (err) {

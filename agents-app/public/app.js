@@ -162,7 +162,7 @@
 
   const VIEW_TITLES = {
     home: 'Home', chat: 'Chat', brain: 'Brain', templates: 'Templates', automations: 'Automations',
-    apps: 'Apps', marketplace: 'Marketplace', settings: 'Settings',
+    apps: 'Apps', marketplace: 'Marketplace', billing: 'Billing', settings: 'Settings',
   };
 
   const AGENT_CATEGORIES = ['Marketing', 'Support', 'Sales', 'Engineering', 'Finance', 'Operations', 'Data', 'Team'];
@@ -176,6 +176,26 @@
     const path = String(location.pathname || '/').replace(/\/+$/, '') || '/';
     return path === '/login' ? 'login' : 'register';
   };
+
+  const BILLING_INTERVALS = ['monthly', 'quarterly', 'annual'];
+  const BILLING_INTERVAL_LABELS = { monthly: 'Monthly', quarterly: 'Quarterly', annual: 'Annual' };
+  const intervalLabel = (interval) => BILLING_INTERVAL_LABELS[interval] || 'Monthly';
+
+  const signupPlanFromUrl = () => {
+    const params = new URLSearchParams(location.search || '');
+    const plan = String(params.get('plan') || '').toLowerCase();
+    const interval = String(params.get('interval') || '').toLowerCase();
+    return {
+      // One plan; retired tier ids from old links resolve to it.
+      plan: ['agents', 'starter', 'pro', 'scale'].includes(plan) ? 'agents' : '',
+      // Annual billing is the default; quarterly and monthly are explicit choices.
+      interval: BILLING_INTERVALS.includes(interval) ? interval : 'annual',
+    };
+  };
+
+  function currentBillingInterval() {
+    return BILLING_INTERVALS.includes(state.billingInterval) ? state.billingInterval : 'annual';
+  }
 
   const state = {
     screen: 'loading',
@@ -205,6 +225,9 @@
     focusComposer: false,
     refreshTimer: 0,
     appSecrets: {},
+    billingInterval: signupPlanFromUrl().interval,
+    pendingPlan: signupPlanFromUrl().plan,
+    billingBusy: null,
   };
 
   let integrationRegistry = null;
@@ -566,13 +589,55 @@
     }
   }
 
+  function formatPrice(cents) {
+    const whole = Number.isFinite(Number(cents)) ? Math.max(0, Math.round(Number(cents))) : 0;
+    return whole % 100 === 0 ? `$${whole / 100}` : `$${(whole / 100).toFixed(2)}`;
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (!Number.isFinite(d.getTime())) return '';
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  function billingInfo() {
+    return (ws() && ws().billing) || null;
+  }
+
+  function billingPlanLabel() {
+    const b = billingInfo();
+    if (!b || !b.subscribed) return 'Free trial';
+    return `${b.tier_name} · ${intervalLabel(b.interval)}`;
+  }
+
+  function billingSubscriptionSub() {
+    const b = billingInfo();
+    if (!b) return 'Credits renew monthly';
+    if (b.subscribed) {
+      return `${intervalLabel(b.interval)} plan · credits renew monthly`;
+    }
+    if (b.status === 'canceled') return 'Subscription canceled · trial limits apply';
+    return 'Free trial credits · choose the plan to keep going';
+  }
+
+  function topupPriceLabel(packId) {
+    const pack = ((billingInfo() && billingInfo().topups) || []).find((p) => p.id === packId);
+    return pack ? formatPrice(pack.price_cents) : '';
+  }
+
   function creditsLeft() {
     return ws() ? Math.max(0, Number(ws().credits) || 0) : 0;
   }
 
+  function creditsAllowance() {
+    const b = billingInfo();
+    return Math.max(250, Number((b && b.credits_per_month) || 0) || 250);
+  }
+
   function creditsTotal() {
     if (!ws()) return 250;
-    return Math.max(250, creditsLeft());
+    return Math.max(creditsAllowance(), creditsLeft());
   }
 
   function creditsPct() {
@@ -908,7 +973,7 @@
   }
 
   function renderShell() {
-    const planLabel = 'Agents plan';
+    const planLabel = billingPlanLabel();
     const left = creditsLeft();
     const pct = creditsPct();
     const max = ws().maxAgents || 3;
@@ -946,14 +1011,16 @@
             ${navItem('templates', 'Templates', 'spark')}
             ${navItem('automations', 'Automations', 'bolt')}
             ${navItem('apps', 'Apps', 'apps')}
+            ${navItem('billing', 'Billing', 'card')}
             ${navItem('marketplace', 'Marketplace', 'store')}
           </div>
         </nav>
         <div class="sb-foot">
           <div class="sb-credits">
-            <div class="sb-credits-top"><span>Credits</span><span>${left} left</span></div>
+            <div class="sb-credits-top"><span>Credits</span><span>${formatNumber(left)} left</span></div>
             <div class="meter" aria-hidden="true"><span style="width:${pct}%"></span></div>
-            <p class="sb-credits-sub">${creditsCost().agent_chat} per agent reply · ${creditsCost().automation_run} per automation run.</p>
+            <p class="sb-credits-sub">${billingSubscriptionSub()}</p>
+            <button class="link-btn sb-credits-link" type="button" data-action="nav" data-view="billing">Manage plan &amp; credits ${icon('arrow-right')}</button>
           </div>
           ${state.teamsUrl ? `
           <button class="sb-upgrade" type="button" data-action="upgrade-open">
@@ -970,7 +1037,7 @@
             <span class="tb-crumb">${esc(ws().name)} <span class="sep">/</span> <strong>${esc(viewTitle)}</strong></span>
           </div>
           <div class="tb-right">
-            <button class="tb-credits" type="button" data-action="nav" data-view="settings" title="Credits and usage">${icon('bolt')}${left} credits</button>
+            <button class="tb-credits" type="button" data-action="nav" data-view="billing" title="Credits and billing">${icon('bolt')}${formatNumber(left)} credits</button>
             ${state.teamsUrl ? `<button class="btn btn-primary btn-sm" type="button" data-action="upgrade-open">Upgrade to Teams ${icon('arrow-up-right')}</button>` : ''}
             <button class="icon-btn" type="button" data-action="tour-open" title="Show me how to use it" aria-label="Take the product tour">${icon('help')}</button>
             <button class="icon-btn" type="button" data-action="theme-toggle" aria-label="Toggle color theme">${icon(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>
@@ -992,6 +1059,7 @@
     if (v === 'automations') return renderAutomations();
     if (v === 'apps') return renderApps();
     if (v === 'marketplace') return renderMarketplace();
+    if (v === 'billing') return renderBilling();
     if (v === 'settings') return renderSettings();
     return renderHome();
   }
@@ -1026,8 +1094,8 @@
       </form>
 
       <div class="stat-row">
-        <div class="card stat"><span class="stat-label">Agents hired</span><span class="stat-val">${ws().agents.length}<small> / ${max}</small></span><span class="stat-sub">Up to ${max} on Agents</span></div>
-        <div class="card stat"><span class="stat-label">Credits left</span><span class="stat-val">${creditsLeft()}<small> of ${creditsTotal()}</small></span><span class="stat-sub">Resets monthly</span></div>
+        <div class="card stat"><span class="stat-label">Agents hired</span><span class="stat-val">${ws().agents.length}<small> / ${max}</small></span><span class="stat-sub">Up to ${max} on ${esc(billingPlanLabel())}</span></div>
+        <div class="card stat"><span class="stat-label">Credits left</span><span class="stat-val">${creditsLeft()}<small> of ${creditsTotal()}</small></span><span class="stat-sub">${billingInfo() && billingInfo().subscribed ? 'Resets monthly' : 'Free trial credits'}</span></div>
         <div class="card stat"><span class="stat-label">Automations on</span><span class="stat-val">${on}<small> of ${ws().automations.length}</small></span><span class="stat-sub">Run on the workspace scheduler</span></div>
         <div class="card stat"><span class="stat-label">Brain items</span><span class="stat-val">${ws().brain.length}</span><span class="stat-sub">Shared with every agent</span></div>
       </div>
@@ -1046,7 +1114,7 @@
             <button type="button" class="agent-card--add" data-action="hire-more">
               ${icon('plus')}
               <span>Hire or create an agent</span>
-              <span class="agent-meta">Agents plan includes ${max}</span>
+              <span class="agent-meta">${esc(billingPlanLabel())} includes ${max}</span>
             </button>
           </div>
         </section>
@@ -1704,6 +1772,168 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Billing                                                             */
+  /* ------------------------------------------------------------------ */
+  function billingPlanCardHtml(tier, interval, b) {
+    const subscribed = Boolean(b && b.subscribed);
+    const isCurrent = subscribed && b.tier === tier.id && b.interval === interval;
+    const busy = state.billingBusy;
+    const intervalMonths = { monthly: 1, quarterly: 3, annual: 12 };
+    const months = intervalMonths[interval] || 1;
+    const termCents = interval === 'annual'
+      ? tier.annual_cents
+      : interval === 'quarterly' ? tier.quarterly_cents : tier.monthly_cents;
+    const price = Math.round(termCents / months);
+    const savings = interval === 'monthly' || !tier.monthly_cents
+      ? 0
+      : Math.round((1 - termCents / (tier.monthly_cents * months)) * 100);
+    const busyKey = `plan:${tier.id}:${interval}`;
+    let cta = '';
+    if (isCurrent) {
+      cta = `<button class="btn btn-ghost btn-block" type="button" disabled>${icon('check')}Current plan</button>`;
+    } else {
+      const label = subscribed
+        ? `Switch to ${intervalLabel(interval).toLowerCase()} billing`
+        : 'Start your plan';
+      cta = `<button class="btn btn-primary btn-block" type="button" data-action="billing-checkout" data-tier="${esc(tier.id)}" data-interval="${esc(interval)}" ${busy ? 'disabled' : ''}>${busy === busyKey ? 'Opening checkout…' : esc(label)}</button>`;
+    }
+    const note = interval === 'annual'
+      ? `Billed annually · save ${savings}%`
+      : interval === 'quarterly'
+        ? `Billed quarterly · save ${savings}%`
+        : 'Billed monthly';
+    return `
+      <article class="card plan-card plan-card--popular${isCurrent ? ' plan-card--current' : ''}">
+        <div class="plan-head">
+          <h3>${esc(tier.name)}</h3>
+          <p>${esc(tier.tagline)}</p>
+        </div>
+        <div class="plan-price-row">
+          <span class="plan-price">${formatPrice(price)}</span>
+          <span class="plan-period">/month</span>
+        </div>
+        <p class="plan-annual-note">${note}</p>
+        <p class="plan-credit"><strong>${formatNumber(tier.credits_per_month)} credits / month</strong> · up to ${tier.max_agents} agents</p>
+        <ul class="plan-features">
+          ${(tier.features || []).map((f) => `<li>${icon('check')}<span>${esc(f)}</span></li>`).join('')}
+        </ul>
+        <div class="plan-cta">${cta}</div>
+      </article>`;
+  }
+
+  function renderBilling() {
+    const b = billingInfo() || {
+      subscribed: false,
+      tier: 'trial',
+      tier_name: 'Free trial',
+      status: 'none',
+      max_agents: 3,
+      credits_per_month: 250,
+      pricing: [],
+      topups: [],
+      payments: [],
+      provider: 'demo',
+    };
+    const pricing = b.pricing || [];
+    const topups = b.topups || [];
+    const interval = currentBillingInterval();
+    const statusLabel = b.subscribed
+      ? (b.status === 'past_due' ? 'Payment past due' : 'Active')
+      : (b.status === 'canceled' ? 'Canceled' : 'Free trial');
+    const statusClass = b.subscribed ? 'pill--success' : (b.status === 'canceled' ? 'pill--danger' : 'pill--soft');
+    const notice = b.provider === 'demo'
+      ? 'Demo billing is active in this environment — checkout is simulated and the plan activates instantly. Connect Stripe keys to collect real payments.'
+      : b.provider === 'unconfigured'
+        ? 'Payments are not configured on this server yet. Add Stripe keys to enable checkout.'
+        : 'Checkout and the billing portal are secured by Stripe. Card details never touch our servers.';
+    const periodEndLabel = b.subscribed && b.current_period_end
+      ? `${b.cancel_at_period_end ? 'Ends' : 'Renews'} ${formatDate(b.current_period_end)}`
+      : '';
+    return `
+    <div class="page billing-page">
+      <header class="page-head">
+        <p class="eyebrow">Billing</p>
+        <h1 class="page-title">Plan &amp; <em>billing</em></h1>
+        <p class="page-sub">One simple plan for a monthly credit allowance — top up credits anytime. Monthly, quarterly, and annual billing are all supported — annual saves 68%.</p>
+      </header>
+      <div class="card billing-current">
+        <div class="billing-current-main">
+          <div class="billing-current-top">
+            <span class="billing-plan-name">${esc(b.tier_name || 'Free trial')}${b.subscribed && b.interval ? ` · ${intervalLabel(b.interval)}` : ''}</span>
+            <span class="pill ${statusClass}">${esc(statusLabel)}</span>
+          </div>
+          <div class="billing-current-facts">
+            <span><strong>${formatNumber(creditsLeft())}</strong> credits left</span>
+            <span><strong>${formatNumber(b.credits_per_month || creditsAllowance())}</strong> credits / month</span>
+            <span><strong>${formatNumber(ws().maxAgents || b.max_agents || 3)}</strong> agents allowed</span>
+            ${b.subscribed && b.credits_reset_at ? `<span>Credits renew ${esc(formatDate(b.credits_reset_at))}</span>` : ''}
+            ${periodEndLabel ? `<span>${esc(periodEndLabel)}</span>` : ''}
+          </div>
+        </div>
+        <div class="billing-current-actions">
+          ${b.subscribed && b.can_manage ? `<button class="btn btn-ghost btn-sm" type="button" data-action="billing-portal">Manage billing ${icon('arrow-up-right')}</button>` : ''}
+          ${!b.subscribed ? `<span class="billing-hint">Your workspace started with ${formatNumber((b.trial && b.trial.credits_per_month) || 250)} free credits.</span>` : ''}
+        </div>
+      </div>
+      <p class="billing-provider-note ${b.provider === 'demo' ? 'billing-provider-note--demo' : ''}">${icon('shield')}<span>${esc(notice)}</span></p>
+
+      <div class="billing-section-head">
+        <div>
+          <h2 class="sec-title">Plan</h2>
+          <p class="sec-sub">The plan includes all 32 AI employees, all app integrations, the shared Brain, and automations. Credits reset monthly.</p>
+        </div>
+        <div class="billing-toggle" role="group" aria-label="Billing interval">
+          <button type="button" class="${interval === 'monthly' ? 'is-active' : ''}" data-action="billing-interval" data-interval="monthly" aria-pressed="${interval === 'monthly'}">Monthly</button>
+          <button type="button" class="${interval === 'quarterly' ? 'is-active' : ''}" data-action="billing-interval" data-interval="quarterly" aria-pressed="${interval === 'quarterly'}">Quarterly <span>Save 51%</span></button>
+          <button type="button" class="${interval === 'annual' ? 'is-active' : ''}" data-action="billing-interval" data-interval="annual" aria-pressed="${interval === 'annual'}">Annual <span>Save 68%</span></button>
+        </div>
+      </div>
+      <div class="plan-grid">
+        ${pricing.map((tier) => billingPlanCardHtml(tier, interval, b)).join('')}
+      </div>
+
+      <div class="billing-section-head">
+        <div>
+          <h2 class="sec-title">Top up credits</h2>
+          <p class="sec-sub">Need a little more this month? Top-up credits are added instantly and never expire.</p>
+        </div>
+      </div>
+      <div class="pack-grid">
+        ${topups.map((pack) => `
+          <div class="card pack-card">
+            <div>
+              <strong class="pack-credits">${formatNumber(pack.credits)} credits</strong>
+              <span class="pack-blurb">${esc(pack.blurb || '')}</span>
+            </div>
+            <button class="btn btn-ghost btn-sm" type="button" data-action="buy-topup" data-pack="${esc(pack.id)}" ${state.billingBusy ? 'disabled' : ''}>Buy for ${formatPrice(pack.price_cents)}</button>
+          </div>`).join('')}
+      </div>
+
+      <div class="billing-section-head">
+        <div>
+          <h2 class="sec-title">Payment history</h2>
+          <p class="sec-sub">Receipts for plan payments and credit top-ups.</p>
+        </div>
+      </div>
+      <div class="card payments-card">
+        ${(b.payments || []).length ? `
+          <div class="payments-list">
+            ${b.payments.map((p) => `
+              <div class="payment-row">
+                <div class="payment-main">
+                  <strong>${esc(p.description)}</strong>
+                  <span>${esc(formatDate(p.created_at))}${p.type === 'topup' ? ' · Credit top-up' : ' · Plan payment'}</span>
+                </div>
+                ${p.invoice_url ? `<a class="link-btn payment-receipt" href="${esc(p.invoice_url)}" target="_blank" rel="noopener">Receipt ${icon('arrow-up-right')}</a>` : ''}
+                <span class="payment-amount">${formatPrice(p.amount_cents)}</span>
+                <span class="pill ${p.status === 'paid' ? 'pill--success' : 'pill--soft'}">${esc(p.status)}</span>
+              </div>`).join('')}
+          </div>` : '<p class="empty-note">No payments yet. Choose a plan or top up credits to get started.</p>'}
+      </div>
+    </div>`;
+  }
+
+  /* ------------------------------------------------------------------ */
   /* Settings                                                            */
   /* ------------------------------------------------------------------ */
   function renderSettings() {
@@ -1718,16 +1948,22 @@
       </header>
       <div class="settings-grid">
         <div class="card setting-card">
-          <div class="sec-head" style="margin-bottom:0"><h2>Plan</h2><span class="pill pill--accent">Agents</span></div>
-          <p>You're on the Agents plan: up to ${ws().maxAgents || 3} separate agents — catalog roles or custom-built — each with its own chat and app access, a shared Brain, ${apps.length} app integrations, and scheduled automations.</p>
+          <div class="sec-head" style="margin-bottom:0"><h2>Plan</h2><span class="pill pill--accent">${esc(billingPlanLabel())}</span></div>
+          <p>You're on ${esc(billingPlanLabel())}: up to ${ws().maxAgents || 3} separate agents — catalog roles or custom-built — each with its own chat and app access, a shared Brain, ${apps.length} app integrations, and scheduled automations.${billingInfo() && billingInfo().subscribed ? ` Includes ${formatNumber(creditsAllowance())} credits every month.` : ` Your workspace has ${formatNumber(creditsLeft())} free trial credits — start the plan for monthly credits and all 32 AI employees.`}</p>
           <p class="small">Workforce24 Teams is a separate product on the same account — use it cloud-hosted or run it locally. The Teams plan covers Team Chat, workflows, execution trails, RBAC, and SSO.</p>
-          ${state.teamsUrl ? `<div><button class="btn btn-primary btn-sm" type="button" data-action="upgrade-open">Upgrade to Teams ${icon('arrow-up-right')}</button></div>` : ''}
+          <div class="demo-btns">
+            <button class="btn btn-primary btn-sm" type="button" data-action="nav" data-view="billing">Plan &amp; billing ${icon('arrow-right')}</button>
+            ${state.teamsUrl ? `<button class="btn btn-ghost btn-sm" type="button" data-action="upgrade-open">Upgrade to Teams ${icon('arrow-up-right')}</button>` : ''}
+          </div>
         </div>
         <div class="card setting-card">
           <div class="sec-head" style="margin-bottom:0"><h2>Usage &amp; credits</h2><span class="pill">${creditsLeft()} left</span></div>
           <div class="meter meter--lg" aria-hidden="true"><span style="width:${creditsPct()}%"></span></div>
-          <p>${creditsLeft()} of ${creditsTotal()} credits left this month. Agent replies use ${creditsCost().agent_chat} credits, and automation runs ${creditsCost().automation_run}.</p>
-          <div><button class="btn btn-ghost btn-sm" type="button" data-action="topup">Top up 100 credits</button></div>
+          <p>${creditsLeft()} of ${creditsTotal()} credits left${billingInfo() && billingInfo().subscribed ? ' this cycle' : ''}. Agent replies use ${creditsCost().agent_chat} credits, and automation runs ${creditsCost().automation_run}.${(billingInfo() && billingInfo().topup_credits) ? ` Includes ${formatNumber(billingInfo().topup_credits)} top-up credits.` : ''}</p>
+          <div class="demo-btns">
+            <button class="btn btn-ghost btn-sm" type="button" data-action="nav" data-view="billing">View billing</button>
+            <button class="btn btn-primary btn-sm" type="button" data-action="buy-topup" data-pack="credits-250">Top up 250 credits</button>
+          </div>
         </div>
         <div class="card setting-card">
           <div class="sec-head" style="margin-bottom:0"><h2>Profile</h2></div>
@@ -2031,11 +2267,12 @@
           <div><p class="eyebrow">Out of credits</p><h2 id="credits-title">You've used your credits</h2></div>
           <button class="icon-btn" type="button" data-action="modal-close" aria-label="Close">${icon('x')}</button>
         </div>
-        <p class="modal-sub">Chat replies use ${creditsCost().agent_chat} credits and automation runs ${creditsCost().automation_run}. Top up to keep going — or upgrade to Workforce24 Teams for higher limits, unlimited agents, and team collaboration on the same account — cloud-hosted or run locally.</p>
+        <p class="modal-sub">Chat replies use ${creditsCost().agent_chat} credits and automation runs ${creditsCost().automation_run}. Start the plan for a monthly credit allowance, or top up credits instantly. Top-up credits never expire.</p>
         <div class="modal-actions">
           <button class="btn btn-ghost" type="button" data-action="modal-close">Not now</button>
           ${state.teamsUrl ? `<button class="btn btn-ghost" type="button" data-action="upgrade-open" data-reason="credits">Upgrade to Teams ${icon('arrow-up-right')}</button>` : ''}
-          <button class="btn btn-primary" type="button" data-action="topup">Top up 100 credits</button>
+          <button class="btn btn-ghost" type="button" data-action="billing-open">View plan</button>
+          <button class="btn btn-primary" type="button" data-action="buy-topup" data-pack="credits-250">Add 250 credits${topupPriceLabel('credits-250') ? ` · ${topupPriceLabel('credits-250')}` : ''}</button>
         </div>
       </div>
     </div>`;
@@ -2107,6 +2344,14 @@
     if (view === 'apps') {
       await Promise.all([loadIntegrationRegistry(), loadAppSecrets()]);
     }
+    if (view === 'billing' && ws()) {
+      try {
+        const res = await api('/api/billing');
+        if (res && res.workspace) setWorkspace(res.workspace);
+      } catch {
+        /* keep the cached billing view */
+      }
+    }
     render();
   }
 
@@ -2162,11 +2407,12 @@
 
   function enterWorkspaceOrOnboarding() {
     const w = ws();
-    // Signed-in users belong to the workspace root, never the auth URLs.
+    // Signed-in users belong to the workspace app, never the auth URLs or the
+    // public landing page at `/`.
     const path = String(location.pathname || '/').replace(/\/+$/, '') || '/';
     if (path === '/login' || path === '/signup') {
       try {
-        history.replaceState(null, '', '/');
+        history.replaceState(null, '', '/app');
       } catch {
         /* history unavailable */
       }
@@ -2185,9 +2431,21 @@
     }
     state.screen = 'app';
     if (!state.activeAgent && w.agents.length) state.activeAgent = w.agents[0].id;
-    state.view = 'home';
+    const currentPath = String(location.pathname || '/').replace(/\/+$/, '') || '/';
+    const params = new URLSearchParams(location.search || '');
+    const hasCheckoutReturn = params.has('checkout');
+    const pendingPlan = state.pendingPlan;
+    state.view = (currentPath === '/billing' || hasCheckoutReturn || pendingPlan) ? 'billing' : 'home';
     render();
-    if (!hasSeenTour()) openModal({ type: 'tour', step: 0 });
+    if (hasCheckoutReturn) {
+      confirmCheckoutFromUrl();
+    } else if (pendingPlan) {
+      state.pendingPlan = '';
+      startCheckout(pendingPlan, currentBillingInterval());
+      return;
+    } else if (!hasSeenTour() && state.view === 'home') {
+      openModal({ type: 'tour', step: 0 });
+    }
   }
 
   async function handleAuth(form) {
@@ -2296,6 +2554,12 @@
       state.focusComposer = true;
       render();
       toast(`Workspace ready — ${res.workspace.agents.length} agent${res.workspace.agents.length === 1 ? '' : 's'} hired`);
+      if (state.pendingPlan) {
+        const plan = state.pendingPlan;
+        state.pendingPlan = '';
+        await startCheckout(plan, currentBillingInterval());
+        return;
+      }
       if (firstAgent) {
         await loadAgentChat(firstAgent);
         render();
@@ -2702,6 +2966,131 @@
     }
   }
 
+  function setBillingInterval(interval) {
+    state.billingInterval = BILLING_INTERVALS.includes(interval) ? interval : 'annual';
+    render();
+  }
+
+  function openBilling() {
+    state.modal = null;
+    navTo('billing');
+  }
+
+  async function startCheckout(tier, interval) {
+    if (state.billingBusy) return;
+    const b = billingInfo();
+    if (b && b.subscribed && b.can_manage) {
+      return openBillingPortal();
+    }
+    const key = `plan:${tier}:${interval}`;
+    state.billingBusy = key;
+    render();
+    try {
+      const res = await api('/api/billing/checkout', { body: { tier, interval } });
+      if (!res.demo && res.url) {
+        window.location.assign(res.url);
+        return;
+      }
+      if (res.workspace) setWorkspace(res.workspace);
+      state.billingBusy = null;
+      if (state.modal && state.modal.type === 'credits') state.modal = null;
+      if (state.screen === 'app') state.view = 'billing';
+      render();
+      const tierInfo = ((res.billing && res.billing.pricing) || []).find((t) => t.id === tier);
+      toast(res.demo
+        ? `Demo checkout complete — ${tierInfo ? tierInfo.name : tier} plan active`
+        : 'Checkout complete');
+    } catch (err) {
+      state.billingBusy = null;
+      render();
+      toast(err.message || 'Could not start checkout');
+    }
+  }
+
+  async function buyTopup(packId) {
+    if (state.billingBusy) return;
+    state.billingBusy = `topup:${packId}`;
+    if (state.screen === 'app') render();
+    try {
+      const res = await api('/api/billing/checkout', { body: { kind: 'topup', pack_id: packId } });
+      if (!res.demo && res.url) {
+        window.location.assign(res.url);
+        return;
+      }
+      if (res.workspace) setWorkspace(res.workspace);
+      state.billingBusy = null;
+      state.modal = null;
+      if (state.screen === 'app') state.view = 'billing';
+      render();
+      const pack = ((res.billing && res.billing.topups) || []).find((p) => p.id === packId);
+      toast(pack ? `Added ${formatNumber(pack.credits)} credits — ready to use` : 'Credits added');
+    } catch (err) {
+      state.billingBusy = null;
+      if (state.screen === 'app') render();
+      toast(err.message || 'Could not start top-up');
+    }
+  }
+
+  async function openBillingPortal() {
+    if (state.billingBusy) return;
+    state.billingBusy = 'portal';
+    render();
+    try {
+      const res = await api('/api/billing/portal', { body: {} });
+      if (!res.demo && res.url) {
+        window.location.assign(res.url);
+        return;
+      }
+      state.billingBusy = null;
+      render();
+      toast(res.demo ? 'Demo billing — change or cancel your plan directly on this page' : 'Billing portal ready');
+    } catch (err) {
+      state.billingBusy = null;
+      render();
+      toast(err.message || 'Could not open the billing portal');
+    }
+  }
+
+  async function confirmCheckoutFromUrl() {
+    const params = new URLSearchParams(location.search || '');
+    const checkout = String(params.get('checkout') || '').toLowerCase();
+    if (!checkout) return;
+    const sessionId = params.get('session_id') || params.get('sessionId') || '';
+    const demo = params.get('demo') === '1';
+    const clearBillingUrl = () => {
+      try {
+        history.replaceState(null, '', '/billing');
+      } catch {
+        /* history unavailable */
+      }
+    };
+    if (checkout === 'canceled') {
+      clearBillingUrl();
+      return;
+    }
+    if (checkout !== 'success') return;
+    if (demo || !sessionId) {
+      clearBillingUrl();
+      return;
+    }
+    try {
+      const res = await api('/api/billing/confirm', { body: { session_id: sessionId } });
+      if (res.workspace) setWorkspace(res.workspace);
+      clearBillingUrl();
+      render();
+      toast('Payment received — your account is funded');
+    } catch (err) {
+      clearBillingUrl();
+      toast(err.message || 'Payment submitted — your balance updates in a moment');
+      try {
+        await refreshWorkspace();
+        render();
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
   async function renameWorkspace(form) {
     const name = String(new FormData(form).get('name') || '').trim();
     if (!name) return;
@@ -2889,6 +3278,11 @@
     },
     'toggle-app': (el) => toggleApp(el.dataset.app),
     'modal-close': () => closeModal(),
+    'billing-open': () => openBilling(),
+    'billing-interval': (el) => setBillingInterval(el.dataset.interval),
+    'billing-checkout': (el) => startCheckout(el.dataset.tier, el.dataset.interval),
+    'buy-topup': (el) => buyTopup(el.dataset.pack),
+    'billing-portal': () => openBillingPortal(),
     topup: () => topUp(),
     'theme-toggle': () => toggleTheme(),
     'onboard-restart': () => restartSetup(),

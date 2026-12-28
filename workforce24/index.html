@@ -56,7 +56,7 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="/styles.css?v=5" />
+    <link rel="stylesheet" href="/styles.css?v=8" />
     <script type="module" src="/app.js"></script>
   </head>
   <body class="site">
@@ -145,8 +145,14 @@
             <span class="brand-name">Workforce24</span>
           </a>
           <nav class="product-switch" aria-label="Products">
-            <a href="https://agents.workforce24.dev">Agents</a>
-            <a href="https://teams.workforce24.dev">Teams</a>
+            <a href="https://agents.workforce24.dev">
+              <svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>
+              Agents
+            </a>
+            <a href="https://teams.workforce24.dev">
+              <svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg>
+              Teams
+            </a>
           </nav>
         </div>
 
@@ -586,7 +592,7 @@
                   Find your fit
                   <svg class="icon" aria-hidden="true"><use href="#i-arrow"></use></svg>
                 </a>
-                <a class="btn security-link" href="#install">Install Teams locally</a>
+                <a class="btn security-link" href="https://teams.workforce24.dev">Explore Teams</a>
               </div>
             </div>
             <ul class="security-grid">
@@ -667,36 +673,14 @@
         </div>
       </section>
 
-      <!-- Install / CTA -->
-      <section class="section section--install" id="install" aria-labelledby="install-title">
+      <!-- Start / CTA -->
+      <section class="section section--install" id="get-started" aria-labelledby="get-started-title">
         <div class="container install-band">
           <p class="eyebrow"><span class="dot" aria-hidden="true"></span>Ready when you are</p>
-          <h2 id="install-title">One line to a running <em>team.</em></h2>
+          <h2 id="get-started-title">Start with <em>Agents or Teams.</em></h2>
           <p class="install-lede">
-            Start cloud-hosted with Agents or Teams, or run Teams locally in your own environment with one
-            command. AI optional, audit trail included.
-          </p>
-          <div class="install-snippet" data-install-snippet>
-            <pre><code><span class="snippet-prompt">$ </span><span data-install-command>curl -fsSL https://workforce24.dev/install.sh | sh</span></code></pre>
-            <button
-              type="button"
-              class="copy-button"
-              data-copy-install
-              aria-label="Copy install command"
-              title="Copy install command"
-            >
-              <svg class="copy-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-                <rect x="7.5" y="7.5" width="8.5" height="8.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3" />
-                <path d="M12.5 4.5H5.5a1 1 0 0 0-1 1v7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
-              </svg>
-              <svg class="check-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-                <path d="m4 10.5 4 4 8-9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-              <span class="copy-label">Copy</span>
-            </button>
-          </div>
-          <p class="install-note">
-            Requires Docker Desktop on macOS or Linux &middot; generates a login and secrets key for you
+            Agents is the cloud-hosted way to put separate AI employees to work. Teams adds collaboration,
+            repeatable workflows, and enterprise controls &mdash; cloud-hosted or run locally.
           </p>
           <div class="install-actions">
             <a class="btn btn-primary btn-lg" href="https://agents.workforce24.dev">
@@ -741,9 +725,8 @@
             <details name="faq">
               <summary>Can I use Workforce24 in the cloud or run it myself?</summary>
               <p>
-                Both options exist for Teams: use it cloud-hosted, or run it locally with Docker Desktop
-                in one line: <code>curl -fsSL https://workforce24.dev/install.sh | sh</code>. Agents is
-                cloud-hosted only &mdash; there is nothing to install.
+                Both options exist for Teams: use it cloud-hosted, or run it locally with Docker Desktop.
+                Agents is cloud-hosted only &mdash; there is nothing to install.
               </p>
             </details>
             <details name="faq">
@@ -796,18 +779,6 @@
       <div class="container footer-grid">
         <div class="footer-brand">
           <a class="brand" href="/" aria-label="Workforce24 home">
-            <svg class="brand-mark" width="27" height="27" viewBox="0 0 28 28" aria-hidden="true">
-              <rect x="1" y="1" width="26" height="26" rx="8" fill="#f6f6f8" stroke="#e4e8e1" />
-              <path
-                d="M9.2 19.6 14 8.2l4.8 11.4M11 16.1h6"
-                fill="none"
-                stroke="#090a0c"
-                stroke-width="2.1"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-              <circle cx="21.4" cy="7.2" r="2" fill="#1bc65c" />
-            </svg>
             <span class="brand-name">Workforce24</span>
           </a>
           <p>
@@ -836,13 +807,6 @@
           </ul>
         </nav>
 
-        <div class="footer-col footer-col--install">
-          <h3>Run Teams locally</h3>
-          <p class="footer-install">
-            <code>curl -fsSL https://workforce24.dev/install.sh | sh</code>
-          </p>
-          <p class="footer-fine">Needs Docker Desktop on macOS or Linux. Agents is cloud-hosted only.</p>
-        </div>
       </div>
       <div class="container footer-bottom">
         <span>&copy; <span data-current-year>2026</span> Workforce24 &middot; Agents &amp; Teams</span>

@@ -53,7 +53,7 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="/styles.css?v=5" />
+    <link rel="stylesheet" href="/styles.css?v=8" />
     <script type="module" src="/app.js"></script>
   </head>
   <body class="site">
@@ -124,8 +124,14 @@
             <span class="brand-name">Workforce24</span>
           </a>
           <nav class="product-switch" aria-label="Products">
-            <a href="https://agents.workforce24.dev">Agents</a>
-            <a href="https://teams.workforce24.dev">Teams</a>
+            <a href="https://agents.workforce24.dev">
+              <svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>
+              Agents
+            </a>
+            <a href="https://teams.workforce24.dev">
+              <svg class="icon" aria-hidden="true"><use href="#i-users"></use></svg>
+              Teams
+            </a>
           </nav>
         </div>
 
@@ -591,9 +597,8 @@
             <details name="faq">
               <summary>Is Teams cloud-hosted or self-hosted?</summary>
               <p>
-                Both. Use Teams cloud-hosted, or run it locally with Docker Desktop in one line:
-                <code>curl -fsSL https://workforce24.dev/install.sh | sh</code>. Agents is cloud-hosted
-                only &mdash; there is nothing to install.
+                Both. Use Teams cloud-hosted, or run it locally with Docker Desktop. Agents is
+                cloud-hosted only &mdash; there is nothing to install.
               </p>
             </details>
             <details name="faq">
@@ -629,18 +634,6 @@
       <div class="container footer-grid">
         <div class="footer-brand">
           <a class="brand" href="/" aria-label="Workforce24 home">
-            <svg class="brand-mark" width="27" height="27" viewBox="0 0 28 28" aria-hidden="true">
-              <rect x="1" y="1" width="26" height="26" rx="8" fill="#f6f6f8" stroke="#e4e8e1" />
-              <path
-                d="M9.2 19.6 14 8.2l4.8 11.4M11 16.1h6"
-                fill="none"
-                stroke="#090a0c"
-                stroke-width="2.1"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-              <circle cx="21.4" cy="7.2" r="2" fill="#1bc65c" />
-            </svg>
             <span class="brand-name">Workforce24</span>
           </a>
           <p>
@@ -668,13 +661,6 @@
           </ul>
         </nav>
 
-        <div class="footer-col footer-col--install">
-          <h3>Run Teams locally</h3>
-          <p class="footer-install">
-            <code>curl -fsSL https://workforce24.dev/install.sh | sh</code>
-          </p>
-          <p class="footer-fine">Needs Docker Desktop on macOS or Linux. Agents is cloud-hosted only.</p>
-        </div>
       </div>
       <div class="container footer-bottom">
         <span>&copy; <span data-current-year>2026</span> Workforce24 &middot; Agents &amp; Teams</span>

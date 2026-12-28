@@ -17,8 +17,10 @@ services:
       # Agents keeps its own state root, separate from Teams' /state mount.
       AGENTS_STATE_ROOT: "/state"
       TEAMS_MARKETPLACE_ROOT: "/marketplace"
-      # Agents is cloud-hosted; Teams is cloud-hosted or run locally on the same account. "Upgrade to Teams" opens this URL.
-      TEAMS_CLOUD_URL: "${TEAMS_CLOUD_URL:-https://teams.workforce24.dev}"
+      # Cross-product links resolve from the request host: local *.localhost
+      # requests link to http://teams.localhost, deployed hosts link to
+      # https://teams.workforce24.dev. Set TEAMS_CLOUD_URL to override.
+      TEAMS_CLOUD_URL: "${TEAMS_CLOUD_URL:-}"
       BROWSER_CDP_URL: "${BROWSER_CDP_URL:-http://browser:9222}"
     depends_on:
       - browser

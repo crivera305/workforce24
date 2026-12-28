@@ -21,7 +21,7 @@ docker-build:
 
 docker-up:
 	$(COMPOSE) up -d --build
-	@echo "Workforce24 main site running at http://workforce24.localhost (direct: :$(or $(WORKFORCE24_PORT),4100))"
+	@echo "Workforce24 main site running at http://workforce.localhost (direct: :$(or $(WORKFORCE24_PORT),4100))"
 
 docker-down:
 	$(COMPOSE) down

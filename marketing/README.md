@@ -41,9 +41,9 @@ Battle card research lives in `battle-cards/`:
 
 | File | Contents |
 | --- | --- |
-| `workforce24-vs-sintra.md` | Internal battle-card build draft for Workforce24 vs Sintra AI, including Sintra's own fit/non-fit checklist |
+| `workforce24-agents-vs-sintra.md` | Internal battle-card build draft for **Workforce24: Agents** vs Sintra AI, including Sintra's own fit/non-fit checklist |
 
-Public comparison page: `/vs/sintra` (source `teams-app/ui/public/landing/vs-sintra.html`) — public-safe cut of the battle card, linked from the landing footer.
+Public comparison page: `/vs/sintra` (source `teams-app/ui/public/landing/vs-sintra.html`) — public-safe **Workforce24 Teams** comparison vs Sintra AI, linked from the Teams landing footer. It is separate from the Workforce24: Agents battle card.
 
 ## Regenerating graphics
 
@@ -129,4 +129,4 @@ Then open `http://teams.localhost:3924/landing` (or `/` when signed out) in a br
 - Say "AI optional" and "zero model calls for app-only workflows" — it is a core differentiator.
 - Say "SOC 2 control program / policy suite", never "SOC 2 certified".
 - The product is self-hosted and installs locally with Docker Desktop; don't imply a hosted SaaS or a one-click cloud deploy.
-- Pricing is not finalized; do not quote tiers or "free forever" in ads.
+- Workforce24 Agents has one published simple plan — $48.50/mo monthly, $23.60/mo billed quarterly ($70.80 every 3 months), $15.60/mo billed annually ($187.20/year); 250 credits/mo; all 32 AI employees; top-ups from $19. Teams pricing is not finalized; do not quote Teams tiers or "free forever" in ads.

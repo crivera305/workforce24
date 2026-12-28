@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { PRODUCTS, QUESTIONS, recommend } from "../chooser.js";
+import { PRODUCTS, QUESTIONS, productsForHostname, recommend } from "../chooser.js";
 
 test("chooser ships three binary questions with unique ids", () => {
   assert.equal(QUESTIONS.length, 3);
@@ -76,4 +76,26 @@ test("recommend throws on missing or unknown answers", () => {
 test("product catalog points at the two product hosts", () => {
   assert.equal(PRODUCTS.agents.url, "https://agents.workforce24.dev");
   assert.equal(PRODUCTS.teams.url, "https://teams.workforce24.dev");
+});
+
+test("chooser links resolve to local references on local hostnames", () => {
+  for (const host of ["workforce.localhost", "localhost", "127.0.0.1"]) {
+    const products = productsForHostname(host);
+    assert.equal(products.agents.url, "http://agents.localhost", host);
+    assert.equal(products.teams.url, "http://teams.localhost", host);
+  }
+  const result = recommend(
+    { shape: "separate", work: "single", needs: "quick" },
+    productsForHostname("workforce.localhost"),
+  );
+  assert.equal(result.productInfo.url, "http://agents.localhost");
+  assert.equal(result.otherInfo.url, "http://teams.localhost");
+});
+
+test("chooser links resolve to deployed references on deployed hostnames", () => {
+  for (const host of ["workforce24.dev", "www.workforce24.dev", "agents.workforce24.dev"]) {
+    const products = productsForHostname(host);
+    assert.equal(products.agents.url, "https://agents.workforce24.dev", host);
+    assert.equal(products.teams.url, "https://teams.workforce24.dev", host);
+  }
 });

@@ -40,10 +40,10 @@ export function sendNoContent(res: ServerResponse, status = 204): void {
   res.end();
 }
 
-export async function readJsonBody<T = Record<string, unknown>>(
+export async function readRawBody(
   req: IncomingMessage,
   maxBytes = 1024 * 1024,
-): Promise<T> {
+): Promise<string> {
   const chunks: Buffer[] = [];
   let total = 0;
   for await (const chunk of req) {
@@ -54,8 +54,14 @@ export async function readJsonBody<T = Record<string, unknown>>(
     }
     chunks.push(buf);
   }
-  if (!chunks.length) return {} as T;
-  const text = Buffer.concat(chunks).toString("utf8").trim();
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+export async function readJsonBody<T = Record<string, unknown>>(
+  req: IncomingMessage,
+  maxBytes = 1024 * 1024,
+): Promise<T> {
+  const text = (await readRawBody(req, maxBytes)).trim();
   if (!text) return {} as T;
   try {
     const parsed = JSON.parse(text);

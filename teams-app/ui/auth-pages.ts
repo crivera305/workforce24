@@ -39,23 +39,37 @@ function renderAuthShell(
   <link rel="preload" href="/landing/fonts/InstrumentSerif-400.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/landing/fonts/InstrumentSerif-400-italic.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/landing/fonts/JetBrainsMono-var.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="/landing/theme.css?v=7" />
+  <link rel="stylesheet" href="/landing/theme.css?v=8" />
   <link rel="stylesheet" href="/landing/auth.css?v=5" />
 </head>
 <body class="auth-page">
   <header class="auth-top">
     <div class="auth-top-inner">
       <div class="header-brand">
-        <a class="brand" href="/" aria-label="Workforce24 home">
+        <a class="brand" href="{{WORKFORCE_URL}}" aria-label="Workforce24 home">
           <span class="brand-name">Workforce24</span>
         </a>
         <nav class="product-switch" aria-label="Products">
-          <a href="https://agents.workforce24.dev">Agents</a>
-          <a href="/" aria-current="page">Teams</a>
+          <a href="{{AGENTS_URL}}">
+            <svg class="product-switch-ic" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3Z" />
+              <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15Z" />
+            </svg>
+            Agents
+          </a>
+          <a href="/" aria-current="page">
+            <svg class="product-switch-ic" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+            Teams
+          </a>
         </nav>
       </div>
       <div class="auth-top-actions">
-        <a class="auth-nav-link" href="/">← Back to Workforce24</a>
+        <a class="auth-nav-link" href="{{WORKFORCE_URL}}">← Back to Workforce24</a>
       </div>
     </div>
   </header>

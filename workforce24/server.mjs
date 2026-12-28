@@ -1,9 +1,12 @@
 /**
  * Tiny zero-dependency static server for the Workforce24 main site.
  *
- * Local:  node server.mjs  -> http://workforce24.localhost:4100
- *         (port 80 via the local Apache vhost -> http://workforce24.localhost)
- * Docker: HOST=0.0.0.0 PORT=4100 node server.mjs (published as workforce24.localhost:4100)
+ * Local:  node server.mjs  -> http://workforce.localhost:4100
+ *         (port 80 via the local Apache vhost -> http://workforce.localhost)
+ * Docker: HOST=0.0.0.0 PORT=4100 node server.mjs (published as workforce.localhost:4100)
+ *
+ * Cross-product links resolve from the request host: local *.localhost hosts
+ * link to the local containers, deployed hosts link to *.workforce24.dev.
  *
  * Also serves the public Teams one-line installer so the command shown on the
  * site (`curl -fsSL <origin>/install.sh | sh`) works from the same origin:
@@ -18,13 +21,18 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { extname, join, normalize, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  applySiteLinks,
+  hostnameFromHostHeader,
+  resolveSiteLinksForHostname,
+} from "./site-links.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL(".", import.meta.url)));
 const HOST = process.env.HOST || "127.0.0.1";
 const PORT = Number(process.env.PORT || 4100);
 // Loopback hostname browsers resolve to the local server (RFC 6761). Matches
 // the sibling apps: teams.localhost and agents.localhost.
-const LOCAL_HOSTNAME = "workforce24.localhost";
+const LOCAL_HOSTNAME = "workforce.localhost";
 
 const SOURCE_URL_PLACEHOLDER = "__WORKFORCE24_SOURCE_URL__";
 
@@ -122,16 +130,26 @@ function findInstallScript(sourceRoot) {
   return null;
 }
 
+function firstHeaderValue(value) {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return String(raw ?? "").split(",")[0].trim();
+}
+
 function requestOrigin(req) {
-  const forwarded = String(req.headers["x-forwarded-proto"] || "")
-    .split(",")[0]
-    .trim()
-    .toLowerCase();
+  const forwarded = firstHeaderValue(req.headers["x-forwarded-proto"]).toLowerCase();
   const encrypted = Boolean(req.socket && req.socket.encrypted);
   const proto = forwarded === "https" || forwarded === "http" ? forwarded : encrypted ? "https" : "http";
-  const rawHost = String(req.headers.host || "").trim();
+  const rawHost =
+    firstHeaderValue(req.headers["x-forwarded-host"]) || firstHeaderValue(req.headers.host);
   const host = /^[A-Za-z0-9.\-:[\]]+$/.test(rawHost) ? rawHost : `${LOCAL_HOSTNAME}:${PORT}`;
   return `${proto}://${host}`;
+}
+
+function requestSiteLinks(req) {
+  const hostname =
+    hostnameFromHostHeader(req.headers["x-forwarded-host"]) ||
+    hostnameFromHostHeader(req.headers.host);
+  return resolveSiteLinksForHostname(hostname, process.env);
 }
 
 async function serveInstallScript(req, res) {
@@ -297,8 +315,16 @@ async function handle(req, res) {
   }
 
   try {
-    const body = await readFile(filePath);
+    let body = await readFile(filePath);
     const type = MIME[extname(filePath).toLowerCase()] || "application/octet-stream";
+    if (extname(filePath).toLowerCase() === ".html") {
+      body = Buffer.from(
+        applySiteLinks(body.toString("utf8"), requestSiteLinks(req), {
+          siteOrigin: requestOrigin(req),
+        }),
+        "utf8",
+      );
+    }
     const immutable = pathname.startsWith("/fonts/");
     send(res, 200, req.method === "HEAD" ? undefined : body, {
       "Content-Type": type,
@@ -341,7 +367,7 @@ if (isMain) {
   const addresses = [HOST];
 
   // macOS resolves *.localhost to both ::1 and 127.0.0.1. Also listen on the
-  // IPv6 loopback so http://workforce24.localhost works whichever address
+  // IPv6 loopback so http://workforce.localhost works whichever address
   // the browser picks first, while staying loopback-only.
   if (HOST === "127.0.0.1") {
     const ipv6 = createStaticServer();
