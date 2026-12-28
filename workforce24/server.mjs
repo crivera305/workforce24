@@ -299,9 +299,11 @@ async function handle(req, res) {
   try {
     const body = await readFile(filePath);
     const type = MIME[extname(filePath).toLowerCase()] || "application/octet-stream";
+    const immutable = pathname.startsWith("/fonts/");
     send(res, 200, req.method === "HEAD" ? undefined : body, {
       "Content-Type": type,
       "Content-Length": String(body.length),
+      ...(immutable ? { "Cache-Control": "public, max-age=31536000, immutable" } : {}),
     });
   } catch {
     send(res, 500, "Internal Server Error", { "Content-Type": "text/plain; charset=utf-8" });

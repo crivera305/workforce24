@@ -122,9 +122,30 @@ test("serves static assets with the right content types", async () => {
       const res = await fetch(`${base}${path}`);
       assert.equal(res.status, 200, `${path} should return 200`);
       assert.match(res.headers.get("content-type"), expected, `${path} content-type`);
+      if (path.startsWith("/fonts/")) {
+        assert.match(res.headers.get("cache-control"), /max-age=31536000/);
+      }
       await res.arrayBuffer();
     }
   });
+});
+
+test("preloads every font face and avoids fallback-font flashes", () => {
+  const fonts = [
+    "/fonts/Inter-var.woff2",
+    "/fonts/InstrumentSerif-400.woff2",
+    "/fonts/InstrumentSerif-400-italic.woff2",
+    "/fonts/JetBrainsMono-var.woff2",
+  ];
+  for (const page of ["index.html", "choose.html"]) {
+    const html = readFileSync(join(SITE_DIR, page), "utf8");
+    for (const font of fonts) {
+      assert.match(html, new RegExp(`rel="preload"[^>]*href="${font}"|href="${font}"[^>]*rel="preload"`), `${page} should preload ${font}`);
+    }
+  }
+  const css = readFileSync(join(SITE_DIR, "styles.css"), "utf8");
+  assert.doesNotMatch(css, /font-display:\s*swap/);
+  assert.equal((css.match(/^\s*font-display:\s*block;/gm) ?? []).length, 4);
 });
 
 test("answers HEAD, 405, and 404 correctly", async () => {

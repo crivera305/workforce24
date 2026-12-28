@@ -1,12 +1,14 @@
 /* Workforce24 main site — Agents vs Teams product chooser.
    Shares the brand tokens and type system with the product landing pages. */
 
+/* Fonts are preloaded and use font-display: block so the brand typography is
+   painted once — no fallback-font flash on first load. */
 @font-face {
   font-family: "Inter";
   src: url("/fonts/Inter-var.woff2") format("woff2");
   font-weight: 100 900;
   font-style: normal;
-  font-display: swap;
+  font-display: block;
 }
 
 @font-face {
@@ -14,7 +16,7 @@
   src: url("/fonts/InstrumentSerif-400.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
-  font-display: swap;
+  font-display: block;
 }
 
 @font-face {
@@ -22,7 +24,7 @@
   src: url("/fonts/InstrumentSerif-400-italic.woff2") format("woff2");
   font-weight: 400;
   font-style: italic;
-  font-display: swap;
+  font-display: block;
 }
 
 @font-face {
@@ -30,7 +32,7 @@
   src: url("/fonts/JetBrainsMono-var.woff2") format("woff2");
   font-weight: 100 800;
   font-style: normal;
-  font-display: swap;
+  font-display: block;
 }
 
 :root {
