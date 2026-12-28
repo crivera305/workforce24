@@ -87,7 +87,7 @@ export const PRICING_TIERS: readonly PricingTier[] = [
   {
     id: "agents",
     name: "Agents",
-    tagline: "One simple plan for your whole AI team.",
+    tagline: "One simple plan for all your AI Agents.",
     monthly_cents: 4850,
     quarterly_cents: 7080,
     annual_cents: 18720,

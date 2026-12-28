@@ -1751,7 +1751,7 @@
               <span class="template-outcome">${icon('list')}${esc(t.outcome)}</span>
               <button class="btn btn-primary btn-sm" type="button" data-action="template-use" data-template="${esc(t.id)}">Use template</button>
             </div>
-            <p class="template-role">Built for ${role ? esc(role.name) : 'any agent'}${hiredHere ? ' · already on your team' : (role ? ' · not hired yet' : '')}</p>
+            <p class="template-role">Built for ${role ? esc(role.name) : 'any agent'}${hiredHere ? ' · already hired' : (role ? ' · not hired yet' : '')}</p>
           </article>`;
         }).join('')}
       </div>
@@ -2074,7 +2074,7 @@
             </select>
           </label>
           ${!roleHired && role && atLimit ? `<p class="field-hint">This template was built for ${esc(role.name)}. You're at the ${max}-agent limit on the Agents plan, so pick one of your hired agents — or upgrade to Teams for unlimited agents.</p>` : ''}
-          ${roleHired ? `<p class="field-hint">${esc(role.name)} is already on your team. The prompt opens pre-filled in chat so you can adjust it before sending.</p>` : (!atLimit ? `<p class="field-hint">Hiring ${esc(role.name)} adds one of your ${max} agent slots. The prompt opens pre-filled — edit it and hit send when ready.</p>` : '')}
+          ${roleHired ? `<p class="field-hint">${esc(role.name)} is already hired. The prompt opens pre-filled in chat so you can adjust it before sending.</p>` : (!atLimit ? `<p class="field-hint">Hiring ${esc(role.name)} adds one of your ${max} agent slots. The prompt opens pre-filled — edit it and hit send when ready.</p>` : '')}
           <div class="modal-actions">
             <button class="btn btn-ghost" type="button" data-action="modal-close">Cancel</button>
             <button class="btn btn-primary" type="submit" id="template-submit">${esc(templateSubmitLabel(selected))}</button>
