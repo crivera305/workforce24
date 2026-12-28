@@ -211,6 +211,16 @@ describe("UI portal login and sessions (real server)", () => {
       assert.match(landingHtml, /\/landing\/landing\.js/);
       assert.match(landingHtml, /<html lang="en" data-color-scheme="dark">/);
       assert.doesNotMatch(landingHtml, /theme-toggle|theme\.js|data-theme-pref/);
+      const brandFonts = [
+        "/landing/fonts/Inter-var.woff2",
+        "/landing/fonts/InstrumentSerif-400.woff2",
+        "/landing/fonts/InstrumentSerif-400-italic.woff2",
+        "/landing/fonts/JetBrainsMono-var.woff2",
+      ];
+      assert.doesNotMatch(landingHtml, /fonts\.googleapis|fonts\.gstatic/);
+      for (const font of brandFonts) {
+        assert.ok(landingHtml.includes(`rel="preload" href="${font}"`), `landing should preload ${font}`);
+      }
       assert.match(String(root.headers.get("content-security-policy")), /script-src 'self'/);
       assert.doesNotMatch(landingHtml, /id="app-loader"/);
 
@@ -227,6 +237,10 @@ describe("UI portal login and sessions (real server)", () => {
       assert.match(compareHtml, /\/landing\/compare\.css/);
       assert.match(compareHtml, /<html lang="en" data-color-scheme="dark">/);
       assert.doesNotMatch(compareHtml, /theme-toggle|theme\.js|data-theme-pref/);
+      assert.doesNotMatch(compareHtml, /fonts\.googleapis|fonts\.gstatic/);
+      for (const font of brandFonts) {
+        assert.ok(compareHtml.includes(`rel="preload" href="${font}"`), `compare page should preload ${font}`);
+      }
       assert.match(String(compareRoute.headers.get("content-security-policy")), /script-src 'self'/);
       assert.doesNotMatch(compareHtml, /id="app-loader"/);
       assert.equal((await fetch(`${base}/vs/sintra/`, { redirect: "manual" })).status, 200);
@@ -242,6 +256,19 @@ describe("UI portal login and sessions (real server)", () => {
       const landingJs = await fetch(`${base}/landing/landing.js`);
       assert.equal(landingJs.status, 200);
       assert.match(String(landingJs.headers.get("content-type")), /javascript/);
+
+      const themeCss = await fetch(`${base}/landing/theme.css`);
+      assert.equal(themeCss.status, 200);
+      const themeText = await themeCss.text();
+      assert.doesNotMatch(themeText, /font-display:\s*swap/);
+      assert.equal((themeText.match(/^\s*font-display:\s*block;/gm) ?? []).length, 4);
+      for (const font of brandFonts) {
+        const res = await fetch(`${base}${font}`);
+        assert.equal(res.status, 200, `${font} should be served`);
+        assert.match(String(res.headers.get("content-type")), /^font\/woff2/);
+        assert.match(String(res.headers.get("cache-control")), /max-age=31536000/);
+        await res.arrayBuffer();
+      }
 
       const landingMissing = await fetch(`${base}/landing/unknown`);
       assert.equal(landingMissing.status, 404);
@@ -1272,11 +1299,21 @@ describe("WebAuthn passkeys (real server)", () => {
       assert.equal(listed.passkeys[0].id, authenticator.credentialIdB64);
 
       const loginPage = await fetch(`${base}/login`);
-      assert.match(await loginPage.text(), /Sign in with a passkey/);
+      const loginHtml = await loginPage.text();
+      assert.match(loginHtml, /Sign in with a passkey/);
       assert.match(
         String(loginPage.headers.get("content-security-policy")),
         /script-src 'nonce-/,
       );
+      assert.doesNotMatch(loginHtml, /fonts\.googleapis|fonts\.gstatic/);
+      for (const font of [
+        "/landing/fonts/Inter-var.woff2",
+        "/landing/fonts/InstrumentSerif-400.woff2",
+        "/landing/fonts/InstrumentSerif-400-italic.woff2",
+        "/landing/fonts/JetBrainsMono-var.woff2",
+      ]) {
+        assert.ok(loginHtml.includes(`rel="preload" href="${font}"`), `login should preload ${font}`);
+      }
 
       // Password sign-in now requires the passkey as the second factor.
       const passwordStep = await fetch(`${base}/login`, {

@@ -64,8 +64,8 @@ export const API_CSP =
 export const HTML_SHELL_CSP = [
   "default-src 'self'",
   "script-src 'self'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' data: https://fonts.gstatic.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: data:",
   "connect-src 'self'",
@@ -333,6 +333,10 @@ function mime(path: string): string {
       return "video/mp4";
     case ".webm":
       return "video/webm";
+    case ".woff2":
+      return "font/woff2";
+    case ".woff":
+      return "font/woff";
     case ".json":
       return "application/json; charset=utf-8";
     default:
@@ -359,14 +363,18 @@ function isTextAsset(path: string): boolean {
 
 function serveStaticFile(req: IncomingMessage, res: ServerResponse, filePath: string): void {
   const st = statSync(filePath);
-  if (extname(filePath).toLowerCase() === ".html") {
+  const fileExt = extname(filePath).toLowerCase();
+  if (fileExt === ".html") {
     res.setHeader("content-security-policy", HTML_SHELL_CSP);
   }
+  const cacheControl = fileExt === ".woff2" || fileExt === ".woff"
+    ? "public, max-age=31536000, immutable"
+    : "no-cache";
   const etag = `W/"${Math.floor(st.mtimeMs).toString(36)}-${st.size.toString(36)}"`;
   if (req.headers["if-none-match"] === etag) {
     res.writeHead(304, {
       etag,
-      "cache-control": "no-cache",
+      "cache-control": cacheControl,
     });
     res.end();
     return;
@@ -383,7 +391,7 @@ function serveStaticFile(req: IncomingMessage, res: ServerResponse, filePath: st
         "content-length": String(compressed.length),
         etag,
         vary: "accept-encoding",
-        "cache-control": "no-cache",
+        "cache-control": cacheControl,
       });
       res.end(compressed);
       return;
@@ -392,7 +400,7 @@ function serveStaticFile(req: IncomingMessage, res: ServerResponse, filePath: st
       "content-type": contentType,
       "content-length": String(raw.length),
       etag,
-      "cache-control": "no-cache",
+      "cache-control": cacheControl,
     });
     res.end(raw);
     return;
@@ -403,7 +411,7 @@ function serveStaticFile(req: IncomingMessage, res: ServerResponse, filePath: st
     "content-type": contentType,
     "content-length": String(bytes.length),
     etag,
-    "cache-control": "no-cache",
+    "cache-control": cacheControl,
     "accept-ranges": "bytes",
   });
   res.end(bytes);

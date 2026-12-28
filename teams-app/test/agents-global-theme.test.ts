@@ -38,9 +38,15 @@ describe("Agents global theme", () => {
       "theme part should be concatenated into styles.css",
     );
     const html = page();
-    for (const family of ["Instrument+Serif", "Inter:wght@", "JetBrains+Mono"]) {
-      assert.ok(html.includes(family), `index.html should preload ${family}`);
+    for (const font of [
+      "/landing/fonts/Inter-var.woff2",
+      "/landing/fonts/InstrumentSerif-400.woff2",
+      "/landing/fonts/InstrumentSerif-400-italic.woff2",
+      "/landing/fonts/JetBrainsMono-var.woff2",
+    ]) {
+      assert.ok(html.includes(`rel="preload" href="${font}"`), `index.html should preload ${font}`);
     }
+    assert.doesNotMatch(html, /fonts\.googleapis|fonts\.gstatic/);
   });
 
   it("centers every in-app non-member view on the #f6f7f4 canvas at 1040px", () => {

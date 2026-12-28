@@ -1,4 +1,38 @@
 /* 01-design-system.css — Design tokens, resets, and base typography. (source lines 1-326; concatenated in filename order into /styles.css) */
+
+/* Self-hosted brand fonts, preloaded by index.html. font-display: block avoids
+   painting a fallback face before the brand typography arrives. */
+@font-face {
+  font-family: "Inter";
+  src: url("/landing/fonts/Inter-var.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/landing/fonts/InstrumentSerif-400.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/landing/fonts/InstrumentSerif-400-italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/landing/fonts/JetBrainsMono-var.woff2") format("woff2");
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: block;
+}
 /* ==========================================================================
    HubSpot Design System for Teams
    Resembles app.hubspot.com with Canvas design tokens, dark sidebar & topbar
