@@ -384,6 +384,7 @@ img,svg{display:block}
 }
 @media (max-width:520px){
   .auth-top-inner{padding:0 18px}
+  .auth-top-actions{display:none}
   .auth-nav-link{font-size:.78rem}
   .auth-card{padding:26px 22px}
 }
