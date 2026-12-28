@@ -140,6 +140,9 @@ describe("Workforce24 Agents API", () => {
     assert.doesNotMatch(html, /\{\{TEAMS_URL\}\}/, "Teams URL placeholder should be filled server-side");
     const cfg = await api("/api/config", { useCookie: false });
     assert.ok(html.includes(`href="${cfg.json.teamsUrl}"`), "landing links to the configured Teams app");
+    const switcher = html.match(/<nav class="product-switch"[\s\S]*?<\/nav>/)?.[0] ?? "";
+    assert.match(switcher, /href="\/"[^>]*aria-current="page"[^>]*>Agents</);
+    assert.ok(switcher.includes(`href="${cfg.json.teamsUrl}"`), "top bar switch links to Teams");
 
     const landingAlias = await fetch(`${BASE}/landing`);
     assert.equal(landingAlias.status, 200);

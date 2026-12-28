@@ -207,6 +207,9 @@ describe("UI portal login and sessions (real server)", () => {
       const landingHtml = await root.text();
       assert.match(landingHtml, /id="hero-title"/);
       assert.match(landingHtml, /Workforce24/);
+      const landingSwitch = landingHtml.match(/<nav class="product-switch"[\s\S]*?<\/nav>/)?.[0] ?? "";
+      assert.match(landingSwitch, /href="https:\/\/agents\.workforce24\.dev"[^>]*>Agents</);
+      assert.match(landingSwitch, /href="\/"[^>]*aria-current="page"[^>]*>Teams</);
       assert.match(landingHtml, /\/landing\/landing\.css/);
       assert.match(landingHtml, /\/landing\/landing\.js/);
       assert.match(landingHtml, /<html lang="en" data-color-scheme="dark">/);
@@ -234,6 +237,9 @@ describe("UI portal login and sessions (real server)", () => {
       const compareHtml = await compareRoute.text();
       assert.match(compareHtml, /id="hero-title"/);
       assert.match(compareHtml, /Sintra AI/);
+      const compareSwitch = compareHtml.match(/<nav class="product-switch"[\s\S]*?<\/nav>/)?.[0] ?? "";
+      assert.match(compareSwitch, /href="https:\/\/agents\.workforce24\.dev"[^>]*>Agents</);
+      assert.match(compareSwitch, /href="\/"[^>]*aria-current="page"[^>]*>Teams</);
       assert.match(compareHtml, /\/landing\/compare\.css/);
       assert.match(compareHtml, /<html lang="en" data-color-scheme="dark">/);
       assert.doesNotMatch(compareHtml, /theme-toggle|theme\.js|data-theme-pref/);

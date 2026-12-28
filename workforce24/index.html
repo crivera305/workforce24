@@ -56,7 +56,7 @@
       type="font/woff2"
       crossorigin
     />
-    <link rel="stylesheet" href="/styles.css?v=4" />
+    <link rel="stylesheet" href="/styles.css?v=5" />
     <script type="module" src="/app.js"></script>
   </head>
   <body class="site">
@@ -140,58 +140,17 @@
 
     <header class="site-header" id="site-header">
       <div class="container header-inner">
-        <a class="brand" href="/" aria-label="Workforce24 home">
-          <span class="brand-name">Workforce24</span>
-        </a>
+        <div class="header-brand">
+          <a class="brand" href="/" aria-label="Workforce24 home">
+            <span class="brand-name">Workforce24</span>
+          </a>
+          <nav class="product-switch" aria-label="Products">
+            <a href="https://agents.workforce24.dev">Agents</a>
+            <a href="https://teams.workforce24.dev">Teams</a>
+          </nav>
+        </div>
 
         <nav class="primary-nav" aria-label="Main">
-          <div class="nav-dropdown" id="products-dropdown">
-            <button
-              class="nav-trigger"
-              id="products-menu-toggle"
-              type="button"
-              aria-expanded="false"
-              aria-controls="products-menu"
-            >
-              Products
-              <svg class="icon nav-caret" aria-hidden="true"><use href="#i-chevron"></use></svg>
-            </button>
-            <div class="nav-menu" id="products-menu" hidden>
-              <a class="nav-menu-item" href="https://agents.workforce24.dev">
-                <span class="nav-menu-icon" aria-hidden="true">
-                  <svg class="icon"><use href="#i-spark"></use></svg>
-                </span>
-                <span class="nav-menu-copy">
-                  <span class="nav-menu-title">
-                    Workforce24 Agents
-                    <svg class="icon nav-menu-arrow" aria-hidden="true">
-                      <use href="#i-arrow-up-right"></use>
-                    </svg>
-                  </span>
-                  <span class="nav-menu-desc">
-                    Separate AI agents with their own chats, apps, and automations. Cloud-hosted.
-                  </span>
-                </span>
-              </a>
-              <a class="nav-menu-item" href="https://teams.workforce24.dev">
-                <span class="nav-menu-icon" aria-hidden="true">
-                  <svg class="icon"><use href="#i-users"></use></svg>
-                </span>
-                <span class="nav-menu-copy">
-                  <span class="nav-menu-title">
-                    Workforce24 Teams
-                    <svg class="icon nav-menu-arrow" aria-hidden="true">
-                      <use href="#i-arrow-up-right"></use>
-                    </svg>
-                  </span>
-                  <span class="nav-menu-desc">
-                    Agents as a coordinated team with workflows, guardrails, and execution trails.
-                  </span>
-                </span>
-              </a>
-              <a class="nav-menu-foot" href="/choose">Compare Agents vs Teams &rarr;</a>
-            </div>
-          </div>
           <a href="#platform">Platform</a>
           <a href="#how-it-works">How it works</a>
           <a href="#security">Security</a>

@@ -195,13 +195,13 @@ test("index.html and choose.html only reference local files that exist", () => {
   }
 });
 
-test("header navigation exposes both products for more details", () => {
+test("top bar pairs the Workforce24 brand with Agents and Teams options", () => {
   for (const page of ["index.html", "choose.html"]) {
     const html = readFileSync(join(SITE_DIR, page), "utf8");
-    const nav = html.match(/<nav class="primary-nav"[\s\S]*?<\/nav>/)?.[0] ?? "";
-    assert.match(nav, /id="products-menu-toggle"/);
-    assert.match(nav, /href="https:\/\/agents\.workforce24\.dev"/);
-    assert.match(nav, /href="https:\/\/teams\.workforce24\.dev"/);
+    const header = html.match(/<header class="site-header"[\s\S]*?<\/header>/)?.[0] ?? "";
+    const switcher = header.match(/<nav class="product-switch"[\s\S]*?<\/nav>/)?.[0] ?? "";
+    assert.match(switcher, /href="https:\/\/agents\.workforce24\.dev"[^>]*>Agents</);
+    assert.match(switcher, /href="https:\/\/teams\.workforce24\.dev"[^>]*>Teams</);
   }
 });
 

@@ -20,8 +20,6 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#39;");
 }
 
-const TEAMS_BADGE_ICON = `<svg class="brand-badge-icon" viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><path d="M16 3.13a4 4 0 0 1 0 7.75" /></svg>`;
-
 function renderAuthShell(
   title: string,
   subtitle: string,
@@ -41,16 +39,21 @@ function renderAuthShell(
   <link rel="preload" href="/landing/fonts/InstrumentSerif-400.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/landing/fonts/InstrumentSerif-400-italic.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preload" href="/landing/fonts/JetBrainsMono-var.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="/landing/theme.css?v=6" />
-  <link rel="stylesheet" href="/landing/auth.css?v=4" />
+  <link rel="stylesheet" href="/landing/theme.css?v=7" />
+  <link rel="stylesheet" href="/landing/auth.css?v=5" />
 </head>
 <body class="auth-page">
   <header class="auth-top">
     <div class="auth-top-inner">
-      <a class="brand" href="/" aria-label="Workforce24 home">
-        <span class="brand-name">Workforce24</span>
-        <span class="brand-badge">${TEAMS_BADGE_ICON}Teams</span>
-      </a>
+      <div class="header-brand">
+        <a class="brand" href="/" aria-label="Workforce24 home">
+          <span class="brand-name">Workforce24</span>
+        </a>
+        <nav class="product-switch" aria-label="Products">
+          <a href="https://agents.workforce24.dev">Agents</a>
+          <a href="/" aria-current="page">Teams</a>
+        </nav>
+      </div>
       <div class="auth-top-actions">
         <a class="auth-nav-link" href="/">← Back to Workforce24</a>
       </div>

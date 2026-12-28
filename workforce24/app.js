@@ -197,43 +197,6 @@ function setupChooser() {
   renderQuestion();
 }
 
-function setupProductsMenu() {
-  const dropdown = document.getElementById("products-dropdown");
-  const toggle = document.getElementById("products-menu-toggle");
-  const menu = document.getElementById("products-menu");
-  if (!dropdown || !toggle || !menu) return;
-
-  function setOpen(open) {
-    menu.hidden = !open;
-    toggle.setAttribute("aria-expanded", String(open));
-    dropdown.classList.toggle("is-open", open);
-  }
-
-  toggle.addEventListener("click", () => setOpen(menu.hidden));
-
-  menu.addEventListener("click", (event) => {
-    if (event.target instanceof Element && event.target.closest("a")) setOpen(false);
-  });
-
-  document.addEventListener("click", (event) => {
-    if (menu.hidden) return;
-    if (event.target instanceof Node && dropdown.contains(event.target)) return;
-    setOpen(false);
-  });
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !menu.hidden) {
-      setOpen(false);
-      toggle.focus();
-    }
-  });
-
-  document.addEventListener("focusin", (event) => {
-    if (menu.hidden) return;
-    if (event.target instanceof Node && !dropdown.contains(event.target)) setOpen(false);
-  });
-}
-
 function setupMobileMenu() {
   const toggle = document.getElementById("menu-toggle");
   const menu = document.getElementById("mobile-menu");
@@ -347,7 +310,6 @@ function setupCopyInstall() {
 }
 
 setupChooser();
-setupProductsMenu();
 setupMobileMenu();
 setupHeader();
 setupCopyInstall();

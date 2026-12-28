@@ -33,8 +33,8 @@
     <link rel="preload" href="/landing/fonts/InstrumentSerif-400.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/landing/fonts/InstrumentSerif-400-italic.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/landing/fonts/JetBrainsMono-var.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/landing/theme.css?v=6" />
-    <link rel="stylesheet" href="/landing/landing.css?v=12" />
+    <link rel="stylesheet" href="/landing/theme.css?v=7" />
+    <link rel="stylesheet" href="/landing/landing.css?v=13" />
     <link rel="stylesheet" href="/landing/compare.css?v=1" />
     <script src="/landing/landing.js?v=4" defer></script>
   </head>
@@ -104,26 +104,15 @@
 
     <header class="site-header" id="site-header">
       <div class="header-inner">
-        <a class="brand" href="/" aria-label="Workforce24 home">
-          <span class="brand-name">Workforce24</span>
-          <span class="brand-badge">
-            <svg
-              class="brand-badge-icon"
-              viewBox="0 0 24 24"
-              width="11"
-              height="11"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <use href="#ic-users"></use>
-            </svg>
-            Teams
-          </span>
-        </a>
+        <div class="header-brand">
+          <a class="brand" href="/" aria-label="Workforce24 home">
+            <span class="brand-name">Workforce24</span>
+          </a>
+          <nav class="product-switch" aria-label="Products">
+            <a href="https://agents.workforce24.dev">Agents</a>
+            <a href="/" aria-current="page">Teams</a>
+          </nav>
+        </div>
 
         <nav class="primary-nav" aria-label="Main">
           <a href="#verdict">Verdict</a>
@@ -156,6 +145,8 @@
 
       <div class="mobile-menu" id="mobile-menu" hidden>
         <nav class="mobile-nav" aria-label="Mobile primary">
+          <a href="https://agents.workforce24.dev">Agents</a>
+          <a href="/" aria-current="page">Teams</a>
           <a href="#verdict">Verdict</a>
           <a href="#sintra-fit">Fit checklist</a>
           <a href="#compare">Side-by-side</a>

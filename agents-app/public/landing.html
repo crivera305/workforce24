@@ -30,7 +30,7 @@
     <script>
       document.documentElement.classList.add("js");
     </script>
-    <link rel="stylesheet" href="/landing.css?v=2" />
+    <link rel="stylesheet" href="/landing.css?v=3" />
     <script src="/landing.js?v=1" defer></script>
   </head>
   <body class="landing">
@@ -94,13 +94,15 @@
 
     <header class="site-header" id="site-header">
       <div class="container header-inner">
-        <a class="brand" href="/" aria-label="Workforce24 Agents home">
-          <span class="brand-name">Workforce24</span>
-          <span class="brand-badge">
-            <svg class="ic" aria-hidden="true"><use href="#ic-spark"></use></svg>
-            Agents
-          </span>
-        </a>
+        <div class="header-brand">
+          <a class="brand" href="/" aria-label="Workforce24 Agents home">
+            <span class="brand-name">Workforce24</span>
+          </a>
+          <nav class="product-switch" aria-label="Products">
+            <a href="/" aria-current="page">Agents</a>
+            <a href="{{TEAMS_URL}}">Teams</a>
+          </nav>
+        </div>
 
         <nav class="primary-nav" aria-label="Main">
           <a href="#employees">AI employees</a>
@@ -129,6 +131,8 @@
       </div>
 
       <div class="mobile-menu" id="mobile-menu" hidden>
+        <a href="/" aria-current="page">Agents</a>
+        <a href="{{TEAMS_URL}}">Teams</a>
         <a href="#employees">AI employees</a>
         <a href="#brain">Brain</a>
         <a href="#how-it-works">How it works</a>

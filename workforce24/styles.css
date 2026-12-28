@@ -378,6 +378,52 @@ button {
   color: var(--ink-strong);
 }
 
+/* Workforce24 brand + Agents / Teams product switcher in the top bar. */
+.header-brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+}
+
+.product-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  flex: none;
+}
+
+.product-switch a {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  line-height: 1.25;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.product-switch a:hover {
+  color: var(--ink);
+}
+
+.product-switch a[aria-current="page"] {
+  background: var(--ink);
+  color: var(--bg);
+}
+
 .brand-badge {
   display: inline-flex;
   align-items: center;
@@ -2397,6 +2443,15 @@ h2 em {
 
   .header-inner {
     gap: 12px;
+  }
+
+  .header-brand {
+    gap: 10px;
+  }
+
+  .product-switch a {
+    padding: 4px 9px;
+    font-size: 0.72rem;
   }
 
   .mini-tag {

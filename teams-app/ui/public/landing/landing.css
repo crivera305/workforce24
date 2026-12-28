@@ -293,6 +293,11 @@ svg {
   color: var(--page-accent);
 }
 
+.mobile-nav a[aria-current="page"] {
+  color: var(--page-accent);
+  font-weight: 600;
+}
+
 .mobile-menu-actions {
   display: flex;
   flex-direction: column;
@@ -2573,6 +2578,15 @@ body.is-animating .hero-app [data-preview-step].is-visible {
 
   .brand-badge {
     display: none;
+  }
+
+  .header-brand {
+    gap: 10px;
+  }
+
+  .product-switch a {
+    padding: 4px 9px;
+    font-size: 0.72rem;
   }
 
   .member-row-copy span {
