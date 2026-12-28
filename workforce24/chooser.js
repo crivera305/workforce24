@@ -89,7 +89,7 @@ export const QUESTIONS = [
       {
         id: "quick",
         label: "A quick start — cloud-hosted, nothing to install.",
-        detail: "Sign in and hire up to three agents.",
+        detail: "Sign in and hire up to 32 AI employees.",
         fit: "agents",
         short: "Quick, cloud-hosted start",
       },
