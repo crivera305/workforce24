@@ -250,10 +250,12 @@ function viewFor(meta: WorkspaceMeta) {
 async function bootstrapPayload(req: IncomingMessage, session: AgentsSession) {
   const meta = loadOrCreateWorkspace(session);
   await ensureWorkspaceAgentsProvisioned(meta);
+  const links = resolveSiteLinksForRequest(req);
   return {
     user: publicUser(session.user),
     workspace: viewFor(meta),
-    teamsUrl: resolveSiteLinksForRequest(req).teams,
+    teamsUrl: links.teams,
+    workforceUrl: links.workforce,
   };
 }
 
@@ -348,10 +350,12 @@ async function handleAuth(
         userAgent: String(req.headers["user-agent"] || ""),
       });
       attachSessionCookie(res, req, session);
+      const links = resolveSiteLinksForRequest(req);
       sendJson(res, 201, {
         user: publicUser(user),
         workspace: viewFor(meta),
-        teamsUrl: resolveSiteLinksForRequest(req).teams,
+        teamsUrl: links.teams,
+        workforceUrl: links.workforce,
       });
     } catch (err) {
       try {
@@ -407,10 +411,12 @@ async function handleApi(
     return true;
   }
 
-  // Public config so signed-out screens can still link to the Teams app.
+  // Public config so signed-out screens can still link to the Teams app and Workforce24.
   if (pathname === "/api/config" && req.method === "GET") {
+    const links = resolveSiteLinksForRequest(req);
     sendJson(res, 200, {
-      teamsUrl: resolveSiteLinksForRequest(req).teams,
+      teamsUrl: links.teams,
+      workforceUrl: links.workforce,
       billingProvider: billingProviderMode(),
     });
     return true;

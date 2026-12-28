@@ -202,6 +202,7 @@
     user: null,
     workspace: null,
     teamsUrl: '',
+    workforceUrl: '',
     view: 'home',
     activeAgent: null,
     authMode: authModeFromPath(),
@@ -774,50 +775,82 @@
   /* ------------------------------------------------------------------ */
   function renderAuth() {
     const isLogin = state.authMode === 'login';
-    const appCount = 9;
+    const workforceUrl = state.workforceUrl || 'https://workforce24.dev';
+    const teamsHref = teamsUrl() || 'https://teams.workforce24.dev';
     return `
-    <div class="auth-screen">
-      <aside class="auth-aside">
-        <a class="auth-brand" href="/" aria-label="Workforce24 Agents home">
-          <span class="auth-brand-name">Workforce24</span>
-          <span class="badge">${icon('spark')}Agents</span>
-        </a>
-        <div class="auth-aside-copy">
-          <p class="eyebrow">Workforce24 Agents</p>
-          <h1>Hire your first AI employee, <em>live in two minutes</em>.</h1>
-          <p class="auth-lede">Pick a named AI employee, connect the apps it should use, and hand over real work. It remembers your business from one shared Brain, runs on a schedule, and keeps a clean trail of what it did.</p>
-          <ul class="auth-points">
-            <li><span class="pt-ic">${icon('users')}</span><div><strong>Hire agents, not a blank chat</strong><span>Ready-made roles with skills, instructions, and scoped app access.</span></div></li>
-            <li><span class="pt-ic">${icon('brain')}</span><div><strong>One Brain, shared by every agent</strong><span>Brand voice, customers, and facts every agent reads before it answers.</span></div></li>
-            <li><span class="pt-ic">${icon('bolt')}</span><div><strong>Create separate agents and automate them</strong><span>Hire from the catalog or build your own, then put each agent on a schedule.</span></div></li>
-            <li><span class="pt-ic">${icon('workflow')}</span><div><strong>Need them working as a team?</strong><span>Upgrade to Workforce24 Teams — cloud-hosted or run locally — for Team Chat delegation, workflows, execution trails, RBAC, and SSO.</span></div></li>
-          </ul>
+    <div class="auth-page">
+      <header class="auth-top">
+        <div class="auth-top-inner">
+          <div class="header-brand">
+            <a class="brand" href="${esc(workforceUrl)}" aria-label="Workforce24 home">
+              <span class="brand-name">Workforce24</span>
+            </a>
+            <nav class="product-switch" aria-label="Products">
+              <a href="/" aria-current="page">
+                <svg class="product-switch-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-spark"></use></svg>
+                Agents
+              </a>
+              <a href="${esc(teamsHref)}">
+                <svg class="product-switch-ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-users"></use></svg>
+                Teams
+              </a>
+            </nav>
+          </div>
+          <div class="auth-top-actions">
+            <a class="auth-nav-link" href="${esc(workforceUrl)}">← Back to Workforce24</a>
+          </div>
         </div>
-      </aside>
-      <section class="auth-main">
-        <a class="auth-mobile-brand" href="/" aria-label="Workforce24 Agents home">
-          <span class="auth-brand-name">Workforce24</span>
-          <span class="badge">${icon('spark')}Agents</span>
-        </a>
-        <form class="auth-card" data-form="auth" novalidate>
-          <a class="auth-back" href="/">${icon('arrow-right')} Back to home</a>
-          <p class="eyebrow">${isLogin ? 'Welcome back' : 'Get started'}</p>
-          <h2>${isLogin ? 'Sign in to your workspace' : 'Hire your first AI employee'}</h2>
-          <p class="auth-sub">${isLogin
-            ? 'Use your Workforce24 account. Workspaces you created here are tied to it.'
-            : 'Create your workspace in seconds — start with one AI employee and add more whenever you\'re ready.'}</p>
-          ${isLogin ? '' : `<label class="field"><span>Your name</span><input name="name" type="text" placeholder="Alex Rivera" autocomplete="name" data-draft="auth:name" value="${esc(state.drafts['auth:name'] || '')}" /></label>`}
-          <label class="field"><span>Username</span><input name="username" type="text" placeholder="alex" autocomplete="username" autocapitalize="none" required data-draft="auth:username" value="${esc(state.drafts['auth:username'] || '')}" /></label>
-          <label class="field"><span>Password</span><input name="password" type="password" placeholder="${isLogin ? 'Your password' : 'At least 12 characters'}" autocomplete="${isLogin ? 'current-password' : 'new-password'}" required /></label>
-          ${isLogin ? '' : `<label class="field"><span>Workspace name</span><input name="workspace" type="text" placeholder="Acme Studio" autocomplete="organization" data-draft="auth:workspace" value="${esc(state.drafts['auth:workspace'] || '')}" /></label>`}
-          <p class="form-error" id="auth-error" ${state.authError ? '' : 'hidden'}>${esc(state.authError || '')}</p>
-          <button class="btn btn-primary btn-block" type="submit" ${state.authPending ? 'disabled' : ''}>${state.authPending ? 'Please wait…' : (isLogin ? 'Sign in' : `Create account ${icon('arrow-right')}`)}</button>
-          <div class="auth-divider"><span>or</span></div>
-          <button class="btn btn-ghost btn-block" type="button" data-action="auth-switch">${isLogin ? 'Create a new workspace' : 'Sign in instead'}</button>
-        </form>
-        ${teamsUrl() ? `<p class="auth-fine">Need the Teams plan? ${teamsLinkHtml('See why Teams is worth it', 'link-btn', 'auth')}</p>` : ''}
-        <p class="auth-note">Cloud-hosted — accounts and workspaces are stored encrypted at rest.</p>
-      </section>
+      </header>
+
+      <main class="auth-main" id="auth-main">
+        <div class="auth-grid">
+          <section class="auth-aside">
+            <p class="auth-eyebrow">Workforce24 Agents · Cloud-hosted</p>
+            <p class="auth-aside-title">
+              Hire your first AI employee, <em class="accent">live in two minutes</em>.
+            </p>
+            <p class="auth-aside-copy">
+              Pick a named AI employee, connect the apps it should use, and hand over real work.
+              It remembers your business from one shared Brain, runs on a schedule, and keeps a
+              clean trail of what it did.
+            </p>
+            <ul class="auth-points">
+              <li>
+                <span class="auth-point-mark" aria-hidden="true"></span>
+                <span><strong>Hire agents, not a blank chat.</strong> Ready-made roles with skills, instructions, and scoped app access.</span>
+              </li>
+              <li>
+                <span class="auth-point-mark" aria-hidden="true"></span>
+                <span><strong>One Brain, shared by every agent.</strong> Brand voice, customers, and facts every agent reads before it answers.</span>
+              </li>
+              <li>
+                <span class="auth-point-mark" aria-hidden="true"></span>
+                <span><strong>Separate agents, on autopilot.</strong> Hire from the catalog or build your own, then put each agent on a schedule.</span>
+              </li>
+            </ul>
+          </section>
+
+          <section class="auth-card">
+            <h1 id="auth-title">${isLogin ? 'Sign in' : 'Create your workspace'}</h1>
+            <p class="auth-subtitle">${isLogin
+              ? 'Sign in with your Workforce24 account.'
+              : 'Start with one AI employee and add more whenever you\'re ready.'}</p>
+            <form data-form="auth" novalidate>
+              ${isLogin ? '' : `<label class="field"><span>Your name</span><input name="name" type="text" placeholder="Alex Rivera" autocomplete="name" data-draft="auth:name" value="${esc(state.drafts['auth:name'] || '')}" /></label>`}
+              <label class="field"><span>Username</span><input name="username" type="text" placeholder="alex" autocomplete="username" autocapitalize="none" required data-draft="auth:username" value="${esc(state.drafts['auth:username'] || '')}" /></label>
+              <label class="field"><span>Password</span><input name="password" type="password" placeholder="${isLogin ? 'Your password' : 'At least 12 characters'}" autocomplete="${isLogin ? 'current-password' : 'new-password'}" required /></label>
+              ${isLogin ? '' : `<label class="field"><span>Workspace name</span><input name="workspace" type="text" placeholder="Acme Studio" autocomplete="organization" data-draft="auth:workspace" value="${esc(state.drafts['auth:workspace'] || '')}" /></label>`}
+              <p class="form-error" id="auth-error" ${state.authError ? '' : 'hidden'}>${esc(state.authError || '')}</p>
+              <button class="btn btn-primary btn-block" type="submit" ${state.authPending ? 'disabled' : ''}>${state.authPending ? 'Please wait…' : (isLogin ? 'Sign in' : `Create account ${icon('arrow-right')}`)}</button>
+              <div class="auth-divider"><span>or</span></div>
+              <button class="btn btn-ghost btn-block" type="button" data-action="auth-switch">${isLogin ? 'Create a new workspace' : 'Sign in instead'}</button>
+            </form>
+            ${teamsUrl() ? `<p class="auth-fine">Need the Teams plan? ${teamsLinkHtml('See why Teams is worth it', 'link-btn', 'auth')}</p>` : ''}
+          </section>
+        </div>
+      </main>
+
+      <footer class="auth-foot">Cloud-hosted · Nothing to install · Cancel anytime</footer>
     </div>`;
   }
 
@@ -2313,6 +2346,7 @@
     setWorkspace(res.workspace);
     if (res.user) state.user = res.user;
     if (res.teamsUrl) state.teamsUrl = res.teamsUrl;
+    if (res.workforceUrl) state.workforceUrl = res.workforceUrl;
     await Promise.all([loadIntegrationRegistry(), loadAppSecrets()]);
   }
 
@@ -2383,6 +2417,7 @@
           if (cfg.ok) {
             const data = await cfg.json();
             state.teamsUrl = data.teamsUrl || '';
+            state.workforceUrl = data.workforceUrl || '';
           }
         } catch {
           // Teams link is optional until sign-in.
@@ -2395,6 +2430,7 @@
       if (!res.ok) throw new Error(data.error || 'Could not load workspace.');
       state.user = data.user;
       state.teamsUrl = data.teamsUrl || '';
+      state.workforceUrl = data.workforceUrl || '';
       setWorkspace(data.workspace);
       await Promise.all([loadIntegrationRegistry(), loadAppSecrets()]);
       enterWorkspaceOrOnboarding();
@@ -2482,6 +2518,7 @@
       state.drafts = { ...state.drafts, 'auth:username': '', 'auth:workspace': '' };
       state.user = res.user;
       state.teamsUrl = res.teamsUrl || state.teamsUrl;
+      state.workforceUrl = res.workforceUrl || state.workforceUrl;
       setWorkspace(res.workspace);
       await Promise.all([loadIntegrationRegistry(), loadAppSecrets()]);
       enterWorkspaceOrOnboarding();

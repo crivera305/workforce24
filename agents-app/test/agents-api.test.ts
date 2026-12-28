@@ -150,12 +150,35 @@ describe("Workforce24 Agents API", () => {
     assert.equal(local.status, 200);
     assert.equal(typeof local.json.teamsUrl, "string");
     assert.equal(local.json.teamsUrl, "http://teams.localhost");
+    assert.equal(local.json.workforceUrl, "http://workforce.localhost");
 
     const deployed = await rawGet("/api/config", "agents.workforce24.dev", {
       "x-forwarded-proto": "https",
     });
     assert.equal(deployed.status, 200);
     assert.equal(JSON.parse(deployed.body).teamsUrl, "https://teams.workforce24.dev");
+    assert.equal(JSON.parse(deployed.body).workforceUrl, "https://workforce24.dev");
+  });
+
+  it("renders Agents sign-in in the shared Workforce24 auth template with Agents styling", async () => {
+    const appJs = await (await fetch(`${BASE}/app.js`)).text();
+    const auth = appJs.slice(appJs.indexOf("function renderAuth()"), appJs.indexOf("function renderOnboarding"));
+    assert.match(auth, /class="auth-page"/, "auth uses the branded page shell");
+    assert.match(auth, /class="auth-top"/, "auth includes the shared top bar");
+    assert.match(auth, /class="header-brand"[\s\S]*?Workforce24[\s\S]*?class="product-switch"/, "top bar carries brand + product switch");
+    assert.match(auth, /aria-current="page"[\s\S]*?#i-spark[\s\S]*?Agents/, "Agents is the active product tab");
+    assert.match(auth, /href="\$\{esc\(teamsHref\)\}"[\s\S]*?#i-users[\s\S]*?Teams/, "Teams tab links to the configured Teams app");
+    assert.match(auth, /Back to Workforce24/, "top bar links back to Workforce24");
+    assert.match(auth, /class="auth-aside"/, "auth keeps the branded aside");
+    assert.match(auth, /class="auth-points"/, "auth aside lists product points");
+    assert.match(auth, /class="auth-card"[\s\S]*?<h1 id="auth-title">/, "auth card uses the template heading");
+    assert.match(auth, /class="auth-foot"/, "auth includes the shared footer");
+    assert.doesNotMatch(auth, /auth-screen|auth-mobile-brand/, "legacy split-screen auth markup is gone");
+
+    const styles = await (await fetch(`${BASE}/styles.css`)).text();
+    assert.match(styles, /\.auth-page\{[\s\S]*?--auth-bg:#fbf8f1;/, "auth uses the Agents landing palette");
+    assert.match(styles, /\.auth-grid\{[\s\S]*?grid-template-columns:minmax\(0,1\.05fr\) minmax\(0,420px\)/, "auth geometry matches the Teams sign-in template");
+    assert.match(styles, /\.auth-card h1\{[\s\S]*?font-family:var\(--font-serif\)/, "auth card heading matches the shared serif template");
   });
 
   it("renders local cross-product links locally and deployed links on deployed hosts", async () => {
