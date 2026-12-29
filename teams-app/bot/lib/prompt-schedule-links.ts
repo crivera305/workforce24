@@ -67,7 +67,7 @@ export function promptScheduleLinkContextLines(args: PromptScheduleLinkContextAr
     `- Preview example: [Preview: Morning triage](${previewExampleUrl})`,
     `- Schedule link format: [Schedule: <short label>](${baseUrl}?schedule_prompt_id=<prompt-id>&schedule_title=<URL-encoded label>&schedule_mode=recurring&schedule_interval=<minutes>&schedule_time=<HH:MM>&schedule_days=<days>)`,
     `- Schedule example: [Schedule: Weekdays at 8:00 AM](${exampleUrl})`,
-    "- Offer a Preview link before the Schedule link when the operator may want to see what the prompt returns before scheduling. Preview links open a new chat thread with that prompt, leaving the current thread intact so the operator can return to it.",
+    "- Offer a Preview link before the Schedule link when the operator may want to review the prompt before scheduling. Preview links open the Prompt Library with that prompt selected, where the operator can schedule the automation or use the prompt in chat, leaving the current thread intact.",
     "- Prefer `preview_prompt_id` / `schedule_prompt_id` using a prompt id from Available Prompts when the suggestion matches a library prompt. For a custom prompt, use `preview_prompt=<URL-encoded prompt text>` / `schedule_prompt=<URL-encoded prompt text>` instead.",
     "- Recurring parameters: `schedule_mode=recurring`, `schedule_interval` in minutes (15, 60, 360, 1440 = daily, 10080 = weekly), `schedule_time` as 24-hour HH:MM in the operator's local time, and `schedule_days` as comma-separated weekdays with 0=Sunday through 6=Saturday (for example 1,2,3,4,5 = weekdays; omit for every day).",
     "- One-time parameters: `schedule_mode=once` and `schedule_run_at=<YYYY-MM-DDTHH:MM>` in the operator's local time; omit the recurring parameters.",

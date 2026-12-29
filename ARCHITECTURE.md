@@ -30,7 +30,7 @@ flowchart LR
   maker["Marketplace<br/>templates"]
   teams["Teams control plane<br/>(teams-app, Node 22 + TypeScript)"]
   state[("Runtime state<br/>~/.local/state/teams-app<br/>or /state")]
-  llm["Model providers<br/>Cursor SDK · OpenAI · Anthropic<br/>DeepSeek · local LLM"]
+  llm["Model providers<br/>Cursor SDK · OpenAI · Anthropic<br/>DeepSeek · OpenCode · local LLM"]
   apps["External products<br/>HubSpot · GitHub · Slack<br/>Twilio · ElevenLabs<br/>OpenAI · Browser (CDP) · FTP"]
 
   operator -->|"HTTP UI :3924"| teams
@@ -66,11 +66,11 @@ flowchart TB
       domain["bot/lib/*<br/>domain + persistence"]
       sched["ui/scheduler.ts<br/>cron-like loop"]
       plugins["App plugins<br/>catalog/apps/*/plugin.ts"]
-      harness["HarnessAdapter<br/>Pi (core) · Cursor (adapter)"]
+      harness["HarnessAdapter<br/>Pi (core) · Cursor (adapter) · OpenCode (adapter)"]
       sqlite[("runtime.db<br/>SQLite")]
     end
     subgraph browser["browser sidecar"]
-      cdp["Headless Chromium<br/>CDP :9222"]
+      cdp["Chromium under Xvfb<br/>CDP :9222"]
     end
     subgraph volumes["Mounts"]
       code[("bot/ ui/ catalog/ team/<br/>read-write code + config")]
@@ -109,7 +109,7 @@ workforce24/
     │   ├── hooks/memory.ts    #   shared memory hook
     │   ├── skills/teams/      #   canonical layout/overview rules
     │   └── lib/               #   import-only domain code (the brains)
-    │       ├── harness/       #     HarnessAdapter: pi-*, cursor-adapter
+    │       ├── harness/       #     HarnessAdapter: pi-*, cursor-adapter, opencode-adapter
     │       ├── team/          #     team/member/workflow/catalog CRUD
     │       ├── runtime-db/    #     SQLite schema + stores
     │       └── ...            #     chat, prompt, workflow steps, apps
@@ -122,7 +122,7 @@ workforce24/
     │   ├── client/app/*.js    #   ordered JS parts → /app.js
     │   └── client/styles/*.css#   ordered CSS parts → /styles.css
     ├── catalog/               # installed apps/members/skills/workflows
-    ├── team/<teamId>/         # committed team config (default team: 1)
+    ├── team-seeds/            # shipped seed team templates (seeded into TEAMS_TEAM_ROOT)
     ├── test/                  # platform Node tests
     ├── evals/                 # Agent SDK evals
     ├── docs/                  # contributor guides
@@ -131,8 +131,13 @@ workforce24/
 
 **Config vs. runtime separation**
 
-- **Committed config** lives in `teams-app/team/<teamId>/` (team.yaml, members,
-  workflows, per-app overrides) and `teams-app/catalog/` (installed packages).
+- **Team configuration** lives outside the checkout in mounted host storage at
+  `~/.local/state/teams-app-config` (`TEAMS_TEAM_ROOT`; Docker: `/team-config`,
+  host path `TEAMS_TEAM_HOST_DIR`). `teams-app/team-seeds/` holds only the
+  shipped seed templates (`1`, `skin-boutique`), copied into the team root on
+  startup when missing; customer and workspace teams never enter the repo.
+- **Shipped catalog config** lives in `teams-app/catalog/` (installed
+  packages, synced from repo-root `marketplace/`).
 - **Runtime state** lives outside the checkout at
   `~/.local/state/teams-app` (Docker: `/state`). Nothing in the state root is
   committed; backup/export is separate.
@@ -170,7 +175,7 @@ flowchart TB
   end
 
   subgraph exec["Execution engines"]
-    harness["HarnessAdapter registry<br/>pi-adapter (core) · cursor-adapter"]
+    harness["HarnessAdapter registry<br/>pi-adapter (core) · cursor-adapter · opencode-adapter"]
     sandbox["Confined tools + OS sandbox<br/>confined-tools.ts · sandbox.ts"]
     plugins["App plugins (in-process)<br/>member tools · pi extensions · workflow steps<br/>host chat · routes · webhook adapters"]
     sdkagent["Agent SDK agent<br/>bot/agent.ts + bot/tools/*"]
@@ -258,7 +263,7 @@ erDiagram
 | **Skill** | Procedural / SkillMD pack. | `catalog/skills/<skillId>/` |
 | **Workflow** | Ordered steps run by a member or trigger. | `team/<teamId>/workflows/<workflowId>/workflow.yaml` |
 | **Execution** | One workflow run: status, steps, events, tasks. | `<state root>/team/<teamId>/executions/<executionId>/` + SQLite |
-| **Schedule** | One-time or recurring trigger for a workflow. | `<state root>/team/<teamId>/schedules.json` |
+| **Schedule** | One-time or recurring trigger for a workflow. | config `team/<teamId>/schedules.yaml` · runtime `<state root>/team/<teamId>/schedules-state.json` |
 | **Chat** | A member conversation transcript + harness session. | `<state root>/team/<teamId>/member/<memberId>/chats/` |
 | **Catalog** | Installed packages shared by teams. | `teams-app/catalog/` |
 | **Marketplace** | Template source served at `/marketplace/v1`. | repo-root `marketplace/` |
@@ -331,9 +336,10 @@ sequenceDiagram
   RT-->>U: stream events → assistant reply
 ```
 
-- **One run path** (`HarnessAdapter`): Pi is the core harness for non-Cursor
-  providers; `@cursor/sdk` is the Cursor adapter behind the same seam. Provider
-  fallback preserves the Pi transcript and quarantines corrupt session files.
+- **One run path** (`HarnessAdapter`): Pi is the core harness for ordinary
+  providers; `@cursor/sdk` is the Cursor adapter and `opencode-ai` is the native
+  OpenCode adapter behind the same seam. Provider fallback preserves the Pi
+  transcript and quarantines corrupt session files.
 - **Member context** includes role, instructions, permissions, connected apps
   with enabled tools/procedures, assigned skills, memory, and workspace.
 - **App tools** are built per turn through each plugin's
@@ -475,23 +481,25 @@ flowchart LR
 ## Storage map
 
 ```text
-Committed config (teams-app/)                Runtime state (<state root>/ = ~/.local/state/teams-app or /state)
-──────────────────────────────────           ─────────────────────────────────────────────────────────────────────────
-catalog/                                     team/<teamId>/
-  apps/<id>/ (installed packages)              secrets.json                (AES-256-GCM encrypted)
-  skills/<id>/                                 runtime.db                  (SQLite index + KV)
-  members/<id>/                                schedules.json
-  workflows/<id>/                              executions/<id>/
-team/<teamId>/                                   execution.yaml, state.yaml, events/*.yaml, tasks/
-  team.yaml (settings, enabled apps/skills)    member/<memberId>/
-  users.yaml                                     workspace/                (sandboxed working dir)
-  member/<memberId>/                             chats/*.json + *.pi.jsonl (transcripts + session)
-    member.yaml, instructions.md                 logs.ndjson
-    permissions.yaml                             app credential files      (encrypted envelopes)
+Shipped + team config (TEAMS_TEAM_ROOT; Docker /team-config)   Runtime state (<state root>; Docker /state)
+──────────────────────────────────────────────────────────────  ─────────────────────────────────────────────
+teams-app/team-seeds/<teamId>/                                 team/<teamId>/
+  shipped seed templates (seeded on startup)                     secrets.json              (AES-256-GCM encrypted)
+team/<teamId>/ (in mounted team config root)                     runtime.db                (SQLite index + KV)
+  team.yaml (schema_version, settings)                           schedules-state.json      (encrypted)
+  schedules.yaml (schedule config)                               executions/<id>/
+  policies/                                                        execution.yaml, state.yaml, events/*.yaml, tasks/
+    governance.yaml, retention.yaml,                               member/<memberId>/
+    pii-redaction.yaml                                              workspace/            (sandboxed working dir)
+  member/<memberId>/                                                chats/*.json + *.pi.jsonl (transcripts + session)
+    member.yaml, instructions.md                                    logs.ndjson
+    permissions.yaml                                                app credential files  (encrypted envelopes)
     assigned-apps/<app>.yaml
-    policies/, rules/
+    rules/
   workflows/<id>/workflow.yaml
   overrides (apps/, skills/)
+teams-app/catalog/ (installed packages)
+  apps/<id>/, skills/<id>/, members/<id>/, workflows/<id>/
 ```
 
 Any runtime credential file goes through `bot/lib/secrets-store.ts`: `0600`

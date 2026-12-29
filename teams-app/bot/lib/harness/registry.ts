@@ -5,6 +5,7 @@ import {
   type ModelProvider,
 } from "../providers.js";
 import { cursorHarnessAdapter } from "./cursor-adapter.js";
+import { openCodeHarnessAdapter } from "./opencode-adapter.js";
 import { piHarnessAdapter } from "./pi-adapter.js";
 import type { HarnessAdapter } from "./types.js";
 
@@ -16,6 +17,7 @@ export function registerHarnessAdapter(adapter: HarnessAdapter): void {
 
 registerHarnessAdapter(cursorHarnessAdapter);
 registerHarnessAdapter(piHarnessAdapter);
+registerHarnessAdapter(openCodeHarnessAdapter);
 
 export function getHarnessAdapter(id: HarnessId): HarnessAdapter | undefined {
   return adapters.get(id);

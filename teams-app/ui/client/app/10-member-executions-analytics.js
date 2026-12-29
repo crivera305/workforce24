@@ -116,6 +116,78 @@ async function loadMemberExecutions() {
 
 let memberAnalyticsCache = null;
 
+function analyticsSharePercent(part, total) {
+  const p = Number(part) || 0;
+  const t = Number(total) || 0;
+  if (t <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round((p / t) * 100)));
+}
+
+function renderAnalyticsSourceBreakdown(data) {
+  const s = data?.summary || {};
+  const rows = Array.isArray(data?.by_source) ? data.by_source : [];
+  const byKey = new Map(rows.map((row) => [row?.source, row]));
+  const totalTokens = Number(s.total_tokens) || 0;
+  const totalCost = Number(s.total_cost_usd);
+  const hasCost = typeof s.total_cost_usd === "number" && Number.isFinite(totalCost);
+
+  const sourceCard = (key, label, hint, countLabel, fallback) => {
+    const row = byKey.get(key) || fallback;
+    const turns = Number(row?.turns) || 0;
+    const tokens = Number(row?.total_tokens) || 0;
+    const chatsOrExecutions = key === "execution" ? Number(row?.executions) || 0 : Number(row?.chats) || 0;
+    const costAvailable = row?.cost_available ?? (Number(row?.priced_turns) > 0);
+    const cost = Number(row?.cost_usd) || 0;
+    const tokenPct = analyticsSharePercent(tokens, totalTokens);
+    const turnPct = analyticsSharePercent(turns, Number(s.turns) || 0);
+    const costPct = costAvailable && hasCost ? analyticsSharePercent(cost, totalCost) : null;
+    return `
+      <div class="emp-source-card" data-analytics-source="${key}">
+        <div class="emp-source-card-head">
+          <div>
+            <strong>${label}</strong>
+            <span class="meta">${hint}</span>
+          </div>
+          <div class="emp-source-share">
+            <strong>${tokenPct}%</strong>
+            <span class="meta">of tokens</span>
+          </div>
+        </div>
+        <div class="emp-source-bar" role="presentation"><span style="width:${tokenPct}%"></span></div>
+        <p class="meta emp-source-split-note">
+          ${turnPct}% of turns${costPct !== null ? ` · ${costPct}% of cost` : ""}
+        </p>
+        <div class="emp-source-metrics">
+          <div><span class="meta">Turns</span><strong>${turns}</strong></div>
+          <div><span class="meta">${countLabel}</span><strong>${chatsOrExecutions}</strong></div>
+          <div><span class="meta">Tokens</span><strong>${formatAnalyticsTokens(tokens)}</strong></div>
+          <div><span class="meta">Cost</span><strong>${costAvailable ? formatAnalyticsCost(cost) : "n/a"}</strong></div>
+        </div>
+      </div>`;
+  };
+
+  return `
+    <section class="emp-analytics-block emp-source-section" aria-labelledby="member-analytics-source-title">
+      <h3 id="member-analytics-source-title">Where the AI ran: Chat vs Executions</h3>
+      <div class="emp-source-split">
+        ${sourceCard("chat", "Chat", "Interactive member chat", "Chats", {
+          turns: s.chat_turns,
+          total_tokens: s.chat_tokens,
+          chats: s.chats_with_ai,
+          cost_usd: s.chat_cost_usd,
+          cost_available: typeof s.chat_cost_usd === "number",
+        })}
+        ${sourceCard("execution", "Executions", "Workflow & automation AI steps", "Executions", {
+          turns: s.execution_turns,
+          total_tokens: s.execution_tokens,
+          executions: s.executions_with_ai,
+          cost_usd: s.execution_cost_usd,
+          cost_available: typeof s.execution_cost_usd === "number",
+        })}
+      </div>
+    </section>`;
+}
+
 function renderMemberAnalytics(data) {
   const host = document.getElementById("detail-analytics");
   if (!host) return;
@@ -128,6 +200,8 @@ function renderMemberAnalytics(data) {
     host.innerHTML = `<div class="wf-empty">No AI turns recorded for this member yet. Run a chat or workflow step to see token usage, latency, and cost here.</div>`;
     return;
   }
+
+  const sourceBreakdown = renderAnalyticsSourceBreakdown(data);
 
   const kpis = `
     <div class="emp-analytics-kpis">
@@ -241,6 +315,7 @@ function renderMemberAnalytics(data) {
 
   host.innerHTML = `
     ${kpis}
+    ${sourceBreakdown}
     ${tableSection(
       "member-analytics-model",
       "By Model",

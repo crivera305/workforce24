@@ -935,6 +935,59 @@
   padding-right: 4px;
 }
 
+.mw-prompt-modal-featured {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: none;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid #111827;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.mw-prompt-modal-featured-kicker {
+  margin: 0;
+  color: #6b7280;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mw-prompt-modal-featured-text {
+  margin: 0;
+  color: #374151;
+  font-size: 12.5px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.mw-prompt-modal-featured-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.mw-prompt-modal-item-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.mw-prompt-modal-item-wrap .mw-prompt-modal-item {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+
+.mw-prompt-modal-item-wrap.is-highlighted .mw-prompt-modal-item {
+  border-color: #111827;
+  background: #f8fafc;
+}
+
 .mw-prompt-modal-item {
   display: flex;
   flex-direction: column;
@@ -954,6 +1007,34 @@
 .mw-prompt-modal-item:hover {
   background: #f8fafc;
   border-color: #cbd5e1;
+}
+
+.mw-prompt-modal-schedule-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  width: 36px;
+  min-width: 36px;
+  padding: 0;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #64748b;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.mw-prompt-modal-schedule-btn:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.mw-prompt-modal-schedule-btn:focus-visible {
+  outline: 2px solid #111827;
+  outline-offset: 1px;
 }
 
 .mw-prompt-modal-item-head {

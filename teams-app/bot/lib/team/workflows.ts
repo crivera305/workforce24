@@ -5,6 +5,7 @@ import { assertNoSecretsInConfig } from "../app-credentials.js";
 import { resolveCatalogWorkflowSource } from "../catalog-workflow-paths.js";
 import { isKnownWorkflowStepType } from "../app-metadata.js";
 import { teamPaths } from "../paths.js";
+import { validateWorkflowControlFlow } from "../workflow-control-flow.js";
 import { assertWorkflowName } from "../workflow-naming.js";
 import type { WorkflowDef, WorkflowInput, WorkflowStep, WorkflowStepType } from "../types.js";
 import { readYamlFile, writeYamlFile } from "../yaml.js";
@@ -58,6 +59,7 @@ export function normalizeWorkflowStepsInput(raw: unknown, strict = true): Workfl
     if (!step) return;
     out.push(step);
   });
+  if (strict) validateWorkflowControlFlow(out);
   return out;
 }
 

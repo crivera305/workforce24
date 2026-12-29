@@ -5,18 +5,24 @@ export const PLATFORM_SECRET_KEYS = [
   "OPENAI_API_KEY",
   "ANTHROPIC_API_KEY",
   "DEEPSEEK_API_KEY",
+  "OPENCODE_API_KEY",
   "LOCAL_API_KEY",
   "WEBHOOK_SECRET",
 ] as const;
 
 const CORE_WORKFLOW_STEP_TYPES = [
   "set_value",
+  "approval.request",
+  "http.request",
   "workflow.exit",
+  "workflow.foreach",
+  "workflow.end_foreach",
   "team.activity_digest",
   "team.member_roster",
   "team.usage_report",
   "team.execution_lookup",
   "team.schedule_health",
+  "chat.message",
   "ai.run",
 ] as const;
 

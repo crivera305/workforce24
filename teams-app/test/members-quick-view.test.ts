@@ -17,18 +17,21 @@ describe("members page quick-view column", () => {
     assert.equal(panelStart > membersViewStart, true);
 
     const core = read("ui/client/app/01-core.js");
-    assert.equal(core.includes('aria-controls="members-quick-panel"'), true);
-    assert.equal(core.includes("isMembersQuickViewSelected(e.id)"), true);
-    assert.equal(core.includes("Quick view →"), true);
+    assert.equal(core.includes('aria-controls="members-quick-panel"'), false);
+    assert.equal(core.includes("isMembersQuickViewSelected(e.id)"), false);
+    assert.equal(core.includes("Open →"), true);
   });
 
-  it("opens the quick-view column when a member card is clicked", () => {
+  it("navigates straight to the member home when a member card is clicked", () => {
     const actions = read("ui/client/app/16-member-actions-and-workspace-files.js");
     const start = actions.indexOf('membersEl.addEventListener("click"');
     assert.equal(start >= 0, true);
-    const handler = actions.slice(start, start + 350);
-    assert.equal(handler.includes("openMembersQuickView(btn.dataset.openMember)"), true);
-    assert.equal(handler.includes('navigate(teamHash(`${memberBasePath()}'), false);
+    const handler = actions.slice(start, start + 500);
+    assert.equal(handler.includes("openMembersQuickView"), false);
+    assert.equal(
+      handler.includes('navigate(teamHash(`${memberBasePath()}/${encodeURIComponent(memberId)}/chat`))'),
+      true,
+    );
 
     const quickView = read("ui/client/app/16b-members-quick-view.js");
     assert.equal(quickView.includes("async function openMembersQuickView(memberId)"), true);
@@ -180,7 +183,11 @@ describe("members page quick-view column", () => {
     const quickView = read("ui/client/app/16b-members-quick-view.js");
     assert.equal(quickView.includes("function syncMembersMobilePicker()"), true);
     assert.equal(quickView.includes('document.getElementById("members-mobile-select")'), true);
-    assert.equal(quickView.includes("openMembersQuickView(memberId)"), true);
+    assert.equal(quickView.includes("  openMembersQuickView(memberId);"), false);
+    assert.equal(
+      quickView.includes('navigate(teamHash(`${memberBasePath()}/${encodeURIComponent(memberId)}/chat`))'),
+      true,
+    );
     assert.equal(quickView.includes("syncMembersMobilePicker();"), true);
 
     const core = read("ui/client/app/01-core.js");

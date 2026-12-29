@@ -90,15 +90,17 @@ trails, plain YAML/Git config, cloud or self-hosted, bring-your-own-model.
 
 ### 3.1 Named roles and an org chart in config
 
-- **25 role templates** in `marketplace/members/` (business-analyst, ceo, cfo,
-  chief-of-staff, coo, cto, customer-success-manager, customer-support-specialist,
-  data-engineer, database-administrator, devops-engineer, finance-analyst,
-  hr-manager, marketing-manager, product-manager, project-manager, qa-engineer,
-  sales-development-representative, sales-representative, security-engineer,
-  software-architect, software-engineer, technical-support-engineer,
+- **32 role templates** in `marketplace/members/` (ai-deck-builder, blog-writer,
+  business-analyst, ceo, cfo, chief-of-staff, content-strategist, coo, cto,
+  customer-success-manager, customer-support-specialist, data-engineer,
+  database-administrator, devops-engineer, email-outreach-writer, finance-analyst,
+  hr-manager, lead-magnet-helper, marketing-manager, personal-brand-assistant,
+  product-manager, project-manager, qa-engineer, sales-development-representative,
+  sales-representative, security-engineer, social-media-captioner,
+  software-architect, software-engineer, sop-builder, technical-support-engineer,
   ux-ui-designer). `teams-app/catalog/members/` currently has **ceo** and
   **software-engineer** installed as reference packages.
-- A **member** (`teams-app/team/<teamId>/member/<memberId>/`) carries:
+- A **member** (`<team config root>/<teamId>/member/<memberId>/`, `TEAMS_TEAM_ROOT`) carries:
   - `member.yaml` — name, description, category, provider/model, apps, skills,
     `delegation.autonomous` (default `false` in templates), voice settings.
   - `instructions.md` — its role prompt.
@@ -150,7 +152,9 @@ trails, plain YAML/Git config, cloud or self-hosted, bring-your-own-model.
   `agents-app/lib/config.ts`.
 - Agents keeps its own runtime state root (`~/.local/state/agents-app`),
   separate from Teams' `~/.local/state/teams-app`, while workspace team config
-  remains under `teams-app/team` — the distribution ladder in the YC draft.
+  lives in shared mounted team storage (`TEAMS_TEAM_ROOT`, default
+  `~/.local/state/teams-app-config`) outside the checkout — the distribution
+  ladder in the YC draft.
 
 ### 3.5 Memory, knowledge, and context
 
@@ -191,10 +195,10 @@ trails, plain YAML/Git config, cloud or self-hosted, bring-your-own-model.
 - **Marketplace** (`marketplace/`, `/marketplace/v1`): installable apps,
   members, skills, and workflow templates; installed copies must match
   templates (`marketplace:check`).
-- **Workflow catalog**: 35 app workflow starters + 6 catalog workflows modeled
+- **Workflow catalog**: 35 app workflow starters + 8 catalog workflows modeled
   on the VisitorHive seed team (HubSpot backlog prequalification, Dependabot →
   HubSpot tickets, bug-ticket triage, PR risk brief, ops digest, ticket
-  autopilot).
+  autopilot, batch ticket follow-up, and refund approval).
 
 ### 3.8 Quality and evals
 
@@ -298,7 +302,7 @@ for one step, but the steps and handoffs are authored up front. There is no
 protocol for a member to spawn a sub-task, route it to a peer from its delegation
 roster, wait/aggregate, or escalate on failure or ambiguity.
 
-- **Why it matters:** an org chart of 25 roles is only an org chart if work can
+- **Why it matters:** an org chart of 32 roles is only an org chart if work can
   flow along its edges at runtime.
 - **Seam:** `workflow-steps.ts` (`ai.run`, `when`), `runtime.ts` tasks,
   `member-chat-support.ts` (`resolveCapabilityActor`, `logDelegation`),

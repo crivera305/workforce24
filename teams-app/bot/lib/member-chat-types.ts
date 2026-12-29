@@ -24,6 +24,8 @@ export type ChatMessage = {
   tldr?: string;
   tool_calls?: ChatToolCall[];
   analytics?: AiStepAnalytics;
+  /** Configured provider/model when provider fallback produced this reply. */
+  fallback_from?: { provider: string; model: string };
   /** Workflow / webhook execution that produced this turn, when known. */
   execution_id?: string | null;
   workflow_id?: string | null;
@@ -41,7 +43,7 @@ export type ChatSession = {
   /** Originating execution for workflow / webhook chats. */
   execution_id?: string | null;
   workflow_id?: string | null;
-  source?: "chat" | "workflow" | "webhook" | "slack";
+  source?: "chat" | "workflow" | "webhook" | "slack" | "automation";
   /**
    * Last agent-level cumulative cost (USD) seen from Cursor `getUsage().cost`.
    * Used to derive per-turn deltas when a per-run cost is unavailable.

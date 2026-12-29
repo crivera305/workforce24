@@ -20,6 +20,11 @@ import {
   listCatalogPluginSecretMeta,
   PLATFORM_SECRET_KEYS,
 } from "./app-metadata.js";
+import {
+  isPlatformIntegrationSecretKey,
+  readPlatformSecrets,
+  resolvePlatformSecret,
+} from "./platform-secrets.js";
 import { closeTeamRuntimeDb } from "./runtime-db.js";
 import {
   DEFAULT_ENABLED_PROVIDER_IDS,
@@ -34,17 +39,18 @@ import {
   type ProviderCatalogItem,
 } from "./providers.js";
 import { readYamlFile, writeYamlFile } from "./yaml.js";
-import type {
-  TeamConfigFile,
-  TeamRecord,
-  TeamSummary,
-  TeamSecrets,
-  TeamSecretStatus,
-  TeamUser,
-  TeamUserRole,
-  TeamSettings,
-  ProviderRuntimeOverrides,
-  ProviderRuntimeSettings,
+import {
+  TEAM_SCHEMA_VERSION,
+  type TeamConfigFile,
+  type TeamRecord,
+  type TeamSummary,
+  type TeamSecrets,
+  type TeamSecretStatus,
+  type TeamUser,
+  type TeamUserRole,
+  type TeamSettings,
+  type ProviderRuntimeOverrides,
+  type ProviderRuntimeSettings,
 } from "./types.js";
 
 // Re-export the team settings types from the canonical contract in ./types.js.
@@ -108,6 +114,7 @@ const DEFAULT_SETTINGS: TeamSettings = {
   openai: { base_url: registryDefaultBaseUrl("openai") },
   anthropic: { base_url: registryDefaultBaseUrl("anthropic") },
   deepseek: { base_url: registryDefaultBaseUrl("deepseek") },
+  opencode: { base_url: registryDefaultBaseUrl("opencode") },
   local: { base_url: registryDefaultBaseUrl("local"), default_model: "" },
   providers: defaultProviderRuntimeSettings(),
 };
@@ -182,6 +189,7 @@ export function createTeam(input: {
     id,
     name,
     description: input.description?.trim() ?? "",
+    schema_version: TEAM_SCHEMA_VERSION,
     settings: normalizeSettings({
       installed_apps: [],
       installed_members: [],
@@ -304,6 +312,12 @@ export function normalizeSettings(input?: Partial<TeamSettings> | null): TeamSet
         input?.deepseek?.base_url?.trim() ||
         DEFAULT_SETTINGS.deepseek?.base_url ||
         "https://api.deepseek.com/v1",
+    },
+    opencode: {
+      base_url:
+        input?.opencode?.base_url?.trim() ||
+        DEFAULT_SETTINGS.opencode?.base_url ||
+        "https://opencode.ai/inference/openai/v1",
     },
     local: {
       base_url:
@@ -523,6 +537,10 @@ export function updateTeam(patch: {
         ...current.settings?.deepseek,
         ...settingsPatch.deepseek,
       },
+      opencode: {
+        ...current.settings?.opencode,
+        ...settingsPatch.opencode,
+      },
       local: {
         ...current.settings?.local,
         ...settingsPatch.local,
@@ -560,19 +578,35 @@ export function updateTeamSecrets(patch: TeamSecrets): {
   return { configured: getSecretStatusFrom(current) };
 }
 
-function secretOrEnv(secrets: TeamSecrets, name: string): string {
-  return (secrets[name] || process.env[name]?.trim() || "").trim();
+function secretOrEnv(
+  secrets: TeamSecrets,
+  name: string,
+  platformSecrets: Record<string, string> = {},
+): string {
+  const fromPlatform = isPlatformIntegrationSecretKey(name)
+    ? platformSecrets[name]
+    : undefined;
+  return (
+    fromPlatform ||
+    secrets[name] ||
+    process.env[name]?.trim() ||
+    ""
+  ).trim();
 }
 
 function getSecretStatusFrom(secrets: TeamSecrets): TeamSecretStatus {
   const status: TeamSecretStatus = {};
   const pluginMeta = listCatalogPluginSecretMeta();
   const keys = new Set<string>([...PLATFORM_SECRET_KEYS, ...pluginMeta.secretKeys]);
+  const needsPlatformSecrets = [...keys, ...pluginMeta.publicSecretKeys].some((key) =>
+    isPlatformIntegrationSecretKey(key),
+  );
+  const platformSecrets = needsPlatformSecrets ? readPlatformSecrets() : {};
   for (const key of keys) {
-    status[key] = Boolean(secretOrEnv(secrets, key));
+    status[key] = Boolean(secretOrEnv(secrets, key, platformSecrets));
   }
   for (const key of pluginMeta.publicSecretKeys) {
-    status[`${key}_VALUE`] = secretOrEnv(secrets, key);
+    status[`${key}_VALUE`] = secretOrEnv(secrets, key, platformSecrets);
   }
   return status;
 }
@@ -582,6 +616,11 @@ export function getSecretStatus(): TeamSecretStatus {
 }
 
 export function resolveSecret(name: keyof TeamSecrets): string | null {
+  const key = String(name);
+  if (isPlatformIntegrationSecretKey(key)) {
+    const fromPlatform = resolvePlatformSecret(key);
+    if (fromPlatform) return fromPlatform;
+  }
   const secrets = readTeamSecrets();
   const fromFile = secrets[name]?.trim();
   if (fromFile) return fromFile;
@@ -745,7 +784,7 @@ function isExcludedTeamRuntimePath(relInside: string): boolean {
 }
 
 /**
- * Lists team File system entries: committed config under `team/<id>/` plus
+ * Lists team File system entries: config under `<team config root>/<id>/` plus
  * runtime state under `<state root>/team/<id>/` (shown with a `runtime/` prefix).
  * Member workspaces (`runtime/member/<id>/workspace/`) are excluded, and config
  * files are always listed before runtime files so they are never truncated.

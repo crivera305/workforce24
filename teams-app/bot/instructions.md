@@ -1,6 +1,6 @@
 # Teams
 
-You manage one team of AI members. Team definitions live under `team/`.
+You manage one team of AI members. Team definitions live in the team configuration root (`TEAMS_TEAM_ROOT`, default `~/.local/state/teams-app-config`).
 Runtime executions live in the team's state directory (`<state root>/team/<teamId>/`).
 
 Load the `teams` skill when you need layout rules or product

@@ -47,9 +47,9 @@ Keep claims identical to the landing page. Do not add user counts, customer logo
 
 **Intro text (≤150 chars recommended):**
 
-> Members your team can actually delegate to. Define AI members with real apps and scoped permissions. AI optional, every step recorded. (134)
+> Multiplayer AI Teams Framework. People and AI members in one shared team, with real apps and scoped permissions. AI optional, every step recorded. (137)
 
-**Headline (≤70 chars):** `Members your team can actually delegate to` (42) or `Self-hosted AI members with real apps and guardrails` (55)
+**Headline (≤70 chars):** `Multiplayer AI Teams Framework` (31) or `People and AI members in one shared team` (41)
 
 **Description (≤100 chars):** `App-only or AI workflows. Plain YAML in Git. Encrypted state. Install locally in one line.` (90)
 
@@ -61,11 +61,11 @@ Keep claims identical to the landing page. Do not add user counts, customer logo
 
 **Shorter variant:**
 
-> Members your team can actually delegate to.
+> Multiplayer AI Teams Framework.
 >
-> Define AI members with real apps, skills, and tool permissions. Run app-only or AI workflows — and review every step.
+> People and AI members in one shared team. Define AI members with real apps, skills, and tool permissions. Run app-only or AI workflows — and review every step together.
 >
-> Local-first. Install in one line.
+> Cloud-hosted or local. Install in one line.
 
 **CTA:** Visit site → `https://workforce24.dev/?utm_source=x&utm_medium=paid&utm_campaign=search-launch&utm_content=x-promoted`
 
@@ -75,7 +75,7 @@ Keep claims identical to the landing page. Do not add user counts, customer logo
 
 > AI teammates should come with boundaries, not just a chat box. Define each member with a provider, instructions, apps, skills, and explicit tool permissions. Run workflows on schedules or webhooks — app-only with zero model calls, or with an AI step where judgment helps. Every run leaves a complete trail. Self-hosted, encrypted at rest, installs locally in one line.
 
-**Headline (≤40 chars):** `Members you can delegate to` (27) or `AI optional. Every step recorded.` (32)
+**Headline (≤40 chars):** `Multiplayer AI Teams Framework` (31) or `AI optional. Every step recorded.` (32)
 
 **Description (≤30 chars):** `Local-first. Self-hosted.` (26)
 

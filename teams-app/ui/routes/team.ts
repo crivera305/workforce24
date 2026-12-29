@@ -25,7 +25,13 @@ import { ensureEnabledAppWorkflows } from "../../bot/lib/app-workflow-starters.j
 import { readJsonSafe } from "../../bot/lib/safe-json.js";
 import { exportTeamZip, importTeamZip, inspectTeamZip } from "../../bot/lib/team-export.js";
 import { readBody, readRawBuffer, safeErrorMessage, sendJson, type RouteContext } from "../http.js";
+import { isPlatformIntegrationSecretKey } from "../../bot/lib/platform-secrets.js";
 import { notifyIntegrationTeamSecretsUpdated } from "../../bot/lib/app-registry.js";
+import {
+  appendConfigAudit,
+  configAuditActor,
+  diffFieldKeys,
+} from "../../bot/lib/config-audit.js";
 
 function sanitizeProviderRuntimePatch(raw: unknown): ProviderRuntimeOverrides | undefined {
   if (!raw || typeof raw !== "object") return undefined;
@@ -44,7 +50,14 @@ function sanitizeProviderRuntimePatch(raw: unknown): ProviderRuntimeOverrides | 
   return out;
 }
 
-export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteContext): Promise<boolean> {
+export async function handleTeamRoutes({
+  req,
+  res,
+  url,
+  pathname,
+  port,
+  session,
+}: RouteContext): Promise<boolean> {
   if (req.method === "GET" && pathname === "/api/health") {
     sendJson(res, 200, { ok: true, port });
     return true;
@@ -149,6 +162,7 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
         openai?: { base_url?: string };
         anthropic?: { base_url?: string };
         deepseek?: { base_url?: string };
+        opencode?: { base_url?: string };
         local?: {
           base_url?: string;
           default_model?: string;
@@ -160,6 +174,12 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
         >;
       };
     };
+    let beforeTeam: ReturnType<typeof readTeam> | undefined;
+    try {
+      beforeTeam = readTeam();
+    } catch {
+      beforeTeam = undefined;
+    }
     const team = updateTeam({
       name: body.name,
       description: body.description,
@@ -181,12 +201,33 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
             openai: body.settings.openai,
             anthropic: body.settings.anthropic,
             deepseek: body.settings.deepseek,
+            opencode: body.settings.opencode,
             local: body.settings.local,
             providers: sanitizeProviderRuntimePatch(body.settings.providers),
           }
         : undefined,
     });
     if (Array.isArray(body.settings?.enabled_apps)) ensureEnabledAppWorkflows();
+    const changed = [
+      ...["name", "description"].filter(
+        (key) =>
+          (beforeTeam as unknown as Record<string, unknown> | undefined)?.[key] !==
+          (team as unknown as Record<string, unknown>)[key],
+      ),
+      ...diffFieldKeys(beforeTeam?.settings ?? {}, team.settings ?? {}).map(
+        (key) => `settings.${key}`,
+      ),
+    ];
+    appendConfigAudit({
+      action: "team.settings_updated",
+      entity_type: "team",
+      entity_id: team.id,
+      actor: configAuditActor(session),
+      summary: `Updated team settings (${changed.join(", ") || "no changes"})`,
+      changed_fields: changed,
+      before: beforeTeam ? { name: beforeTeam.name, description: beforeTeam.description } : undefined,
+      after: { name: team.name, description: team.description },
+    });
     sendJson(res, 200, {
       team,
       secrets: getSecretStatus(),
@@ -207,6 +248,14 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
   if (req.method === "POST" && pathname === "/api/team-settings/webhook-secret/rotate") {
     const secret = `whsec_${randomBytes(24).toString("hex")}`;
     updateTeamSecrets({ WEBHOOK_SECRET: secret });
+    appendConfigAudit({
+      action: "team.webhook_secret_rotated",
+      entity_type: "team",
+      entity_id: currentTeamId(),
+      actor: configAuditActor(session),
+      summary: "Rotated webhook bearer token (value not recorded)",
+      changed_fields: ["WEBHOOK_SECRET"],
+    });
     const preview = `${secret.slice(0, 6)}…${secret.slice(-4)}`;
     sendJson(res, 200, { configured: true, secret, preview });
     return true;
@@ -220,6 +269,14 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
       return true;
     }
     updateTeamSecrets({ WEBHOOK_SECRET: secret });
+    appendConfigAudit({
+      action: "team.webhook_secret_updated",
+      entity_type: "team",
+      entity_id: currentTeamId(),
+      actor: configAuditActor(session),
+      summary: "Updated webhook bearer token (value not recorded)",
+      changed_fields: ["WEBHOOK_SECRET"],
+    });
     const preview = `${secret.slice(0, 6)}…${secret.slice(-4)}`;
     sendJson(res, 200, { configured: true, secret, preview });
     return true;
@@ -227,6 +284,14 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
 
   if (req.method === "DELETE" && pathname === "/api/team-settings/webhook-secret") {
     updateTeamSecrets({ WEBHOOK_SECRET: "-" });
+    appendConfigAudit({
+      action: "team.webhook_secret_cleared",
+      entity_type: "team",
+      entity_id: currentTeamId(),
+      actor: configAuditActor(session),
+      summary: "Cleared webhook bearer token",
+      changed_fields: ["WEBHOOK_SECRET"],
+    });
     sendJson(res, 200, { configured: false, preview: null });
     return true;
   }
@@ -307,11 +372,46 @@ export async function handleTeamRoutes({ req, res, url, pathname, port }: RouteC
     return true;
   }
 
+  if (req.method === "POST" && pathname === "/api/team-settings/providers/opencode/test") {
+    const body = (await readBody(req)) as {
+      base_url?: string;
+      api_key?: string;
+    };
+    const { verifyOpenCodeCredentials } = await import("../../bot/lib/provider-verify.js");
+    const rawKey = typeof body.api_key === "string" ? body.api_key.trim() : "";
+    const result = await verifyOpenCodeCredentials({
+      apiKey: rawKey === "-" ? "" : rawKey,
+      baseUrl: body.base_url,
+    });
+    sendJson(res, 200, result);
+    return true;
+  }
+
   if (req.method === "PUT" && pathname === "/api/team-settings/secrets") {
     const body = (await readBody(req)) as Record<string, string | undefined>;
+    const keys = Object.keys(body || {})
+      .filter((key) => body[key] !== undefined)
+      .sort();
+    const platformKeys = keys.filter((key) => isPlatformIntegrationSecretKey(key));
+    if (platformKeys.length > 0 && !session?.superAdmin) {
+      sendJson(res, 403, {
+        error:
+          "That integration credential is managed by a platform administrator in Super Admin → Integrations, not in team settings.",
+        code: "forbidden",
+      });
+      return true;
+    }
     const secrets = updateTeamSecrets(body);
     clearModelsCache(currentTeamId());
     await notifyIntegrationTeamSecretsUpdated(currentTeamId());
+    appendConfigAudit({
+      action: "team.secrets_updated",
+      entity_type: "team",
+      entity_id: currentTeamId(),
+      actor: configAuditActor(session),
+      summary: `Updated ${keys.length} team secret key${keys.length === 1 ? "" : "s"} (values not recorded)`,
+      changed_fields: keys,
+    });
     sendJson(res, 200, secrets);
     return true;
   }

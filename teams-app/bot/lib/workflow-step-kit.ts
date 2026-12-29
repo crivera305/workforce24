@@ -26,6 +26,21 @@ export function renderTemplate(template: string, ctx: StepRunContext): string {
       previous: ctx.previous,
       steps: ctx.steps,
     };
+    const loop = ctx.loop;
+    if (loop) {
+      bag.item = loop.item;
+      bag.loop = {
+        index: loop.index,
+        index0: loop.index0,
+        first: loop.first,
+        last: loop.last,
+        length: loop.length,
+        total: loop.length,
+      };
+      if (loop.item_var && loop.item_var !== "item") {
+        bag[loop.item_var] = loop.item;
+      }
+    }
     const value = getPath(bag, path);
     if (value == null) return "";
     if (typeof value === "string") return value;

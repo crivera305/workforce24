@@ -6,6 +6,7 @@ This guide covers the customer-data confidentiality and privacy controls
 - application-level encryption at rest for app-managed customer data
 - in-place migration of legacy plaintext state
 - per-team retention policy with automated purge
+- per-team PII redaction for the execution trail
 - member data-subject export and erasure (DSAR)
 - an encrypted append-only audit trail for privacy operations
 
@@ -39,7 +40,24 @@ Encrypted stores:
 | Memories | `memory/*.json` | `bot/lib/memory.ts` |
 | Knowledge-base files, text indexes, manifests | `knowledge/**` | `bot/lib/knowledge-base.ts` |
 | Builder sessions | `builder-sessions/*.json` | `bot/lib/builder-agent.ts` |
-| Schedules | `schedules.json` | `bot/lib/schedules.ts` |
+| Schedule runtime state | `schedules-state.json` | `bot/lib/schedules.ts` |
+
+Schedule configuration (timing, workflow/member references, input, enabled) is
+shareable team config under `team/<teamId>/schedules.yaml` and is protected by
+the config secret guard and host/checkout access controls. Only per-run
+execution state (`next_run_at`, `last_run_at`, `last_execution_id`,
+`last_status`) is encrypted runtime state. Legacy runtime `schedules.json` is
+migrated into these two files on startup or first read.
+
+Governance, retention, and PII redaction policies are also shareable team
+configuration under `<team config root>/<teamId>/policies/{governance,retention,pii-redaction}.yaml`
+(protected by the config secret guard and host/mount access controls). They
+are `{ version: 1, policy: { ... } }` YAML documents and travel with the team
+blueprint. Legacy encrypted JSON policy files under
+`<state root>/data-protection/teams/<teamId>/` are migrated into these files on
+startup or first read, then removed. The team config root is
+`TEAMS_TEAM_ROOT` (default `~/.local/state/teams-app-config`; Docker
+`/team-config`), always outside the release checkout.
 
 Read helpers accept legacy plaintext so existing state keeps working. On UI
 server startup, `encryptLegacyStateAtRest()` (`bot/lib/state-encryption.ts`)
@@ -62,8 +80,10 @@ key up separately from the state directory.
 
 ## Retention policy and purge
 
-Retention is configured per team. Defaults can be overridden with environment
-variables and at runtime by a `team_admin`:
+Retention is configured per team. Effective values are environment defaults
+overlaid with the team's committed policy at
+`team/<teamId>/policies/retention.yaml` (saved by a `team_admin`). Defaults can
+be overridden with environment variables:
 
 | Category | Default | Env var |
 | --- | --- | --- |
@@ -83,6 +103,51 @@ The UI server runs `runRetentionPurge()` for every team on a schedule
 (`TEAMS_RETENTION_INTERVAL_MS`, default one hour, minimum one minute). Purges
 can also be previewed or run manually through the admin API. Dry runs report
 the affected counts without deleting anything.
+
+## PII redaction in the execution trail
+
+PII redaction is configured per team and **disabled by default**. When enabled,
+execution trail payloads are redacted **before they are persisted** to the
+encrypted execution events (step outputs, logs, `execution-started` input,
+webhook events, and runtime-DB event index) as well as approval display fields
+(`title`, `message`, and `comment`). Internal encrypted state needed to resume
+or retry a run (approval resume snapshots, the stored original run input in KV)
+is left verbatim so approval resume and retry-from-failed-step keep working.
+
+The policy lives at `<team config root>/<teamId>/policies/pii-redaction.yaml`
+in the team blueprint (`TEAMS_TEAM_ROOT`, default
+`~/.local/state/teams-app-config`). Legacy encrypted
+`<state root>/data-protection/teams/<teamId>/pii-redaction.json` files are
+migrated on startup or first read:
+
+```yaml
+version: 1
+policy:
+  enabled: true
+  placeholder: "[REDACTED]"
+  detectors:
+    - email
+    - phone
+    - ssn
+    - credit_card
+  custom_patterns:
+    - name: Account ID
+      pattern: '\bACCT-\d{6}\b'
+      flags: i
+```
+
+- `detectors` selects built-in detectors: `email`, `phone` (US-style numbers
+  with separators), `ssn` (`###-##-####`), and `credit_card` (13–19 digits with
+  optional spaces/dashes, Luhn-checked).
+- `custom_patterns` adds up to 25 regular expressions (`name`, `pattern` up to
+  200 chars, optional `flags` from `i`/`m`/`s`). Invalid regexes are rejected on
+  save and skipped on load.
+- `placeholder` is the replacement text (1–40 chars, single line; default
+  `[REDACTED]`).
+- Partial `PUT` updates merge over the stored policy.
+
+Redaction applies to events recorded after the policy is saved; existing
+historical events are not rewritten.
 
 ## DSAR workflow
 
@@ -130,14 +195,17 @@ All endpoints are `team_admin`-only (members receive `403`) and team-scoped:
 | `GET` | `/api/team/<id>/data-protection/retention` | Current policy, env defaults, last purge summary |
 | `PUT` | `/api/team/<id>/data-protection/retention` | Update policy fields; validates before writing |
 | `POST` | `/api/team/<id>/data-protection/retention/run` | Run purge (`{ "dry_run": true }` to preview) |
+| `GET` | `/api/team/<id>/data-protection/pii-redaction` | Current PII redaction policy and available built-in detectors |
+| `PUT` | `/api/team/<id>/data-protection/pii-redaction` | Update policy fields; validates before writing and records a `pii.policy_updated` audit entry |
 | `GET` | `/api/team/<id>/data-protection/audit?limit=50` | Team-scoped privacy audit entries |
 | `POST` | `/api/team/<id>/data-protection/dsar/export` | Export member data |
 | `POST` | `/api/team/<id>/data-protection/dsar/erase` | Erase member data |
 
 ## Privacy audit trail
 
-DSAR exports/erases, retention policy changes, retention purges, legacy
-encryption migrations, and backup/restore/drill operations append entries to
+DSAR exports/erases, retention policy changes, retention purges, PII redaction
+policy changes, legacy encryption migrations, and backup/restore/drill
+operations append entries to
 `<state root>/data-protection/audit.ndjson`. Each line is an encrypted text
 field envelope (`teams-data:v1:...`) with mode `0600` in a `0700` directory.
 Entries record timestamp, action, actor (when initiated through the API),
@@ -151,3 +219,8 @@ rejection, legacy migration idempotency and the workspace host-disk boundary,
 per-team policy validation/persistence, dry-run and real retention purges,
 member DSAR export/erasure with control-member isolation, RBAC denial for
 members, and the authenticated UI endpoints.
+
+`test/pii-redaction.test.ts` covers built-in and custom detector behavior,
+policy validation/encryption, redaction of persisted execution events and
+runtime-DB rows, preservation of internal retry/resume state (approval resume
+still completes after redaction), and the admin API endpoints.

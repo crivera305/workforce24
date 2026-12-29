@@ -41,6 +41,9 @@
       </div>
 
       <div class="hs-topbar-right">
+        <button type="button" class="hs-status-pill hs-builder-topbar-btn hidden" id="builder-topbar-btn" title="Open Teams Builder — build anything in-app" aria-controls="builder-view" aria-expanded="false">
+          <span aria-hidden="true">✦</span> Builder
+        </button>
         <div class="hs-status-toolbar" id="hs-status-toolbar" aria-label="Service status"></div>
         <form class="hs-logout-form" method="post" action="/logout">
           <button type="submit" class="hs-status-pill hs-logout-btn" title="Sign out">Sign out</button>
@@ -179,6 +182,7 @@
           <a href="/admin/members" class="hs-nav-item" data-super-admin-page="members"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Member templates</span></a>
           <a href="/admin/workflows" class="hs-nav-item" data-super-admin-page="workflows"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Workflows</span></a>
           <a href="/admin/apps" class="hs-nav-item" data-super-admin-page="apps"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Apps</span></a>
+          <a href="/admin/integrations" class="hs-nav-item" data-super-admin-page="integrations"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M8.5 2a3.5 3.5 0 0 0-3.5 3.5V7H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-1V5.5A3.5 3.5 0 0 0 11.5 2h-3zm-1.5 3.5A1.5 1.5 0 0 1 8.5 4h3A1.5 1.5 0 0 1 13 5.5V7H7V5.5z"/></svg><span>Integrations</span></a>
           <a href="/admin/skills" class="hs-nav-item" data-super-admin-page="skills"><svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><circle cx="10" cy="10" r="6"/></svg><span>Skills</span></a>
           <div class="hs-nav-group" data-super-admin-group="compliance">
             <a href="/admin/compliance/soc2" class="hs-nav-item hs-nav-parent is-expanded" id="hs-nav-compliance" aria-expanded="true" aria-controls="hs-compliance-subnav">
@@ -360,6 +364,18 @@
         <div id="admin-skills" class="stack"></div>
       </section>
 
+      <section id="admin-integrations-panel" class="admin-library-page panel hidden" aria-labelledby="admin-integrations-title">
+        <div class="panel-head">
+          <div>
+            <h2 id="admin-integrations-title">Integrations</h2>
+            <p class="meta">Shared platform credentials configured once by a Super Admin and used by every team. Teams still connect their own app accounts.</p>
+          </div>
+        </div>
+        <div id="admin-integrations-list" class="stack">
+          <p class="meta">Loading integrations…</p>
+        </div>
+      </section>
+
       <section id="admin-skillmd-panel" class="admin-library-page panel hidden" aria-labelledby="admin-skillmd-title">
         <div class="panel-head">
           <div>
@@ -420,6 +436,7 @@
         <button type="button" class="team-settings-tab is-active" role="tab" data-team-settings-tab="profile" aria-selected="true">Profile</button>
         <button type="button" class="team-settings-tab" role="tab" data-team-settings-tab="ai" aria-selected="false">AI</button>
         <button type="button" class="team-settings-tab" role="tab" data-team-settings-tab="apps" aria-selected="false">Apps</button>
+        <button type="button" class="team-settings-tab" role="tab" data-team-settings-tab="governance" aria-selected="false">Governance</button>
       </div>
       <div class="team-settings-tabbar team-settings-subtabbar hidden" id="team-ai-subtabs" role="tablist" aria-label="AI settings">
         <button type="button" class="team-settings-tab is-active" role="tab" data-team-ai-subtab="providers" aria-selected="true">Providers</button>
@@ -545,6 +562,40 @@
             </div>
           </div>
           <div id="team-enabled-apps" class="stack settings-list"></div>
+        </section>
+
+        <section class="panel settings-panel" id="team-governance-panel" aria-labelledby="team-governance-title">
+          <div class="settings-page-head">
+            <div class="settings-page-heading">
+              <p class="eyebrow">Controls</p>
+              <h2 id="team-governance-title">Governance</h2>
+              <p class="meta settings-lede">Policy-as-code for app writes, a one-click evidence report, and the configuration change log. These controls ship on every install; Workforce24 Teams maintains a SOC 2 control program and HIPAA readiness program but is not certified.</p>
+            </div>
+            <div class="settings-page-actions">
+              <button type="button" class="ghost" id="governance-report-download">Download evidence report</button>
+            </div>
+          </div>
+          <form id="governance-policy-form" class="form settings-form" autocomplete="off">
+            <label class="onboarding-dont-show">
+              <input type="checkbox" id="governance-require-approval" name="require_approval_for_app_writes" />
+              Require an approval step before app writes in workflows
+            </label>
+            <label>Approval-gated apps
+              <input id="governance-approval-apps" name="approval_apps" placeholder="hubspot, slack, http — leave blank or * for all apps" />
+            </label>
+            <p class="meta">Workflows with gated app writes are blocked at run time unless an unconditional Approval: request step appears earlier in the workflow. Leave apps blank (or *) to cover every app; use http to gate non-GET HTTP requests. Changes are recorded in the configuration audit trail.</p>
+            <div class="form-actions">
+              <button type="submit" class="primary">Save governance policy</button>
+            </div>
+          </form>
+          <div class="settings-section-head">
+            <h3>Recent configuration changes</h3>
+            <span class="meta" id="governance-audit-count"></span>
+          </div>
+          <p class="meta settings-lede">Who changed workflows, members, permissions, team settings, secrets metadata, or governance policies — the reviewable history for team configuration.</p>
+          <div id="governance-config-audit" class="stack settings-list">
+            <p class="empty settings-empty">Loading governance status…</p>
+          </div>
         </section>
 
         <section class="panel settings-panel onboarding-page" id="team-onboarding-panel" aria-labelledby="team-onboarding-setup-title">
@@ -787,7 +838,7 @@
               <div class="mw-members-head-copy">
                 <p class="mw-home-eyebrow">Team overview</p>
                 <h2 class="mw-hero-title" id="members-title">Your <em>members</em></h2>
-                <p class="mw-home-sub" id="members-intro">AI members for this team — click a member to preview quick links, actions, and recent executions.</p>
+                <p class="mw-home-sub" id="members-intro">AI members for this team — click a member to open their home.</p>
               </div>
               <button type="button" class="primary mw-members-new-btn admin-only" id="toggle-member-form">New member</button>
             </header>
@@ -1120,6 +1171,8 @@
               <option value="">All statuses</option>
               <option value="completed">Completed</option>
               <option value="failed">Failed</option>
+              <option value="waiting_approval">Waiting for approval</option>
+              <option value="rejected">Rejected</option>
               <option value="active">Active (running / queued)</option>
               <option value="running">Running</option>
               <option value="queued">Queued / pending</option>
@@ -1146,6 +1199,7 @@
             <button type="button" class="ghost small" id="ws-exec-day-clear">Clear day</button>
           </div>
           <div id="ws-exec-kpis" class="emp-analytics-kpis emp-exec-kpis" hidden></div>
+          <div id="ws-approvals-panel" class="ws-approvals-panel" hidden></div>
           <p class="meta" id="ws-exec-count"></p>
           <div id="workspace-executions" class="stack"></div>
         </div>
@@ -1221,6 +1275,7 @@
               </div>
               <button type="button" class="ghost" id="workflow-page-save">Save</button>
               <button type="button" class="primary" id="workflow-page-run">Run all steps</button>
+              <button type="button" class="ghost wf-builder-launch" id="workflow-builder-open-btn" title="Edit this workflow with Builder chat">✦ Edit with Builder</button>
               <p id="workflow-page-run-status" class="wf-run-status meta hidden" aria-live="polite"></p>
             </div>
           </div>
@@ -1617,7 +1672,15 @@
                 <div class="mw-topbar-avatar" id="detail-avatar">E</div>
                 <div class="mw-topbar-member-copy">
                   <div class="mw-topbar-member-row">
-                    <h2 id="detail-name" class="mw-topbar-member-name">Member</h2>
+                    <div class="mw-member-switcher" id="member-switcher">
+                      <button type="button" class="mw-topbar-member-name mw-member-switcher-btn" id="member-switcher-btn" title="Switch member" aria-haspopup="listbox" aria-expanded="false" aria-controls="member-switcher-menu">
+                        <span id="detail-name">Member</span>
+                        <svg class="mw-member-switcher-chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M4 6l4 4 4-4"></path>
+                        </svg>
+                      </button>
+                      <div class="mw-member-switcher-menu hidden" id="member-switcher-menu" role="listbox" aria-label="Switch member"></div>
+                    </div>
                     <span class="mw-topbar-category" id="detail-category"></span>
                   </div>
                   <p class="mw-topbar-member-desc" id="detail-description"></p>
@@ -2652,42 +2715,6 @@
       </div>
     </main>
 
-    <main id="builder-view" class="builder-shell hidden" aria-label="Teams Builder Studio">
-      <section class="panel builder-header">
-        <div>
-          <h2 style="margin:0;">Teams Builder</h2>
-          <p class="meta" style="margin:4px 0 0;">
-            Ask questions, create members, generate workflows, and test them 100% in-app.
-            Shareable config saves to <code>team/</code>; app credentials stay in the private state directory.
-          </p>
-        </div>
-        <div class="builder-header-controls">
-          <select id="builder-session-select" aria-label="Builder sessions"></select>
-          <select id="builder-provider-select" aria-label="AI provider">
-            <option value="">Team default provider</option>
-          </select>
-          <button type="button" class="primary" id="builder-new-session-btn">+ New Build</button>
-        </div>
-      </section>
-
-      <div class="builder-split">
-        <section class="panel builder-chat-pane" aria-label="Builder interview and chat">
-          <div id="builder-chat-feed" class="builder-chat-feed"></div>
-          <form id="builder-chat-form" class="builder-composer" autocomplete="off">
-            <textarea
-              id="builder-chat-input"
-              rows="2"
-              placeholder="Describe the member or workflow you want to build… (never paste API keys here)"
-            ></textarea>
-            <button type="submit" class="primary" id="builder-send-btn">Send</button>
-          </form>
-        </section>
-
-        <section class="panel builder-right-pane" aria-label="Build artifacts and self-tests">
-          <div id="builder-right-body" class="builder-right-body"></div>
-        </section>
-      </div>
-    </main>
       </div>
     </div>
 
@@ -2718,6 +2745,124 @@
       </div>
       <div class="mw-chat-popout-body" id="mw-chat-popout-body"></div>
     </div>
+
+    <div class="builder-backdrop" id="builder-backdrop" hidden></div>
+    <aside id="builder-view" class="builder-drawer" role="dialog" aria-label="Teams Builder" aria-modal="false" hidden>
+      <header class="builder-drawer-header">
+        <div class="builder-drawer-title-wrap">
+          <span class="builder-drawer-badge" aria-hidden="true">✦</span>
+          <div class="builder-drawer-title-copy">
+            <h2 class="builder-drawer-title">Teams Builder</h2>
+            <p class="meta builder-drawer-subtitle">Your in-app AI agent — build members, workflows, skills &amp; schedules on any page.</p>
+            <div id="builder-context-chip" class="builder-context-chip hidden"></div>
+          </div>
+        </div>
+        <div class="builder-drawer-head-actions">
+          <button type="button" class="ghost small" id="builder-close-btn" title="Close Builder" aria-label="Close Builder">✕</button>
+        </div>
+      </header>
+
+      <div class="builder-drawer-toolbar">
+        <div class="builder-drawer-tabs" role="tablist" aria-label="Builder views">
+          <button type="button" class="builder-drawer-tab is-active" id="builder-tab-chat" role="tab" aria-selected="true" aria-controls="builder-pane-chat" data-builder-tab="chat">Chat</button>
+          <button type="button" class="builder-drawer-tab" id="builder-tab-artifacts" role="tab" aria-selected="false" aria-controls="builder-pane-artifacts" data-builder-tab="artifacts">What I built</button>
+        </div>
+        <div class="builder-header-controls">
+          <select id="builder-session-select" aria-label="Builder sessions"></select>
+          <button type="button" class="ghost small hidden" id="builder-browser-btn" title="Reopen the live Builder browser window" aria-pressed="false">Browser</button>
+          <select id="builder-provider-select" aria-label="AI provider">
+            <option value="">Team default provider</option>
+          </select>
+          <button type="button" class="primary small" id="builder-new-session-btn">+ New</button>
+        </div>
+      </div>
+
+      <div class="builder-drawer-body">
+        <section class="builder-chat-pane" id="builder-pane-chat" aria-label="Builder interview and chat">
+          <div id="builder-chat-feed" class="builder-chat-feed"></div>
+          <form id="builder-chat-form" class="builder-composer" autocomplete="off">
+            <textarea
+              id="builder-chat-input"
+              rows="2"
+              placeholder="Describe what you want to build or change… (never paste API keys here)"
+            ></textarea>
+            <button type="submit" class="primary" id="builder-send-btn">Send</button>
+          </form>
+        </section>
+
+        <section class="builder-right-pane hidden" id="builder-pane-artifacts" aria-label="Build artifacts and self-tests">
+          <div id="builder-right-body" class="builder-right-body"></div>
+        </section>
+      </div>
+    </aside>
+
+    <div class="builder-browser-overlay" id="builder-browser-overlay" role="dialog" aria-label="Builder Browser" aria-modal="false" hidden>
+      <div class="builder-browser-window" id="builder-browser-window">
+        <header class="builder-browser-header">
+          <div class="builder-browser-title-wrap">
+            <span class="builder-browser-dot is-live" id="builder-browser-dot" aria-hidden="true"></span>
+            <div class="builder-browser-title-copy">
+              <h3 class="builder-browser-title">Builder Browser</h3>
+            </div>
+          </div>
+          <div class="builder-browser-head-actions">
+            <span class="builder-browser-status is-connecting" id="builder-browser-status">Connecting…</span>
+            <button type="button" class="ghost small" id="builder-browser-hide-btn" title="Hide the browser window (keeps the session open)">Hide</button>
+            <button type="button" class="ghost small builder-browser-end-btn" id="builder-browser-end-btn" title="Close the remote browser and discard its cookies">End browser</button>
+          </div>
+        </header>
+        <nav class="builder-browser-nav" aria-label="Browser navigation">
+          <button type="button" class="ghost small builder-browser-nav-btn" id="builder-browser-back-btn" title="Back" aria-label="Back" disabled>
+            <span aria-hidden="true">←</span><span class="builder-browser-nav-label">Back</span>
+          </button>
+          <button type="button" class="ghost small builder-browser-nav-btn" id="builder-browser-forward-btn" title="Forward" aria-label="Forward" disabled>
+            <span class="builder-browser-nav-label">Forward</span><span aria-hidden="true">→</span>
+          </button>
+          <button type="button" class="ghost small builder-browser-nav-btn" id="builder-browser-stop-btn" title="Stop loading" aria-label="Stop loading" disabled>Stop</button>
+          <form class="builder-browser-url-form" id="builder-browser-url-form" autocomplete="off">
+            <input
+              type="text"
+              id="builder-browser-url-input"
+              class="builder-browser-url-input"
+              name="url"
+              inputmode="url"
+              placeholder="Enter a URL (https://…)"
+              aria-label="Browser address"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+              title="Current page URL"
+              value="about:blank"
+              disabled
+            >
+            <button type="submit" class="ghost small builder-browser-go-btn" id="builder-browser-go-btn" title="Go to URL" disabled>Go</button>
+          </form>
+        </nav>
+        <div class="builder-browser-banner hidden" id="builder-browser-banner" role="status">
+          <div class="builder-browser-banner-copy" id="builder-browser-banner-copy">Sign in on this page, then take over.</div>
+          <button type="button" class="primary small" id="builder-browser-takeover-btn">I'm logged in — take over</button>
+        </div>
+        <div class="builder-browser-expired hidden" id="builder-browser-expired" role="alert">
+          <strong>The browser session expired.</strong>
+          <p class="meta">The remote browser is no longer running (for example after a server restart). Ask Builder to reopen the site to sign in again.</p>
+          <button type="button" class="primary small" id="builder-browser-reopen-btn">Ask Builder to reopen</button>
+        </div>
+        <div class="builder-browser-viewport-wrap" id="builder-browser-viewport-wrap">
+          <img id="builder-browser-frame" class="builder-browser-frame" alt="Live Builder browser view" draggable="false">
+          <div class="builder-browser-loading" id="builder-browser-loading">Connecting to browser…</div>
+          <div class="builder-browser-lock" id="builder-browser-lock" hidden>Builder is in control — the browser is read-only until it hands off to you.</div>
+          <textarea id="builder-browser-capture" class="builder-browser-capture" aria-label="Keyboard input for the remote browser" autocomplete="off" autocapitalize="off" spellcheck="false" tabindex="-1"></textarea>
+        </div>
+        <footer class="builder-browser-footer">
+          <span class="meta" id="builder-browser-hint">Click a field in the page, then type here. Credentials go only to this isolated browser session and are never stored in Teams.</span>
+        </footer>
+      </div>
+    </div>
+
+    <button type="button" class="builder-fab hidden" id="builder-fab" title="Open Teams Builder — build anything in-app" aria-label="Open Teams Builder" aria-controls="builder-view" aria-expanded="false">
+      <span class="builder-fab-spark" aria-hidden="true">✦</span>
+      <span>Builder</span>
+    </button>
 
     <p id="toast" class="toast hidden" role="status"></p>
     <script src="/app.js?v=marketplace-team-scope-2" type="module"></script>

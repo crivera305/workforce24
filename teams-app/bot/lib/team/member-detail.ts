@@ -15,6 +15,19 @@ import type {
 } from "../types.js";
 import { listWorkflows } from "./workflows.js";
 
+function memberAppLabel(app: AssignedAppView): string {
+  const software = (app.software || []).map(String).filter(Boolean);
+  if (software.length) return software[0];
+  return app.name || app.id || "App";
+}
+
+/** Prompt suggested to newly created members to turn their configured apps into automations. */
+export function memberStarterPrompt(apps: AssignedAppView[]): string {
+  const labels = [...new Set(apps.map(memberAppLabel).filter(Boolean))].slice(0, 4);
+  const scope = labels.length ? ` (${labels.join(", ")})` : "";
+  return `Based on the apps configured for me${scope}, please suggest things to schedule to get up and running. Include a Schedule link for each suggestion so I can set up my first automations.`;
+}
+
 export function getMemberDetail(id: string): {
   member: MemberDef;
   agents_md: string;
@@ -26,6 +39,10 @@ export function getMemberDetail(id: string): {
   apps: AssignedAppView[];
   skills: AssignedSkillView[];
   workflows: WorkflowDef[];
+  onboarding: {
+    starter_prompt_pending: boolean;
+    starter_prompt: string;
+  };
   paths: {
     member: string;
     agents_md: string;
@@ -61,7 +78,12 @@ export function getMemberDetail(id: string): {
         readAssignedApp(id, appId) ??
         ({
           app_id: appId,
-          permissions: { tools: [], procedures: [] },
+          // App assignments missing their permissions file default to the
+          // app's full catalog capabilities so chat remains functional.
+          permissions: {
+            tools: [...app.tools],
+            procedures: [...app.procedures],
+          },
         } satisfies AssignedApp);
       return { ...app, assignment };
     })
@@ -97,6 +119,10 @@ export function getMemberDetail(id: string): {
     apps,
     skills,
     workflows,
+    onboarding: {
+      starter_prompt_pending: member.starter_prompt_pending === true,
+      starter_prompt: memberStarterPrompt(apps),
+    },
     paths: {
       workspace: workspacePath,
       member: `${base}/member.yaml`,

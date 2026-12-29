@@ -20,7 +20,7 @@ import {
 } from "./paths.js";
 import { deleteExecutionFromDb, deleteUsageBeforeFromDb, getRuntimeDb } from "./runtime-db.js";
 import { listTeams } from "./team-settings.js";
-import { readStateYamlFile } from "./yaml.js";
+import { readStateYamlFile, readYamlFile, writeYamlFile } from "./yaml.js";
 
 /**
  * Data retention policy and automated purge.
@@ -72,7 +72,7 @@ const DEFAULT_POLICY: RetentionPolicy = {
 const MAX_RETENTION_DAYS = 3650;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function policyFilePath(teamId: string): string {
+function legacyPolicyFilePath(teamId: string): string {
   return join(dataProtectionDir(), "teams", teamId, "retention-policy.json");
 }
 
@@ -135,20 +135,49 @@ export function normalizeRetentionPolicyPatch(
   return next;
 }
 
+/**
+ * Move a legacy encrypted runtime retention policy into `team/<id>/policies/`.
+ * Idempotent; preserves a legacy file that cannot be decrypted.
+ */
+export function migrateLegacyRetentionPolicyForTeam(
+  teamId: string = currentTeamId(),
+): boolean {
+  const legacyPath = legacyPolicyFilePath(teamId);
+  if (!existsSync(legacyPath)) return false;
+  const configPath = teamPaths(teamId).retentionPolicyPath;
+  try {
+    if (!existsSync(configPath)) {
+      const stored = readEncryptedJsonFile<{ policy?: unknown }>(legacyPath);
+      if (stored && typeof stored === "object" && stored.policy) {
+        writeYamlFile(configPath, { version: 1, policy: stored.policy });
+      }
+    }
+    rmSync(legacyPath, { force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Current effective policy for a team: env defaults overlaid with saved overrides. */
 export function loadRetentionPolicy(
   teamId: string = currentTeamId(),
   env: NodeJS.ProcessEnv = process.env,
 ): RetentionPolicy {
   const base = retentionPolicyDefaultsFromEnv(env);
-  const path = policyFilePath(teamId);
+  migrateLegacyRetentionPolicyForTeam(teamId);
+  const path = teamPaths(teamId).retentionPolicyPath;
   if (!existsSync(path)) return base;
   try {
-    const stored = readEncryptedJsonFile<{ policy?: unknown }>(path);
-    if (!stored || typeof stored !== "object" || !stored.policy) return base;
+    const stored = readYamlFile<Record<string, unknown> | null>(path);
+    if (!stored || typeof stored !== "object" || Array.isArray(stored)) return base;
+    const rawPolicy =
+      stored.policy && typeof stored.policy === "object" && !Array.isArray(stored.policy)
+        ? (stored.policy as Record<string, unknown>)
+        : stored;
     const next = { ...base };
     for (const key of POLICY_KEYS) {
-      const parsed = parseDays((stored.policy as Record<string, unknown>)[key]);
+      const parsed = parseDays(rawPolicy[key]);
       if (parsed !== null) next[key] = parsed;
     }
     return next;
@@ -162,12 +191,11 @@ export function saveRetentionPolicy(
   teamId: string = currentTeamId(),
 ): RetentionPolicy {
   const next = normalizeRetentionPolicyPatch(patch, loadRetentionPolicy(teamId));
-  writeEncryptedJsonFile(policyFilePath(teamId), {
+  writeYamlFile(teamPaths(teamId).retentionPolicyPath, {
     version: 1,
-    team_id: teamId,
-    updated_at: new Date().toISOString(),
     policy: next,
   });
+  rmSync(legacyPolicyFilePath(teamId), { force: true });
   return next;
 }
 

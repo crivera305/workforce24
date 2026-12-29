@@ -69,6 +69,26 @@ describe("member agent details sidebar", () => {
     assert.match(styles, /#member-view \.mw-ctx-app-config:hover\s*\{/);
   });
 
+  it("includes AI provider and model selectors that persist to the member", () => {
+    const src = panelSrc();
+    assert.match(src, /AI provider &amp; model/);
+    assert.match(src, /data-mw-ctx-provider/);
+    assert.match(src, /data-mw-ctx-model/);
+    assert.match(src, /mwAgentPanelModelOptionsHtml\(provider, model\)/);
+    assert.match(src, /loadModelsForProvider\(provider\)/);
+    assert.match(
+      src,
+      /api\(`\/api\/members\/\$\{encodeURIComponent\(memberId\)\}`, \{[\s\S]*method: "PATCH"/,
+    );
+    assert.match(src, /await mwAgentPanelSaveAi\(\{ provider \}\)/);
+    assert.match(src, /await mwAgentPanelSaveAi\(\{ model \}\)/);
+    assert.match(src, /data-mw-ctx-goto="settings\/ai"/);
+
+    const styles = css();
+    assert.match(styles, /#member-view \.mw-ctx-field\s*\{/);
+    assert.match(styles, /#member-view \.mw-ctx-select\s*\{/);
+  });
+
   it("loads memories and automations for the active member and refreshes with member detail", () => {
     const src = panelSrc();
     assert.match(src, /api\("\/api\/memory\?scope=all"\)/);

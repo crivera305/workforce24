@@ -1,7 +1,11 @@
 # Catalog, team, and runtime file layout
 
-Roots live under this Agent SDK project: `catalog/` and `team/`. Runtime state
-lives in the state directory (`~/.local/state/teams-app/team/` by default).
+`catalog/` is under this Agent SDK project. Team configuration lives outside
+the checkout in mounted host storage: `TEAMS_TEAM_ROOT` (default
+`~/.local/state/teams-app-config`; Docker `/team-config`). Shipped seed
+templates live in `teams-app/team-seeds/` and are copied into the team root on
+startup when missing. Runtime state lives in the state directory
+(`~/.local/state/teams-app/team/` by default).
 
 ## Shared catalog (main repo)
 
@@ -52,7 +56,7 @@ marketplace webservice is `GET /marketplace/v1`.
 ## Team tree
 
 ```text
-team/
+<team config root>/          # TEAMS_TEAM_ROOT (default ~/.local/state/teams-app-config)
   <team-id>/
     team.yaml
     member/
@@ -67,7 +71,16 @@ team/
     skills/                     # optional team overrides of catalog skills
     workflows/                  # team workflows, including starters copied from enabled apps
     workflow-starters.yaml      # dismissed app starter ids so deleted copies stay gone
+    schedules.yaml              # schedule configuration (member, workflow, cadence, input, enabled)
+    policies/                   # policy-as-code team configuration
+      governance.yaml           # approval requirements for app writes
+      retention.yaml            # per-team data retention days
+      pii-redaction.yaml        # execution-trail PII redaction policy
 ```
+
+The team blueprint is self-contained: export/import zips and team-scoped
+backups include `policies/` along with the rest of the team directory. Legacy
+encrypted runtime policy files under the state root are migrated automatically.
 
 ### team.yaml
 
@@ -150,6 +163,13 @@ steps:
       # No steps[].id — order is identity; templates use {{steps.1…}}
 ```
 
+**Control flow.** Any executable step may set `when` (soft skip unless truthy) and
+`on_error` (`fail` default, `continue`, or `retry` with `retry_attempts` 0–10 and
+`retry_delay_ms` 0–60000). Bounded loops wrap body steps between `workflow.foreach`
+(`items` JSON array/template, `max_iterations` 1–100 default 25, optional `item_var`)
+and `workflow.end_foreach`; inside use `{{item}}`, `{{loop.index}}`, `{{loop.first}}`,
+`{{loop.last}}`, `{{loop.length}}`. No arbitrary scripting.
+
 **Naming.** Workflow display names must follow `"<App>: <Action>"` using an app
 display name — for example `HubSpot: Create Ticket` or `GitHub: Vulnerability Check`.
 Catalog workflow ids stay kebab-case and are independent of the name (team-created
@@ -188,6 +208,7 @@ permissions:
   <team-id>/
     secrets.json
     runtime.db
+    schedules-state.json        # encrypted schedule run state (next/last run)
     member/
       <member-id>/
         workspace/              # generated files, clones, scratch

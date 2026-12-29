@@ -6,7 +6,7 @@
  */
 
 /** Agent harness runtimes. `default` selects the provider's `defaultHarness`. */
-const HARNESS_IDS = ["cursor", "pi"] as const;
+const HARNESS_IDS = ["cursor", "pi", "opencode"] as const;
 export type HarnessId = (typeof HARNESS_IDS)[number];
 export type HarnessSelection = "default" | HarnessId;
 
@@ -64,6 +64,20 @@ export const PROVIDER_REGISTRY = [
     requiresSecret: true,
     defaultHarness: "pi",
     harnessOptions: ["default", "pi"],
+  },
+  {
+    id: "opencode",
+    label: "OpenCode",
+    secret: "OPENCODE_API_KEY",
+    baseUrlEnv: "OPENCODE_BASE_URL",
+    defaultBaseUrl: "https://opencode.ai/inference/openai/v1",
+    defaultModel: "opencode/big-pickle",
+    blurb: "OpenCode gateway models with the native OpenCode harness.",
+    hint: "OpenCode uses the bundled opencode-ai CLI and its free gateway models; OPENCODE_API_KEY is optional (optional OPENCODE_BASE_URL).",
+    defaultEnabled: true,
+    requiresSecret: false,
+    defaultHarness: "opencode",
+    harnessOptions: ["default", "opencode"],
   },
   {
     id: "local",

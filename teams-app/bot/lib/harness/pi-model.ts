@@ -10,6 +10,7 @@ const PROVIDER_LABELS: Record<ModelProvider, string> = {
   openai: "OpenAI",
   anthropic: "Anthropic",
   deepseek: "DeepSeek",
+  opencode: "OpenCode",
   local: "Local",
 };
 
@@ -55,7 +56,7 @@ export function buildPiProviderConfig(input: {
   if (provider === "cursor") {
     throw new Error("Cursor runs on its native Cursor Agent harness and cannot use the Pi harness.");
   }
-  const modelId = String(input.model || "").trim();
+  let modelId = String(input.model || "").trim();
   if (!modelId) {
     throw new Error(`A model id is required to run the Pi harness on provider "${provider}".`);
   }
@@ -80,19 +81,27 @@ export function buildPiProviderConfig(input: {
     apiKey = resolveExternalKey(input.apiKey, "OPENAI_API_KEY");
   } else if (provider === "deepseek") {
     apiKey = resolveExternalKey(input.apiKey, "DEEPSEEK_API_KEY");
+  } else if (provider === "opencode") {
+    // OpenCode's gateway is OpenAI-compatible; model ids carry an `opencode/`
+    // prefix for the CLI but the inference API expects the bare model name.
+    api = "openai-completions";
+    modelId = modelId.replace(/^opencode\//, "");
+    const provided = typeof input.apiKey === "string" ? input.apiKey.trim() : "";
+    apiKey = provided || resolveSecret("OPENCODE_API_KEY") || "public";
   } else {
     const provided = typeof input.apiKey === "string" ? input.apiKey.trim() : "";
     apiKey = provided || resolveSecret("LOCAL_API_KEY") || "ollama";
   }
 
   return {
-    // Built-in Pi providers keep their catalog/model metadata; local is a custom endpoint.
+    // Built-in Pi providers keep their catalog/model metadata; local and
+    // OpenCode are custom OpenAI-compatible endpoints.
     providerId: provider,
     modelId,
     baseUrl,
     api,
     apiKey,
-    custom: provider === "local",
+    custom: provider === "local" || provider === "opencode",
   };
 }
 
@@ -115,11 +124,11 @@ export function buildPiModelsConfig(
   config: PiProviderConfig,
   options?: { addModel?: boolean },
 ): { providers: Record<string, unknown> } {
-  if (config.providerId === "local") {
+  if (config.providerId === "local" || config.providerId === "opencode") {
     return {
       providers: {
-        local: {
-          name: PROVIDER_LABELS.local,
+        [config.providerId]: {
+          name: PROVIDER_LABELS[config.providerId],
           baseUrl: config.baseUrl,
           api: config.api,
           models: [fallbackModelEntry(config)],

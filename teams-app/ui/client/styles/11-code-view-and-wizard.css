@@ -935,6 +935,34 @@
   background: #fff5f2;
 }
 
+.member-wizard-app-card {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.member-wizard-app-config {
+  margin: 0 0.25rem 0.35rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--hs-border-light, #dfe3eb);
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.member-wizard-config-hint {
+  margin: 0 0 0.65rem;
+  font-size: 0.8rem;
+  color: var(--hs-text-muted, #516f90);
+}
+
+.member-wizard-app-config .skill-perm-list {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
+
+.member-wizard-review-capabilities {
+  color: var(--hs-text-muted, #516f90);
+  font-size: 0.82rem;
+}
+
 .member-wizard-app-mark {
   width: 2.2rem;
   height: 2.2rem;

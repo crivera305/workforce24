@@ -2,7 +2,7 @@ import { existsSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { readEncryptedJsonFile, writeEncryptedJsonFile } from "./data-crypto.js";
 import { ensureMemberWorkspace, memberChatsDir } from "./paths.js";
-import { getMemberDetail } from "./team.js";
+import { clearMemberStarterPromptPending, getMemberDetail } from "./team.js";
 import {
   deleteChatSummaryFromDb,
   listChatSummariesFromDb,
@@ -101,6 +101,7 @@ export function createChat(memberId: string, attribution?: ChatAttribution): Cha
   getMemberDetail(memberId);
   ensureMemberWorkspace(memberId);
   const now = new Date().toISOString();
+  const source = attribution?.source || (attribution?.execution_id ? "workflow" : "chat");
   const chat: ChatSession = {
     id: newChatId(),
     member_id: memberId,
@@ -111,7 +112,35 @@ export function createChat(memberId: string, attribution?: ChatAttribution): Cha
     messages: [],
     ...(attribution?.execution_id ? { execution_id: attribution.execution_id } : {}),
     ...(attribution?.workflow_id ? { workflow_id: attribution.workflow_id } : {}),
-    source: attribution?.source || (attribution?.execution_id ? "workflow" : "chat"),
+    source,
+  };
+  saveChat(memberId, chat);
+  // Starting a user chat finishes the member's onboarding starter-prompt hand-off.
+  if (source === "chat") clearMemberStarterPromptPending(memberId);
+  return chat;
+}
+
+/**
+ * Create a visible automation chat thread. Automation chats are not tied to a
+ * workflow execution, so they surface in the member's Chats tab instead of
+ * being hidden under Executions.
+ */
+export function createAutomationChat(
+  memberId: string,
+  input: { title: string; content: string },
+): ChatSession {
+  getMemberDetail(memberId);
+  ensureMemberWorkspace(memberId);
+  const now = new Date().toISOString();
+  const chat: ChatSession = {
+    id: newChatId(),
+    member_id: memberId,
+    agent_id: null,
+    title: String(input.title || "").trim() || "Automation update",
+    created_at: now,
+    updated_at: now,
+    messages: [{ role: "assistant", content: input.content, at: now }],
+    source: "automation",
   };
   saveChat(memberId, chat);
   return chat;

@@ -11,6 +11,10 @@ agents-app/.env
 agents-app/.env.local
 **/secrets.json
 
+# Team blueprints live in external host storage (see TEAMS_TEAM_ROOT), not in
+# the checkout. Ignore a local fallback directory if one is created.
+teams-app/team/
+
 # Python bytecode (self-hosted TTS sidecar)
 __pycache__/
 *.pyc

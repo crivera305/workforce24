@@ -22,7 +22,7 @@ RUN cd teams-app && npm ci
 
 COPY --chown=node:node teams-app/bot ./teams-app/bot
 COPY --chown=node:node teams-app/catalog ./teams-app/catalog
-COPY --chown=node:node teams-app/team ./teams-app/team
+COPY --chown=node:node teams-app/team-seeds ./teams-app/team-seeds
 COPY --chown=node:node teams-app/ui ./teams-app/ui
 COPY --chown=node:node teams-app/scripts ./teams-app/scripts
 COPY --chown=node:node teams-app/test/setup-env.ts ./teams-app/test/setup-env.ts

@@ -3,7 +3,6 @@ import { captureError, withSpan } from "../bot/lib/observability/index.js";
 import { withTeam } from "../bot/lib/paths.js";
 import {
   finishExecution,
-  recordEvent,
   startExecution,
 } from "../bot/lib/runtime.js";
 import {
@@ -13,12 +12,8 @@ import {
   type WorkflowSchedule,
 } from "../bot/lib/schedules.js";
 import { listTeams } from "../bot/lib/team-settings.js";
-import type { JsonObject } from "../bot/lib/types.js";
-import {
-  buildStepEventPayload,
-  runWorkflowSteps,
-  stepEventType,
-} from "../bot/lib/workflow-steps.js";
+import { recordWorkflowRunOutcome } from "../bot/lib/workflow-approvals.js";
+import { runWorkflowSteps } from "../bot/lib/workflow-steps.js";
 
 function nextRunAtAfter(sch: WorkflowSchedule, fromMs = Date.now()): string | null {
   if (sch.mode !== "recurring") return null;
@@ -69,6 +64,7 @@ async function executeScheduleInner(kv: KvStore, sch: WorkflowSchedule) {
       input: sch.input ?? {},
     });
     let run: Awaited<ReturnType<typeof runWorkflowSteps>>;
+    let outcome: Awaited<ReturnType<typeof recordWorkflowRunOutcome>>;
     try {
       run = await runWorkflowSteps({
         workflowId: sch.workflow_id,
@@ -76,33 +72,29 @@ async function executeScheduleInner(kv: KvStore, sch: WorkflowSchedule) {
         executionId: started.execution.id,
         executingMemberId: sch.member_id,
       });
+      outcome = await recordWorkflowRunOutcome(kv, started.execution.id, run, {
+        workflowId: sch.workflow_id,
+        memberId: sch.member_id,
+        input: sch.input ?? {},
+      });
     } catch (err) {
       await finishExecution(kv, started.execution.id, "failed");
       throw err;
     }
-    for (const [index, stepResult] of run.results.entries()) {
-      const eventId = String(index + 2).padStart(6, "0");
-      await recordEvent(kv, {
-        execution_id: started.execution.id,
-        event_id: eventId,
-        type: stepEventType(stepResult),
-        payload: buildStepEventPayload(stepResult, index) as JsonObject,
-      });
-    }
-    const finished = await finishExecution(
-      kv,
-      started.execution.id,
-      run.ok ? "completed" : "failed",
-    );
     const nowIso = new Date().toISOString();
     const updated = updateSchedule(sch.id, {
       last_run_at: nowIso,
       last_execution_id: started.execution.id,
-      last_status: run.ok ? "completed" : "failed",
+      last_status: outcome.paused ? "waiting_approval" : run.ok ? "completed" : "failed",
       next_run_at: nextRunAtAfter(sch),
       ...(sch.mode === "once" ? { enabled: false } : {}),
     });
-    return { ok: run.ok, schedule: updated, execution: finished ?? started.execution, run };
+    return {
+      ok: run.ok,
+      schedule: updated,
+      execution: outcome.execution ?? started.execution,
+      run,
+    };
   } catch (err) {
     recordScheduleFailure(sch);
     throw err;

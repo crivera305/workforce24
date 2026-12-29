@@ -666,6 +666,44 @@ document.getElementById("team-providers-list").addEventListener("click", async (
     return;
   }
 
+  const testOpenCodeBtn = event.target.closest("[data-test-team-opencode]");
+  if (testOpenCodeBtn) {
+    event.preventDefault();
+    const panel = testOpenCodeBtn.closest("[data-team-provider-config='opencode']");
+    const apiKey = String(panel?.querySelector("[data-team-opencode-key]")?.value || "").trim();
+    const baseUrl = String(panel?.querySelector("[data-team-opencode-base]")?.value || "").trim();
+    const statusEl = panel?.querySelector("[data-team-opencode-test-status]");
+    testOpenCodeBtn.disabled = true;
+    if (statusEl) {
+      statusEl.classList.remove("hidden");
+      statusEl.textContent = "Validating OpenCode endpoint…";
+    }
+    try {
+      const result = await api("/api/team-settings/providers/opencode/test", {
+        method: "POST",
+        body: JSON.stringify({ base_url: baseUrl, api_key: apiKey }),
+      });
+      if (result.ok) {
+        const preview = (result.models || []).slice(0, 4).join(", ");
+        const more = result.models?.length > 4 ? ` (+${result.models.length - 4} more)` : "";
+        const msg = result.models?.length
+          ? `Endpoint reachable — models available: ${preview}${more}`
+          : "Endpoint reachable — OpenCode responded.";
+        if (statusEl) statusEl.textContent = msg;
+        toast("OpenCode endpoint is valid");
+      } else {
+        if (statusEl) statusEl.textContent = result.error || "OpenCode check failed.";
+        toast(result.error || "OpenCode check failed", true);
+      }
+    } catch (err) {
+      if (statusEl) statusEl.textContent = err.message;
+      toast(err.message, true);
+    } finally {
+      testOpenCodeBtn.disabled = false;
+    }
+    return;
+  }
+
   const settingsBtn = event.target.closest("[data-open-team-provider-settings]");
   if (settingsBtn) {
     event.preventDefault();
@@ -784,6 +822,12 @@ document.getElementById("team-providers-list").addEventListener("click", async (
         deepseek: { base_url: String(panel?.querySelector("[data-team-deepseek-base]")?.value || "").trim() },
       };
       toastLabel = "DeepSeek credentials saved";
+    } else if (providerId === "opencode") {
+      secretsBody = { OPENCODE_API_KEY: String(panel?.querySelector("[data-team-opencode-key]")?.value || "") };
+      settingsBody = {
+        opencode: { base_url: String(panel?.querySelector("[data-team-opencode-base]")?.value || "").trim() },
+      };
+      toastLabel = "OpenCode credentials saved";
     } else if (providerId === "local") {
       secretsBody = { LOCAL_API_KEY: String(panel?.querySelector("[data-team-local-key]")?.value || "") };
       settingsBody = {
@@ -1012,10 +1056,24 @@ mwEls.model?.addEventListener("change", () => {
 mwEls.appGrid?.addEventListener("click", (event) => {
   const btn = event.target.closest("[data-mw-app]");
   if (!btn) return;
-  const id = btn.dataset.mwApp;
-  if (memberWizardState.apps.has(id)) memberWizardState.apps.delete(id);
-  else memberWizardState.apps.add(id);
+  mwToggleMemberApp(btn.dataset.mwApp);
   renderMemberWizardApps();
+});
+
+mwEls.appGrid?.addEventListener("change", (event) => {
+  const target = event.target;
+  if (!target) return;
+  const appId = target.dataset?.mwAppTool || target.dataset?.mwAppProcedure || "";
+  if (!appId) return;
+  const config = target.closest("[data-mw-app-config]");
+  if (!config) return;
+  const tools = [...config.querySelectorAll("[data-mw-app-tool]")]
+    .filter((el) => el.checked)
+    .map((el) => el.value);
+  const procedures = [...config.querySelectorAll("[data-mw-app-procedure]")]
+    .filter((el) => el.checked)
+    .map((el) => el.value);
+  mwSetAppPermissions(appId, { tools, procedures });
 });
 
 mwEls.selectedSkills?.addEventListener("click", (event) => {

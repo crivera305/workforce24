@@ -88,7 +88,7 @@ async function pollCursorLogin() {
 
 /** Hydrated from `/api/team-settings` (`all_providers`, sourced from `bot/lib/providers.ts`). */
 let allTeamProviders = [];
-let teamAvailableHarnesses = ["cursor", "pi"];
+let teamAvailableHarnesses = ["cursor", "pi", "opencode"];
 /** Runtime disclosures stay open across the re-render a runtime toggle triggers. */
 const openTeamProviderRuntimeIds = new Set();
 
@@ -105,6 +105,7 @@ function harnessDisplayLabel(harnessId) {
   const labels = {
     cursor: "Cursor Agent",
     pi: "Pi",
+    opencode: "OpenCode",
   };
   return labels[harnessId] || String(harnessId || "Pi");
 }
@@ -135,6 +136,8 @@ function teamProviderRuntimeHtml(provider, settings = teamSettingsSnapshot) {
     note = `${harnessDisplayLabel(effectiveHarness)} adapter is not installed yet — runs on Pi until available.`;
   } else if (provider.id === "cursor") {
     note = "Cursor chat runs through the native Cursor Agent harness.";
+  } else if (provider.id === "opencode") {
+    note = "OpenCode chat runs through the native OpenCode harness.";
   } else if (harnessEnabled) {
     note = `Member chat runs on ${harnessDisplayLabel(effectiveHarness)} with workspace tools, sessions, and member apps.`;
   } else {
@@ -335,6 +338,30 @@ function teamProviderConfigHtml(provider, secrets = teamSecretsSnapshot, setting
         <div class="form-actions provider-config-actions">
           <button type="button" class="ghost" data-test-team-deepseek>Validate key</button>
           <button type="button" class="primary" data-save-team-provider-config="deepseek">Save DeepSeek</button>
+        </div>
+      </div>`;
+  }
+  if (provider.id === "opencode") {
+    const configured = Boolean(secrets.OPENCODE_API_KEY);
+    const defaultBase = "https://opencode.ai/inference/openai/v1";
+    const base = settings.opencode?.base_url || defaultBase;
+    return `
+      <div class="team-app-config provider-config-inner" data-team-provider-config="opencode">
+        <div class="provider-config-head">
+          <div>
+            <h4>OpenCode connection</h4>
+            <p class="meta">Uses the bundled opencode-ai CLI and its free gateway models. OPENCODE_API_KEY is optional for paid models; leave blank to keep the current one or enter <span class="mono">-</span> to clear it.</p>
+          </div>
+          <span class="badge ${configured ? "running" : "pending"}">${configured ? "Key saved" : "Optional key"}</span>
+        </div>
+        <label class="provider-field">OPENCODE_API_KEY <span class="meta">optional</span>
+          <input data-team-opencode-key type="password" placeholder="${configured ? "•••••••• (configured)" : "Optional API key"}" autocomplete="off" />
+        </label>
+        ${providerEndpointDetailsHtml("opencode", base, defaultBase)}
+        <p class="meta hidden provider-status-line" data-team-opencode-test-status></p>
+        <div class="form-actions provider-config-actions">
+          <button type="button" class="ghost" data-test-team-opencode>Validate endpoint</button>
+          <button type="button" class="primary" data-save-team-provider-config="opencode">Save OpenCode</button>
         </div>
       </div>`;
   }

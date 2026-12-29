@@ -1,0 +1,95 @@
+/* Approval gates: waiting_approval runs, workspace inbox, and execution decision card. */
+.badge.waiting_approval {
+  background: #fef3e6;
+  color: #9a4b00;
+  border-color: #f8c995;
+}
+
+.badge.rejected {
+  background: #f4f4f5;
+  color: #52525b;
+  border-color: #d4d4d8;
+}
+
+.ws-approvals-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0.5rem 0 1rem;
+  padding: 0.9rem;
+  border: 1px solid #f2c98a;
+  background: #fffaf2;
+  border-radius: 12px;
+}
+
+.ws-approvals-panel[hidden] {
+  display: none;
+}
+
+.ws-approvals-head h3 {
+  margin: 0 0 0.15rem;
+  font-size: 0.95rem;
+}
+
+.ws-approvals-head p {
+  margin: 0;
+}
+
+.ws-approval-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  padding: 0.65rem 0.75rem;
+  background: #ffffff;
+  border: 1px solid #f1e0c2;
+  border-radius: 10px;
+}
+
+.ws-approval-main {
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.ws-approval-message,
+.exec-approval-message {
+  margin: 0.2rem 0 0.3rem;
+  white-space: pre-wrap;
+}
+
+.ws-approval-actions,
+.exec-approval-actions {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.exec-approval-card {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.9rem 1rem;
+  margin: 0.75rem 0 1rem;
+  border: 1px solid #f2c98a;
+  background: #fffaf2;
+  border-radius: 12px;
+}
+
+.exec-approval-body {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.exec-approval-card h3 {
+  margin: 0 0 0.25rem;
+}
+
+.exec-approval-card input {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  margin-top: 0.2rem;
+}

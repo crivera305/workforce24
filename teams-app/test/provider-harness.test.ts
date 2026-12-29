@@ -61,6 +61,8 @@ describe("Provider runtime modes (API / Harness)", () => {
     assert.equal(normalizeHarnessSelection("cursor", "deepseek"), "default");
     assert.equal(normalizeHarnessSelection("cursor", "cursor"), "cursor");
     assert.equal(normalizeHarnessSelection("pi", "anthropic"), "pi");
+    assert.equal(normalizeHarnessSelection("opencode", "opencode"), "opencode");
+    assert.equal(normalizeHarnessSelection("opencode", "deepseek"), "default");
   });
 
   it("exposes harness metadata on the provider catalog", () => {
@@ -72,6 +74,12 @@ describe("Provider runtime modes (API / Harness)", () => {
     assert.equal(byId.get("deepseek")?.default_harness, "pi");
     assert.equal(byId.get("local")?.default_harness, "pi");
     assert.deepEqual(byId.get("openai")?.harness_options, ["default", "pi"]);
+    assert.equal(byId.get("opencode")?.default_harness, "opencode");
+    assert.deepEqual(byId.get("opencode")?.harness_options, ["default", "opencode"]);
+    assert.equal(byId.get("opencode")?.requires_secret, false);
+    assert.equal(byId.get("opencode")?.default_model, "opencode/big-pickle");
+    assert.equal(byId.get("opencode")?.default_base_url, "https://opencode.ai/inference/openai/v1");
+    assert.equal(byId.get("opencode")?.secret, "OPENCODE_API_KEY");
   });
 
   it("persists provider runtime patches without clobbering other providers", () => {
@@ -122,18 +130,29 @@ describe("Provider runtime modes (API / Harness)", () => {
     });
   });
 
-  it("registers Cursor and Pi behind one harness adapter seam", () => {
+  it("registers Cursor, Pi, and OpenCode behind one harness adapter seam", () => {
     const cursor = getHarnessAdapter("cursor");
     const pi = getHarnessAdapter("pi");
+    const opencode = getHarnessAdapter("opencode");
     assert.equal(cursor?.supports("cursor"), true);
     assert.equal(cursor?.supports("deepseek"), false);
     assert.equal(pi?.supports("cursor"), false);
     assert.equal(pi?.supports("deepseek"), true);
+    assert.equal(pi?.supports("opencode"), true);
+    assert.equal(opencode?.supports("opencode"), true);
+    assert.equal(opencode?.supports("deepseek"), false);
     assert.equal(cursor?.capabilities.skills, false);
     assert.equal(pi?.capabilities.skills, true);
+    assert.equal(opencode?.capabilities.tools, true);
+    assert.equal(opencode?.capabilities.streaming, true);
+    assert.equal(opencode?.capabilities.resume, true);
+    assert.equal(opencode?.capabilities.usage, true);
+    assert.equal(opencode?.capabilities.skills, false);
+    assert.equal(opencode?.capabilities.extensions, false);
+    assert.equal(opencode?.capabilities.sessionFile, false);
   });
 
-  it("resolves provider harness defaults to Cursor or Pi", () => {
+  it("resolves provider harness defaults to Cursor, Pi, or OpenCode", () => {
     assert.deepEqual(resolveHarnessForProvider("cursor", "default"), {
       requested: "cursor",
       id: "cursor",
@@ -161,6 +180,26 @@ describe("Provider runtime modes (API / Harness)", () => {
         fellBack: false,
       });
     }
+    assert.deepEqual(resolveHarnessForProvider("opencode", "default"), {
+      requested: "opencode",
+      id: "opencode",
+      fellBack: false,
+    });
+    assert.deepEqual(resolveHarnessForProvider("opencode", "opencode"), {
+      requested: "opencode",
+      id: "opencode",
+      fellBack: false,
+    });
+    assert.deepEqual(resolveHarnessForProvider("opencode", "pi"), {
+      requested: "pi",
+      id: "pi",
+      fellBack: false,
+    });
+    assert.deepEqual(resolveHarnessForProvider("deepseek", "opencode"), {
+      requested: "opencode",
+      id: "pi",
+      fellBack: true,
+    });
   });
 });
 
@@ -236,6 +275,53 @@ describe("Pi harness config and workspace sandbox", () => {
     assert.equal(openai.providerId, "openai");
     assert.equal(openai.api, "openai-responses");
     assert.equal(openai.custom, false);
+  });
+
+  it("targets the OpenCode gateway through Pi's OpenAI-compatible runtime", () => {
+    const opencode = buildPiProviderConfig({
+      provider: "opencode",
+      model: "opencode/big-pickle",
+      baseUrl: "https://opencode.ai/inference/openai/v1/",
+      apiKey: "",
+    });
+    assert.equal(opencode.providerId, "opencode");
+    assert.equal(opencode.modelId, "big-pickle");
+    assert.equal(opencode.api, "openai-completions");
+    assert.equal(opencode.baseUrl, "https://opencode.ai/inference/openai/v1");
+    assert.equal(opencode.apiKey, "public");
+    assert.equal(opencode.custom, true);
+
+    const withKey = buildPiProviderConfig({
+      provider: "opencode",
+      model: "openai/gpt-4.1",
+      baseUrl: "https://opencode.ai/inference/openai/v1",
+      apiKey: "sk-opencode-test",
+    });
+    assert.equal(withKey.modelId, "openai/gpt-4.1");
+    assert.equal(withKey.apiKey, "sk-opencode-test");
+
+    assert.deepEqual(buildPiModelsConfig(opencode), {
+      providers: {
+        opencode: {
+          name: "OpenCode",
+          baseUrl: "https://opencode.ai/inference/openai/v1",
+          api: "openai-completions",
+          models: [
+            {
+              type: "chat",
+              id: "big-pickle",
+              name: "big-pickle",
+              api: "openai-completions",
+              reasoning: false,
+              input: ["text"],
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+              contextWindow: 128_000,
+              maxTokens: 8192,
+            },
+          ],
+        },
+      },
+    });
   });
 
   it("rejects Cursor and empty models for Pi", () => {

@@ -1,0 +1,48 @@
+id: google-calendar-create-event
+name: 'Google Calendar: Create Event'
+description: >-
+  Creates a Google Calendar event from a title, start, and end time.
+members: []
+inputs:
+  - key: summary
+    label: Event title
+    required: true
+    placeholder: Weekly planning
+  - key: start_datetime
+    label: Start (ISO-8601 with offset)
+    required: true
+    placeholder: '2026-12-30T15:00:00-05:00'
+  - key: end_datetime
+    label: End (ISO-8601 with offset)
+    required: true
+    placeholder: '2026-12-30T16:00:00-05:00'
+  - key: timezone
+    label: Timezone (IANA, optional)
+    required: false
+    placeholder: America/New_York
+  - key: location
+    label: Location (optional)
+    required: false
+  - key: description
+    label: Description (optional)
+    required: false
+  - key: attendees
+    label: Attendees (comma-separated emails, optional)
+    required: false
+    placeholder: ada@example.com, grace@example.com
+  - key: calendar_id
+    label: Calendar ID (optional)
+    required: false
+    placeholder: primary
+steps:
+  - name: Create Google Calendar event
+    type: google-calendar.create_event
+    config:
+      summary: '{{input.summary}}'
+      start_datetime: '{{input.start_datetime}}'
+      end_datetime: '{{input.end_datetime}}'
+      timezone: '{{input.timezone}}'
+      location: '{{input.location}}'
+      description: '{{input.description}}'
+      attendees: '{{input.attendees}}'
+      calendar_id: '{{input.calendar_id}}'

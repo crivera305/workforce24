@@ -227,6 +227,164 @@ describe("encrypted backup and restore", () => {
     );
   });
 
+  it("backups and restores one team into a live multi-team instance without clobbering others", () => {
+    const configRoot = newTempDir("teams-backup-team-config-");
+    const outputDir = join(STATE_ROOT, "team-backups");
+    const otherTeam = newTeam("backup-other");
+
+    for (const [teamId, name] of [
+      [TEAM_ID, "Backup Team"],
+      [otherTeam, "Other Team"],
+    ] as const) {
+      mkdirSync(join(configRoot, teamId), { recursive: true });
+      writeFileSync(
+        join(configRoot, teamId, "team.yaml"),
+        `id: ${teamId}\nname: ${name}\nschema_version: 1\n`,
+        "utf8",
+      );
+    }
+    mkdirSync(join(configRoot, TEAM_ID, "policies"), { recursive: true });
+    writeFileSync(
+      join(configRoot, TEAM_ID, "policies", "governance.yaml"),
+      "version: 1\npolicy:\n  require_approval_for_app_writes: true\n",
+      "utf8",
+    );
+
+    const otherRuntimeDir = join(STATE_ROOT, "team", otherTeam);
+    mkdirSync(otherRuntimeDir, { recursive: true });
+    writeFileSync(join(otherRuntimeDir, "other-state.txt"), "other-team-runtime", "utf8");
+
+    const result = backup.createBackup({
+      outputDir,
+      configRoot,
+      teamId: TEAM_ID,
+      keep: 0,
+    });
+    assert.equal(result.scope, "team");
+    assert.equal(result.team_id, TEAM_ID);
+    assert.deepEqual(result.sqlite_snapshots, [`team/${TEAM_ID}/runtime.db`]);
+
+    const manifest = backup.readBackupManifest(result.archive_path);
+    assert.equal(manifest.scope, "team");
+    assert.equal(manifest.team_id, TEAM_ID);
+    assert.equal(
+      manifest.entries.every(
+        (entry) =>
+          entry.path.startsWith(`team/${TEAM_ID}/`) ||
+          entry.path.startsWith(`data-protection/teams/${TEAM_ID}/`) ||
+          entry.path.startsWith(`team-config/${TEAM_ID}/`),
+      ),
+      true,
+    );
+    assert.equal(
+      manifest.entries.some((entry) => entry.path.includes(otherTeam)),
+      false,
+      "team-scoped backup must not include other teams",
+    );
+
+    const verified = backup.verifyBackup(result.archive_path);
+    assert.equal(verified.scope, "team");
+    assert.equal(verified.team_id, TEAM_ID);
+
+    // Restore into a live instance that already runs another team.
+    const liveState = newTempDir("teams-backup-live-state-");
+    const liveConfig = newTempDir("teams-backup-live-config-");
+    mkdirSync(join(liveState, "team", otherTeam), { recursive: true });
+    writeFileSync(
+      join(liveState, "team", otherTeam, "existing.txt"),
+      "other-team-state",
+      "utf8",
+    );
+    mkdirSync(join(liveConfig, otherTeam), { recursive: true });
+    writeFileSync(
+      join(liveConfig, otherTeam, "team.yaml"),
+      `id: ${otherTeam}\nname: Other Team\n`,
+      "utf8",
+    );
+
+    const restored = backup.restoreBackup({
+      archivePath: result.archive_path,
+      targetStateRoot: liveState,
+      restoreConfig: true,
+      targetConfigRoot: liveConfig,
+      teamId: TEAM_ID,
+    });
+    assert.equal(restored.scope, "team");
+    assert.equal(restored.team_id, TEAM_ID);
+    assert.equal(
+      readFileSync(
+        join(liveState, "team", TEAM_ID, "member", "backup-member", "workspace", "notes.txt"),
+        "utf8",
+      ),
+      "workspace-plaintext-marker",
+    );
+    assert.equal(
+      readFileSync(join(liveState, "team", otherTeam, "existing.txt"), "utf8"),
+      "other-team-state",
+      "live state for other teams is preserved",
+    );
+    assert.equal(
+      readFileSync(join(liveConfig, TEAM_ID, "team.yaml"), "utf8"),
+      `id: ${TEAM_ID}\nname: Backup Team\nschema_version: 1\n`,
+    );
+    assert.equal(
+      readFileSync(join(liveConfig, TEAM_ID, "policies", "governance.yaml"), "utf8"),
+      "version: 1\npolicy:\n  require_approval_for_app_writes: true\n",
+    );
+    assert.equal(
+      readFileSync(join(liveConfig, otherTeam, "team.yaml"), "utf8"),
+      `id: ${otherTeam}\nname: Other Team\n`,
+      "live config for other teams is preserved",
+    );
+
+    // Restoring the same team without force is refused (its target dir is now non-empty).
+    assert.throws(
+      () =>
+        backup.restoreBackup({
+          archivePath: result.archive_path,
+          targetStateRoot: liveState,
+          restoreConfig: true,
+          targetConfigRoot: liveConfig,
+          teamId: TEAM_ID,
+        }),
+      /Refusing to restore team/,
+    );
+
+    // Force replaces the target team while still leaving other teams untouched.
+    writeFileSync(join(liveConfig, TEAM_ID, "stale.yaml"), "stale\n", "utf8");
+    writeFileSync(join(liveState, "team", TEAM_ID, "stale-state.txt"), "stale\n", "utf8");
+    const forced = backup.restoreBackup({
+      archivePath: result.archive_path,
+      targetStateRoot: liveState,
+      restoreConfig: true,
+      targetConfigRoot: liveConfig,
+      teamId: TEAM_ID,
+      force: true,
+    });
+    assert.equal(forced.scope, "team");
+    assert.equal(existsSync(join(liveConfig, TEAM_ID, "stale.yaml")), false);
+    assert.equal(existsSync(join(liveState, "team", TEAM_ID, "stale-state.txt")), false);
+    assert.equal(
+      readFileSync(join(liveState, "team", otherTeam, "existing.txt"), "utf8"),
+      "other-team-state",
+    );
+    assert.equal(
+      readFileSync(join(liveConfig, otherTeam, "team.yaml"), "utf8"),
+      `id: ${otherTeam}\nname: Other Team\n`,
+    );
+
+    // Mismatched team assertion fails closed.
+    assert.throws(
+      () =>
+        backup.restoreBackup({
+          archivePath: result.archive_path,
+          targetStateRoot: newTempDir("teams-backup-team-mismatch-"),
+          teamId: otherTeam,
+        }),
+      /Archive is for team/,
+    );
+  });
+
   it("prunes old backups, excludes its own output directory, and skips symlinks", () => {
     const nestedOut = join(STATE_ROOT, "nested-backups");
     const base = Date.UTC(2026, 0, 1, 0, 0, 0);

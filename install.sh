@@ -15,6 +15,7 @@
 #   TEAMS_UI_PASSWORD    portal password (default: generated)
 #   TEAMS_UI_PORT        host port (default: 3924)
 #   TEAMS_STATE_ROOT     state directory (default: ~/.local/state/teams-app)
+#   TEAMS_TEAM_HOST_DIR  team configuration directory (default: ~/.local/state/teams-app-config)
 #   WORKFORCE24_NO_OPEN=1    skip opening the browser
 set -eu
 
@@ -23,6 +24,7 @@ WORKFORCE24_SOURCE_URL="${WORKFORCE24_SOURCE_URL:-__WORKFORCE24_SOURCE_URL__}"
 WORKFORCE24_REPO_URL="${WORKFORCE24_REPO_URL:-}"
 TEAMS_UI_PORT="${TEAMS_UI_PORT:-3924}"
 TEAMS_STATE_ROOT="${TEAMS_STATE_ROOT:-$HOME/.local/state/teams-app}"
+TEAMS_TEAM_HOST_DIR="${TEAMS_TEAM_HOST_DIR:-$HOME/.local/state/teams-app-config}"
 
 say() {
   printf '%s\n' "$*"
@@ -71,7 +73,7 @@ ensure_env() {
 }
 
 printf '\033[1m  Workforce24 Installer\033[0m\n'
-printf '\033[2m  Members your team can actually delegate to\033[0m\n\n'
+printf '\033[2m  Multiplayer AI Teams Framework\033[0m\n\n'
 
 # --- Preflight -------------------------------------------------------------
 need curl "Install curl (https://curl.se) and re-run the installer."
@@ -133,6 +135,7 @@ existing_key="$(read_env_value TEAMS_SECRETS_KEY || true)"
 existing_user="$(read_env_value TEAMS_UI_USERNAME || true)"
 existing_pass="$(read_env_value TEAMS_UI_PASSWORD || true)"
 existing_state="$(read_env_value TEAMS_STATE_ROOT || true)"
+existing_team_host="$(read_env_value TEAMS_TEAM_HOST_DIR || true)"
 
 secrets_key="${existing_key:-$(generate_secret)}"
 username="${TEAMS_UI_USERNAME:-${existing_user:-demo}}"
@@ -140,6 +143,10 @@ password="${TEAMS_UI_PASSWORD:-${existing_pass:-$(generate_password)}}"
 state_root="${existing_state:-$TEAMS_STATE_ROOT}"
 case "$state_root" in
   "~/"*) state_root="$HOME/${state_root#\~/}" ;;
+esac
+team_host_dir="${existing_team_host:-$TEAMS_TEAM_HOST_DIR}"
+case "$team_host_dir" in
+  "~/"*) team_host_dir="$HOME/${team_host_dir#\~/}" ;;
 esac
 
 if [ ! -f "$ENV_FILE" ]; then
@@ -153,6 +160,7 @@ ensure_env TEAMS_SECRETS_KEY "$secrets_key"
 ensure_env TEAMS_UI_USERNAME "$username"
 ensure_env TEAMS_UI_PASSWORD "$password"
 ensure_env TEAMS_STATE_ROOT "$state_root"
+ensure_env TEAMS_TEAM_HOST_DIR "$team_host_dir"
 umask 077
 
 # Read back the effective credentials (respects any pre-existing values).
@@ -162,12 +170,31 @@ state_root="$(read_env_value TEAMS_STATE_ROOT)"
 case "$state_root" in
   "~/"*) state_root="$HOME/${state_root#\~/}" ;;
 esac
-mkdir -p "$state_root"
-chmod 700 "$state_root"
+team_host_dir="$(read_env_value TEAMS_TEAM_HOST_DIR)"
+case "$team_host_dir" in
+  "~/"*) team_host_dir="$HOME/${team_host_dir#\~/}" ;;
+esac
+mkdir -p "$state_root" "$team_host_dir"
+chmod 700 "$state_root" "$team_host_dir"
+
+# Upgrade path: relocate team blueprints left in an older checkout to mounted
+# host storage. Existing destination teams are never overwritten.
+if [ -d "$APP_DIR/team" ]; then
+  moved=0
+  for entry in "$APP_DIR"/team/*; do
+    [ -e "$entry" ] || continue
+    name="$(basename "$entry")"
+    [ -e "$team_host_dir/$name" ] && continue
+    mv "$entry" "$team_host_dir/$name"
+    moved=$((moved + 1))
+  done
+  rmdir "$APP_DIR/team" 2>/dev/null || true
+  [ "$moved" -gt 0 ] && say "-> Relocated $moved team configuration(s) to $team_host_dir"
+fi
 
 # --- Start the stack -------------------------------------------------------
 say "-> Building and starting Workforce24 with Docker Compose (first run can take a few minutes)"
-TEAMS_UI_PORT="$TEAMS_UI_PORT" TEAMS_STATE_HOST_DIR="$state_root" docker compose up -d --build
+TEAMS_UI_PORT="$TEAMS_UI_PORT" TEAMS_STATE_HOST_DIR="$state_root" TEAMS_TEAM_HOST_DIR="$team_host_dir" docker compose up -d --build
 
 HEALTH_URL="http://127.0.0.1:${TEAMS_UI_PORT}/api/health"
 say "-> Waiting for Teams to become healthy at http://127.0.0.1:${TEAMS_UI_PORT}"

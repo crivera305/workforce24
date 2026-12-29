@@ -3,7 +3,7 @@
 ## Launch announcement
 
 **Subject options (A/B test):**
-1. `Members your team can actually delegate to` (43)
+1. `Multiplayer AI Teams Framework` (31)
 2. `Workforce24 Teams installs in one line` (34)
 3. `AI optional. Audit trail included.` (35)
 
@@ -22,7 +22,7 @@
 > Every run records its trigger, steps, model route, tool calls, outputs, and failures, so you can inspect what happened and improve it.
 >
 > A few details:
-> - 9 real app integrations, 25 member role templates, 35 app workflow starters
+> - 9 real app integrations, 32 member role templates, 35 app workflow starters
 > - Models from Cursor, OpenAI, Anthropic, DeepSeek, or a local model — or none at all
 > - Config in plain YAML and Git; AES-256-GCM encrypted credentials; sandboxed member workspaces
 > - Installs locally in one line with Docker Desktop

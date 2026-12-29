@@ -2,6 +2,7 @@ COMPOSE := docker compose
 SERVICE := teams-app
 PORT := $(or $(TEAMS_UI_PORT),3924)
 STATE_DIR ?= $(if $(TEAMS_STATE_HOST_DIR),$(TEAMS_STATE_HOST_DIR),$(HOME)/.local/state/teams-app)
+TEAM_DIR ?= $(if $(TEAMS_TEAM_HOST_DIR),$(TEAMS_TEAM_HOST_DIR),$(HOME)/.local/state/teams-app-config)
 
 .PHONY: secrets-init docker-build docker-up docker-down docker-bash docker-logs docker-test docker-verify
 
@@ -23,7 +24,7 @@ docker-up:
 		echo "No portal login configured. Set TEAMS_UI_USERNAME and TEAMS_UI_PASSWORD in teams-app/.env.local (or the host environment) first."; \
 		exit 1; \
 	fi
-	@mkdir -p "$(STATE_DIR)" && chmod 700 "$(STATE_DIR)"
+	@mkdir -p "$(STATE_DIR)" "$(TEAM_DIR)" && chmod 700 "$(STATE_DIR)" "$(TEAM_DIR)"
 	$(COMPOSE) up -d --renew-anon-volumes
 	@echo "Teams UI running at http://teams.localhost:$(PORT) (bound to 127.0.0.1)"
 

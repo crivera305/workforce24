@@ -141,3 +141,54 @@ describe("member header app shortcuts", () => {
     assert.match(css, /\.mw-topbar-apps \.mw-topbar-app-chip:focus-visible\s*\{/);
   });
 });
+
+describe("member header switcher dropdown", () => {
+  const read = (rel: string) => readFileSync(join(projectRoot, rel), "utf8");
+  const html = () => readFileSync(join(projectRoot, "ui/public/index.html"), "utf8");
+  const src = () => readClientAppSource();
+  const styles = () => readClientAsset("styles.css").text;
+
+  it("turns the member header name into a dropdown button with a menu", () => {
+    const page = html();
+    assert.equal(page.includes('id="member-switcher"'), true);
+    assert.equal(page.includes('id="member-switcher-btn"'), true);
+    assert.equal(page.includes('aria-haspopup="listbox"'), true);
+    assert.equal(page.includes('id="member-switcher-menu"'), true);
+    assert.equal(page.includes('id="detail-name"'), true);
+    assert.equal(page.includes("mw-member-switcher-chevron"), true);
+
+    const js = src();
+    assert.equal(js.includes("function openMemberSwitcherMenu()"), true);
+    assert.equal(js.includes("function closeMemberSwitcherMenu(options)"), true);
+    assert.equal(js.includes('data-member-switcher-id="${escapeHtml(id)}"'), true);
+    assert.equal(js.includes("memberSwitcherTargetPath(memberId)"), true);
+    assert.match(js, /navigate\(memberSwitcherTargetPath\(memberId\)\)/);
+  });
+
+  it("preserves the current section when switching members and falls back to Home for chat", () => {
+    const js = src();
+    assert.equal(js.includes("function memberSwitcherTargetPath(memberId)"), true);
+    assert.match(js, /section === "settings"[\s\S]*?memberSettingsTabPath\(activeMemberSettingsTab\)/);
+    assert.match(js, /target = "instructions"/);
+    assert.match(js, /section !== "chat" && section !== "chats"/);
+    assert.match(js, /return teamHash\(`\$\{memberBasePath\(\)\}\/\$\{encodeURIComponent\(memberId\)\}\/\$\{target\}`\)/);
+  });
+
+  it("closes the switcher menu on outside click, Escape, and member navigation", () => {
+    const js = src();
+    assert.match(js, /document\.addEventListener\("click",[\s\S]*?event\.target\.closest\?\.\("#member-switcher"\)\) return;\s*closeMemberSwitcherMenu\(\);/);
+    assert.match(js, /event\.key !== "Escape" \|\| !memberSwitcherOpen[\s\S]*?closeMemberSwitcherMenu\(\{ focusButton: true \}\)/);
+    const shell = read("ui/client/app/13-providers-and-team-settings.js");
+    assert.equal(shell.includes("closeMemberSwitcherMenu()"), true);
+  });
+
+  it("styles the switcher button, chevron, and member menu", () => {
+    const css = styles();
+    assert.match(css, /\.mw-member-switcher\s*\{[^}]*position: relative;/s);
+    assert.match(css, /\.mw-member-switcher-btn\s*\{/);
+    assert.match(css, /\.mw-member-switcher-menu\s*\{/);
+    assert.match(css, /\.mw-member-switcher-menu\.hidden\s*\{[^}]*display: none;/s);
+    assert.match(css, /\.mw-member-switcher-item\.is-current\s*\{/);
+    assert.match(css, /@media \(max-width:\s*900px\)\s*\{\s*\.mw-member-switcher-menu\s*\{[^}]*position: fixed;/s);
+  });
+});

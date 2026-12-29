@@ -243,6 +243,57 @@ describe("retention policy and purge", () => {
     assert.equal(saved.executions_days, defaults.executions_days);
     assert.equal(retention.loadRetentionPolicy(teamA).chats_days, 14);
     assert.equal(retention.loadRetentionPolicy(teamB).chats_days, defaults.chats_days);
+
+    const policyPath = paths.teamPaths(teamA).retentionPolicyPath;
+    assert.equal(policyPath, join(paths.teamPaths(teamA).policiesRoot, "retention.yaml"));
+    assert.equal(existsSync(policyPath), true);
+    const stored = yamlMod.readYamlFile<{ version: number; policy: Record<string, unknown> }>(
+      policyPath,
+    );
+    assert.equal(stored.version, 1);
+    assert.equal(stored.policy.chats_days, 14);
+    assert.equal(stored.policy.logs_days, 0);
+    assert.equal(
+      existsSync(join(audit.dataProtectionDir(), "teams", teamA, "retention-policy.json")),
+      false,
+      "policy must not remain in runtime state",
+    );
+  });
+
+  it("migrates a legacy encrypted retention policy into team config", () => {
+    const teamId = newTeam("dp-policy-legacy");
+    const legacyPath = join(
+      audit.dataProtectionDir(),
+      "teams",
+      teamId,
+      "retention-policy.json",
+    );
+    crypto.writeEncryptedJsonFile(legacyPath, {
+      policy: {
+        chats_days: 11,
+        executions_days: 22,
+        logs_days: 33,
+        builder_sessions_days: 44,
+        usage_analytics_days: 55,
+      },
+    });
+
+    assert.equal(retention.migrateLegacyRetentionPolicyForTeam(teamId), true);
+    assert.equal(existsSync(legacyPath), false, "legacy file is removed after migration");
+    const policy = retention.loadRetentionPolicy(teamId);
+    assert.deepEqual(policy, {
+      chats_days: 11,
+      executions_days: 22,
+      logs_days: 33,
+      builder_sessions_days: 44,
+      usage_analytics_days: 55,
+    });
+    const stored = yamlMod.readYamlFile<{ version: number; policy: Record<string, unknown> }>(
+      paths.teamPaths(teamId).retentionPolicyPath,
+    );
+    assert.equal(stored.version, 1);
+    assert.equal(stored.policy.chats_days, 11);
+    assert.equal(retention.migrateLegacyRetentionPolicyForTeam(teamId), false, "idempotent");
   });
 
   it("purges expired chats, logs, and usage analytics while preserving fresh and durable data", async () => {

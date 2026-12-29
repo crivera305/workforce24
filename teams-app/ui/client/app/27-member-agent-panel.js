@@ -109,6 +109,155 @@ function mwAgentPanelBrainHtml(memories) {
     .join("");
 }
 
+function mwAgentPanelProviderList(member) {
+  const fromOptions =
+    typeof mwProviderOptions === "function" ? mwProviderOptions() : [];
+  const enabled = (Array.isArray(fromOptions) ? fromOptions : [])
+    .filter((provider) => provider && provider.id)
+    .map((provider) => ({ id: provider.id, label: provider.label || provider.id }));
+  const teamProviders = (Array.isArray(state?.providers) ? state.providers : [])
+    .filter((provider) => provider && provider.id)
+    .map((provider) => ({ id: provider.id, label: provider.label || provider.id }));
+  const list = enabled.length ? enabled : teamProviders;
+  const current = member?.provider || "";
+  if (current && !list.some((provider) => provider.id === current)) {
+    const entry = typeof findProviderEntry === "function" ? findProviderEntry(current) : null;
+    return [{ id: current, label: entry?.label || current }, ...list];
+  }
+  return list.length ? list : [{ id: current || "cursor", label: current || "Cursor" }];
+}
+
+function mwAgentPanelModelsFor(provider) {
+  if (mwAgentPanelState.modelsProvider === provider && Array.isArray(mwAgentPanelState.models)) {
+    return mwAgentPanelState.models;
+  }
+  return [];
+}
+
+function mwAgentPanelModelOptionsHtml(provider, selectedModel) {
+  const fallback =
+    typeof defaultModelForProvider === "function" ? defaultModelForProvider(provider) : "auto";
+  const current = selectedModel || fallback || "auto";
+  const models = mwAgentPanelModelsFor(provider).filter(
+    (model) => model && model.id && (!model.provider || model.provider === provider),
+  );
+  if (provider === "local" && !models.length) {
+    return current
+      ? `<option value="${escapeHtml(current)}" selected>${escapeHtml(current)}</option>`
+      : `<option value="">No local models available</option>`;
+  }
+  const optionHtml = (model) =>
+    `<option value="${escapeHtml(model.id)}"${model.id === current ? " selected" : ""}>${escapeHtml(model.label || model.id)}</option>`;
+  const pieces = [];
+  if (provider === "local" && models.length) {
+    const splash = models.filter(
+      (model) => typeof isSplashModelOption === "function" && isSplashModelOption(model),
+    );
+    const primary = models.filter((model) => !splash.includes(model));
+    if (splash.length) {
+      pieces.push(
+        `<optgroup label="Splash (Inco Qwen)">${splash.map(optionHtml).join("")}</optgroup>`,
+      );
+    }
+    if (primary.length) {
+      pieces.push(
+        `<optgroup label="LM Studio / Ollama">${primary.map(optionHtml).join("")}</optgroup>`,
+      );
+    }
+  } else {
+    const list = models.length ? models : [{ id: current, label: current }];
+    pieces.push(list.map(optionHtml).join(""));
+  }
+  if (!models.some((model) => model.id === current)) {
+    pieces.push(
+      `<option value="${escapeHtml(current)}" selected>${escapeHtml(current)} (current)</option>`,
+    );
+  }
+  return pieces.join("");
+}
+
+function mwAgentPanelAiHtml(member) {
+  const providers = mwAgentPanelProviderList(member);
+  const provider = member.provider || "cursor";
+  const model = member.model || "auto";
+  const providerOptions = providers
+    .map(
+      (entry) =>
+        `<option value="${escapeHtml(entry.id)}"${entry.id === provider ? " selected" : ""}>${escapeHtml(entry.label || entry.id)}</option>`,
+    )
+    .join("");
+  const modelOptions = mwAgentPanelModelOptionsHtml(provider, model);
+  const noLocalModels =
+    provider === "local" &&
+    mwAgentPanelState.modelsProvider === provider &&
+    !mwAgentPanelModelsFor(provider).length;
+  return `
+    <div class="mw-ctx-section mw-ctx-ai">
+      <p class="mw-ctx-eyebrow">AI provider &amp; model</p>
+      <label class="mw-ctx-field">
+        <span>Provider</span>
+        <select class="mw-ctx-select" data-mw-ctx-provider aria-label="AI provider for this agent">${providerOptions}</select>
+      </label>
+      <label class="mw-ctx-field">
+        <span>Model</span>
+        <select class="mw-ctx-select" data-mw-ctx-model aria-label="AI model for this agent"${noLocalModels ? " disabled" : ""}>${modelOptions}</select>
+      </label>
+      <button type="button" class="mw-ctx-link" data-mw-ctx-goto="settings/ai">Open AI settings ${mwCtxArrowSvg()}</button>
+    </div>`;
+}
+
+async function mwAgentPanelEnsureModels(provider) {
+  if (!provider || mwAgentPanelState.modelsLoading) return;
+  if (mwAgentPanelState.modelsProvider === provider && Array.isArray(mwAgentPanelState.models)) return;
+  const memberId = activeMemberId;
+  const loadToken = ++mwAgentPanelState.modelsToken;
+  mwAgentPanelState.modelsLoading = true;
+  try {
+    const models = await loadModelsForProvider(provider);
+    if (memberId !== activeMemberId || loadToken !== mwAgentPanelState.modelsToken) return;
+    mwAgentPanelState.modelsProvider = provider;
+    mwAgentPanelState.models = Array.isArray(models) ? models : [];
+  } catch {
+    if (memberId !== activeMemberId || loadToken !== mwAgentPanelState.modelsToken) return;
+    mwAgentPanelState.modelsProvider = provider;
+    mwAgentPanelState.models = [];
+  } finally {
+    if (memberId === activeMemberId && loadToken === mwAgentPanelState.modelsToken) {
+      mwAgentPanelState.modelsLoading = false;
+      renderMemberAgentPanel();
+    }
+  }
+}
+
+async function mwAgentPanelSaveAi(patch) {
+  const memberId = activeMemberId;
+  if (!memberId) return;
+  const payload = await api(`/api/members/${encodeURIComponent(memberId)}`, {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+  if (memberId !== activeMemberId) return;
+  if (patch.provider !== undefined) {
+    mwAgentPanelState.models = null;
+    mwAgentPanelState.modelsProvider = "";
+    mwAgentPanelState.modelsLoading = false;
+    mwAgentPanelState.modelsToken += 1;
+  }
+  const detail =
+    memberDetailCache && memberDetailCache.member?.id === memberId ? memberDetailCache : null;
+  if (detail && payload?.member) {
+    detail.member = { ...detail.member, ...payload.member };
+    if (Array.isArray(state.members)) {
+      state.members = state.members.map((entry) =>
+        entry && entry.id === memberId ? { ...entry, ...payload.member } : entry,
+      );
+    }
+    renderMemberDetail(detail);
+  } else {
+    await mwAgentPanelReloadDetail(memberId);
+  }
+}
+
 function renderMemberAgentPanel() {
   const host = mwAgentPanelEl();
   if (!host) return;
@@ -127,6 +276,7 @@ function renderMemberAgentPanel() {
   const initial = (name || "A").trim().slice(0, 1).toUpperCase() || "A";
   const description = String(member.description || detail?.instructions || detail?.agents_md || "").trim();
   const appRows = mwAgentPanelAppRows(detail);
+  const aiHtml = mwAgentPanelAiHtml(member);
   const skillsHtml = mwAgentPanelSkillsHtml(detail);
   const sameMember = mwAgentPanelState.memberId === memberId;
   const memories = sameMember ? mwAgentPanelState.memories : null;
@@ -153,6 +303,7 @@ function renderMemberAgentPanel() {
         ${mwCtxSettingsSvg()}Edit agent
       </button>
     </div>
+    ${aiHtml}
     <div class="mw-ctx-section">
       <p class="mw-ctx-eyebrow">Apps &amp; permissions</p>
       ${appRows || `<p class="mw-ctx-desc">No apps allowed for this agent yet.</p>`}
@@ -173,6 +324,12 @@ function renderMemberAgentPanel() {
       <button type="button" class="mw-ctx-link" data-mw-ctx-goto="scheduler">Open automations ${mwCtxArrowSvg()}</button>
     </div>`;
   if (typeof renderMemberHomeDashboard === "function") renderMemberHomeDashboard();
+  if (sameMember) {
+    const provider = member.provider || "cursor";
+    if (mwAgentPanelState.modelsProvider !== provider) {
+      void mwAgentPanelEnsureModels(provider);
+    }
+  }
 }
 
 async function loadMemberAgentPanel(memberId = activeMemberId, { force = true } = {}) {
@@ -187,6 +344,10 @@ async function loadMemberAgentPanel(memberId = activeMemberId, { force = true } 
     mwAgentPanelState.memberId = memberId;
     mwAgentPanelState.memories = null;
     mwAgentPanelState.schedules = null;
+    mwAgentPanelState.models = null;
+    mwAgentPanelState.modelsProvider = "";
+    mwAgentPanelState.modelsLoading = false;
+    mwAgentPanelState.modelsToken += 1;
   }
   mwAgentPanelState.loading = true;
   renderMemberAgentPanel();
@@ -290,6 +451,36 @@ async function mwAgentPanelSetAppAllowed(appId, enabled) {
   });
 
   host.addEventListener("change", async (event) => {
+    const providerSelect = event.target.closest("[data-mw-ctx-provider]");
+    if (providerSelect && activeMemberId) {
+      const provider = providerSelect.value || "";
+      if (!provider) return;
+      const label = providerSelect.selectedOptions?.[0]?.textContent || provider;
+      providerSelect.disabled = true;
+      try {
+        await mwAgentPanelSaveAi({ provider });
+        toast(`AI provider set to ${label}`);
+      } catch (err) {
+        toast(err.message || "Could not update AI provider", true);
+        renderMemberAgentPanel();
+      }
+      return;
+    }
+    const modelSelect = event.target.closest("[data-mw-ctx-model]");
+    if (modelSelect && activeMemberId) {
+      const model = modelSelect.value || "";
+      if (!model) return;
+      const label = modelSelect.selectedOptions?.[0]?.textContent || model;
+      modelSelect.disabled = true;
+      try {
+        await mwAgentPanelSaveAi({ model });
+        toast(`Model set to ${label}`);
+      } catch (err) {
+        toast(err.message || "Could not update model", true);
+        renderMemberAgentPanel();
+      }
+      return;
+    }
     const toggle = event.target.closest("[data-mw-ctx-app]");
     if (!toggle || !activeMemberId) return;
     const appId = toggle.dataset.mwCtxApp || "";

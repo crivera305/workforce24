@@ -105,7 +105,7 @@ Attach the 2–3 minute demo recorded with `YC_DEMO_WALKTHROUGH.md` (limit: 3 mi
 > enterprise product with unlimited agents, team delegation, multi-step workflows,
 > execution trails, RBAC, SSO, and compliance controls, on the same account.
 >
-> Today the working product ships 9 real app integrations, 25 member role templates,
+> Today the working product ships 9 real app integrations, 32 member role templates,
 > 35 app workflow starters, a conversational Builder Studio, a Marketplace, login with
 > SSO/passkeys/2FA, encryption at rest, and auditable SOC 2 and HIPAA control
 > programs — no users or revenue yet `[FOUNDER: update if that changes before submitting]`.
@@ -138,8 +138,8 @@ Attach the 2–3 minute demo recorded with `YC_DEMO_WALKTHROUGH.md` (limit: 3 mi
 > environment.
 > - **Integrations:** 9 real apps — HubSpot, GitHub, Slack, Twilio, ElevenLabs,
 > Browser (bundled headless Chromium sidecar), Runway, OpenAI Image, FTP — with 35
-> ready-made app workflows plus 6 catalog workflows.
-> - **Catalog:** 25 member role templates (CEO, COO, CTO, Software Engineer, Support,
+> ready-made app workflows plus 8 catalog workflows.
+> - **Catalog:** 32 member role templates (CEO, COO, CTO, Software Engineer, Support,
 > Sales, HR, Finance, …).
 > - **Auth & security:** portal login with sessions, TOTP 2FA, WebAuthn passkeys, OIDC
 > SSO, RBAC, rate limiting, CSP; AES-256-GCM encryption at rest for secrets and
@@ -208,7 +208,7 @@ active users, not signups.
 `[FOUNDER: write the real story — this is one of the most important answers.]`
 Useful raw material from the repo (use only what is true):
 
-- The seed team `VisitorHive` ([team/1](teams-app/team/1/team.yaml)) is modelled on a
+- The seed team `VisitorHive` ([team-seeds/1](teams-app/team-seeds/1/team.yaml)) is modelled on a
 real PHP 7.2 / Symfony 4.4 product workflow: HubSpot backlog ticket prequalification,
 GitHub Dependabot vulnerabilities → HubSpot ticket, HubSpot bug-ticket triage with
 code pointers → Slack, PR risk brief.

@@ -24,7 +24,7 @@ Applies to all personnel, contractors, and systems that create, process, store,
 or transmit Workforce24 information or customer data, including:
 
 - the `teams-app` control plane (bot, UI, runtime state, backups)
-- committed configuration (`teams-app/team/`, catalog, marketplace)
+- shipped configuration (`teams-app/catalog/`, `teams-app/team-seeds/`, marketplace) and mounted team configuration (`TEAMS_TEAM_ROOT`)
 - hosted infrastructure, endpoints, and SaaS/cloud subservice providers
 - source code, CI/CD, and development environments
 

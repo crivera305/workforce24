@@ -43,6 +43,24 @@ function normalizeSkillPermissions(
   };
 }
 
+/**
+ * Normalize app permissions. When `fallback` is "all", any permissions the
+ * caller omitted default to every tool and procedure declared by the app so a
+ * newly configured member is functional in chat immediately.
+ */
+export function normalizeAppPermissions(
+  app: SkillSummary,
+  input?: Partial<AppPermissions> | null,
+  fallback: "none" | "all" = "none",
+): AppPermissions {
+  const defaultTools = fallback === "all" ? app.tools : [];
+  const defaultProcedures = fallback === "all" ? app.procedures : [];
+  return normalizeSkillPermissions(app, {
+    tools: Array.isArray(input?.tools) ? input.tools : defaultTools,
+    procedures: Array.isArray(input?.procedures) ? input.procedures : defaultProcedures,
+  });
+}
+
 export function readAssignedSkill(memberId: string, skillId: string): AssignedSkill | null {
   const path = assignedSkillPath(memberId, skillId);
   if (!existsSync(path)) return null;

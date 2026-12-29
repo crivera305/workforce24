@@ -10,7 +10,7 @@ function adminRouteFromHash() {
   if (currentPath() === "/admin/hipaa") {
     return { section: "hipaa", canonicalPath: "/admin/compliance/hipaa" };
   }
-  const match = currentPath().match(/^\/admin(?:\/(members|workflows|skills|apps))?$/);
+  const match = currentPath().match(/^\/admin(?:\/(members|workflows|skills|apps|integrations))?$/);
   if (!match) return null;
   const section = match[1] || "home";
   return { section };
@@ -55,6 +55,7 @@ function setAdminSection(section) {
   document.getElementById("admin-members-panel").classList.toggle("hidden", adminSection !== "members");
   document.getElementById("admin-workflows-panel").classList.toggle("hidden", adminSection !== "workflows");
   document.getElementById("admin-skills-panel").classList.toggle("hidden", adminSection !== "apps");
+  document.getElementById("admin-integrations-panel")?.classList.toggle("hidden", adminSection !== "integrations");
   document.getElementById("admin-skillmd-panel")?.classList.toggle("hidden", adminSection !== "skills");
   const onCompliance = adminSection === "soc2" || adminSection === "hipaa";
   document.getElementById("admin-compliance-panel")?.classList.toggle("hidden", !onCompliance);
@@ -85,6 +86,11 @@ function setAdminSection(section) {
     document.getElementById("team-description").textContent =
       "Procedural SKILL.md knowledge imported from SkillMD.";
     document.title = "Skills · Team";
+  } else if (adminSection === "integrations") {
+    document.getElementById("team-name").textContent = "Integrations";
+    document.getElementById("team-description").textContent =
+      "Shared platform integration credentials used across every team.";
+    document.title = "Integrations · Team";
   } else if (adminSection === "soc2" || adminSection === "hipaa") {
     const framework = complianceFrameworkForSection(adminSection);
     const isHipaa = framework === "hipaa";
@@ -524,11 +530,138 @@ async function refreshAdmin(section = adminSection) {
   setAdminSection(section);
   if (section === "soc2" || section === "hipaa") {
     await loadComplianceReadiness(true);
+  } else if (section === "integrations") {
+    await loadPlatformIntegrations();
   }
 }
 
+let platformIntegrationsState = [];
+
+function platformIntegrationSourceLabel(integration) {
+  if (!integration?.configured) return "Not configured";
+  if (integration.source === "environment") return "Using environment variable";
+  return "Configured for all teams";
+}
+
+function renderPlatformIntegrations(statusMessage = "") {
+  const root = document.getElementById("admin-integrations-list");
+  if (!root) return;
+  if (!platformIntegrationsState.length) {
+    root.innerHTML = `<p class="meta">No platform integrations are available.</p>`;
+    return;
+  }
+  root.innerHTML = platformIntegrationsState
+    .map((integration) => {
+      const configured = Boolean(integration.configured);
+      const isComposio = integration.id === "composio";
+      const inputId = `platform-integration-${escapeHtml(integration.id)}-key`;
+      const statusId = `platform-integration-${escapeHtml(integration.id)}-status`;
+      const docs = integration.docs_url
+        ? `<a class="ghost" href="${escapeHtml(integration.docs_url)}" target="_blank" rel="noreferrer">Open ${escapeHtml(integration.name)} API keys</a>`
+        : "";
+      const hint = isComposio
+        ? "Create or copy a Composio Project API key (starts with <code>ak_</code>) with <strong>Write All</strong> checked (or Auth configs write, Connected accounts write, and Tool execution (Legacy) write). Key permissions cannot be changed after creation. One key is shared by every team."
+        : "Paste the integration credential shared by every team.";
+      return `
+        <article class="provider-card settings-app-card is-on" data-platform-integration="${escapeHtml(integration.id)}">
+          <div class="provider-card-head">
+            <div class="provider-copy">
+              <div class="provider-title-row">
+                <strong class="provider-name">${escapeHtml(integration.name)}</strong>
+                <span class="provider-status ${configured ? "is-ready" : "is-setup"}">
+                  <span class="provider-status-dot" aria-hidden="true"></span>${configured ? "Configured" : "Missing"}
+                </span>
+              </div>
+              <p class="provider-blurb">${escapeHtml(integration.description || "")}</p>
+            </div>
+          </div>
+          <div class="team-app-config">
+            <p class="meta">${hint}</p>
+            <label>${escapeHtml(integration.name)} API key
+              <input id="${inputId}" type="password" placeholder="${configured ? "•••••••• (configured) — paste a new key to replace" : "Paste API key"}" autocomplete="off" />
+            </label>
+            <p class="meta" id="${statusId}" aria-live="polite">${escapeHtml(statusMessage || platformIntegrationSourceLabel(integration))}</p>
+            <div class="form-actions">
+              <button type="button" class="primary" data-save-platform-integration="${escapeHtml(integration.id)}">Validate &amp; save</button>
+              ${configured ? `<button type="button" class="ghost danger" data-clear-platform-integration="${escapeHtml(integration.id)}">Clear key</button>` : ""}
+              ${docs}
+            </div>
+          </div>
+        </article>`;
+    })
+    .join("");
+}
+
+async function loadPlatformIntegrations(statusMessage = "") {
+  const root = document.getElementById("admin-integrations-list");
+  if (root && !platformIntegrationsState.length) {
+    root.innerHTML = `<p class="meta">Loading integrations…</p>`;
+  }
+  try {
+    const payload = await api("/api/platform/integrations");
+    platformIntegrationsState = Array.isArray(payload.integrations) ? payload.integrations : [];
+    renderPlatformIntegrations(statusMessage);
+  } catch (err) {
+    platformIntegrationsState = [];
+    if (root) {
+      root.innerHTML = `<p class="meta">Could not load integrations: ${escapeHtml(err.message || String(err))}</p>`;
+    }
+  }
+}
+
+async function submitPlatformIntegration(integrationId, apiKey, statusMessage = "") {
+  const integration = platformIntegrationsState.find((item) => item.id === integrationId);
+  const statusEl = document.getElementById(`platform-integration-${integrationId}-status`);
+  if (statusEl && !statusMessage) statusEl.textContent = "Validating with Composio…";
+  try {
+    const payload = await api(`/api/platform/integrations/${encodeURIComponent(integrationId)}`, {
+      method: "POST",
+      body: JSON.stringify({ api_key: apiKey }),
+    });
+    platformIntegrationsState = Array.isArray(payload.integrations) ? payload.integrations : [];
+    renderPlatformIntegrations(statusMessage);
+    toast(statusMessage || `${integration?.name || integrationId} saved for all teams`);
+  } catch (err) {
+    if (statusEl) statusEl.textContent = err.message || "Could not save integration key";
+    toast(err.message || "Could not save integration key", true);
+  }
+}
+
+document.getElementById("admin-integrations-list")?.addEventListener("click", async (event) => {
+  const saveBtn = event.target.closest?.("[data-save-platform-integration]");
+  if (saveBtn) {
+    const integrationId = saveBtn.dataset.savePlatformIntegration;
+    const input = document.getElementById(`platform-integration-${integrationId}-key`);
+    const apiKey = String(input?.value || "").trim();
+    if (!apiKey) {
+      const statusEl = document.getElementById(`platform-integration-${integrationId}-status`);
+      if (statusEl) statusEl.textContent = "Paste an API key first.";
+      return;
+    }
+    saveBtn.disabled = true;
+    try {
+      await submitPlatformIntegration(integrationId, apiKey, "API key validated and saved for all teams.");
+      if (input) input.value = "";
+    } finally {
+      saveBtn.disabled = false;
+    }
+    return;
+  }
+  const clearBtn = event.target.closest?.("[data-clear-platform-integration]");
+  if (clearBtn) {
+    const integrationId = clearBtn.dataset.clearPlatformIntegration;
+    clearBtn.disabled = true;
+    try {
+      await submitPlatformIntegration(integrationId, "-", "Saved API key cleared.");
+    } finally {
+      clearBtn.disabled = false;
+    }
+  }
+});
+
 async function switchTeam(teamId) {
   if (typeof closeMemberChatPopout === "function") closeMemberChatPopout({ restoreDom: true });
+  if (typeof resetBuilderForTeamChange === "function") resetBuilderForTeamChange();
   activeTeamId = teamId;
   activeMemberId = null;
   activeMemberName = null;

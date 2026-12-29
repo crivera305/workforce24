@@ -1,8 +1,0 @@
-app_id: openai
-permissions:
-  tools:
-    - openai.image
-  procedures:
-    - openai.image.generate
-    - openai.image.create-transparent
-    - openai.image.generate-detailed

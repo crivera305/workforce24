@@ -13,6 +13,12 @@ import {
 import { exportMemberData, eraseMemberData } from "../../bot/lib/member-dsar.js";
 import { currentTeamId } from "../../bot/lib/paths.js";
 import {
+  builtinPiiDetectors,
+  loadPiiRedactionPolicy,
+  normalizePiiRedactionPolicyPatch,
+  savePiiRedactionPolicy,
+} from "../../bot/lib/pii-redaction.js";
+import {
   getSecurityAlertStatus,
   listSecurityEvents,
   resolveSecurityEventRetentionDays,
@@ -20,6 +26,11 @@ import {
   verifySecurityEventChain,
 } from "../../bot/lib/security-events.js";
 import { getStateEncryptionStatus } from "../../bot/lib/state-encryption.js";
+import {
+  appendConfigAudit,
+  configAuditActor,
+  diffFieldKeys,
+} from "../../bot/lib/config-audit.js";
 import { readBody, safeErrorMessage, sendJson, type Json, type RouteContext } from "../http.js";
 
 function errorStatus(err: unknown): number {
@@ -68,6 +79,10 @@ export async function handleDataProtectionRoutes({
           env_defaults: retentionPolicyDefaultsFromEnv(),
           last_purge: (readLastRetentionPurge(teamId) ?? null) as unknown as Json,
         },
+        pii_redaction: {
+          policy: loadPiiRedactionPolicy(teamId) as unknown as Json,
+          available_detectors: builtinPiiDetectors() as unknown as Json,
+        },
         recent_audit: listDataProtectionAudit(20, { teamId }) as unknown as Json,
         security_events: {
           verification: verifySecurityEventChain() as unknown as Json,
@@ -103,6 +118,16 @@ export async function handleDataProtectionRoutes({
         subject_id: teamId,
         details: { before, after: policy },
       });
+      appendConfigAudit({
+        action: "retention.policy_updated",
+        entity_type: "data_protection_policy",
+        entity_id: teamId,
+        actor: configAuditActor(session),
+        summary: "Updated data retention policy",
+        changed_fields: diffFieldKeys(before, policy),
+        before,
+        after: policy,
+      });
       sendJson(res, 200, { policy });
       return true;
     }
@@ -117,6 +142,43 @@ export async function handleDataProtectionRoutes({
       const dryRun = payload.dry_run === true;
       const result = runRetentionPurge({ teamId, dryRun, actor: actorFrom(session) });
       sendJson(res, 200, result as unknown as Json);
+      return true;
+    }
+
+    if (method === "GET" && pathname === "/api/data-protection/pii-redaction") {
+      sendJson(res, 200, {
+        policy: loadPiiRedactionPolicy(currentTeamId()) as unknown as Json,
+        available_detectors: builtinPiiDetectors() as unknown as Json,
+      });
+      return true;
+    }
+
+    if (method === "PUT" && pathname === "/api/data-protection/pii-redaction") {
+      const teamId = currentTeamId();
+      const body = await readBody(req);
+      const before = loadPiiRedactionPolicy(teamId);
+      // Validate before writing so invalid updates leave the stored policy untouched.
+      normalizePiiRedactionPolicyPatch(body, before);
+      const policy = savePiiRedactionPolicy(body, teamId);
+      appendDataProtectionAudit({
+        action: "pii.policy_updated",
+        actor: actorFrom(session),
+        team_id: teamId,
+        subject_type: "team",
+        subject_id: teamId,
+        details: { before, after: policy },
+      });
+      appendConfigAudit({
+        action: "pii.policy_updated",
+        entity_type: "data_protection_policy",
+        entity_id: teamId,
+        actor: configAuditActor(session),
+        summary: `Updated PII redaction policy (${policy.enabled ? "enabled" : "disabled"})`,
+        changed_fields: diffFieldKeys(before, policy),
+        before,
+        after: policy,
+      });
+      sendJson(res, 200, { policy });
       return true;
     }
 

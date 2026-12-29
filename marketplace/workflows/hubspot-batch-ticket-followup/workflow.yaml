@@ -1,0 +1,70 @@
+id: hubspot-batch-ticket-followup
+name: 'HubSpot: Batch Ticket Follow-up'
+description: >-
+  Lists HubSpot tickets in a chosen stage, drafts a tailored follow-up note for each with AI, and
+  logs it on the ticket in a bounded loop. A failed note is tolerated so the remaining tickets still
+  get processed, and a Slack summary reports the batch outcome.
+members: []
+inputs:
+  - key: slack_channel
+    label: Slack channel for the batch summary
+    required: true
+    placeholder: '#support'
+  - key: stage
+    label: HubSpot ticket stage to follow up
+    required: true
+    placeholder: Open
+  - key: limit
+    label: Maximum tickets to process (optional; default 20, max 100)
+    required: false
+    placeholder: '10'
+steps:
+  - name: List matching tickets
+    type: hubspot.list_tickets
+    config:
+      stage: '{{input.stage}}'
+      limit: '{{input.limit}}'
+      query: ''
+      sort: oldest
+      require: 'false'
+  - name: Exit when no tickets match
+    type: workflow.exit
+    config:
+      when: '{{steps.1.output.empty}}'
+      message: No matching HubSpot tickets — nothing to follow up on.
+  - name: For each ticket
+    type: workflow.foreach
+    config:
+      items: '{{steps.1.output.tickets}}'
+      max_iterations: '{{input.limit}}'
+      item_var: ticket
+  - name: Draft follow-up note
+    type: ai.run
+    config:
+      prompt: >-
+        You are drafting an internal follow-up note for a HubSpot support ticket.
+        Use only the ticket details below; do not invent commitments, dates, or refunds.
+        Include a one-line summary, the current status, one recommended next action, and a
+        short customer-facing follow-up message the team can send.
+
+        Ticket:
+        {{ticket.text}}
+  - name: Post follow-up note to HubSpot
+    type: hubspot.create_note
+    config:
+      ticket_id: '{{ticket.id}}'
+      body: '{{previous.text}}'
+      on_error: continue
+  - name: End each ticket
+    type: workflow.end_foreach
+    config: {}
+  - name: Post batch summary to Slack
+    type: slack.send_channel
+    config:
+      channel: '{{input.slack_channel}}'
+      text: >-
+        HubSpot follow-up batch finished for stage {{input.stage}}.
+        Processed {{steps.3.output.count}} of {{steps.3.output.total}} ticket(s); AI drafted and
+        posted a follow-up note for each (individual note failures continue the loop and are
+        recorded in the run log).
+        {{steps.3.output.text}}

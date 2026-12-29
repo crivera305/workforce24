@@ -27,8 +27,30 @@ export const catalogSkillsRoot = join(catalogRoot, "skills");
 export const catalogWorkflowsRoot = join(catalogRoot, "workflows");
 export const catalogDefaultsPath = join(catalogRoot, "defaults.yaml");
 
-/** Per-team configuration (committed). One Teams instance = one directory. */
-export const teamRoot = join(projectRoot, "team");
+/**
+ * Per-team configuration root (`TEAMS_TEAM_ROOT`). Defaults to
+ * `~/.local/state/teams-app-config`, outside the release checkout, so customer
+ * and workspace team blueprints never churn the app repo or its secret scan.
+ * Production mounts the host directory at `/team-config` and sets
+ * `TEAMS_TEAM_ROOT=/team-config`. Accepts an absolute path, `~/...`, or a path
+ * relative to `teams-app/`.
+ */
+function resolveTeamRoot(): string {
+  const raw = process.env.TEAMS_TEAM_ROOT?.trim();
+  if (!raw) return join(homedir(), ".local", "state", "teams-app-config");
+  const expanded = raw.startsWith("~/") ? join(homedir(), raw.slice(2)) : raw;
+  return isAbsolute(expanded) ? expanded : resolve(projectRoot, expanded);
+}
+
+/** Per-team configuration (portable blueprints). One Teams instance = one directory. */
+export const teamRoot = resolveTeamRoot();
+
+/**
+ * Read-only seed team templates shipped with the release. On startup, any
+ * missing seed team is copied into `teamRoot` (never overwriting existing
+ * customer or workspace teams).
+ */
+export const seedTeamsRoot = join(projectRoot, "team-seeds");
 
 /**
  * Runtime state root: secrets, KV, chats, logs, executions, builder sessions.
@@ -81,8 +103,20 @@ export type TeamPaths = {
   workflowsRoot: string;
   appsRoot: string;
   skillsRoot: string;
+  /** Committed schedule configuration: `team/<id>/schedules.yaml`. */
+  schedulesPath: string;
+  /** Team policy-as-code directory: `team/<id>/policies/`. */
+  policiesRoot: string;
+  /** Governance policy: `team/<id>/policies/governance.yaml`. */
+  governancePolicyPath: string;
+  /** Retention policy: `team/<id>/policies/retention.yaml`. */
+  retentionPolicyPath: string;
+  /** PII redaction policy: `team/<id>/policies/pii-redaction.yaml`. */
+  piiRedactionPolicyPath: string;
   runtimeRoot: string;
   executionsRoot: string;
+  /** Runtime schedule execution state: `<state root>/team/<id>/schedules-state.json`. */
+  schedulesStatePath: string;
   secretsPath: string;
   runtimeDbPath: string;
 };
@@ -99,8 +133,14 @@ export function teamPaths(teamId: string = currentTeamId()): TeamPaths {
     workflowsRoot: join(root, "workflows"),
     appsRoot: join(root, "apps"),
     skillsRoot: join(root, "skills"),
+    schedulesPath: join(root, "schedules.yaml"),
+    policiesRoot: join(root, "policies"),
+    governancePolicyPath: join(root, "policies", "governance.yaml"),
+    retentionPolicyPath: join(root, "policies", "retention.yaml"),
+    piiRedactionPolicyPath: join(root, "policies", "pii-redaction.yaml"),
     runtimeRoot: runtime,
     executionsRoot: join(runtime, "executions"),
+    schedulesStatePath: join(runtime, "schedules-state.json"),
     secretsPath: join(runtime, "secrets.json"),
     runtimeDbPath: join(runtime, "runtime.db"),
   };

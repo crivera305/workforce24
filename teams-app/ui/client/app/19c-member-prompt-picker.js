@@ -401,6 +401,15 @@ const PROMPT_SCHEDULE_DAYS = [
   { value: 0, label: "S", short: "Sun", full: "Sunday" },
 ];
 
+const PROMPT_SCHEDULE_DELIVERIES = [
+  ["chat", "In-app chat thread"],
+  ["slack_channel", "Slack channel"],
+  ["slack_dm", "Slack DM"],
+];
+
+const PROMPT_SCHEDULE_SLACK_UNAVAILABLE =
+  "Connect Slack in Team Settings → Apps to deliver there.";
+
 function promptScheduleDatetimeLocalValue(date) {
   const d = date instanceof Date ? date : new Date(date);
   if (Number.isNaN(d.getTime())) return "";
@@ -473,6 +482,7 @@ function openPromptScheduleModal({
   interval = 60,
   timeOfDay = "09:00",
   daysOfWeek = [],
+  delivery = null,
 } = {}) {
   if (!activeMemberId) {
     toast("Open a member before creating an automation.", true);
@@ -491,6 +501,20 @@ function openPromptScheduleModal({
   const prefillInterval = promptScheduleNormalizeInterval(interval, 60);
   const prefillTime = promptScheduleNormalizeTime(timeOfDay) || "09:00";
   const prefillDays = promptScheduleNormalizeDays(daysOfWeek);
+  const prefillDelivery =
+    typeof delivery === "string"
+      ? { type: delivery }
+      : delivery && typeof delivery === "object"
+        ? delivery
+        : {};
+  const rawPrefillDeliveryType = String(prefillDelivery.type || "").trim();
+  const prefillDeliveryType = PROMPT_SCHEDULE_DELIVERIES.some(
+    ([value]) => value === rawPrefillDeliveryType,
+  )
+    ? rawPrefillDeliveryType
+    : "chat";
+  const prefillDeliveryChannel = String(prefillDelivery.channel || "").trim();
+  const prefillDeliveryWho = String(prefillDelivery.who || "").trim();
   const defaultRunAt = promptScheduleDatetimeLocalValue(new Date(Date.now() + 10 * 60_000));
   const prefillRunAt = promptScheduleNormalizeRunAt(runAt) || defaultRunAt;
   const backdrop = document.createElement("div");
@@ -513,6 +537,30 @@ function openPromptScheduleModal({
         <label class="prompt-schedule-field">
           <span>Label (optional)</span>
           <input id="prompt-schedule-name" type="text" value="${escapeHtml(safeTitle)}" placeholder="e.g. Morning backlog sweep" />
+        </label>
+        <label class="prompt-schedule-field">
+          <span>Deliver output to</span>
+          <select id="prompt-schedule-delivery">
+            ${PROMPT_SCHEDULE_DELIVERIES.map(
+              ([value, label]) =>
+                `<option value="${value}" ${prefillDeliveryType === value ? "selected" : ""}>${label}</option>`,
+            ).join("")}
+          </select>
+        </label>
+        <p class="prompt-schedule-hint prompt-schedule-delivery-note ${prefillDeliveryType === "chat" ? "" : "hidden"}" id="prompt-schedule-delivery-chat-wrap">
+          Creates a new visible thread in the member's Chats tab titled with the automation label.
+        </p>
+        <label class="prompt-schedule-field ${prefillDeliveryType === "slack_channel" ? "" : "hidden"}" id="prompt-schedule-slack-channel-wrap">
+          <span>Slack channel</span>
+          <select id="prompt-schedule-slack-channel" disabled>
+            <option value="" disabled selected>Loading channels…</option>
+          </select>
+          <span class="prompt-schedule-delivery-note hidden" id="prompt-schedule-slack-channel-hint"></span>
+        </label>
+        <label class="prompt-schedule-field ${prefillDeliveryType === "slack_dm" ? "" : "hidden"}" id="prompt-schedule-slack-who-wrap">
+          <span>Send Slack DM to</span>
+          <input id="prompt-schedule-slack-who" type="text" value="${escapeHtml(prefillDeliveryWho)}" placeholder="name, email, or U… user id" />
+          <span class="prompt-schedule-delivery-note">We'll resolve this teammate from your Slack workspace.</span>
         </label>
         <div class="prompt-schedule-row">
           <label class="prompt-schedule-field">
@@ -582,6 +630,105 @@ function openPromptScheduleModal({
   const daysWrap = backdrop.querySelector("#prompt-schedule-days-wrap");
   const daysHint = backdrop.querySelector("#prompt-schedule-days-hint");
   const timeLabel = backdrop.querySelector("#prompt-schedule-time-label");
+  const deliverySel = backdrop.querySelector("#prompt-schedule-delivery");
+  const deliveryChatWrap = backdrop.querySelector("#prompt-schedule-delivery-chat-wrap");
+  const slackChannelWrap = backdrop.querySelector("#prompt-schedule-slack-channel-wrap");
+  const slackChannelSel = backdrop.querySelector("#prompt-schedule-slack-channel");
+  const slackChannelHint = backdrop.querySelector("#prompt-schedule-slack-channel-hint");
+  const slackWhoWrap = backdrop.querySelector("#prompt-schedule-slack-who-wrap");
+  const slackWhoInput = backdrop.querySelector("#prompt-schedule-slack-who");
+
+  let slackChannels = [];
+  let slackChannelsError = "";
+  let slackChannelsLoaded = false;
+  let slackChannelsLoading = false;
+
+  const setSlackChannelHint = (message) => {
+    if (!slackChannelHint) return;
+    const text = String(message || "").trim();
+    slackChannelHint.textContent = text;
+    slackChannelHint.classList.toggle("hidden", !text);
+  };
+
+  const applySlackChannelPrefill = () => {
+    if (!slackChannelSel || !prefillDeliveryChannel) return;
+    const wanted = prefillDeliveryChannel.toLowerCase();
+    const wantedBare = wanted.replace(/^#/, "");
+    const match = slackChannels.find((channel) => {
+      const value = channel.value.toLowerCase();
+      return (
+        channel.value === prefillDeliveryChannel ||
+        value === wanted ||
+        channel.label.toLowerCase() === wanted ||
+        value.replace(/^#/, "") === wantedBare ||
+        (channel.id && channel.id === prefillDeliveryChannel)
+      );
+    });
+    if (match) slackChannelSel.value = match.value;
+  };
+
+  const loadSlackChannels = async () => {
+    if (slackChannelsLoaded || slackChannelsLoading) return;
+    slackChannelsLoading = true;
+    setSlackChannelHint("");
+    if (slackChannelSel) {
+      slackChannelSel.disabled = true;
+      slackChannelSel.innerHTML = `<option value="" disabled selected>Loading channels…</option>`;
+    }
+    try {
+      const payload = await api("/api/slack/channels");
+      const rawChannels = Array.isArray(payload?.channels) ? payload.channels : [];
+      slackChannels = rawChannels
+        .map((channel) => {
+          const value = String(
+            channel?.value || channel?.label || channel?.name || "",
+          ).trim();
+          if (!value) return null;
+          const label = String(
+            channel?.label || channel?.value || channel?.name || value,
+          ).trim();
+          return {
+            value,
+            label: label || value,
+            id: String(channel?.id || "").trim(),
+          };
+        })
+        .filter(Boolean);
+      slackChannelsError = String(payload?.error || "").trim();
+    } catch (err) {
+      slackChannels = [];
+      slackChannelsError = err instanceof Error ? err.message : String(err);
+    }
+    slackChannelsLoading = false;
+    slackChannelsLoaded = true;
+    if (!slackChannelSel) return;
+    if (slackChannelsError || !slackChannels.length) {
+      slackChannelSel.disabled = true;
+      slackChannelSel.innerHTML = `<option value="" disabled selected>No Slack channels available</option>`;
+      setSlackChannelHint(PROMPT_SCHEDULE_SLACK_UNAVAILABLE);
+      return;
+    }
+    slackChannelSel.innerHTML = [
+      `<option value="" disabled selected>Select a Slack channel…</option>`,
+      ...slackChannels.map(
+        (channel) =>
+          `<option value="${escapeHtml(channel.value)}">${escapeHtml(channel.label)}</option>`,
+      ),
+    ].join("");
+    slackChannelSel.disabled = false;
+    applySlackChannelPrefill();
+  };
+
+  const syncDelivery = () => {
+    const type = deliverySel?.value || "chat";
+    const isChat = type === "chat";
+    const isSlackChannel = type === "slack_channel";
+    const isSlackDm = type === "slack_dm";
+    deliveryChatWrap?.classList.toggle("hidden", !isChat);
+    slackChannelWrap?.classList.toggle("hidden", !isSlackChannel);
+    slackWhoWrap?.classList.toggle("hidden", !isSlackDm);
+    if (isSlackChannel) loadSlackChannels();
+  };
 
   const updateDaysHint = () => {
     const recurring = modeSel?.value === "recurring";
@@ -621,6 +768,7 @@ function openPromptScheduleModal({
   intervalSel?.addEventListener("change", syncMode);
   timeInput?.addEventListener("input", updateDaysHint);
   timeInput?.addEventListener("change", updateDaysHint);
+  deliverySel?.addEventListener("change", syncDelivery);
 
   backdrop.querySelectorAll("[data-prompt-schedule-day]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -630,6 +778,7 @@ function openPromptScheduleModal({
     });
   });
   syncMode();
+  syncDelivery();
 
   backdrop.querySelector("[data-prompt-schedule-preview]")?.addEventListener("click", () => {
     const promptEl = backdrop.querySelector("#prompt-schedule-prompt");
@@ -682,6 +831,36 @@ function openPromptScheduleModal({
         timezone_offset_minutes: -new Date().getTimezoneOffset(),
       };
     }
+    const deliveryType = deliverySel?.value || "chat";
+    let delivery;
+    if (deliveryType === "slack_channel") {
+      if (slackChannelsLoading && !slackChannelsLoaded) {
+        toast("Still loading Slack channels. Try again in a moment.", true);
+        return;
+      }
+      if (slackChannelsError || !slackChannels.length) {
+        toast(PROMPT_SCHEDULE_SLACK_UNAVAILABLE, true);
+        deliverySel?.focus();
+        return;
+      }
+      const channelVal = slackChannelSel?.value?.trim() || "";
+      if (!channelVal) {
+        toast("Pick a Slack channel to deliver to.", true);
+        slackChannelSel?.focus();
+        return;
+      }
+      delivery = { type: "slack_channel", channel: channelVal };
+    } else if (deliveryType === "slack_dm") {
+      const whoVal = slackWhoInput?.value?.trim() || "";
+      if (!whoVal) {
+        toast("Enter a Slack recipient (name, email, or user ID).", true);
+        slackWhoInput?.focus();
+        return;
+      }
+      delivery = { type: "slack_dm", who: whoVal };
+    } else {
+      delivery = { type: "chat" };
+    }
     const labelVal = backdrop.querySelector("#prompt-schedule-name")?.value?.trim() || safeTitle;
     const submit = backdrop.querySelector("#prompt-schedule-submit");
     if (submit) {
@@ -697,6 +876,7 @@ function openPromptScheduleModal({
           prompt_title: safeTitle,
           name: labelVal,
           mode,
+          delivery,
           ...cadence,
         }),
       });
@@ -861,6 +1041,24 @@ function runPromptPreviewInNewChat(prompt) {
   return true;
 }
 
+/** Open the Prompt Library with the linked prompt featured so it can be scheduled. */
+function openPromptPreviewLibrary(preview) {
+  if (!activeMemberId) {
+    toast("Open a member before previewing a prompt.", true);
+    return false;
+  }
+  if (typeof openMemberPromptLibraryModal === "function") {
+    openMemberPromptLibraryModal({ preview });
+    return true;
+  }
+  if (preview?.prompt && typeof fillMemberPromptComposer === "function") {
+    fillMemberPromptComposer(preview.prompt);
+    return true;
+  }
+  toast("Prompt preview is not available right now.", true);
+  return false;
+}
+
 function applyPromptScheduleLinkFromLocation(memberId = activeMemberId) {
   if (!memberId || !activeMemberId || activeMemberId !== memberId) return false;
   if (!window.location.search) return false;
@@ -872,10 +1070,7 @@ function applyPromptScheduleLinkFromLocation(memberId = activeMemberId) {
   const prefill = action.kind === "schedule" ? action.prefill : null;
   history.replaceState(null, "", window.location.pathname);
   if (preview) {
-    // Deep links land on a thread URL; clear the stale thread id so the pending
-    // route fetch cannot overwrite the preview chat after it starts.
-    if (target?.chatId && activeChatId === target.chatId) activeChatId = null;
-    runPromptPreviewInNewChat(preview.prompt);
+    openPromptPreviewLibrary(preview);
     return true;
   }
   if (prefill) openPromptScheduleModal(prefill);
@@ -893,7 +1088,7 @@ function handlePromptScheduleLinkClick(event) {
   const target = promptScheduleLinkTargetFromPath(action.url.pathname);
   if (action.kind === "preview") {
     if (activeMemberId && target?.memberId === activeMemberId) {
-      runPromptPreviewInNewChat(action.preview.prompt);
+      openPromptPreviewLibrary(action.preview);
       return;
     }
     navigate(`${action.url.pathname}${action.url.search}`);

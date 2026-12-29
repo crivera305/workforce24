@@ -730,7 +730,8 @@ document.getElementById("members-mobile-select")?.addEventListener("change", (ev
     closeMembersQuickView();
     return;
   }
-  openMembersQuickView(memberId);
+  closeMembersQuickView();
+  navigate(teamHash(`${memberBasePath()}/${encodeURIComponent(memberId)}/chat`));
 });
 
 document.addEventListener("keydown", (event) => {

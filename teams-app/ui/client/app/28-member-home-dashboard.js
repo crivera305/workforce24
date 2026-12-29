@@ -123,6 +123,8 @@ function memberHomeRunStatusInfo(status) {
     running: { label: "Running", tone: "is-active" },
     queued: { label: "Queued", tone: "is-active" },
     pending: { label: "Queued", tone: "is-active" },
+    waiting_approval: { label: "Waiting for approval", tone: "is-active" },
+    rejected: { label: "Rejected", tone: "is-fail" },
     cancelled: { label: "Cancelled", tone: "" },
     canceled: { label: "Cancelled", tone: "" },
   };
@@ -486,6 +488,60 @@ function memberPromptLibraryModalFilters(backdrop) {
   };
 }
 
+function memberPromptLibraryModalBadgesHtml(item) {
+  const apps = (Array.isArray(item.apps) ? item.apps : [])
+    .map(
+      (appId) =>
+        `<span class="mw-prompt-modal-badge">${escapeHtml(memberPromptLibraryModalAppName(appId))}</span>`,
+    )
+    .join("");
+  return `${item.recommended ? `<span class="mw-prompt-modal-badge is-rec">Recommended</span>` : ""}
+    ${item.category ? `<span class="mw-prompt-modal-badge">${escapeHtml(item.category)}</span>` : ""}
+    ${apps}`;
+}
+
+function memberPromptLibraryModalPreviewItem(options) {
+  const preview =
+    options && typeof options === "object"
+      ? options.preview && typeof options.preview === "object"
+        ? options.preview
+        : options
+      : null;
+  if (!preview) return null;
+  const promptId = String(preview.promptId || "").trim();
+  const promptText = String(preview.prompt || "").trim();
+  const title = String(preview.title || "").trim();
+  if (!promptId && !promptText) return null;
+  const prompts = typeof MEMBER_PROACTIVITY_PROMPTS !== "undefined" ? MEMBER_PROACTIVITY_PROMPTS : [];
+  const libraryItem = promptId ? prompts.find((entry) => entry.id === promptId) : null;
+  if (libraryItem) return { ...libraryItem, title: title || libraryItem.title };
+  if (!promptText) return null;
+  return {
+    id: promptId,
+    title: title || "Prompt",
+    prompt: promptText,
+    category: "Suggested",
+    tags: [],
+    apps: [],
+  };
+}
+
+function memberPromptLibraryModalFeaturedHtml(item) {
+  if (!item) return "";
+  return `<section class="mw-prompt-modal-featured" data-mw-prompt-modal-featured aria-label="Suggested prompt">
+    <p class="mw-prompt-modal-featured-kicker">Suggested prompt</p>
+    <div class="mw-prompt-modal-item-head">
+      <strong>${escapeHtml(item.title || "Prompt")}</strong>
+      <span class="mw-prompt-modal-badges">${memberPromptLibraryModalBadgesHtml(item)}</span>
+    </div>
+    <p class="mw-prompt-modal-featured-text">${escapeHtml(item.prompt || "")}</p>
+    <div class="mw-prompt-modal-featured-actions">
+      <button type="button" class="primary" data-mw-prompt-modal-schedule="${escapeHtml(item.id || "")}" data-mw-prompt-modal-title="${escapeHtml(item.title || "Prompt")}" data-mw-prompt-modal-prompt="${escapeHtml(item.prompt || "")}">Schedule automation</button>
+      <button type="button" class="ghost" data-mw-prompt-modal-use="${escapeHtml(item.prompt || "")}">Use in chat</button>
+    </div>
+  </section>`;
+}
+
 function memberPromptLibraryModalMatches(backdrop) {
   const { query, category, app, sort } = memberPromptLibraryModalFilters(backdrop);
   const items = memberPromptLibraryModalPrompts(query).filter((item) => {
@@ -530,31 +586,35 @@ function renderMemberPromptLibraryModalResults(backdrop) {
     </div>`;
     return;
   }
+  const previewId = backdrop?.dataset?.previewPromptId || "";
+  const previewPrompt = backdrop?.dataset?.previewPrompt || "";
+  const scheduleIcon =
+    typeof memberPromptPickerScheduleIcon === "function" ? memberPromptPickerScheduleIcon() : "⏱";
   list.innerHTML = items
     .map((item) => {
-      const apps = (Array.isArray(item.apps) ? item.apps : [])
-        .map(
-          (appId) =>
-            `<span class="mw-prompt-modal-badge">${escapeHtml(memberPromptLibraryModalAppName(appId))}</span>`,
-        )
-        .join("");
-      return `<button type="button" class="mw-prompt-modal-item" data-mw-home-modal-prompt="${escapeHtml(item.prompt || "")}">
+      const highlighted =
+        (previewId && item.id === previewId) || (previewPrompt && item.prompt === previewPrompt);
+      return `<div class="mw-prompt-modal-item-wrap${highlighted ? " is-highlighted" : ""}">
+      <button type="button" class="mw-prompt-modal-item" data-mw-home-modal-prompt="${escapeHtml(item.prompt || "")}">
         <span class="mw-prompt-modal-item-head">
           <strong>${escapeHtml(item.title || "Prompt")}</strong>
           <span class="mw-prompt-modal-badges">
-            ${item.recommended ? `<span class="mw-prompt-modal-badge is-rec">Recommended</span>` : ""}
-            ${item.category ? `<span class="mw-prompt-modal-badge">${escapeHtml(item.category)}</span>` : ""}
-            ${apps}
+            ${memberPromptLibraryModalBadgesHtml(item)}
           </span>
         </span>
         <span class="mw-prompt-modal-item-text">${escapeHtml(item.prompt || "")}</span>
-      </button>`;
+      </button>
+      <button type="button" class="mw-prompt-modal-schedule-btn" data-mw-prompt-modal-schedule="${escapeHtml(item.id || "")}" data-mw-prompt-modal-title="${escapeHtml(item.title || "Prompt")}" data-mw-prompt-modal-prompt="${escapeHtml(item.prompt || "")}" title="Automate this prompt" aria-label="Automate ${escapeHtml(item.title || "prompt")}">
+        ${scheduleIcon}
+      </button>
+    </div>`;
     })
     .join("");
 }
 
-function openMemberPromptLibraryModal() {
+function openMemberPromptLibraryModal(options = {}) {
   document.getElementById("mw-prompt-modal-backdrop")?.remove();
+  const previewItem = memberPromptLibraryModalPreviewItem(options);
   const pool = memberPromptLibraryModalPool();
   const total = pool.length;
   const categories = [];
@@ -590,16 +650,21 @@ function openMemberPromptLibraryModal() {
   const backdrop = document.createElement("div");
   backdrop.id = "mw-prompt-modal-backdrop";
   backdrop.className = "mw-prompt-modal-backdrop";
+  if (previewItem) {
+    backdrop.dataset.previewPromptId = previewItem.id || "";
+    backdrop.dataset.previewPrompt = previewItem.prompt || "";
+  }
   backdrop.innerHTML = `
     <div class="mw-prompt-modal" role="dialog" aria-modal="true" aria-labelledby="mw-prompt-modal-title">
       <div class="mw-prompt-modal-head">
         <div>
           <p class="mw-prompt-modal-eyebrow">Prompt Library</p>
-          <h2 id="mw-prompt-modal-title">Browse prompts</h2>
-          <p class="mw-prompt-modal-hint">Pick a prompt to prefill your message, then edit or send it.</p>
+          <h2 id="mw-prompt-modal-title">${previewItem ? "Preview &amp; schedule" : "Browse prompts"}</h2>
+          <p class="mw-prompt-modal-hint">Pick a prompt to prefill your message, or schedule it as an automation.</p>
         </div>
         <button type="button" class="ghost" data-mw-prompt-modal-close aria-label="Close">Close</button>
       </div>
+      ${memberPromptLibraryModalFeaturedHtml(previewItem)}
       <div class="mw-prompt-modal-toolbar">
         <label class="mw-prompt-modal-search-wrap">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -647,6 +712,34 @@ function openMemberPromptLibraryModal() {
       }
       renderMemberPromptLibraryModalResults(backdrop);
       search?.focus();
+      return;
+    }
+    const scheduleBtn = event.target.closest?.("[data-mw-prompt-modal-schedule]");
+    if (scheduleBtn) {
+      const promptId = scheduleBtn.getAttribute("data-mw-prompt-modal-schedule") || "";
+      const promptAttr = scheduleBtn.getAttribute("data-mw-prompt-modal-prompt") || "";
+      const titleAttr = scheduleBtn.getAttribute("data-mw-prompt-modal-title") || "";
+      const prompts = typeof MEMBER_PROACTIVITY_PROMPTS !== "undefined" ? MEMBER_PROACTIVITY_PROMPTS : [];
+      const item = promptId ? prompts.find((entry) => entry.id === promptId) : null;
+      const prompt = promptAttr || item?.prompt || "";
+      const title = titleAttr || item?.title || "Prompt";
+      if (!prompt) {
+        toast("This prompt has no text to automate.", true);
+        return;
+      }
+      close();
+      if (typeof openPromptScheduleModal === "function") {
+        openPromptScheduleModal({ promptId, title, prompt });
+      } else {
+        toast("Automation scheduling is not available right now.", true);
+      }
+      return;
+    }
+    const useBtn = event.target.closest?.("[data-mw-prompt-modal-use]");
+    if (useBtn) {
+      const prompt = useBtn.getAttribute("data-mw-prompt-modal-use") || "";
+      if (prompt && typeof fillMemberPromptComposer === "function") fillMemberPromptComposer(prompt);
+      close();
       return;
     }
     const promptBtn = event.target.closest?.("[data-mw-home-modal-prompt]");

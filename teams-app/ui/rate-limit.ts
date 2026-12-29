@@ -65,7 +65,9 @@ export type RateLimitCheck = { ruleId: string; retryAfterSec: number };
 const TEAM_PREFIX = String.raw`\/api(?:\/team\/[^/]+)?`;
 const TTS_PATH_RE = new RegExp(`^${TEAM_PREFIX}\\/tts$`);
 const CHAT_MESSAGE_RE = new RegExp(`^${TEAM_PREFIX}\\/members\\/[^/]+\\/chats\\/[^/]+\\/messages$`);
-const BUILDER_MESSAGE_RE = new RegExp(`^${TEAM_PREFIX}\\/builder\\/sessions\\/[^/]+\\/message$`);
+const BUILDER_MESSAGE_RE = new RegExp(
+  `^${TEAM_PREFIX}\\/builder\\/sessions\\/[^/]+\\/(?:message|browser\\/handoff)$`,
+);
 const WORKFLOW_RUN_RE = new RegExp(`^${TEAM_PREFIX}\\/workflows\\/[^/]+\\/(?:run|assist)$`);
 const WORKFLOW_STEP_TEST_RE = new RegExp(`^${TEAM_PREFIX}\\/workflows\\/[^/]+\\/steps\\/[^/]+\\/test$`);
 const CATALOG_WORKFLOW_ASSIST_RE = new RegExp(`^${TEAM_PREFIX}\\/catalog\\/workflows\\/[^/]+\\/assist$`);

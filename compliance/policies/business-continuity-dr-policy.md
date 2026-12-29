@@ -36,9 +36,10 @@ subservices.
 - **What is backed up:** the full runtime state root, including encrypted
   customer data stores, team secrets (encrypted envelopes), portal
   accounts/sessions, schedules, builder sessions, and a consistent SQLite
-  snapshot of every runtime database (`VACUUM INTO`). Committed team
-  configuration (`teams-app/team/`) is included as a config snapshot and is
-  also recoverable from version control.
+  snapshot of every runtime database (`VACUUM INTO`). Team configuration
+  mounted at `TEAMS_TEAM_ROOT` (`~/.local/state/teams-app-config`; Docker
+  `/team-config`) is included as a config snapshot; the repository ships only
+  `teams-app/team-seeds/` starter templates.
 - **How:** `scripts/backup.ts` (`npm run backup`) produces a single
   AES-256-GCM encrypted archive (`TMDATA01` envelope) with an internal manifest
   and per-file SHA-256 checksums. Archive files are written atomically with mode

@@ -75,6 +75,8 @@
   --ag-accent-border: #cfdccf;
   --ag-success: #2f7a3d;
   --ag-success-bg: #e7f4e6;
+  --ag-warn-ink: #8a5a11;
+  --ag-warn-bg: #f7eedb;
   --ag-danger-ink: #96402b;
   --ag-danger-bg: #fbe7e3;
   --ag-danger-border: #f0c9c0;
@@ -1588,6 +1590,37 @@ body:has(#member-view:not(.hidden)) #member-view .mw-shell.detail-shell {
   color: var(--ag-ink);
   font-size: 12px;
   font-weight: 600;
+}
+
+#member-view .bubble .chat-fallback-cue,
+.mw-chat-popout .bubble .chat-fallback-cue {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 9px 11px;
+  border: 1px solid #e6c27a;
+  border-left: 4px solid var(--ag-warn-ink);
+  border-radius: var(--ag-r-xs);
+  background: var(--ag-warn-bg);
+  color: var(--ag-warn-ink);
+  font-family: var(--ag-font);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+#member-view .bubble .chat-fallback-cue-icon,
+.mw-chat-popout .bubble .chat-fallback-cue-icon {
+  flex-shrink: 0;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+#member-view .bubble .chat-fallback-cue-text strong,
+.mw-chat-popout .bubble .chat-fallback-cue-text strong {
+  font-weight: 700;
 }
 
 #member-view .bubble.assistant .chat-msg-meta .meta {

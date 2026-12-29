@@ -3450,6 +3450,44 @@ body:not(:has(#member-view:not(.hidden))):not(:has(#members-view:not(.hidden))) 
   border-color: var(--ag-line-strong);
 }
 
+.mw-prompt-modal-item-wrap.is-highlighted .mw-prompt-modal-item {
+  border-color: var(--ag-primary);
+  background: var(--ag-accent-soft);
+}
+
+.mw-prompt-modal-schedule-btn {
+  border: 1px solid var(--ag-line);
+  border-radius: var(--ag-r-sm);
+  background: var(--ag-surface);
+  color: var(--ag-muted);
+}
+
+.mw-prompt-modal-schedule-btn:hover {
+  background: var(--ag-accent-soft);
+  border-color: transparent;
+  color: var(--ag-accent-ink);
+}
+
+.mw-prompt-modal-featured {
+  border: 1px solid var(--ag-line-strong);
+  border-radius: 14px;
+  background: var(--ag-surface-2);
+  color: var(--ag-ink);
+}
+
+.mw-prompt-modal-featured-kicker {
+  color: var(--ag-muted);
+  font-family: var(--ag-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+}
+
+.mw-prompt-modal-featured-text {
+  color: var(--ag-ink-2);
+  font-family: var(--ag-font);
+}
+
 .mw-prompt-modal-item-text {
   color: var(--ag-ink-2);
   font-family: var(--ag-font);

@@ -12,7 +12,10 @@ async function duplicateMemberById(sourceId) {
 membersEl.addEventListener("click", (event) => {
   const btn = event.target.closest("[data-open-member]");
   if (!btn) return;
-  openMembersQuickView(btn.dataset.openMember);
+  const memberId = String(btn.dataset.openMember || "");
+  if (!memberId) return;
+  closeMembersQuickView();
+  navigate(teamHash(`${memberBasePath()}/${encodeURIComponent(memberId)}/chat`));
 });
 
 document.getElementById("duplicate-member-btn").addEventListener("click", () => {

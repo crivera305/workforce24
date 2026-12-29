@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, rmSync } from "node:fs";
 import { after, beforeEach, describe, it } from "node:test";
 import { teamPaths, withTeam } from "../bot/lib/paths.js";
 import type { KvStore } from "../bot/lib/runtime.js";
@@ -24,9 +23,10 @@ function memoryKv(): KvStore {
 
 function resetSchedules(): void {
   withTeam(TEAM_ID, () => {
-    const dir = teamPaths().runtimeRoot;
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, "schedules.json"), "[]\n", "utf8");
+    const paths = teamPaths();
+    for (const path of [paths.schedulesPath, paths.schedulesStatePath]) {
+      if (existsSync(path)) rmSync(path, { force: true });
+    }
   });
 }
 

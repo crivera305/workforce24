@@ -1,0 +1,271 @@
+/* Workforce24 Teams framework landing page — builds on theme.css, landing.css, compare.css. */
+
+.fw-hero {
+  padding: 52px 0 36px;
+}
+
+.fw-hero .hero-grid {
+  align-items: center;
+  gap: 48px;
+}
+
+.fw-hero h1 {
+  font-size: clamp(2.45rem, 4.5vw, 4rem);
+}
+
+.fw-hero .hero-content {
+  max-width: 590px;
+}
+
+/* Terminal hero visual */
+.fw-terminal {
+  min-width: 0;
+  background: var(--page-code-bg);
+}
+
+.fw-terminal-body {
+  padding: 16px 18px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 11.2px;
+  line-height: 1.72;
+  color: var(--page-code-ink);
+}
+
+.fw-terminal-body pre {
+  margin: 0;
+  font: inherit;
+  white-space: pre;
+}
+
+.fw-terminal-body .t-prompt {
+  color: var(--page-muted-2);
+  user-select: none;
+}
+
+.fw-terminal-body .t-cmd {
+  color: var(--page-ink-strong);
+}
+
+.fw-terminal-body .t-dim {
+  color: var(--page-muted-2);
+}
+
+.fw-terminal-body .t-ok {
+  color: var(--page-success);
+}
+
+.fw-terminal-body .t-ai {
+  color: var(--page-accent);
+}
+
+.fw-terminal-body .t-file {
+  color: var(--page-coral);
+}
+
+/* Framework example note */
+.fw-example-note {
+  margin: 18px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.6;
+  color: var(--page-muted-2);
+}
+
+/* Editorial quote */
+.fw-quote {
+  margin: 34px 0 0;
+  padding: 26px 28px;
+  border: 1px solid var(--page-line);
+  border-left: 3px solid var(--page-accent);
+  border-radius: 14px;
+  background: var(--page-surface);
+}
+
+.fw-quote p {
+  margin: 0;
+  max-width: 780px;
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: clamp(1.3rem, 2.3vw, 1.75rem);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--page-ink-strong);
+}
+
+.fw-quote p em {
+  font-style: italic;
+  color: var(--page-accent);
+}
+
+/* Own it split */
+.fw-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+  gap: 40px;
+  align-items: center;
+  margin-top: 36px;
+}
+
+.fw-split-copy p {
+  margin: 0 0 14px;
+  font-size: 0.94rem;
+  line-height: 1.65;
+  color: var(--page-muted);
+}
+
+.fw-split-copy p:last-of-type {
+  margin-bottom: 0;
+}
+
+.fw-split-copy strong {
+  color: var(--page-ink);
+  font-weight: 600;
+}
+
+.fw-check-list {
+  list-style: none;
+  margin: 20px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fw-check-list li {
+  position: relative;
+  padding-left: 22px;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  color: var(--page-muted);
+}
+
+.fw-check-list li::before {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  top: 0;
+  color: var(--page-success);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.fw-check-list strong {
+  color: var(--page-ink);
+  font-weight: 600;
+}
+
+/* Stack spec window */
+.fw-spec-list {
+  margin: 0;
+}
+
+.fw-spec-row {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 12px;
+  align-items: baseline;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--page-line);
+}
+
+.fw-spec-row:last-child {
+  border-bottom: 0;
+}
+
+.fw-spec-row dt {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--page-muted-2);
+}
+
+.fw-spec-row dd {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--page-ink);
+}
+
+.fw-spec-row dd code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--page-code-bg);
+  color: var(--page-code-ink);
+}
+
+/* Compact two-up feature grid on the run section */
+.feature-grid--security {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 30px;
+}
+
+/* Framework comparison */
+.fw-compare .compare-table tbody th {
+  width: 17%;
+}
+
+.fw-compare .compare-table tbody td {
+  width: 41.5%;
+}
+
+.fw-compare-note {
+  margin: 16px 0 0;
+  font-size: 0.76rem;
+  line-height: 1.6;
+  color: var(--page-muted-2);
+}
+
+.fw-compare-note a {
+  color: var(--page-muted);
+  text-decoration: underline;
+  text-decoration-color: var(--page-line);
+  text-underline-offset: 2px;
+}
+
+.fw-compare-note a:hover {
+  color: var(--page-accent);
+  text-decoration-color: currentColor;
+}
+
+/* Responsive */
+@media (max-width: 980px) {
+  .fw-hero .hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .fw-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+}
+
+@media (max-width: 720px) {
+  .fw-hero {
+    padding-top: 40px;
+  }
+
+  .fw-terminal-body {
+    padding: 14px;
+    font-size: 10.2px;
+  }
+
+  .fw-spec-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+    padding: 10px 14px;
+  }
+
+  .fw-quote {
+    padding: 20px;
+  }
+
+  .feature-grid--security {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

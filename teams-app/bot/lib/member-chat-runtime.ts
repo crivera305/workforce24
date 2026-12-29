@@ -82,6 +82,8 @@ export async function runMemberReply(args: {
   agentId: string;
   analytics?: AiStepAnalytics;
   toolCalls?: ChatToolCall[];
+  /** Configured provider/model when a fallback attempt produced the reply. */
+  fallback_from?: { provider: ModelProvider; model: string };
 }> {
   const detail = getMemberDetail(args.memberId);
   const provider = normalizeProvider(args.provider || detail.member.provider);
@@ -234,7 +236,8 @@ export async function runMemberReply(args: {
   for (let i = 0; i < candidates.length; i += 1) {
     const attempt = candidates[i];
     try {
-      return await attemptReply(attempt.provider, attempt.model);
+      const result = await attemptReply(attempt.provider, attempt.model);
+      return i > 0 ? { ...result, fallback_from: { provider, model } } : result;
     } catch (err) {
       lastError = err;
       const next = candidates[i + 1];
@@ -246,8 +249,10 @@ export async function runMemberReply(args: {
         details: {
           chat_id: args.chat.id,
           failed_provider: attempt.provider,
+          failed_model: attempt.model,
           error: err instanceof Error ? err.message : String(err),
           fallback_provider: next.provider,
+          fallback_model: next.model,
         },
       });
     }

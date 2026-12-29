@@ -364,6 +364,9 @@ export function isPublicPortalPath(pathname: string): boolean {
     pathname === "/vs/sintra" ||
     pathname === "/vs/sintra/" ||
     pathname === "/vs/sintra.html" ||
+    pathname === "/framework" ||
+    pathname === "/framework/" ||
+    pathname === "/framework.html" ||
     pathname === "/install.sh" ||
     pathname === "/install/source.tar.gz" ||
     pathname === "/api/health" ||

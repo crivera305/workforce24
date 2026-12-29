@@ -55,7 +55,7 @@ import {
   listMemberSchedules,
   updateSchedule,
 } from "../../bot/lib/schedules.js";
-import { createPromptSchedule } from "../../bot/lib/prompt-schedules.js";
+import { createPromptSchedule, type PromptDeliveryInput } from "../../bot/lib/prompt-schedules.js";
 import { publicOriginFromHeaders } from "../../bot/lib/prompt-schedule-links.js";
 import { providerCatalog } from "../../bot/lib/team-settings.js";
 import {
@@ -72,6 +72,30 @@ import {
 } from "../http.js";
 import { executeSchedule } from "../scheduler.js";
 import { enrichStoredExecutions } from "./executions.js";
+import { appendConfigAudit, configAuditActor } from "../../bot/lib/config-audit.js";
+
+function memberConfigSnapshot(raw: unknown): Record<string, unknown> {
+  if (!raw || typeof raw !== "object") return {};
+  const obj = raw as Record<string, unknown>;
+  const pick = [
+    "id",
+    "name",
+    "description",
+    "category",
+    "language",
+    "provider",
+    "model",
+    "autonomous",
+    "local_backend",
+    "memory_enabled",
+    "webhook_enabled",
+  ] as const;
+  const out: Record<string, unknown> = {};
+  for (const key of pick) {
+    if (obj[key] !== undefined) out[key] = obj[key];
+  }
+  return out;
+}
 
 export function parseByteRange(
   header: string | undefined,
@@ -96,7 +120,14 @@ export function parseByteRange(
   return { start, end };
 }
 
-export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteContext): Promise<boolean> {
+export async function handleMemberRoutes({
+  req,
+  res,
+  url,
+  pathname,
+  kv,
+  session,
+}: RouteContext): Promise<boolean> {
   if (req.method === "GET" && pathname === "/api/members") {
     sendJson(res, 200, {
       members: listMemberSummaries(),
@@ -216,6 +247,14 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
     const sourceId = duplicateMatch[1];
     const body = (await readBody(req)) as { id?: string; name?: string };
     const member = await duplicateMember(sourceId, { id: body.id, name: body.name });
+    appendConfigAudit({
+      action: "member.duplicated",
+      entity_type: "member",
+      entity_id: member.id,
+      actor: configAuditActor(session),
+      summary: `Duplicated member "${sourceId}" as "${member.name || member.id}"`,
+      after: memberConfigSnapshot(member),
+    });
     sendJson(res, 201, { member });
     return true;
   }
@@ -248,6 +287,7 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
       timezone_offset_minutes?: number | null;
       next_run_at?: string | null;
       input?: Record<string, unknown>;
+      delivery?: { type?: string; channel?: string; who?: string };
     };
     const workflowId = typeof body.workflow_id === "string" ? body.workflow_id.trim() : "";
     const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
@@ -261,7 +301,7 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
     }
     try {
       if (!workflowId) {
-        // Prompt schedules generate a one-step ai.run workflow and point the schedule at it.
+        // Prompt schedules generate an ai.run workflow with a delivery step and point the schedule at it.
         const created = createPromptSchedule({
           member_id: memberId,
           prompt,
@@ -275,6 +315,7 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
           timezone_offset_minutes: body.timezone_offset_minutes ?? null,
           next_run_at: body.next_run_at ?? null,
           input: body.input ?? {},
+          delivery: body.delivery as PromptDeliveryInput | undefined,
         });
         sendJson(res, 201, created);
         return true;
@@ -549,7 +590,25 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
       webhook_enabled?: boolean;
       voice?: Record<string, unknown>;
     };
+    let before: unknown;
+    try {
+      before = getMemberDetail(memberId).member ?? null;
+    } catch {
+      before = undefined;
+    }
     const member = await updateMember(memberId, body);
+    appendConfigAudit({
+      action: "member.updated",
+      entity_type: "member",
+      entity_id: memberId,
+      actor: configAuditActor(session),
+      summary: `Updated member "${member.name || memberId}"`,
+      changed_fields: Object.keys(body)
+        .filter((key) => (body as Record<string, unknown>)[key] !== undefined)
+        .sort(),
+      before: memberConfigSnapshot(before),
+      after: memberConfigSnapshot(member),
+    });
     sendJson(res, 200, { member });
     return true;
   }
@@ -557,7 +616,22 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
   if (req.method === "DELETE" && memberMatch) {
     const memberId = memberMatch[1];
     const purge = url.searchParams.get("purge_workspace") === "true";
-    sendJson(res, 200, deleteMember(memberId, { purgeWorkspace: purge }));
+    let before: unknown;
+    try {
+      before = getMemberDetail(memberId).member ?? null;
+    } catch {
+      before = undefined;
+    }
+    const deleted = deleteMember(memberId, { purgeWorkspace: purge });
+    appendConfigAudit({
+      action: "member.deleted",
+      entity_type: "member",
+      entity_id: memberId,
+      actor: configAuditActor(session),
+      summary: `Deleted member "${(before as { name?: string } | null)?.name || memberId}"`,
+      before: memberConfigSnapshot(before),
+    });
+    sendJson(res, 200, deleted);
     return true;
   }
 
@@ -648,6 +722,7 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
       memory_enabled?: boolean;
       webhook_enabled?: boolean;
       template?: string;
+      app_permissions?: Record<string, { tools?: string[]; procedures?: string[] }>;
     };
     if (!body.id || (!body.template && (!body.name || !body.description))) {
       sendJson(res, 400, {
@@ -666,9 +741,22 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
       autonomous: body.autonomous,
       apps: body.apps,
       skills: body.skills,
+      app_permissions: body.app_permissions,
       memory_enabled: body.memory_enabled,
       webhook_enabled: body.webhook_enabled,
       template: body.template,
+    });
+    appendConfigAudit({
+      action: "member.created",
+      entity_type: "member",
+      entity_id: member.id,
+      actor: configAuditActor(session),
+      summary: `Created member "${member.name || member.id}"`,
+      after: {
+        ...memberConfigSnapshot(member),
+        ...(Array.isArray(body.apps) ? { apps: body.apps } : {}),
+        ...(Array.isArray(body.skills) ? { skills: body.skills } : {}),
+      },
     });
     sendJson(res, 201, { member });
     return true;
@@ -704,6 +792,18 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
       delegated_by !== undefined
         ? setMemberDelegators(memberId, delegated_by)
         : listMemberDelegators(memberId);
+    appendConfigAudit({
+      action: "member.permissions_updated",
+      entity_type: "member",
+      entity_id: memberId,
+      actor: configAuditActor(session),
+      summary: `Updated permissions for member "${memberId}"`,
+      changed_fields: [
+        ...Object.keys(patch).filter((key) => (patch as Record<string, unknown>)[key] !== undefined),
+        ...(delegated_by !== undefined ? ["delegated_by"] : []),
+      ].sort(),
+      after: { permissions, delegated_by: delegatedBy },
+    });
     sendJson(res, 200, { permissions, delegated_by: delegatedBy });
     return true;
   }
@@ -728,7 +828,16 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
         sendJson(res, 400, { error: "app_id is required" });
         return true;
       }
-      sendJson(res, 201, assignMemberApp(memberId, id, body.permissions));
+      const assigned = assignMemberApp(memberId, id, body.permissions);
+      appendConfigAudit({
+        action: "member.app_assigned",
+        entity_type: "member",
+        entity_id: memberId,
+        actor: configAuditActor(session),
+        summary: `Assigned app "${id}" to member "${memberId}"`,
+        after: { app_id: id, permissions: body.permissions ?? null },
+      });
+      sendJson(res, 201, assigned);
       return true;
     }
 
@@ -741,12 +850,28 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
         return true;
       }
       const app = updateMemberAppPermissions(memberId, appId, body.permissions);
+      appendConfigAudit({
+        action: "member.app_permissions_updated",
+        entity_type: "member",
+        entity_id: memberId,
+        actor: configAuditActor(session),
+        summary: `Updated app "${appId}" permissions for member "${memberId}"`,
+        after: { app_id: appId, permissions: body.permissions },
+      });
       sendJson(res, 200, { app });
       return true;
     }
 
     if (req.method === "DELETE" && appId) {
       const member = unassignMemberApp(memberId, appId);
+      appendConfigAudit({
+        action: "member.app_unassigned",
+        entity_type: "member",
+        entity_id: memberId,
+        actor: configAuditActor(session),
+        summary: `Unassigned app "${appId}" from member "${memberId}"`,
+        before: { app_id: appId },
+      });
       sendJson(res, 200, { member });
       return true;
     }
@@ -768,7 +893,16 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
         sendJson(res, 400, { error: "skill_id is required" });
         return true;
       }
-      sendJson(res, 201, assignMemberSkill(memberId, body.skill_id, body.permissions));
+      const assignedSkill = assignMemberSkill(memberId, body.skill_id, body.permissions);
+      appendConfigAudit({
+        action: "member.skill_assigned",
+        entity_type: "member",
+        entity_id: memberId,
+        actor: configAuditActor(session),
+        summary: `Assigned skill "${body.skill_id}" to member "${memberId}"`,
+        after: { skill_id: body.skill_id, permissions: body.permissions ?? null },
+      });
+      sendJson(res, 201, assignedSkill);
       return true;
     }
 
@@ -781,12 +915,28 @@ export async function handleMemberRoutes({ req, res, url, pathname, kv }: RouteC
         return true;
       }
       const skill = updateMemberSkillPermissions(memberId, skillId, body.permissions);
+      appendConfigAudit({
+        action: "member.skill_permissions_updated",
+        entity_type: "member",
+        entity_id: memberId,
+        actor: configAuditActor(session),
+        summary: `Updated skill "${skillId}" permissions for member "${memberId}"`,
+        after: { skill_id: skillId, permissions: body.permissions },
+      });
       sendJson(res, 200, { skill });
       return true;
     }
 
     if (req.method === "DELETE" && skillId) {
       const member = unassignMemberSkill(memberId, skillId);
+      appendConfigAudit({
+        action: "member.skill_unassigned",
+        entity_type: "member",
+        entity_id: memberId,
+        actor: configAuditActor(session),
+        summary: `Unassigned skill "${skillId}" from member "${memberId}"`,
+        before: { skill_id: skillId },
+      });
       sendJson(res, 200, { member });
       return true;
     }

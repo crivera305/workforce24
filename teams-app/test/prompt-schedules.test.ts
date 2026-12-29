@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { after, describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
+import { loadCatalogAppPlugins } from "../bot/lib/app-registry.js";
 import { withTeam } from "../bot/lib/paths.js";
 import {
   createPromptSchedule,
   MAX_SCHEDULED_PROMPT_CHARS,
   scheduledPromptWorkflowName,
+  type PromptDeliveryInput,
 } from "../bot/lib/prompt-schedules.js";
 import {
   computeRecurringNextRunAt,
@@ -12,15 +14,57 @@ import {
   updateSchedule,
 } from "../bot/lib/schedules.js";
 import { listWorkflowIds, readWorkflow } from "../bot/lib/team.js";
+import {
+  readTeam,
+  updateTeam,
+  updateTeamSecrets,
+} from "../bot/lib/team-settings.js";
 import { createMaterializedTempTeam, removeTempTeam } from "./temp-team.js";
 
 const TEAM_ID = createMaterializedTempTeam("prompt-schedules");
 const MEMBER_ID = "ops-member";
 const PROMPT = "Find recent failures across workflows and chats, explain likely causes, and suggest concrete fixes.";
 
+before(async () => {
+  await loadCatalogAppPlugins();
+});
+
 after(() => {
   removeTempTeam(TEAM_ID);
 });
+
+function withSlackState(
+  state: { enabled: boolean; token?: string },
+  fn: () => void,
+): void {
+  const previousEnabled = readTeam().settings?.enabled_apps ?? [];
+  const previousEnv = process.env.SLACK_BOT_TOKEN;
+  try {
+    if (previousEnv !== undefined) delete process.env.SLACK_BOT_TOKEN;
+    const enabledApps = state.enabled
+      ? [...new Set([...previousEnabled, "slack"])]
+      : previousEnabled.filter((id) => id !== "slack");
+    updateTeam({ settings: { enabled_apps: enabledApps } });
+    updateTeamSecrets({ SLACK_BOT_TOKEN: state.token ?? "-" });
+    fn();
+  } finally {
+    updateTeamSecrets({ SLACK_BOT_TOKEN: "-" });
+    updateTeam({ settings: { enabled_apps: previousEnabled } });
+    if (previousEnv === undefined) delete process.env.SLACK_BOT_TOKEN;
+    else process.env.SLACK_BOT_TOKEN = previousEnv;
+  }
+}
+
+function assertPromptScheduleRollsBack(
+  input: Parameters<typeof createPromptSchedule>[0],
+  pattern: RegExp,
+): void {
+  const workflowsBefore = listWorkflowIds().length;
+  const schedulesBefore = readTeamSchedules().length;
+  assert.throws(() => createPromptSchedule(input), pattern);
+  assert.equal(listWorkflowIds().length, workflowsBefore);
+  assert.equal(readTeamSchedules().length, schedulesBefore);
+}
 
 describe("scheduled prompts", () => {
   it("builds a Team-prefixed workflow name within the naming convention", () => {
@@ -34,7 +78,7 @@ describe("scheduled prompts", () => {
     assert.ok(longName.length <= "Team: ".length + 80);
   });
 
-  it("creates a one-step ai.run workflow and a schedule pointing at it", () => {
+  it("creates an ai.run workflow with default chat delivery and a schedule pointing at it", () => {
     withTeam(TEAM_ID, () => {
       const { workflow, schedule } = createPromptSchedule({
         member_id: MEMBER_ID,
@@ -46,12 +90,19 @@ describe("scheduled prompts", () => {
 
       assert.equal(workflow.name, "Team: Find failures and suggest fixes");
       assert.deepEqual(workflow.members, [MEMBER_ID]);
+      assert.match(workflow.description ?? "", /member chat/i);
       const steps = workflow.steps ?? [];
-      assert.equal(steps.length, 1);
+      assert.equal(steps.length, 2);
       assert.equal(steps[0].type, "ai.run");
       assert.deepEqual(steps[0].config, {
         member_id: MEMBER_ID,
         prompt: PROMPT,
+      });
+      assert.equal(steps[1].type, "chat.message");
+      assert.deepEqual(steps[1].config, {
+        member_id: MEMBER_ID,
+        title: "Find failures and suggest fixes",
+        text: "{{previous.text}}",
       });
       assert.deepEqual(readWorkflow(workflow.id).steps, steps);
 
@@ -66,6 +117,161 @@ describe("scheduled prompts", () => {
         readTeamSchedules().some((item) => item.id === schedule.id),
         "schedule should be persisted",
       );
+    });
+  });
+
+  it("adds a chat.message step for explicit chat delivery with the automation label as title", () => {
+    withTeam(TEAM_ID, () => {
+      const { workflow } = createPromptSchedule({
+        member_id: MEMBER_ID,
+        prompt: PROMPT,
+        prompt_title: "Daily sweep",
+        name: "Morning automation",
+        mode: "once",
+        run_at: new Date(Date.now() + 3_600_000).toISOString(),
+        delivery: { type: "chat" },
+      });
+
+      assert.match(workflow.description ?? "", /member chat/i);
+      const steps = workflow.steps ?? [];
+      assert.equal(steps.length, 2);
+      assert.equal(steps[0].type, "ai.run");
+      assert.equal(steps[1].type, "chat.message");
+      assert.deepEqual(steps[1].config, {
+        member_id: MEMBER_ID,
+        title: "Morning automation",
+        text: "{{previous.text}}",
+      });
+    });
+  });
+
+  it("adds a slack.send_channel step for Slack channel delivery", () => {
+    withTeam(TEAM_ID, () => {
+      withSlackState({ enabled: true, token: "xoxb-test-token" }, () => {
+        const { workflow } = createPromptSchedule({
+          member_id: MEMBER_ID,
+          prompt: PROMPT,
+          prompt_title: "Slack channel sweep",
+          name: "Channel automation",
+          mode: "once",
+          run_at: new Date(Date.now() + 3_600_000).toISOString(),
+          delivery: { type: "slack_channel", channel: "C123ABC" },
+        });
+
+        assert.match(workflow.description ?? "", /slack/i);
+        const steps = workflow.steps ?? [];
+        assert.equal(steps.length, 2);
+        assert.equal(steps[0].type, "ai.run");
+        assert.equal(steps[1].type, "slack.send_channel");
+        assert.deepEqual(steps[1].config, {
+          channel: "C123ABC",
+          text: "{{previous.text}}",
+        });
+      });
+    });
+  });
+
+  it("adds a slack.send_dm step for Slack DM delivery", () => {
+    withTeam(TEAM_ID, () => {
+      withSlackState({ enabled: true, token: "xoxb-test-token" }, () => {
+        const { workflow } = createPromptSchedule({
+          member_id: MEMBER_ID,
+          prompt: PROMPT,
+          prompt_title: "Slack DM sweep",
+          name: "DM automation",
+          mode: "once",
+          run_at: new Date(Date.now() + 3_600_000).toISOString(),
+          delivery: { type: "slack_dm", who: "Ada Lovelace" },
+        });
+
+        assert.match(workflow.description ?? "", /slack/i);
+        const steps = workflow.steps ?? [];
+        assert.equal(steps.length, 2);
+        assert.equal(steps[0].type, "ai.run");
+        assert.equal(steps[1].type, "slack.send_dm");
+        assert.deepEqual(steps[1].config, {
+          who: "Ada Lovelace",
+          text: "{{previous.text}}",
+        });
+      });
+    });
+  });
+
+  it("rejects missing or unknown delivery targets and rolls back cleanly", () => {
+    withTeam(TEAM_ID, () => {
+      assertPromptScheduleRollsBack(
+        {
+          member_id: MEMBER_ID,
+          prompt: PROMPT,
+          mode: "once",
+          delivery: { type: "slack_channel" },
+        },
+        /Slack channel is required/,
+      );
+      assertPromptScheduleRollsBack(
+        {
+          member_id: MEMBER_ID,
+          prompt: PROMPT,
+          mode: "once",
+          delivery: { type: "slack_dm", who: "   " },
+        },
+        /Slack recipient is required/,
+      );
+      assertPromptScheduleRollsBack(
+        {
+          member_id: MEMBER_ID,
+          prompt: PROMPT,
+          mode: "once",
+          delivery: { type: "email" } as unknown as PromptDeliveryInput,
+        },
+        /Unknown delivery type/,
+      );
+    });
+  });
+
+  it("rejects Slack delivery when Slack is disabled or the bot token is missing", () => {
+    withTeam(TEAM_ID, () => {
+      withSlackState({ enabled: false, token: "xoxb-test-token" }, () => {
+        assertPromptScheduleRollsBack(
+          {
+            member_id: MEMBER_ID,
+            prompt: PROMPT,
+            mode: "once",
+            delivery: { type: "slack_channel", channel: "C123ABC" },
+          },
+          /Slack is not enabled/,
+        );
+        assertPromptScheduleRollsBack(
+          {
+            member_id: MEMBER_ID,
+            prompt: PROMPT,
+            mode: "once",
+            delivery: { type: "slack_dm", who: "Ada Lovelace" },
+          },
+          /Slack is not enabled/,
+        );
+      });
+
+      withSlackState({ enabled: true }, () => {
+        assertPromptScheduleRollsBack(
+          {
+            member_id: MEMBER_ID,
+            prompt: PROMPT,
+            mode: "once",
+            delivery: { type: "slack_channel", channel: "C123ABC" },
+          },
+          /Slack bot token is not configured/,
+        );
+        assertPromptScheduleRollsBack(
+          {
+            member_id: MEMBER_ID,
+            prompt: PROMPT,
+            mode: "once",
+            delivery: { type: "slack_dm", who: "Ada Lovelace" },
+          },
+          /Slack bot token is not configured/,
+        );
+      });
     });
   });
 

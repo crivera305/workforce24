@@ -11,7 +11,8 @@ function hideAllViews() {
   stopDashboardSchedulesPolling();
   adminView.classList.add("hidden");
   homeView.classList.add("hidden");
-  builderViewEl?.classList.add("hidden");
+  // The global Builder drawer is intentionally not hidden with pages.
+  if (typeof setBuilderPageContext === "function") setBuilderPageContext(null);
   membersViewEl?.classList.add("hidden");
   workflowsViewEl?.classList.add("hidden");
   schedulesViewEl?.classList.add("hidden");
@@ -33,8 +34,12 @@ function setChromeMode(mode) {
   // Unified team nav ("team") and Super Admin ("admin").
   document.getElementById("hs-workspace-nav")?.classList.toggle("hidden", mode !== "team");
   document.getElementById("hs-super-admin-nav")?.classList.toggle("hidden", mode !== "admin");
+  // Builder is available on every team page; hide its triggers when no team is selected.
+  document.getElementById("builder-fab")?.classList.toggle("hidden", mode !== "team");
+  document.getElementById("builder-topbar-btn")?.classList.toggle("hidden", mode !== "team");
   const eyebrow = document.getElementById("brand-eyebrow");
   if (eyebrow) eyebrow.textContent = "Team";
+  if (mode !== "team" && typeof closeBuilder === "function") closeBuilder();
 }
 
 function showAdmin() {
@@ -238,6 +243,7 @@ const memberWizardState = {
   category: "Operations",
   language: "en",
   apps: new Set(),
+  appPermissions: {},
   skills: new Set(),
   workflows: new Set(),
   workflowAppFilter: null,
@@ -282,6 +288,42 @@ function mwRoleById(id) {
 
 function mwAppById(id) {
   return (catalogState.apps || []).find((a) => a.id === id) || null;
+}
+
+function mwAppDefaultPermissions(appOrId) {
+  const app = typeof appOrId === "string" ? mwAppById(appOrId) : appOrId;
+  return {
+    tools: Array.isArray(app?.tools) ? app.tools.map(String) : [],
+    procedures: Array.isArray(app?.procedures) ? app.procedures.map(String) : [],
+  };
+}
+
+function mwAppPermissionsFor(appId) {
+  const current = memberWizardState.appPermissions?.[appId];
+  if (current && typeof current === "object") {
+    return {
+      tools: Array.isArray(current.tools) ? current.tools.map(String) : [],
+      procedures: Array.isArray(current.procedures) ? current.procedures.map(String) : [],
+    };
+  }
+  return mwAppDefaultPermissions(appId);
+}
+
+function mwSetAppPermissions(appId, permissions) {
+  memberWizardState.appPermissions[appId] = {
+    tools: [...new Set((permissions?.tools || []).map(String))],
+    procedures: [...new Set((permissions?.procedures || []).map(String))],
+  };
+}
+
+function mwToggleMemberApp(appId) {
+  if (memberWizardState.apps.has(appId)) {
+    memberWizardState.apps.delete(appId);
+    delete memberWizardState.appPermissions[appId];
+    return;
+  }
+  memberWizardState.apps.add(appId);
+  mwSetAppPermissions(appId, mwAppDefaultPermissions(appId));
 }
 
 function mwSkillById(id) {
@@ -376,6 +418,7 @@ function resetMemberWizard() {
   memberWizardState.category = "Operations";
   memberWizardState.language = "en";
   memberWizardState.apps = new Set();
+  memberWizardState.appPermissions = {};
   memberWizardState.skills = new Set();
   memberWizardState.workflows = new Set();
   memberWizardState.workflowAppFilter = null;
@@ -477,6 +520,7 @@ function applyMemberWizardRoleDefaults(roleId) {
     memberWizardState.apps = new Set(
       (defaults.default_apps || []).filter((id) => catalogAppIds.has(id)),
     );
+    memberWizardState.appPermissions = {};
     memberWizardState.skills = new Set();
     memberWizardState.workflows = new Set();
     memberWizardState.workflowAppFilter = null;
@@ -496,6 +540,7 @@ function applyMemberWizardRoleDefaults(roleId) {
   memberWizardState.category = mwRoleCategory(role.id || memberWizardState.roleId, memberWizardState.roleGroupId);
   fillMemberCategorySelect(mwEls.category, memberWizardState.category);
   memberWizardState.apps = new Set((role.apps || []).filter((id) => catalogAppIds.has(id)));
+  memberWizardState.appPermissions = {};
   memberWizardState.skills = new Set();
   memberWizardState.workflows = new Set();
   memberWizardState.workflowAppFilter = null;
@@ -657,6 +702,44 @@ async function renderMemberWizardAiFields(loadModels = true) {
   memberWizardState.model = mwEls.model?.value || wanted || "";
 }
 
+function mwAppCapabilityChecks(app, permissions) {
+  const selectedTools = new Set(permissions.tools || []);
+  const selectedProcedures = new Set(permissions.procedures || []);
+  const tools = Array.isArray(app.tools) ? app.tools.map(String) : [];
+  const procedures = Array.isArray(app.procedures) ? app.procedures.map(String) : [];
+  const toolChecks = tools.length
+    ? tools
+        .map(
+          (tool) => `<label>
+        <input type="checkbox" data-mw-app-tool="${escapeHtml(app.id)}" value="${escapeHtml(tool)}" ${selectedTools.has(tool) ? "checked" : ""} />
+        <span class="mono">${escapeHtml(tool)}</span>
+      </label>`,
+        )
+        .join("")
+    : `<p class="empty">No tools for this app.</p>`;
+  const procedureChecks = procedures.length
+    ? procedures
+        .map(
+          (proc) => `<label>
+        <input type="checkbox" data-mw-app-procedure="${escapeHtml(app.id)}" value="${escapeHtml(proc)}" ${selectedProcedures.has(proc) ? "checked" : ""} />
+        <span class="mono">${escapeHtml(proc)}</span>
+      </label>`,
+        )
+        .join("")
+    : `<p class="empty">No procedures for this app.</p>`;
+  return `<div class="member-wizard-app-config" data-mw-app-config="${escapeHtml(app.id)}">
+    <p class="member-wizard-config-hint">Tools and procedures are enabled by default so this member can act in chat. Uncheck any you want to withhold.</p>
+    <div class="skill-perm-block">
+      <div class="skill-perm-title">Enabled tools</div>
+      <div class="skill-perm-list">${toolChecks}</div>
+    </div>
+    <div class="skill-perm-block">
+      <div class="skill-perm-title">Enabled procedures</div>
+      <div class="skill-perm-list">${procedureChecks}</div>
+    </div>
+  </div>`;
+}
+
 function renderMemberWizardApps() {
   if (!mwEls.appGrid) return;
   const apps = [...(catalogState.apps || [])].sort((a, b) =>
@@ -676,14 +759,17 @@ function renderMemberWizardApps() {
       const on = memberWizardState.apps.has(app.id);
       const name = skillDisplayName(app);
       const desc = app.description || (app.software || []).join(", ") || "Catalog app";
-      return `<button type="button" class="member-wizard-toggle-row ${on ? "is-on" : ""}" data-mw-app="${escapeHtml(app.id)}" aria-pressed="${on}">
+      return `<div class="member-wizard-app-card ${on ? "is-on" : ""}" data-mw-app-card="${escapeHtml(app.id)}">
+      <button type="button" class="member-wizard-toggle-row ${on ? "is-on" : ""}" data-mw-app="${escapeHtml(app.id)}" aria-pressed="${on}">
         <span class="member-wizard-app-mark" data-app="${escapeHtml(app.id)}"${app.ui?.color ? ` style="--app-color:${escapeHtml(app.ui.color)}"` : ""}>${escapeHtml(mwAppMark(app.id))}</span>
         <span class="member-wizard-toggle-copy">
           <strong>${escapeHtml(name)}</strong>
           <span>${escapeHtml(desc)}</span>
         </span>
         <span class="member-wizard-switch" aria-hidden="true"></span>
-      </button>`;
+      </button>
+      ${on ? mwAppCapabilityChecks(app, mwAppPermissionsFor(app.id)) : ""}
+    </div>`;
     })
     .join("");
 }
@@ -944,9 +1030,19 @@ function renderMemberWizardReview() {
   if (!mwEls.review) return;
   pruneMemberWizardWorkflows();
   const role = mwRoleById(memberWizardState.roleId);
-  const apps = [...memberWizardState.apps]
-    .map((id) => skillDisplayName(mwAppById(id) || { id }))
-    .filter(Boolean);
+  const appSummaries = [...memberWizardState.apps]
+    .map((id) => {
+      const app = mwAppById(id) || { id };
+      const permissions = mwAppPermissionsFor(id);
+      return {
+        id,
+        name: skillDisplayName(app),
+        tools: permissions.tools.length,
+        procedures: permissions.procedures.length,
+      };
+    })
+    .filter((item) => item.name);
+  const apps = appSummaries.map((item) => item.name);
   const appIds = new Set(memberWizardState.apps);
   const category = normalizeMemberCategory(memberWizardState.category);
   const language = normalizeMemberLanguage(memberWizardState.language);
@@ -987,8 +1083,13 @@ function renderMemberWizardReview() {
     <div class="member-wizard-review-block">
       <p class="member-wizard-review-label">App</p>
       ${
-        apps.length
-          ? `<ul class="member-wizard-review-list">${apps.map((a) => `<li>${escapeHtml(a)}</li>`).join("")}</ul>`
+        appSummaries.length
+          ? `<ul class="member-wizard-review-list">${appSummaries
+              .map(
+                (a) =>
+                  `<li><strong>${escapeHtml(a.name)}</strong> <span class="member-wizard-review-capabilities">${a.tools} tool${a.tools === 1 ? "" : "s"} · ${a.procedures} procedure${a.procedures === 1 ? "" : "s"} enabled</span></li>`,
+              )
+              .join("")}</ul>`
           : `<p class="member-wizard-choice-desc">None selected — you can connect an app from the member’s profile to unlock app proactive prompts.</p>`
       }
     </div>
@@ -1077,6 +1178,11 @@ async function commitMemberWizard() {
   const description = memberWizardState.description.trim() || name;
   const template = memberWizardState.roleId || undefined;
   const apps = [...memberWizardState.apps];
+  const appPermissions = {};
+  for (const appId of apps) {
+    const permissions = mwAppPermissionsFor(appId);
+    appPermissions[appId] = { tools: permissions.tools, procedures: permissions.procedures };
+  }
   const skills = [...memberWizardState.skills];
   const selectedWorkflowIds = [...memberWizardState.workflows];
 
@@ -1101,6 +1207,7 @@ async function commitMemberWizard() {
           "auto",
         template,
         apps,
+        app_permissions: appPermissions,
         skills,
       }),
     });

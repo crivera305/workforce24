@@ -8,27 +8,28 @@ One source of truth for copy. Every claim here comes from the product code and l
 
 | Use | Copy | Chars |
 | --- | --- | --- |
-| 50-char descriptor | `AI team members with real apps and permissions` | 46 |
-| Primary tagline | `Members your team can actually delegate to.` | 43 |
-| Secondary tagline | `One local stack. Your whole team on top.` | 40 |
-| CTA headline | `One line to a running team.` | 28 |
-| Short positioning | `The local-first operating system for teams of members.` | 56 |
-| Alt descriptor | `Self-hosted AI team members for real workflows` | 46 |
+| 50-char descriptor | `Multiplayer AI teams framework for real work` | 44 |
+| Primary tagline | `Multiplayer AI Teams Framework` | 31 |
+| Secondary tagline | `People and AI members in one shared team.` | 41 |
+| CTA headline | `One line to a running multiplayer team.` | 39 |
+| Short positioning | `The multiplayer AI teams framework for real work.` | 49 |
+| Alt descriptor | `Cloud-hosted or local multiplayer AI teams framework` | 54 |
 
 ### Boilerplate
 
 **25 words**
-Workforce24 is a local-first workspace where you define AI team members with real apps, skills, and explicit permissions, then run AI or app-only workflows with a recorded trail behind every step.
+Workforce24 Teams is a multiplayer AI teams framework where people and AI members share one team, with real apps, skills, explicit permissions, and AI or app-only workflows behind a recorded trail.
 
 **50 words**
-Workforce24 Teams is a self-hosted workspace for building a team of AI members. Give each member a provider, instructions, apps, skills, and tool permissions. Run workflows that mix app actions with AI steps — or skip models entirely — on schedules, webhooks, or the API, and inspect every step afterward.
+Workforce24 Teams is a multiplayer AI teams framework. People and AI members share one workspace: give each AI member a provider, instructions, apps, skills, and tool permissions, then run workflows that mix app actions with AI steps — or skip models entirely — on schedules, webhooks, or the API, and inspect every step together.
 
 **100 words**
-Workforce24 is the local-first operating system for teams of members. Define each member — a Software Engineer, a Support Specialist, a Product Manager — with a model provider, instructions, connected apps, skills, and explicit tool permissions. Then assign workflows: short YAML lists of steps that call real apps (HubSpot, GitHub, Slack, Twilio, ElevenLabs, Browser, Runway, OpenAI Image, FTP) or run an AI step where judgment helps. Workflows can be app-only with zero model calls, run from the browser UI, API, webhook, or schedule, and leave a complete execution trail. Install locally in one line with Docker Desktop. Configuration stays in plain YAML and Git, credentials are encrypted at rest, and workspaces are sandboxed.
+Workforce24 Teams is the multiplayer AI teams framework. People and AI members share one team: define each AI member — a Software Engineer, a Support Specialist, a Product Manager — with a model provider, instructions, connected apps, skills, and explicit tool permissions. Then share workflows: short YAML lists of steps that call real apps (HubSpot, GitHub, Slack, Twilio, ElevenLabs, Browser, Runway, OpenAI Image, FTP) or run an AI step where judgment helps. Workflows can be app-only with zero model calls, run from the browser UI, API, webhook, or schedule, and leave a complete execution trail the whole team can read. Install locally in one line with Docker Desktop, or use it cloud-hosted. Configuration stays in plain YAML and Git, credentials are encrypted at rest, and workspaces are sandboxed.
 
 ## Tagline bank
 
-- Members your team can actually delegate to.
+- Multiplayer AI Teams Framework.
+- People and AI members in one shared team.
 - Roles, not chatbots.
 - Workflows that finish the job.
 - Every run leaves a trail.
@@ -46,8 +47,9 @@ Use only what you can show. Each point maps to the landing page or the repo.
 | Theme | Say this | Don't say |
 | --- | --- | --- |
 | App integrations | 9 real app integrations: HubSpot, GitHub, Slack, Twilio, ElevenLabs, Browser, Runway, OpenAI Image, FTP | "Hundreds of integrations" or anything not shipped |
-| Roles | 25 member role templates in the catalog (Software Engineer, Support Specialist, Product Manager, QA Engineer, CEO, COO, CTO, …) | "Hire a full company instantly" |
-| Workflows | 35 app workflow starters + 6 catalog workflows; all-app or mixed AI + app steps | "Works for every process out of the box" |
+| Multiplayer | People and AI members share one team workspace, with team roles and sign-in controls for people and explicit app/tool allowlists for AI members | "Everyone can see everything" or claims of real-time co-editing |
+| Roles | 32 member role templates in the catalog (Software Engineer, Support Specialist, Product Manager, QA Engineer, CEO, COO, CTO, …) | "Hire a full company instantly" |
+| Workflows | 35 app workflow starters + 8 catalog workflows; all-app or mixed AI + app steps; per-step `when` conditions, bounded `workflow.foreach` loops, and `approval.request` gates with an operator inbox | "Works for every process out of the box" |
 | AI optional | App-only workflows run with zero model calls (`hubspot.get_ticket` → `hubspot.update_ticket`); AI is a step (`ai.run`), not the product | "AI-powered everything" |
 | Models | Route AI steps across Cursor, OpenAI, Anthropic, DeepSeek, or a local model by team priority | "Cheaper than any alternative" (no pricing validated yet) |
 | Local-first | One Node service, SQLite, plain YAML/JSON under `team/<id>/` and `catalog/`, Docker Compose included, no external database or queue | "Zero setup" (needs Docker Desktop) |

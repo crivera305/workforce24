@@ -4,8 +4,9 @@ Installable templates for Teams. This directory is the local stand-in for a
 future remote marketplace webservice, and it is the single source of truth for
 shipped packages. Installed copies under `teams-app/catalog/` are generated from
 these templates: uninstalling removes a catalog copy while the template remains
-available here. Team-specific edits belong in `teams-app/team/<teamId>/`
-overrides, not in an installed catalog copy.
+available here. Team-specific edits belong in the team configuration root
+(`${TEAMS_TEAM_ROOT:-~/.local/state/teams-app-config}/<teamId>/`) overrides,
+not in an installed catalog copy.
 
 Run the drift check after changing a template or an installed package:
 

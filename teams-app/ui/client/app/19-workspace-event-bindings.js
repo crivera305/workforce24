@@ -236,6 +236,53 @@ document.getElementById("exec-viz-charts")?.addEventListener("click", (event) =>
   renderWorkspaceExecutions(workspaceExecutionsCache);
 });
 
+async function decideApprovalFromWorkspace(executionId, stepId, action, buttonEl) {
+  if (!executionId || !stepId) return;
+  const btn = buttonEl || null;
+  const prevLabel = btn?.textContent || "";
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = action === "approve" ? "Approving…" : "Rejecting…";
+  }
+  try {
+    const result = await api(
+      `/api/executions/${encodeURIComponent(executionId)}/approvals/${encodeURIComponent(stepId)}/${action}`,
+      { method: "POST", body: {} },
+    );
+    const status = String(result?.execution?.status || "").toLowerCase();
+    if (action === "reject") {
+      toast(`Rejected — execution ${executionId} ended.`);
+    } else if (status === "waiting_approval") {
+      toast(`Approved — execution ${executionId} is paused at another approval.`);
+    } else if (status === "failed") {
+      toast(`Approved — a later step failed on ${executionId}.`, true);
+    } else {
+      toast(`Approved — execution ${executionId} completed.`);
+    }
+    await loadWorkspaceExecutions();
+  } catch (err) {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = prevLabel;
+    }
+    throw err;
+  }
+}
+
+document.getElementById("ws-approvals-panel")?.addEventListener("click", (event) => {
+  const btn = event.target.closest?.("[data-approval-action]");
+  if (!btn || btn.disabled) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const item = btn.closest("[data-approval-execution]");
+  const executionId = item?.getAttribute("data-approval-execution") || "";
+  const stepId = item?.getAttribute("data-approval-step") || "";
+  const action = btn.getAttribute("data-approval-action") === "reject" ? "reject" : "approve";
+  decideApprovalFromWorkspace(executionId, stepId, action, btn).catch((err) =>
+    toast(err.message, true),
+  );
+});
+
 document.getElementById("workspace-executions")?.addEventListener("click", (event) => {
   const memberBtn = event.target.closest?.("[data-open-exec-member]");
   if (memberBtn) {

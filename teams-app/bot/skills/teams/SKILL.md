@@ -17,7 +17,7 @@ PostgreSQL remembers operations (Phase 2).
 
 | Layer | Authority | v1 location |
 | --- | --- | --- |
-| Team definitions | Filesystem + Git | `team/<id>/` |
+| Team definitions | Mounted host storage (`TEAMS_TEAM_ROOT`) | `<team config root>/<id>/` |
 | Runtime executions / tasks / events | Files + `ctx.host.kv` indexes | `<state root>/team/<id>/` + kv |
 | Artifacts / workspaces | Filesystem | under each execution |
 | Postgres operational DB | Phase 2 target | not wired in v1 |

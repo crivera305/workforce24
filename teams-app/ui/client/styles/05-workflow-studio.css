@@ -470,6 +470,22 @@
   border-color: #94a3b8;
 }
 
+.wf-adv-loop-chip {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #3730a3;
+  background: #eef2ff;
+  border: 1px solid #c7d2fe;
+  border-radius: 999px;
+  padding: 0.08rem 0.4rem;
+}
+
+.wf-adv-node.is-loop-node {
+  border-color: #a5b4fc;
+}
+
 .wf-adv-edge {
   flex: 0 0 28px;
   width: 2px;

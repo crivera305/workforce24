@@ -15,12 +15,8 @@ import {
   startWebhookExecution,
 } from "../../bot/lib/runtime.js";
 import { resolveSecret } from "../../bot/lib/team-settings.js";
-import type { JsonObject } from "../../bot/lib/types.js";
-import {
-  buildStepEventPayload,
-  runWorkflowSteps,
-  stepEventType,
-} from "../../bot/lib/workflow-steps.js";
+import { recordWorkflowRunOutcome } from "../../bot/lib/workflow-approvals.js";
+import { runWorkflowSteps } from "../../bot/lib/workflow-steps.js";
 import {
   readRawBody,
   safeErrorMessage,
@@ -240,6 +236,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
 
       const executeAndRecord = async () => {
         let run: Awaited<ReturnType<typeof runWorkflowSteps>>;
+        let outcome: Awaited<ReturnType<typeof recordWorkflowRunOutcome>>;
         try {
           run = await runWorkflowSteps({
             workflowId,
@@ -247,25 +244,16 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
             executionId: started.execution.id,
             executingMemberId: memberId,
           });
+          outcome = await recordWorkflowRunOutcome(kv, started.execution.id, run, {
+            workflowId,
+            memberId,
+            input,
+          });
         } catch (err) {
           await finishExecution(kv, started.execution.id, "failed");
           throw err;
         }
-        for (const [index, stepResult] of run.results.entries()) {
-          const eventId = String(index + 2).padStart(6, "0");
-          await recordEvent(kv, {
-            execution_id: started.execution.id,
-            event_id: eventId,
-            type: stepEventType(stepResult),
-            payload: buildStepEventPayload(stepResult, index) as JsonObject,
-          });
-        }
-        const finished = await finishExecution(
-          kv,
-          started.execution.id,
-          run.ok ? "completed" : "failed",
-        );
-        return { run, finished };
+        return { run, finished: outcome.execution };
       };
 
       if (asyncRequested) {
@@ -295,6 +283,7 @@ export async function handleWebhookRoutes({ req, res, url, pathname, kv }: Route
       const { run, finished } = await executeAndRecord();
       sendJson(res, run.ok ? 200 : 500, {
         ok: run.ok,
+        paused: Boolean(run.paused),
         team_id: teamId,
         member_id: memberId,
         workflow_id: workflowId,

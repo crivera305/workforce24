@@ -180,7 +180,7 @@ describe("SOC 2 readiness with UI-managed records", () => {
       assert.equal(baseline.artifacts.policies_pending, 13);
       assert.equal(baseline.records.roles.length >= 6, true);
       assert.equal(baseline.records.privacy_notice.checklist.length, 5);
-      assert.equal(baseline.records.subprocessors.filter((row) => row.baseline_pending).length, 16);
+      assert.equal(baseline.records.subprocessors.filter((row) => row.baseline_pending).length, 18);
 
       const pendingVendors = baseline.records.subprocessors.filter((row) => row.baseline_pending);
       assert.equal(pendingVendors.length >= 1, true);

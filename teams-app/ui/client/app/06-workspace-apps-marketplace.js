@@ -455,6 +455,10 @@ async function setMarketplaceBrowsePackageState(kind, id, action) {
 const CORE_WORKFLOW_ICON = {
   set_value: { label: "fx", cls: "is-set", color: "" },
   "workflow.exit": { label: "⎋", cls: "is-exit", color: "" },
+  "workflow.foreach": { label: "↻", cls: "is-set", color: "" },
+  "workflow.end_foreach": { label: "↩", cls: "is-exit", color: "" },
+  "http.request": { label: "HTTP", cls: "is-set", color: "" },
+  "approval.request": { label: "✓", cls: "is-set", color: "" },
   "ai.run": { label: "AI", cls: "is-set", color: "" },
 };
 

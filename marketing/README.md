@@ -42,8 +42,11 @@ Battle card research lives in `battle-cards/`:
 | File | Contents |
 | --- | --- |
 | `workforce24-agents-vs-sintra.md` | Internal battle-card build draft for **Workforce24: Agents** vs Sintra AI, including Sintra's own fit/non-fit checklist |
+| `workforce24-teams-vs-crewai.md` | Internal battle-card build draft for **Workforce24 Teams** vs CrewAI (MIT open-source framework + CrewAI AMP), with public pricing/limits, honest fit/non-fit, and verification open items |
 
 Public comparison page: `/vs/sintra` (source `teams-app/ui/public/landing/vs-sintra.html`) — public-safe **Workforce24 Teams** comparison vs Sintra AI, linked from the Teams landing footer. It is separate from the Workforce24: Agents battle card.
+
+Public framework landing page: `/framework` (source `teams-app/ui/public/landing/framework.html`, styles `framework.css`) — the **Multiplayer AI Teams Framework** landing page for **Workforce24 Teams** and for teams comparing against CrewAI: people and AI members sharing one team, members and workflows as readable YAML, "own it / run it" story, `#vs-crewai` fair side-by-side (CrewAI statements dated 2026-12-28), and FAQ. Linked from the Teams landing footer; the overview landing remains at `/` / `/landing`.
 
 ## Regenerating graphics
 

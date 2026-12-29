@@ -51,7 +51,7 @@ describe("prompt schedule links", () => {
     assert.match(text, /schedule_days=1,2,3,4,5/);
     assert.match(text, /schedule_run_at=/);
     assert.match(text, /schedule_prompt=/);
-    assert.match(text, /Preview links open a new chat thread/);
+    assert.match(text, /Preview links open the Prompt Library with that prompt selected/);
 
     assert.deepEqual(
       promptScheduleLinkContextLines({ origin: "http://teams.localhost:3924", memberId: "ceo", chatId: "" }),
@@ -266,6 +266,7 @@ describe("prompt schedule links", () => {
       src,
       /function openPromptScheduleModal\(\{[\s\S]*mode = "once"[\s\S]*runAt = ""[\s\S]*interval = 60[\s\S]*timeOfDay = "09:00"[\s\S]*daysOfWeek = \[\]/,
     );
+    assert.match(src, /daysOfWeek = \[\],[\s\S]*delivery = null,\s*\} = \{\}\)/);
     assert.match(src, /\$\{prefillMode === "once" \? "selected" : ""\}/);
     assert.match(src, /\$\{prefillMode === "recurring" \? "selected" : ""\}/);
     assert.match(src, /Number\(value\) === prefillInterval \? "selected" : ""/);
@@ -275,9 +276,55 @@ describe("prompt schedule links", () => {
     assert.equal(src.includes('document.addEventListener("click", handlePromptScheduleLinkClick)'), true);
     assert.match(src, /openPromptScheduleModal\(prefill\)/);
     assert.match(src, /function applyPromptScheduleLinkFromLocation\(memberId = activeMemberId\)/);
-    assert.match(src, /if \(preview\) \{[\s\S]*runPromptPreviewInNewChat\(preview\.prompt\)/);
-    assert.match(src, /if \(action\.kind === "preview"\) \{[\s\S]*runPromptPreviewInNewChat\(action\.preview\.prompt\)/);
+    assert.match(src, /function openPromptPreviewLibrary\(preview\)/);
+    assert.match(src, /if \(preview\) \{[\s\S]*openPromptPreviewLibrary\(preview\)/);
+    assert.match(src, /if \(action\.kind === "preview"\) \{[\s\S]*openPromptPreviewLibrary\(action\.preview\)/);
+    assert.match(src, /openMemberPromptLibraryModal\(\{ preview \}\)/);
     assert.match(providers, /applyPromptScheduleLinkFromLocation\(id\)/);
     assert.match(chatDetail, /const requestedChatId = activeChatId;[\s\S]*if \(activeChatId !== requestedChatId\) return;/);
+  });
+
+  it("supports chat and Slack delivery targets in the schedule dialog", () => {
+    const src = read("ui/client/app/19c-member-prompt-picker.js");
+    const styles = read("ui/client/styles/16-member-prompt-picker.css");
+
+    assert.match(
+      src,
+      /PROMPT_SCHEDULE_DELIVERIES = \[[\s\S]*\["chat", "In-app chat thread"\][\s\S]*\["slack_channel", "Slack channel"\][\s\S]*\["slack_dm", "Slack DM"\][\s\S]*\];/,
+    );
+    assert.match(src, /<select id="prompt-schedule-delivery">/);
+    assert.match(src, /id="prompt-schedule-delivery-chat-wrap"/);
+    assert.match(src, /id="prompt-schedule-slack-channel-wrap"/);
+    assert.match(src, /<select id="prompt-schedule-slack-channel"/);
+    assert.match(src, /id="prompt-schedule-slack-who-wrap"/);
+    assert.match(src, /<input id="prompt-schedule-slack-who"/);
+    assert.match(src, /deliverySel\?\.addEventListener\("change", syncDelivery\)/);
+    assert.match(src, /if \(isSlackChannel\) loadSlackChannels\(\);/);
+    assert.match(src, /api\("\/api\/slack\/channels"\)/);
+    assert.match(src, /delivery = \{ type: "slack_channel", channel: channelVal \};/);
+    assert.match(src, /delivery = \{ type: "slack_dm", who: whoVal \};/);
+    assert.match(src, /delivery = \{ type: "chat" \};/);
+    assert.match(src, /\bmode,\s*delivery,\s*\.\.\.cadence,/);
+    assert.match(src, /Pick a Slack channel to deliver to\./);
+    assert.match(src, /Enter a Slack recipient \(name, email, or user ID\)\./);
+    assert.match(src, /Connect Slack in Team Settings → Apps to deliver there\./);
+    assert.match(src, /const prefillDeliveryType = PROMPT_SCHEDULE_DELIVERIES\.some\(/);
+    assert.match(src, /const prefillDeliveryChannel = String\(prefillDelivery\.channel \|\| ""\)\.trim\(\);/);
+    assert.match(src, /const prefillDeliveryWho = String\(prefillDelivery\.who \|\| ""\)\.trim\(\);/);
+    assert.match(styles, /\.prompt-schedule-delivery-note\s*\{/);
+  });
+
+  it("opens the Prompt Library modal with the linked prompt featured for scheduling", () => {
+    const dashboard = read("ui/client/app/28-member-home-dashboard.js");
+    const bundle = readClientAppSource();
+
+    assert.match(dashboard, /function memberPromptLibraryModalPreviewItem\(options\)/);
+    assert.match(dashboard, /function memberPromptLibraryModalFeaturedHtml\(item\)/);
+    assert.match(dashboard, /data-mw-prompt-modal-schedule=/);
+    assert.match(dashboard, /data-mw-prompt-modal-featured/);
+    assert.match(dashboard, /openPromptScheduleModal\(\{ promptId, title, prompt \}\)/);
+    assert.match(dashboard, /function openMemberPromptLibraryModal\(options = \{\}\)/);
+    assert.match(bundle, /function openPromptPreviewLibrary\(preview\)/);
+    assert.match(bundle, /function openMemberPromptLibraryModal\(options = \{\}\)/);
   });
 });

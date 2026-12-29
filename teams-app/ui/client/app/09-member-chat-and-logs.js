@@ -1198,6 +1198,115 @@ function resolveChatWorkspaceImages(markdown, teamId, memberId) {
   });
 }
 
+function chatRuntimeModelLabel(analytics) {
+  const provider = String(analytics?.provider || "").trim();
+  const model = String(analytics?.model || "").trim();
+  if (!provider && !model) return "";
+  if (!provider) return model;
+  if (!model) return provider;
+  return `${provider} / ${model}`;
+}
+
+function chatProviderDisplayLabel(providerId) {
+  const id = String(providerId || "").trim();
+  if (!id) return "Unknown provider";
+  const entry = typeof findProviderEntry === "function" ? findProviderEntry(id) : null;
+  if (entry?.label) return entry.label;
+  const known = {
+    cursor: "Cursor",
+    openai: "OpenAI",
+    anthropic: "Anthropic",
+    deepseek: "DeepSeek",
+    opencode: "OpenCode",
+    local: "Local",
+  };
+  return known[id] || id.charAt(0).toUpperCase() + id.slice(1);
+}
+
+/** Configured provider/model for the member whose chat is being rendered. */
+function chatConfiguredMemberRuntime(memberId = chatCurrentMemberId()) {
+  const detailMember =
+    typeof memberDetailCache !== "undefined" &&
+    memberDetailCache?.member &&
+    (!memberId || memberDetailCache.member.id === memberId)
+      ? memberDetailCache.member
+      : null;
+  const listedMember = memberId
+    ? (state?.members || []).find((member) => member.id === memberId)
+    : null;
+  const member = detailMember || listedMember || null;
+  return {
+    provider: String(member?.provider || "").trim(),
+    model: String(member?.model || "").trim(),
+  };
+}
+
+/**
+ * Resolve fallback provenance for an assistant turn. New turns persist
+ * `fallback_from`; older turns whose analytics provider disagrees with the
+ * member's configured provider are derived so the warning still shows.
+ */
+function resolveChatMessageFallback(m, configured = chatConfiguredMemberRuntime()) {
+  if (m?.role !== "assistant") return null;
+  const explicit = m.fallback_from;
+  if (explicit && (explicit.provider || explicit.model)) {
+    return {
+      provider: String(explicit.provider || "").trim(),
+      model: String(explicit.model || "").trim(),
+    };
+  }
+  const analytics = m.analytics || null;
+  const actualProvider = String(analytics?.provider || "").trim();
+  const configuredProvider = String(configured?.provider || "").trim();
+  if (!actualProvider || !configuredProvider || actualProvider === configuredProvider) {
+    return null;
+  }
+  return {
+    provider: configuredProvider,
+    model: String(configured?.model || "").trim(),
+  };
+}
+
+/** Prominent warning shown under an assistant reply that used provider fallback. */
+function chatFallbackCueHtml(m, configured = chatConfiguredMemberRuntime()) {
+  const fallback = resolveChatMessageFallback(m, configured);
+  if (!fallback) return "";
+  const analytics = m.analytics || null;
+  const fromProvider = chatProviderDisplayLabel(fallback.provider);
+  const fromModel = String(fallback.model || "").trim();
+  const toProvider = chatProviderDisplayLabel(analytics?.provider);
+  const toModel = String(analytics?.model || "").trim();
+  const fromLabel = fromModel ? `${fromProvider} (${fromModel})` : fromProvider;
+  const toLabel = toModel ? `${toProvider} (${toModel})` : toProvider;
+  return `<div class="chat-fallback-cue" role="alert" data-fallback-from-provider="${escapeHtml(
+    fallback.provider,
+  )}" data-fallback-from-model="${escapeHtml(fromModel)}" data-fallback-provider="${escapeHtml(
+    analytics?.provider || "",
+  )}" data-fallback-model="${escapeHtml(toModel)}"><span class="chat-fallback-cue-icon" aria-hidden="true">⚠</span><span class="chat-fallback-cue-text"><strong>Fallback used:</strong> ${escapeHtml(
+    fromLabel,
+  )} was unavailable — this reply came from ${escapeHtml(toLabel)}.</span></div>`;
+}
+
+/** Render the actual provider/model used for an assistant turn, with fallback provenance. */
+function chatMessageRuntimeMeta(m) {
+  if (m?.role !== "assistant") return "";
+  const analytics = m.analytics || null;
+  const label = chatRuntimeModelLabel(analytics);
+  if (!label) return "";
+  const fallbackFrom = m.fallback_from || null;
+  const fallbackLabel = fallbackFrom
+    ? [fallbackFrom.provider, fallbackFrom.model].filter(Boolean).join(" / ")
+    : "";
+  const title = fallbackFrom
+    ? `Provider/model used for this reply — fallback from configured ${fallbackLabel}`
+    : "Provider and model used for this reply";
+  return ` · <span class="chat-msg-model" data-msg-provider="${escapeHtml(
+    analytics?.provider || "",
+  )}" data-msg-model="${escapeHtml(analytics?.model || "")}" title="${escapeHtml(title)}">${escapeHtml(
+    label,
+  )}${fallbackFrom ? " (fallback)" : ""}</span>`;
+}
+
 function renderChatMessages(messages, highlightAt = null) {
   const box = document.getElementById("chat-messages");
   if (!box) return;
@@ -1219,6 +1328,8 @@ function renderChatMessages(messages, highlightAt = null) {
       const spokenTldr = m.role === "assistant" ? memberVoiceMessageTldr(m) : "";
       const displayBody =
         m.role === "assistant" ? memberVoiceMessageBodyForDisplay(m) : m.content;
+      const runtimeMetaHtml = chatMessageRuntimeMeta(m);
+      const fallbackCueHtml = chatFallbackCueHtml(m);
       const tldrHtml = spokenTldr
         ? `<div class="chat-tldr" role="note" aria-label="TL;DR"><span class="chat-tldr-label">TL;DR</span><span class="chat-tldr-text">${escapeHtml(spokenTldr)}</span></div>`
         : "";
@@ -1228,12 +1339,13 @@ function renderChatMessages(messages, highlightAt = null) {
       <div class="chat-msg-meta">
         <strong>${escapeHtml(chatSpeakerLabel(m.role))}</strong>
         ${speakHtml}
-        <span class="meta" title="${escapeHtml(m.at || "")}">${escapeHtml(displayTime)}</span>
+        <span class="meta" title="${escapeHtml(m.at || "")}">${escapeHtml(displayTime)}${runtimeMetaHtml}</span>
       </div>
       ${tldrHtml}
       ${attachmentHtml}
       <div class="chat-msg-body">${renderMarkdown(resolveChatWorkspaceImages(displayBody, activeTeamId, chatCurrentMemberId()))}</div>
       ${toolHtml}
+      ${fallbackCueHtml}
     </div>`;
     })
     .join("");

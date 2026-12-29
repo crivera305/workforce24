@@ -300,17 +300,15 @@ function showWorkflowsPage(tab = "assigned") {
 }
 
 let builderStudio = null;
-function showBuilderPage() {
-  hideAllViews();
-  builderViewEl?.classList.remove("hidden");
-  stopMemberLogsPolling();
-  activeMemberId = null;
-  activeMemberName = null;
-  activeChatId = null;
-  activeWorkflowId = null;
-  setChromeMode("team");
-  setWorkspaceNavActive("hs-nav-builder");
-  document.title = `Builder · ${document.getElementById("team-name").textContent || "Team"} · Team`;
+let builderPageContext = null;
+
+/** Let the global Builder drawer know what page/workflow the operator is viewing. */
+function setBuilderPageContext(context) {
+  builderPageContext = context || null;
+  builderStudio?.setContext(builderPageContext);
+}
+
+function getBuilderStudio() {
   if (!builderStudio) {
     builderStudio = createBuilderStudio({
       api,
@@ -318,10 +316,68 @@ function showBuilderPage() {
       navigate,
       teamHash,
       getTeamId: () => activeTeamId,
+      onWorkflowUpdated: async (workflowId) => {
+        const viewingWorkflow = workflowView && !workflowView.classList.contains("hidden");
+        if (viewingWorkflow && activeWorkflowId) {
+          if (!workflowId || workflowId === activeWorkflowId) {
+            await showWorkflow(activeWorkflowId);
+          }
+          return;
+        }
+        if (workflowsViewEl && !workflowsViewEl.classList.contains("hidden")) {
+          await loadWorkspaceWorkflows();
+        }
+      },
+      onDataChanged: async () => {
+        if (workflowsViewEl && !workflowsViewEl.classList.contains("hidden")) {
+          await loadWorkspaceWorkflows().catch((err) => {
+            console.warn("[builder] workflows refresh failed:", err);
+          });
+        }
+      },
     });
+    if (builderPageContext) builderStudio.setContext(builderPageContext);
   }
-  builderStudio.open().catch((err) => {
-    toast(err.message || "Could not load Builder Studio", true);
-  });
+  return builderStudio;
+}
+
+function openBuilder(options = {}) {
+  return getBuilderStudio()
+    .open(options)
+    .catch((err) => toast(err.message || "Could not open Builder", true));
+}
+
+function openBuilderForWorkflow(workflow) {
+  const id = typeof workflow === "string" ? workflow : workflow?.id || "";
+  const name = typeof workflow === "string" ? workflow : workflow?.name || id;
+  if (!id) return Promise.resolve();
+  setBuilderPageContext({ workflow_id: id, workflow_name: name, page: "workflow-editor" });
+  return getBuilderStudio()
+    .openForWorkflow({ id, name })
+    .catch((err) => toast(err.message || "Could not open Builder", true));
+}
+
+function toggleBuilder() {
+  return getBuilderStudio()
+    .toggle()
+    .catch((err) => toast(err.message || "Could not open Builder", true));
+}
+
+function resetBuilderForTeamChange() {
+  builderPageContext = null;
+  builderStudio?.resetForTeamChange?.();
+}
+
+function closeBuilder() {
+  builderStudio?.close();
+}
+
+function showBuilderPage() {
+  // Builder is no longer a standalone page — it opens as a global drawer over Home.
+  if (currentPath().endsWith("/builder")) {
+    history.replaceState(null, "", teamHash("/home"));
+  }
+  showHome();
+  return openBuilder();
 }
 

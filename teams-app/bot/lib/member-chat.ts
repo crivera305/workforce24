@@ -27,6 +27,7 @@ export type {
   ChatToolCall,
 } from "./member-chat-types.js";
 export {
+  createAutomationChat,
   createChat,
   deleteChat,
   getChat,
@@ -130,6 +131,7 @@ async function sendChatMessageNow(
   let reply: string;
   let agentId: string;
   let analytics: AiStepAnalytics | undefined;
+  let fallbackFrom: { provider: string; model: string } | undefined;
   let toolCalls: ChatToolCall[] = [];
   try {
     const hosted = options?.skipHostShortcuts || attachments.length > 0
@@ -172,6 +174,7 @@ async function sendChatMessageNow(
       if ("analytics" in result) {
         analytics = result.analytics as AiStepAnalytics | undefined;
       }
+      fallbackFrom = result.fallback_from;
       if (Array.isArray(result.toolCalls) && result.toolCalls.length > 0) {
         toolCalls = result.toolCalls;
       }
@@ -199,6 +202,7 @@ async function sendChatMessageNow(
       ...(workflowId ? { workflow_id: workflowId } : {}),
       ...(stepId ? { step_id: stepId } : {}),
       ...(analytics ? { analytics } : {}),
+      ...(fallbackFrom ? { fallback_from: fallbackFrom } : {}),
     },
   });
 
@@ -218,6 +222,7 @@ async function sendChatMessageNow(
     ...(replyTldr ? { tldr: replyTldr } : {}),
     ...(toolCalls.length ? { tool_calls: toolCalls } : {}),
     ...(analytics ? { analytics } : {}),
+    ...(fallbackFrom ? { fallback_from: fallbackFrom } : {}),
     ...(executionId ? { execution_id: executionId } : {}),
     ...(workflowId ? { workflow_id: workflowId } : {}),
     ...(stepId ? { step_id: stepId } : {}),

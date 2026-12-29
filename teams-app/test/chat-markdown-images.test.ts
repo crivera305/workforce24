@@ -26,11 +26,25 @@ function loadFunction(file: string, name: string) {
   return new Function(`${extractFunction(source, name)}; return ${name};`)();
 }
 
+function loadMarkdownModule() {
+  const escapeHtml = loadFunction("01-core.js", "escapeHtml") as (value: unknown) => string;
+  const source = readFileSync(
+    fileURLToPath(new URL("../ui/public/core/markdown.js", import.meta.url)),
+    "utf8",
+  )
+    .replace(/^import .*$/m, "")
+    .replace(/\bexport\s+/g, "");
+  return new Function(
+    `const escapeHtml = ${escapeHtml.toString()}; ${source}; return { formatInlineMarkdown, renderMarkdown };`,
+  )() as {
+    formatInlineMarkdown: (escaped: string) => string;
+    renderMarkdown: (raw: unknown) => string;
+  };
+}
+
 describe("chat markdown images", () => {
   const escapeHtml = loadFunction("01-core.js", "escapeHtml") as (value: unknown) => string;
-  const formatInlineMarkdown = loadFunction("07-workflow-builder.js", "formatInlineMarkdown") as (
-    escaped: string,
-  ) => string;
+  const { formatInlineMarkdown, renderMarkdown } = loadMarkdownModule();
   const resolveChatWorkspaceImages = loadFunction(
     "09-member-chat-and-logs.js",
     "resolveChatWorkspaceImages",
@@ -126,5 +140,36 @@ describe("chat markdown images", () => {
     assert.match(styles, /\.workspace-preview-video\s*\{/);
     const app = readClientAsset("app.js").text;
     assert.match(app, /workspace-preview-video/);
+  });
+
+  it("renders markdown blocks and escapes raw HTML", () => {
+    const html = renderMarkdown(
+      [
+        "## Step 1 — Gather activity",
+        "",
+        "Reads `inputs.scope` and returns **prioritized** items.",
+        "",
+        "- failed steps",
+        "- open tasks",
+        "",
+        "```json",
+        '{"ok":true}',
+        "```",
+        "",
+        "| Col | Value |",
+        "| --- | --- |",
+        "| A | 1 |",
+        "<script>alert(1)</script>",
+      ].join("\n"),
+    );
+    assert.match(html, /<h3>Step 1 — Gather activity<\/h3>/);
+    assert.match(html, /<p>Reads <code>inputs\.scope<\/code> and returns <strong>prioritized<\/strong> items\.<\/p>/);
+    assert.match(html, /<ul>\s*<li>failed steps<\/li>\s*<li>open tasks<\/li>\s*<\/ul>/s);
+    assert.match(html, /<pre class="wf-md-code" data-lang="json"><code>\{&quot;ok&quot;:true\}<\/code><\/pre>/);
+    assert.match(html, /<table class="md-table">/);
+    assert.match(html, /<th>Col<\/th>/);
+    assert.match(html, /<td>A<\/td>/);
+    assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+    assert.doesNotMatch(html, /<script>/);
   });
 });

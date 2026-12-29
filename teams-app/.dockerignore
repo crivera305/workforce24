@@ -4,6 +4,8 @@ node_modules
 .env.*
 .agent-serve
 memory
+# Team blueprints live in mounted host storage; only team-seeds ships in the image.
+/team
 runtime
 *.bak
 .DS_Store

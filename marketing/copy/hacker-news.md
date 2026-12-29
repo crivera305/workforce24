@@ -8,7 +8,7 @@
 
 **Text (self-post body):**
 
-> I'm [NAME], a solo founder. Workforce24 Teams is a self-hosted workspace for defining AI team members and the workflows they run.
+> I'm [NAME], a solo founder. Workforce24 Teams is a multiplayer AI teams framework for people and AI members working in one shared team.
 >
 > What it does:
 >
@@ -17,7 +17,7 @@
 > - Runs trigger from the browser UI, HTTP API, webhook, or schedule. Every run writes an execution trail: trigger, steps, model route, token usage, tool calls, outputs, failures.
 > - Everything is local: one Node 22 + TypeScript process, SQLite, plain YAML/JSON. Credentials are AES-256-GCM envelopes (fail-closed reads), credentials/state live outside the repo, member workspaces use OS sandboxes (bubblewrap on Linux, sandbox-exec on macOS), and the portal binds to 127.0.0.1 behind sessions, TOTP 2FA, WebAuthn passkeys, OIDC SSO, and RBAC.
 >
-> Ships with 9 app integrations (HubSpot, GitHub, Slack, Twilio, ElevenLabs, Browser, Runway, OpenAI Image, FTP), 25 member role templates, 35 app workflow starters, 6 catalog workflows, a conversational Builder Studio, and a Marketplace.
+> Ships with 9 app integrations (HubSpot, GitHub, Slack, Twilio, ElevenLabs, Browser, Runway, OpenAI Image, FTP), 32 member role templates, 35 app workflow starters, 8 catalog workflows, a conversational Builder Studio, and a Marketplace.
 >
 > Install (needs Docker Desktop on macOS or Linux):
 > `curl -fsSL https://workforce24.dev/install.sh | sh`

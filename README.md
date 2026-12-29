@@ -21,7 +21,8 @@ and mounts only the code/config paths it needs; `.env.local` is passed through
 user id is not 1000.
 
 Agent stack: Pi is the core member harness, `@cursor/sdk` is the Cursor adapter,
-and `@grok/agent-sdk` is the outer Teams agent/evals scaffold — see
+OpenCode (`opencode-ai`) is the native OpenCode harness/provider, and
+`@grok/agent-sdk` is the outer Teams agent/evals scaffold — see
 [`teams-app/README.md`](teams-app/README.md#agent-stack).
 
 First, initialize the secrets encryption key (required — the server refuses to
@@ -64,9 +65,11 @@ agents (Agents is cloud-only — there is no local install). For development it
 runs in its own container (`agents-app`) with its own image and compose file,
 served at `http://agents.localhost:4190`. It keeps its own host state directory
 at `~/.local/state/agents-app` (`AGENTS_STATE_ROOT` / `AGENTS_STATE_HOST_DIR`),
-separate from Teams' `~/.local/state/teams-app`. Workspace team config is still
-stored under `teams-app/team`. In deployment, Agents is served at
-`https://agents.workforce24.dev` and Teams at `https://teams.workforce24.dev`.
+separate from Teams' `~/.local/state/teams-app`. Teams and Agents share team
+configuration in mounted host storage (`~/.local/state/teams-app-config`,
+`TEAMS_TEAM_ROOT`; Docker `/team-config`), never in the release checkout. In
+deployment, Agents is served at `https://agents.workforce24.dev` and Teams at
+`https://teams.workforce24.dev`.
 
 ```bash
 make agents-up         # build + start Agents at http://agents.localhost:4190
@@ -95,7 +98,7 @@ teams-app/
   bot/            # Agent SDK agent (tools, skills, lib domain code)
   ui/             # HTTP server, routes, browser client
   catalog/        # installed apps, members, skills, workflows
-  team/<id>/      # committed team config (default team id: 1)
+  team-seeds/     # shipped seed team templates (seeded into TEAMS_TEAM_ROOT on startup)
   test/           # platform tests
   docs/           # contributor guides
 marketplace/      # installable package templates

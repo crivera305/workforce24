@@ -1,4 +1,7 @@
 // 07-workflow-builder.js — Workflow builder/studio: icons, markdown, step inspector, advanced canvas, execution snapshot. (source lines 2714-3964; concatenated in filename order into /app.js)
+// The Markdown renderer lives in /core/markdown.js so the Teams Builder drawer shares it.
+import { renderMarkdown } from "./core/markdown.js";
+
 function workflowIconForType(type) {
   if (CORE_WORKFLOW_ICON[type]) return CORE_WORKFLOW_ICON[type];
   const prefix = String(type ?? "").split(".")[0];
@@ -14,7 +17,19 @@ function workflowIconStyleAttr(icon) {
   return icon?.color ? ` style="background:${escapeHtml(icon.color)}"` : "";
 }
 
-const STEPS_WITHOUT_APP = new Set(["set_value", "workflow.exit"]);
+const STEPS_WITHOUT_APP = new Set([
+  "set_value",
+  "workflow.exit",
+  "workflow.foreach",
+  "workflow.end_foreach",
+  "http.request",
+  "approval.request",
+  "team.activity_digest",
+  "team.member_roster",
+  "team.usage_report",
+  "team.execution_lookup",
+  "team.schedule_health",
+]);
 const STEP_PREFIX_TO_SKILL_ID = {
   ai: "ai-provider",
 };
@@ -79,187 +94,6 @@ function renderWorkflowApps(steps) {
         )
         .join("")}`
     : `<span class="meta">No requirements yet — steps run inside the workflow.</span>`;
-}
-
-function formatInlineMarkdown(escaped) {
-  return escaped
-    .replace(/`([^`\n]+)`/g, "<code>$1</code>")
-    .replace(
-      /!\[([^\]]*)\]\(((?:https?:\/\/|\/(?!\/))[^)\s]+)\)/g,
-      (_whole, alt, src) => {
-        if (/\.(?:mp4|webm|mov|m4v)(?:$|[?#&])/i.test(String(src || ""))) {
-          return `<video src="${src}" class="md-video" controls playsinline preload="metadata" aria-label="${alt}"></video>`;
-        }
-        return `<img src="${src}" alt="${alt}" class="md-image" loading="lazy" />`;
-      },
-    )
-    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
-    .replace(
-      /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g,
-      '<a href="$2" target="_blank" rel="noopener">$1</a>',
-    );
-}
-
-function isMdTableRow(line) {
-  const trimmed = String(line || "").trim();
-  if (!trimmed.includes("|")) return false;
-  // GFM pipe tables: "| a | b |" or "a | b"
-  if (/^\|(.+)\|$/.test(trimmed)) return true;
-  return /[^|\s].*\|.*[^|\s]/.test(trimmed);
-}
-
-function isMdTableSeparator(line) {
-  const cells = splitMdTableCells(line);
-  if (!cells.length) return false;
-  return cells.every((cell) => /^:?-{1,}:?$/.test(cell.replace(/\s/g, "")));
-}
-
-function splitMdTableCells(line) {
-  let inner = String(line || "").trim();
-  if (inner.startsWith("|")) inner = inner.slice(1);
-  if (inner.endsWith("|")) inner = inner.slice(0, -1);
-  return inner.split("|").map((cell) => cell.trim());
-}
-
-function renderMdTable(rows) {
-  if (!rows.length) return "";
-  let header = null;
-  let bodyStart = 0;
-  if (rows.length >= 2 && isMdTableSeparator(rows[1])) {
-    header = splitMdTableCells(rows[0]);
-    bodyStart = 2;
-  }
-  const body = rows
-    .slice(bodyStart)
-    .filter((row) => !isMdTableSeparator(row))
-    .map(splitMdTableCells);
-  if (!header && !body.length) return "";
-
-  const cellHtml = (cell, tag) =>
-    `<${tag}>${formatInlineMarkdown(escapeHtml(cell))}</${tag}>`;
-
-  let html = `<div class="md-table-wrap"><table class="md-table">`;
-  if (header) {
-    html += `<thead><tr>${header.map((c) => cellHtml(c, "th")).join("")}</tr></thead>`;
-  }
-  if (body.length) {
-    html += "<tbody>";
-    for (const row of body) {
-      html += `<tr>${row.map((c) => cellHtml(c, "td")).join("")}</tr>`;
-    }
-    html += "</tbody>";
-  }
-  html += "</table></div>";
-  return html;
-}
-
-function renderMarkdown(raw) {
-  const text = String(raw ?? "").replace(/\r\n/g, "\n").trim();
-  if (!text) return "";
-
-  const codeBlocks = [];
-  const placeholder = text.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
-    const idx = codeBlocks.length;
-    codeBlocks.push(
-      `<pre class="wf-md-code"${lang ? ` data-lang="${escapeHtml(lang)}"` : ""}><code>${escapeHtml(
-        code.replace(/\n$/, ""),
-      )}</code></pre>`,
-    );
-    return `\n@@CODEBLOCK_${idx}@@\n`;
-  });
-
-  const lines = placeholder.split("\n");
-  const out = [];
-  let listType = null; // "ul" | "ol"
-  let para = [];
-
-  const flushPara = () => {
-    if (!para.length) return;
-    out.push(`<p>${formatInlineMarkdown(escapeHtml(para.join(" ")))}</p>`);
-    para = [];
-  };
-  const closeList = () => {
-    if (!listType) return;
-    out.push(`</${listType}>`);
-    listType = null;
-  };
-
-  for (let i = 0; i < lines.length; i++) {
-    const trimmed = lines[i].trim();
-    const codeMatch = trimmed.match(/^@@CODEBLOCK_(\d+)@@$/);
-    if (codeMatch) {
-      flushPara();
-      closeList();
-      out.push(codeBlocks[Number(codeMatch[1])]);
-      continue;
-    }
-    if (!trimmed) {
-      flushPara();
-      closeList();
-      continue;
-    }
-
-    // GFM tables: keep pipe rows as a block instead of collapsing them into one paragraph.
-    if (isMdTableRow(trimmed)) {
-      const tableRows = [trimmed];
-      let j = i + 1;
-      while (j < lines.length && isMdTableRow(lines[j].trim())) {
-        tableRows.push(lines[j].trim());
-        j += 1;
-      }
-      const hasSep = tableRows.length >= 2 && isMdTableSeparator(tableRows[1]);
-      if (hasSep || tableRows.length >= 2) {
-        flushPara();
-        closeList();
-        out.push(renderMdTable(tableRows));
-        i = j - 1;
-        continue;
-      }
-    }
-
-    const heading = trimmed.match(/^(#{1,4})\s+(.+)$/);
-    if (heading) {
-      flushPara();
-      closeList();
-      const level = Math.min(4, heading[1].length) + 1;
-      out.push(`<h${level}>${formatInlineMarkdown(escapeHtml(heading[2]))}</h${level}>`);
-      continue;
-    }
-    const ul = trimmed.match(/^[-*]\s+(.+)$/);
-    if (ul) {
-      flushPara();
-      if (listType !== "ul") {
-        closeList();
-        out.push("<ul>");
-        listType = "ul";
-      }
-      out.push(`<li>${formatInlineMarkdown(escapeHtml(ul[1]))}</li>`);
-      continue;
-    }
-    const ol = trimmed.match(/^\d+\.\s+(.+)$/);
-    if (ol) {
-      flushPara();
-      if (listType !== "ol") {
-        closeList();
-        out.push("<ol>");
-        listType = "ol";
-      }
-      out.push(`<li>${formatInlineMarkdown(escapeHtml(ol[1]))}</li>`);
-      continue;
-    }
-    if (/^---+$/.test(trimmed)) {
-      flushPara();
-      closeList();
-      out.push("<hr />");
-      continue;
-    }
-    closeList();
-    para.push(trimmed);
-  }
-  flushPara();
-  closeList();
-  return out.join("\n");
 }
 
 function formatStepTokens(count) {
@@ -878,14 +712,17 @@ function renderAdvancedStepCard(step, index, steps) {
       : "";
   const whenGate = String(step.config?.when ?? "").trim();
   const isExit = step.type === "workflow.exit";
+  const isLoopStart = step.type === "workflow.foreach";
+  const isLoopEnd = step.type === "workflow.end_foreach";
   const conditionalCls = whenGate ? " is-conditional" : "";
   const exitCls = isExit ? " is-exit-node" : "";
+  const loopCls = isLoopStart || isLoopEnd ? " is-loop-node" : "";
   const selected = step.id === advancedSelectedStepId;
   const selectedCls = selected ? " is-selected" : "";
 
   return `
     <div class="wf-adv-slot" data-adv-slot="${escapeHtml(step.id)}">
-      <article class="wf-adv-node${stateCls}${conditionalCls}${exitCls}${selectedCls}" data-adv-step-id="${escapeHtml(step.id)}">
+      <article class="wf-adv-node${stateCls}${conditionalCls}${exitCls}${loopCls}${selectedCls}" data-adv-step-id="${escapeHtml(step.id)}">
         <button type="button" class="wf-adv-node-hit" data-adv-select="${escapeHtml(step.id)}"
           title="${escapeHtml(
             `${step.name || meta.label}${whenGate ? ` — only when: ${whenGate}` : ""}`,
@@ -901,6 +738,8 @@ function renderAdvancedStepCard(step, index, steps) {
         <div class="wf-adv-node-meta">
           <span class="wf-adv-step-index">{{steps.${index + 1}}}</span>
           ${isExit ? `<span class="wf-adv-exit-chip" title="Ends the run successfully when reached">EXIT</span>` : ""}
+          ${isLoopStart ? `<span class="wf-adv-loop-chip" title="Repeats steps until Workflow: End each for every item">EACH</span>` : ""}
+          ${isLoopEnd ? `<span class="wf-adv-loop-chip" title="Marks the end of a For each block">END EACH</span>` : ""}
           ${whenGate ? `<span class="wf-adv-if-chip" title="${escapeHtml(whenGate)}">IF</span>` : ""}
         </div>
       </article>
@@ -1024,9 +863,16 @@ function renderWorkflowStudio(steps) {
               .join("") + renderOrphanStepFields(step, meta);
           const whenGate = String(step.config?.when ?? "").trim();
           const isExit = step.type === "workflow.exit";
+          const isLoopStart = step.type === "workflow.foreach";
+          const isLoopEnd = step.type === "workflow.end_foreach";
           const exitBadge = isExit
             ? `<span class="badge wf-exit-badge" title="Ends the run successfully when reached">Exit</span>`
             : "";
+          const loopBadge = isLoopStart
+            ? `<span class="badge wf-loop-badge" title="Repeats steps until Workflow: End each for every item">For each</span>`
+            : isLoopEnd
+              ? `<span class="badge wf-loop-badge" title="Marks the end of a For each block">End each</span>`
+              : "";
           const conditionalBadge = whenGate
             ? `<span class="badge wf-conditional-badge" title="Only runs when: ${escapeHtml(whenGate)}">Conditional</span>`
             : "";
@@ -1055,6 +901,7 @@ function renderWorkflowStudio(steps) {
                   <strong>${index + 1}. ${escapeHtml(step.name || meta.label)}</strong>
                   <span>${escapeHtml(meta.label)}</span>
                   ${exitBadge}
+                  ${loopBadge}
                   ${conditionalBadge}
                   <code class="wf-step-ref" title="Use this in later steps">{{steps.${index + 1}}}</code>
                 </div>

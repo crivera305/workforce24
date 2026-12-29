@@ -13,6 +13,7 @@ import {
   runSecurityEventMaintenance,
 } from "../bot/lib/security-events.js";
 import { assertTeamPresent, teamExists, withTeam } from "../bot/lib/paths.js";
+import { ensureSeedTeams } from "../bot/lib/seed-teams.js";
 import { catalogAppUiDir, listIntegrationManifest } from "../bot/lib/integration-assets.js";
 import {
   assertSecretsEncryptionConfigured,
@@ -71,8 +72,11 @@ import {
   FixedWindowRateLimiter,
 } from "./rate-limit.js";
 import { handleBuilderRoutes } from "./routes/builder.js";
+import { disposeAllBuilderBrowsers } from "../bot/lib/builder-browser.js";
 import { handleCatalogAndTeamRoutes } from "./routes/catalog.js";
+import { handlePlatformRoutes } from "./routes/platform.js";
 import { handleDataProtectionRoutes } from "./routes/data-protection.js";
+import { handleGovernanceRoutes } from "./routes/governance.js";
 import { handleMarketplaceRoutes, handleMarketplaceServiceRoutes } from "./routes/marketplace.js";
 import { handleComplianceRoutes } from "./routes/compliance.js";
 import { handleExecutionRoutes } from "./routes/executions.js";
@@ -105,6 +109,7 @@ const globalRoutes: RouteHandler[] = [
   handleWebhookRoutes,
   handleCatalogAndTeamRoutes,
   handleComplianceRoutes,
+  handlePlatformRoutes,
 ];
 
 const teamRoutes: RouteHandler[] = [
@@ -119,6 +124,7 @@ const teamRoutes: RouteHandler[] = [
   handleKnowledgeRoutes,
   handleMemoryRoutes,
   handleDataProtectionRoutes,
+  handleGovernanceRoutes,
 ];
 
 function makeContext(
@@ -272,6 +278,22 @@ try {
     component: "ui.startup",
   });
   process.exit(1);
+}
+try {
+  const seededTeams = ensureSeedTeams();
+  if (seededTeams.length) {
+    logger.info("Seeded default team configuration", {
+      component: "ui.startup",
+      teams: seededTeams,
+    });
+  }
+} catch (err) {
+  logger.warn(
+    `Could not seed default team configuration: ${
+      err instanceof Error ? err.message : String(err)
+    }`,
+    { component: "ui.startup" },
+  );
 }
 const portalUsers = new PortalUserStore({ usersPath: defaultPortalUsersPath() });
 const portalSessions = new PortalSessionStore({
@@ -449,6 +471,15 @@ async function handleUiRequest(req: IncomingMessage, res: ServerResponse): Promi
           serveStatic(req, res, "/landing/vs-sintra.html", publicDir);
           return;
         }
+        // Public framework-first Teams landing page.
+        if (
+          url.pathname === "/framework" ||
+          url.pathname === "/framework/" ||
+          url.pathname === "/framework.html"
+        ) {
+          serveStatic(req, res, "/landing/framework.html", publicDir);
+          return;
+        }
         // Signed-out visitors see the marketing landing page at `/`. Signed-in
         // operators keep the workspace shell; `/landing` is always available.
         if (
@@ -609,6 +640,7 @@ server.listen(PORT, HOST, () => {
 });
 
 const shutdown = () => {
+  void disposeAllBuilderBrowsers().catch(() => undefined);
   server.close(() => {
     void Promise.allSettled([flushSpans(), flushErrorTracking()]).finally(() =>
       process.exit(0),

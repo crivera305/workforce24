@@ -15,6 +15,7 @@ import {
   type SignedTokenPayload,
 } from "./auth.js";
 import { readBody, safeErrorMessage, sendJson, type RouteSession } from "./http.js";
+import { appendConfigAudit, configAuditActor } from "../bot/lib/config-audit.js";
 import {
   beginPasskeyRegistration,
   isRegistrationResponseJSON,
@@ -616,6 +617,17 @@ async function handleAdminUsers(
           target_role: user.role,
           ...(createTeamId ? { target_team_id: createTeamId } : {}),
         });
+        if (createTeamId) {
+          appendConfigAudit({
+            action: "team_user.created",
+            entity_type: "team_user",
+            entity_id: user.id,
+            team_id: createTeamId,
+            actor: configAuditActor(session),
+            summary: `Created user "${user.username}" (${user.role})`,
+            after: { username: user.username, role: user.role, disabled: user.disabled },
+          });
+        }
         sendJson(res, 201, { user, users: listUsers() });
       } catch (err) {
         const message = safeErrorMessage(err);
@@ -783,6 +795,21 @@ async function handleAdminUsers(
         sessions_revoked: revoked,
         ...(teamId ? { target_team_id: teamId } : {}),
       });
+      if (teamId) {
+        appendConfigAudit({
+          action: "team_user.updated",
+          entity_type: "team_user",
+          entity_id: user.id,
+          team_id: teamId,
+          actor: configAuditActor(session),
+          summary: `Updated user "${user.username}"`,
+          changed_fields: Object.keys(body)
+            .filter((key) => body[key] !== undefined)
+            .sort(),
+          before: { role: target.role, disabled: target.disabled },
+          after: { role: user.role, disabled: user.disabled },
+        });
+      }
       sendJson(res, 200, teamId ? { user, users: listUsers() } : { user });
     } catch (err) {
       const message = safeErrorMessage(err);
@@ -812,6 +839,15 @@ async function handleAdminUsers(
           target_team_id: teamId,
           account_deleted: result.deleted,
           sessions_revoked: revoked,
+        });
+        appendConfigAudit({
+          action: "team_user.removed",
+          entity_type: "team_user",
+          entity_id: userId,
+          team_id: teamId,
+          actor: configAuditActor(session),
+          summary: `Removed user "${target.username}" from team`,
+          before: { username: target.username, role: target.role },
         });
         sendJson(res, 200, {
           users: listUsers(),

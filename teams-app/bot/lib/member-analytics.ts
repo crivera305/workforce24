@@ -147,6 +147,24 @@ export function getMemberAnalytics(memberId: string, opts?: { since?: string }) 
     }
   >();
 
+  const emptySourceBucket = () => ({
+    turns: 0,
+    chats: new Set<string>(),
+    executions: new Set<string>(),
+    input_tokens: 0,
+    output_tokens: 0,
+    cache_read_tokens: 0,
+    cache_write_tokens: 0,
+    reasoning_tokens: 0,
+    total_tokens: 0,
+    cost_usd: 0,
+    priced_turns: 0,
+  });
+  const bySource = {
+    chat: emptySourceBucket(),
+    execution: emptySourceBucket(),
+  };
+
   // Index execution event payloads that already stored chat_id, plus nearby executions for inference.
   const chatExecutionIndex = new Map<
     string,
@@ -265,6 +283,21 @@ export function getMemberAnalytics(memberId: string, opts?: { since?: string }) 
       byExecution.set(linked.execution_id, exBucket);
     }
 
+    const sourceBucket = linked.execution_id ? bySource.execution : bySource.chat;
+    sourceBucket.turns += 1;
+    sourceBucket.chats.add(row.chat_id);
+    if (linked.execution_id) sourceBucket.executions.add(linked.execution_id);
+    sourceBucket.input_tokens += u.input_tokens;
+    sourceBucket.output_tokens += u.output_tokens;
+    sourceBucket.cache_read_tokens += u.cache_read_tokens;
+    sourceBucket.cache_write_tokens += u.cache_write_tokens;
+    sourceBucket.reasoning_tokens += u.reasoning_tokens;
+    sourceBucket.total_tokens += u.total_tokens;
+    if (typeof costUsd === "number" && Number.isFinite(costUsd)) {
+      sourceBucket.cost_usd = Number((sourceBucket.cost_usd + costUsd).toFixed(6));
+      sourceBucket.priced_turns += 1;
+    }
+
     turns.push({
       at: row.at,
       chat_id: row.chat_id,
@@ -286,6 +319,28 @@ export function getMemberAnalytics(memberId: string, opts?: { since?: string }) 
   turns.sort((a, b) => (b.at || "").localeCompare(a.at || ""));
   const attributedTurns = turns.filter((t) => t.execution_id).length;
 
+  const serializeSource = (source: "chat" | "execution") => {
+    const bucket = bySource[source];
+    return {
+      source,
+      turns: bucket.turns,
+      chats: bucket.chats.size,
+      executions: source === "execution" ? bucket.executions.size : 0,
+      input_tokens: bucket.input_tokens,
+      output_tokens: bucket.output_tokens,
+      cache_read_tokens: bucket.cache_read_tokens,
+      cache_write_tokens: bucket.cache_write_tokens,
+      reasoning_tokens: bucket.reasoning_tokens,
+      total_tokens: bucket.total_tokens,
+      cost_usd: Number(bucket.cost_usd.toFixed(6)),
+      priced_turns: bucket.priced_turns,
+      cost_available: bucket.priced_turns > 0,
+    };
+  };
+  const sourceRows = [serializeSource("chat"), serializeSource("execution")];
+  const chatSource = sourceRows[0];
+  const executionSource = sourceRows[1];
+
   return {
     member_id: memberId,
     summary: {
@@ -293,6 +348,12 @@ export function getMemberAnalytics(memberId: string, opts?: { since?: string }) 
       chats_with_ai: new Set(turns.map((t) => t.chat_id)).size,
       attributed_turns: attributedTurns,
       executions_with_ai: byExecution.size,
+      chat_turns: chatSource.turns,
+      execution_turns: executionSource.turns,
+      chat_tokens: chatSource.total_tokens,
+      execution_tokens: executionSource.total_tokens,
+      chat_cost_usd: chatSource.cost_available ? chatSource.cost_usd : null,
+      execution_cost_usd: executionSource.cost_available ? executionSource.cost_usd : null,
       input_tokens: inputTokens,
       output_tokens: outputTokens,
       cache_read_tokens: cacheReadTokens,
@@ -303,6 +364,7 @@ export function getMemberAnalytics(memberId: string, opts?: { since?: string }) 
       priced_turns: pricedTurns,
       avg_duration_ms: timedTurns > 0 ? Math.round(totalDurationMs / timedTurns) : null,
     },
+    by_source: sourceRows,
     by_model: [...byModel.values()].sort((a, b) => b.total_tokens - a.total_tokens),
     by_execution: [...byExecution.values()].sort((a, b) => b.total_tokens - a.total_tokens),
     recent_turns: turns.slice(0, 50),

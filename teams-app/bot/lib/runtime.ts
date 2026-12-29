@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { memberExists, workflowConfigRef, workflowExists } from "./team.js";
 import { metrics } from "./observability/metrics.js";
 import { teamPaths } from "./paths.js";
+import { redactPiiForTeam } from "./pii-redaction.js";
 import {
   countExecutionsByMemberWorkflowFromDb,
   countExecutionsByWorkflowFromDb,
@@ -121,17 +122,20 @@ export async function startExecution(
   await kv.put(`execution:${id}:tasks`, { ids: [] });
 
   const input = jsonSafeInput(opts?.input);
+  // Keep the original run input in encrypted KV (not the execution trail) so
+  // retry-from-failed-step can rebuild context even when trail redaction is on.
+  if (input) await kv.put(`execution:${id}:input`, input);
   const event: EventRecord = {
     id: "000001",
     type: "execution-started",
     execution_id: id,
     at: createdAt,
-    payload: {
+    payload: redactPiiForTeam({
       workflow_id: workflowId,
       ...(memberId ? { member_id: memberId } : {}),
       ...(opts?.trigger?.trim() ? { trigger: opts.trigger.trim() } : {}),
       ...(input ? { input } : {}),
-    },
+    }),
   };
   writeStateYamlFile(join(dir, "events", "000001-execution-started.yaml"), event);
   await kv.put(`event:${id}:000001`, { recorded: true });
@@ -180,11 +184,11 @@ export async function startWebhookExecution(
     type: "execution-started",
     execution_id: id,
     at: createdAt,
-    payload: {
+    payload: redactPiiForTeam({
       trigger: "webhook",
       member_id: input.memberId,
       chat_id: input.chatId,
-    },
+    }),
   };
   writeStateYamlFile(join(dir, "events", "000001-execution-started.yaml"), event);
   await kv.put(`event:${id}:000001`, { recorded: true });
@@ -284,17 +288,18 @@ export function findRetryableFailedStep(
   };
 }
 
-export async function finishExecution(
+async function setExecutionStatus(
   kv: KvStore,
   executionId: string,
-  status: "completed" | "failed",
+  status: string,
+  opts?: { countAsFinished?: boolean },
 ): Promise<ExecutionSummary | null> {
   const dir = join(teamPaths().executionsRoot, executionId);
   const execPath = join(dir, "execution.yaml");
   if (!existsSync(execPath)) return null;
   const updatedAt = new Date().toISOString();
   const execution = readStateYamlFile<ExecutionRecord>(execPath);
-  // Already terminal with the same status — keep the original updated_at.
+  // Already in the same status — keep the original updated_at.
   if (execution.status === status) {
     const statePath = join(dir, "state.yaml");
     const state = existsSync(statePath)
@@ -323,15 +328,36 @@ export async function finishExecution(
   const summary: ExecutionSummary = { ...updatedExecution, updated_at: updatedAt };
   await kv.put(`execution:${executionId}`, summary);
   syncExecutionFromDisk(executionId);
-  metrics.executionsFinishedTotal.inc({ status });
-  const createdAtMs = Date.parse(execution.created_at);
-  if (Number.isFinite(createdAtMs)) {
-    metrics.executionDurationSeconds.observe(
-      Math.max(0, Date.now() - createdAtMs) / 1000,
-      { status },
-    );
+  if (opts?.countAsFinished) {
+    metrics.executionsFinishedTotal.inc({ status });
+    const createdAtMs = Date.parse(execution.created_at);
+    if (Number.isFinite(createdAtMs)) {
+      metrics.executionDurationSeconds.observe(
+        Math.max(0, Date.now() - createdAtMs) / 1000,
+        { status },
+      );
+    }
   }
   return summary;
+}
+
+export async function finishExecution(
+  kv: KvStore,
+  executionId: string,
+  status: "completed" | "failed" | "rejected",
+): Promise<ExecutionSummary | null> {
+  return setExecutionStatus(kv, executionId, status, { countAsFinished: true });
+}
+
+/**
+ * Park a run at an approval.request step. The execution is no longer active
+ * (reconciliation leaves it alone) and can be resumed once an operator decides.
+ */
+export async function markExecutionWaitingApproval(
+  kv: KvStore,
+  executionId: string,
+): Promise<ExecutionSummary | null> {
+  return setExecutionStatus(kv, executionId, "waiting_approval");
 }
 
 export function listExecutionEvents(executionId: string): EventRecord[] {
@@ -559,7 +585,7 @@ export async function recordEvent(
     type: input.type,
     execution_id: input.execution_id,
     at: new Date().toISOString(),
-    payload: input.payload ?? {},
+    payload: redactPiiForTeam(input.payload ?? {}),
   };
   mkdirSync(eventsDir, { recursive: true });
   writeStateYamlFile(filePath, event);

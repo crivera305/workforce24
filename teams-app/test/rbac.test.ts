@@ -16,6 +16,8 @@ describe("portal RBAC policy", () => {
       ["POST", "/api/team/1/catalog/apps"],
       ["PUT", "/api/team/1/team-settings/secrets"],
       ["POST", "/api/catalog/apps"],
+      ["GET", "/api/platform/integrations"],
+      ["POST", "/api/platform/integrations/composio"],
     ]) {
       assert.deepEqual(
         authorizePortalRequest("team_admin", method, path, { superAdmin: true }),
@@ -60,6 +62,9 @@ describe("portal RBAC policy", () => {
       ["POST", "/api/catalog/apps"],
       ["PATCH", "/api/catalog/apps/slack"],
       ["PUT", "/api/team-settings/secrets"],
+      ["GET", "/api/platform/integrations"],
+      ["POST", "/api/platform/integrations/composio"],
+      ["GET", "/api/team/1/platform/integrations"],
     ]) {
       const decision = authorizePortalRequest("team_admin", method, path);
       assert.equal(decision.allowed, false, `${method} ${path} should be denied for team admins`);

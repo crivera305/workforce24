@@ -18,6 +18,7 @@ services:
       TEAMS_DOCKER_REWRITE_LOCALHOST: "${TEAMS_DOCKER_REWRITE_LOCALHOST:-1}"
       TEAMS_MARKETPLACE_ROOT: "/marketplace"
       TEAMS_STATE_ROOT: "/state"
+      TEAMS_TEAM_ROOT: "/team-config"
       TEAMS_TEAM_ID: "${TEAMS_TEAM_ID:-}"
       BROWSER_CDP_URL: "${BROWSER_CDP_URL:-http://browser:9222}"
       # Self-hosted Kokoro TTS sidecar (the only TTS backend).
@@ -39,7 +40,7 @@ services:
       - ./bot:/app/bot
       - ./ui:/app/ui
       - ./catalog:/app/catalog
-      - ./team:/app/team
+      - ./team-seeds:/app/team-seeds:ro
       - ./test:/app/test
       - ./evals:/app/evals
       - ../compliance:/compliance:ro
@@ -55,18 +56,21 @@ services:
       - ./.env.example:/app/.env.example:ro
       - /app/node_modules
       - "${TEAMS_STATE_HOST_DIR:-${HOME}/.local/state/teams-app}:/state"
+      # Team blueprints live on mounted host storage, never in the release checkout.
+      - "${TEAMS_TEAM_HOST_DIR:-${HOME}/.local/state/teams-app-config}:/team-config"
       - ../marketplace:/marketplace
     restart: unless-stopped
 
   browser:
-    # Headless Chromium sidecar for the Browser app (CDP on the compose network only).
-    image: chromedp/headless-shell:stable
+    # Chromium sidecar for the Browser app and Builder Browser (CDP on the
+    # compose network only). Runs full Chromium headful under Xvfb so
+    # interactive sign-in handoffs (Google/Gmail, SSO) are not rejected as
+    # headless automation.
     container_name: teams-app-browser
-    # The image entrypoint starts headless-shell on 9223 and forwards 9222 via socat;
-    # only add Chromium flags that do not override its debugging port.
-    command:
-      - --disable-dev-shm-usage
-      - --window-size=1280,800
+    image: teams-app-browser:latest
+    build:
+      context: ./browser
+      dockerfile: Dockerfile
     shm_size: "1gb"
     restart: unless-stopped
 

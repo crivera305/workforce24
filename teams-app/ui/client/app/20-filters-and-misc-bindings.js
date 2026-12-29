@@ -55,43 +55,48 @@ onRouteChange(() => {
 });
 
 // Keep the loading cover up until the first route has rendered, then reveal the app.
-try {
-  checkHealth().catch((err) => {
-    console.warn("[ui] health check failed:", err?.message || err);
-    return undefined;
-  });
+// Do not use top-level await here: /app.js is one module, and a top-level await
+// would suspend evaluation of later partials, leaving their let/const state in
+// the TDZ while the first route renders (e.g. direct links to a member page).
+(async () => {
   try {
-    const me = await api("/api/auth/me");
-    currentUser = me.user || null;
-  } catch {
-    currentUser = null;
+    checkHealth().catch((err) => {
+      console.warn("[ui] health check failed:", err?.message || err);
+      return undefined;
+    });
+    try {
+      const me = await api("/api/auth/me");
+      currentUser = me.user || null;
+    } catch {
+      currentUser = null;
+    }
+    if (typeof applyRoleUi === "function") applyRoleUi();
+    await loadTeams();
+    // The root goes to Team Admin.
+    if (currentPath() === "/") {
+      history.replaceState(null, "", "/admin");
+    }
+    await initIntegrationRegistry({
+      api,
+      toast,
+      copyText,
+      navigate,
+      teamHash,
+      workspaceHashFor,
+      skillDisplayName,
+      focusTeamAppSettings,
+      getTeamId: () => activeTeamId,
+      getActiveMemberId: () => activeMemberId,
+      isWorkspaceAppAvailable: (id) => enabledConfiguredWorkspaceApps().some((a) => a.id === id),
+    });
+    await routeFromHash();
+    mountStatusWidgets(document.getElementById("hs-status-toolbar"));
+  } catch (err) {
+    toast(err.message, true);
+  } finally {
+    document.body.classList.remove("app-booting");
   }
-  if (typeof applyRoleUi === "function") applyRoleUi();
-  await loadTeams();
-  // The root goes to Team Admin.
-  if (currentPath() === "/") {
-    history.replaceState(null, "", "/admin");
-  }
-  await initIntegrationRegistry({
-    api,
-    toast,
-    copyText,
-    navigate,
-    teamHash,
-    workspaceHashFor,
-    skillDisplayName,
-    focusTeamAppSettings,
-    getTeamId: () => activeTeamId,
-    getActiveMemberId: () => activeMemberId,
-    isWorkspaceAppAvailable: (id) => enabledConfiguredWorkspaceApps().some((a) => a.id === id),
-  });
-  await routeFromHash();
-  mountStatusWidgets(document.getElementById("hs-status-toolbar"));
-} catch (err) {
-  toast(err.message, true);
-} finally {
-  document.body.classList.remove("app-booting");
-}
+})();
 
 // Mobile sidebar menu: the nav collapses into a dropdown on phones.
 // The toggle shows the current page name and closes after a link is chosen.

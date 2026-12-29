@@ -204,7 +204,7 @@ catalog/apps/<app-id>/workflows/<workflow-id>/
   workflow.yaml       # required; id matches the folder
 ```
 
-Use `ai.run`, `set_value`, `workflow.exit`, and that app's own step types. Keep multi-app workflows in `catalog/workflows/`. Workflow ids stay unique across both trees. When a team enables the app, those starter workflows are copied onto `team/<id>/workflows/` so they can be run immediately. Deleting a copied starter keeps it from coming back.
+Use `ai.run`, `set_value`, `http.request`, `approval.request`, `workflow.exit`, and that app's own step types. Keep multi-app workflows in `catalog/workflows/`. Workflow ids stay unique across both trees. When a team enables the app, those starter workflows are copied onto `team/<id>/workflows/` so they can be run immediately. Deleting a copied starter keeps it from coming back.
 
 **Naming convention.** Workflow display names must follow `"<App>: <Action>"`, where `<App>` is an installed (or marketplace/team) app display name and `<Action>` describes what the workflow does — for example `HubSpot: Create Ticket` or `GitHub: Vulnerability Check`. Workflows that use only core steps and are not tied to an app use the reserved prefix `Team` (for example `Team: Daily Activity Review`). App-packaged workflows must use their own app's display name; shared multi-app workflows use the primary app's display name. Catalog template ids stay kebab-case and are independent of the display name (team-created workflow ids are generated UUIDs). The name is validated by `assertWorkflowName` (`bot/lib/workflow-naming.ts`) on create and update from the API, Teams UI, and Builder; app-packaged workflow names are additionally checked against their own app's display name by tests. In YAML, quote names that contain a colon.
 
@@ -247,6 +247,7 @@ steps:
 - `{{input.<key>}}` — run input
 - `{{previous.*}}` — previous step output (commonly `{{previous.text}}`)
 - `{{steps.<n>.output.*}}` — earlier step by 1-based position (e.g. `{{steps.1.output.text}}`)
+- Inside `workflow.foreach`: `{{item}}`, `{{item.<field>}}` (or the configured `item_var` name), plus `{{loop.index}}` (1-based), `{{loop.index0}}`, `{{loop.first}}`, `{{loop.last}}`, and `{{loop.length}}`
 
 Do not author `steps[].id` or `{{steps.<id>…}}`. Step identity is position only; the runtime assigns `step-1`…`step-N` in memory.
 
@@ -257,9 +258,20 @@ Do not author `steps[].id` or `{{steps.<id>…}}`. Step identity is position onl
 | `ai.run` | Default for reasoning, drafting, deciding — uses the assigned member's model |
 | Host step (`hubspot.get_ticket`, `github.list_prs`, …) | Deterministic I/O against an enabled app |
 | `set_value` | Wire/test values without calling a model |
+| `http.request` (`HTTP: request`) | Built-in step to call any HTTP/JSON API or webhook with templated `method`, `url`, `headers`, `query`, `body`, and `response_path`. For auth, set `auth` (`bearer`, `api_key`, or `basic`) and `auth_secret` to a team-secret or env-var name — each step names its own secret, so a workflow can call multiple endpoints with different credentials without storing secrets in `workflow.yaml`. |
+| `approval.request` (`Approval: request`) | Pause the run until an operator approves or rejects it, then resume after approval |
 | `workflow.exit` (`Workflow: Exit`) | End the run successfully when reached; remaining steps are not run |
+| `workflow.foreach` + `workflow.end_foreach` (`Workflow: For each` / `Workflow: End each`) | Bounded loop over a JSON array: place the body steps between the two markers. Set `items` (a JSON array or a template that resolves to one), `max_iterations` (integer 1–100, default 25; fails if `items` has more entries), and optional `item_var` (default `item`). Blocks cannot be nested and `approval.request` is not supported inside a loop; a `workflow.exit` in the body stops the whole run early. The loop step outputs `count`, `total`, `results`, and `text`. |
 
 Any step may set `config.when` (“Only run when”). If the rendered value is falsy, that step is soft-skipped and the run continues. Pair `workflow.exit` with `when` for a conditional early stop — for example Ticket Autopilot exits when `{{steps.1.output.empty}}` after listing Open tickets, instead of gating every later step.
+
+Every executable step also supports bounded error handling via `config.on_error`:
+
+- `fail` (default) — stop the workflow when the step throws.
+- `continue` — record the failure in the step logs, return a handled error output (`handled_error`, `error`, `text`) so later steps can inspect `{{previous.handled_error}}` / `{{previous.error}}`, and keep going.
+- `retry` — retry the step up to `retry_attempts` times (integer 0–10, default 2) with `retry_delay_ms` between attempts (integer 0–60000, default 500). If retries are exhausted the step still fails and `on_error` falls back to stopping the workflow.
+
+Control flow stays deliberately reviewable: loops are driven by an explicit JSON array with a visible `max_iterations` bound, with no arbitrary scripting or unbounded loops.
 
 A workflow cannot start until every required input and every required step field is filled.
 Prefer `ai.run` for judgment; prefer host steps for side effects that must not be invented.

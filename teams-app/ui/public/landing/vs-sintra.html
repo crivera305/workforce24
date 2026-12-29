@@ -36,7 +36,7 @@
     <link rel="stylesheet" href="/landing/theme.css?v=8" />
     <link rel="stylesheet" href="/landing/landing.css?v=15" />
     <link rel="stylesheet" href="/landing/compare.css?v=1" />
-    <script src="/landing/landing.js?v=4" defer></script>
+    <script src="/landing/landing.js?v=5" defer></script>
   </head>
   <body class="landing">
     <svg class="icon-sprite" aria-hidden="true" focusable="false">
@@ -182,9 +182,10 @@
             <div class="hero-content">
               <p class="hero-desc">
                 Sintra AI is a cloud platform of 12 named AI Employees for solo owners and small
-                businesses — one flat subscription, metered in credits. Workforce24 Teams is
-                cloud-hosted or can run locally, where members use real apps, workflows run app-only
-                or with AI steps, and every run leaves a trail.
+                businesses — one flat subscription, metered in credits. Workforce24 Teams is a
+                multiplayer AI teams framework, cloud-hosted or run locally, where people and AI
+                members share one team, use real apps, run app-only or AI workflows, and leave a
+                trail behind every run.
               </p>
               <div class="hero-meta" aria-label="Workforce24 highlights">
                 <span class="chip chip--success">Cloud-hosted or run locally</span>
@@ -478,11 +479,14 @@
               </div>
               <p class="fit-card__answer">
                 <strong>Workforce24:</strong> workflows run on triggers you configure — UI, API,
-                webhook, or schedule — and every run leaves a record afterward. Workforce24 does not
-                ship a built-in manual approval step today. If your process needs a human sign-off
-                before an action goes out, tell us what you need.
+                webhook, or schedule — and a built-in <code>approval.request</code> step can pause a
+                run as <code>waiting_approval</code> for an operator decision in the inbox. Approve
+                resumes after the gate without re-running earlier steps; reject ends the run as
+                <code>rejected</code>. Every run still leaves a recorded trail.
               </p>
               <div class="fit-card__tags chips">
+                <span class="chip chip--success">Approval gates</span>
+                <span class="chip chip--success">Operator inbox</span>
                 <span class="chip chip--success">Triggers you set</span>
                 <span class="chip chip--success">Every run recorded</span>
               </div>
@@ -566,9 +570,10 @@
                     available today.
                   </td>
                   <td data-label="Workforce24">
-                    Ordered multi-step YAML workflows with per-step <code>when</code> conditions;
-                    app-only, AI-only, or mixed steps; triggered from the UI, API, webhook, or
-                    schedule.
+                    Ordered multi-step YAML workflows with per-step <code>when</code> conditions,
+                    bounded <code>workflow.foreach</code> loops, and <code>approval.request</code>
+                    gates with an operator inbox; app-only, AI-only, or mixed steps; triggered from
+                    the UI, API, webhook, or schedule.
                   </td>
                 </tr>
                 <tr>
@@ -600,7 +605,7 @@
                     12 named AI Employees plus 200+ community-built AI Employees in its marketplace.
                   </td>
                   <td data-label="Workforce24">
-                    25 member role templates including Software Engineer, QA Engineer, DevOps
+                    32 member role templates including Software Engineer, QA Engineer, DevOps
                     Engineer, Security Engineer, CFO, Finance Analyst, HR Manager, and Customer
                     Support Specialist — plus custom members in Builder Studio.
                   </td>
@@ -736,9 +741,9 @@
               </span>
               <h3>Workflows that finish the job</h3>
               <p>
-                Chain app actions, AI steps, and per-step conditions in plain YAML. Trigger them
-                from the UI, HTTP API, bearer-auth webhook, or schedule. 35 app workflow starters
-                and 6 catalog workflows are ready to tailor.
+                Chain app actions, AI steps, per-step conditions, and approval gates in plain YAML.
+                Trigger them from the UI, HTTP API, bearer-auth webhook, or schedule. 35 app workflow
+                starters and 8 catalog workflows are ready to tailor.
               </p>
             </li>
             <li class="feature">
@@ -774,8 +779,8 @@
           <div class="compare-callout">
             <span class="compare-callout__mark" aria-hidden="true">→</span>
             <p>
-              <strong>Start from what already works.</strong> 25 member role templates, 35 app
-              workflow starters, and 6 catalog workflows — or build your own in Builder Studio.
+              <strong>Start from what already works.</strong> 32 member role templates, 35 app
+              workflow starters, and 8 catalog workflows — or build your own in Builder Studio.
               Configuration stays readable in YAML and Git, not buried in a vendor database.
             </p>
           </div>
@@ -791,7 +796,7 @@
             </div>
             <div class="section-copy">
               <p>
-                Members should move work forward without moving your boundaries. Whether a workflow
+                A shared multiplayer team needs clear boundaries. Whether a workflow
                 calls a model or only app tools, Workforce24 keeps credentials, workspaces, and
                 execution history under your control.
               </p>
@@ -847,9 +852,9 @@
             <h3>Enterprise controls shipped today</h3>
             <p>
               OIDC SSO, TOTP 2FA, WebAuthn passkeys, RBAC, per-member tool permissions, OS-sandboxed
-              member workspaces, AES-256-GCM encrypted secrets with fail-closed reads, signed session
-              cookies, separate webhook bearer auth, team config export/import, and a step-level
-              execution trail.
+              member workspaces, workflow approval gates (<code>approval.request</code>),
+              AES-256-GCM encrypted secrets with fail-closed reads, signed session cookies, separate
+              webhook bearer auth, team config export/import, and a step-level execution trail.
             </p>
             <p>
               <strong>Compliance status:</strong> Workforce24 maintains a documented SOC 2 control
@@ -1186,7 +1191,7 @@
             <div class="sources-col">
               <h3>Workforce24 — shipped product</h3>
               <ul>
-                <li>Catalog contents: 9 apps, 25 member role templates, 35 app workflow starters, 6 catalog workflows.</li>
+                <li>Catalog contents: 9 apps, 32 member role templates, 35 app workflow starters, 8 catalog workflows.</li>
                 <li>Agents pricing: one simple plan — $48.50/mo monthly, $23.60/mo billed quarterly ($70.80 every 3 months), $15.60/mo billed annually ($187.20/year); 250 credits/mo; all 32 AI employees; top-ups $19/250 credits, $69/1,000, $195/3,000 (checked December 28, 2026).</li>
                 <li>Product UI: Teams workspace, member permissions, workflow builder, execution detail, schedules, webhooks, team export/import.</li>
                 <li>Compliance program: documented SOC 2 control program and policy suite (not certified).</li>
@@ -1265,8 +1270,8 @@
               </span>
             </a>
             <p>
-              The cloud-hosted or run-locally operating system for modern teams. Define members with real apps,
-              skills, and permissions — run AI or app-only workflows, and see every step.
+              The multiplayer AI teams framework — cloud-hosted or run locally. People and AI members
+              share one team, with real apps, scoped permissions, and a trail behind every run.
             </p>
           </div>
           <nav class="footer-col" aria-labelledby="footer-compare">

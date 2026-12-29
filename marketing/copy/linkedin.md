@@ -8,7 +8,7 @@ Attach: `carousel-1-members.png` through `carousel-6-cta.png` as a carousel, or 
 
 > Most AI tools for work stop at a chat box. Your team's actual work is a repeatable process with real apps, real permissions, and a trail you can inspect.
 >
-> We've been building Workforce24 Teams: a self-hosted workspace where you create AI members and assign them workflows.
+> We've been building Workforce24 Teams: a multiplayer AI teams framework where people and AI members share one team and run workflows together.
 >
 > A member is not a generic bot. Each one has a role, a model provider, instructions, connected apps, skills, and explicit tool permissions. A Software Engineer can search GitHub, read HubSpot tickets, and post to Slack — and nothing else.
 >
@@ -18,7 +18,7 @@ Attach: `carousel-1-members.png` through `carousel-6-cta.png` as a carousel, or 
 >
 > A few specifics:
 > - 9 real app integrations: HubSpot, GitHub, Slack, Twilio, ElevenLabs, Browser, Runway, OpenAI Image, FTP
-> - 25 member role templates and 35 app workflow starters
+> - 32 member role templates and 35 app workflow starters
 > - Models are swappable — Cursor, OpenAI, Anthropic, DeepSeek, or a local model — and optional
 > - Config lives in plain YAML and Git; credentials are encrypted at rest; member workspaces are sandboxed
 > - Install locally in one line with Docker Desktop
@@ -30,9 +30,9 @@ Attach: `carousel-1-members.png` through `carousel-6-cta.png` as a carousel, or 
 
 **Short version** — attach `linkedin-square-1080x1080.png`
 
-> AI team members with real apps and permissions.
+> Multiplayer AI Teams Framework — people and AI members in one shared team.
 >
-> Workforce24 Teams is a self-hosted workspace where you define members — role, provider, instructions, apps, skills, tools — and assign them workflows. Chain app actions with AI steps, or run app-only workflows with zero model calls. Every run leaves a recorded trail.
+> Workforce24 Teams is a multiplayer AI teams framework where people and AI members share one team — define each AI member with a role, provider, instructions, apps, skills, and tools, then run workflows together. Chain app actions with AI steps, or run app-only workflows with zero model calls. Every run leaves a recorded trail.
 >
 > Local-first. Plain YAML in Git. Encrypted at rest. Install in one line with Docker Desktop.
 >

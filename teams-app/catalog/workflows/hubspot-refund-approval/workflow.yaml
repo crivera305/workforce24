@@ -1,0 +1,80 @@
+id: hubspot-refund-approval
+name: 'HubSpot: Refund Approval Gate'
+description: >-
+  Fetches a HubSpot ticket, has AI assess the refund request, and pauses for an operator approval
+  before recording the decision and updating the ticket. Retries transient ticket-fetch failures
+  and uses a conditional gate so ticket changes only happen after approval.
+members: []
+inputs:
+  - key: ticket_id
+    label: HubSpot ticket ID
+    required: true
+    placeholder: '123456789'
+  - key: slack_channel
+    label: Slack channel for the approval summary
+    required: true
+    placeholder: '#support'
+  - key: approved_stage
+    label: Ticket stage to move to after approval (optional)
+    required: false
+    placeholder: Resolved
+steps:
+  - name: Fetch refund ticket
+    type: hubspot.get_ticket
+    config:
+      ticket_id: '{{input.ticket_id}}'
+      on_error: retry
+      retry_attempts: '2'
+      retry_delay_ms: '500'
+  - name: Assess refund request
+    type: ai.run
+    config:
+      prompt: >-
+        Review this HubSpot support ticket and assess the refund request.
+        Return a concise recommendation: APPROVE or DENY, the key reasons, any risk or missing
+        information, and the next action. Use only facts in the ticket; do not invent amounts,
+        policies, or commitments.
+
+        Ticket:
+        {{steps.1.output.text}}
+  - name: Refund approval gate
+    type: approval.request
+    config:
+      title: 'Approve refund for HubSpot ticket {{steps.1.output.id}}'
+      message: >-
+        Ticket: {{steps.1.output.subject}}
+        Link: {{steps.1.output.url}}
+
+        AI assessment:
+        {{steps.2.output.text}}
+
+        Approve to add an internal decision note and update the ticket. Reject to stop the run
+        without changing the ticket.
+  - name: Record approval note on ticket
+    type: hubspot.create_note
+    config:
+      ticket_id: '{{steps.1.output.id}}'
+      body: >-
+        Refund request decision: {{steps.3.output.decision}} (by {{steps.3.output.decided_by}}).
+        Approver comment: {{steps.3.output.comment}}
+
+        AI assessment:
+        {{steps.2.output.text}}
+      when: '{{steps.3.output.approved}}'
+  - name: Advance approved ticket
+    type: hubspot.update_ticket
+    config:
+      ticket_id: '{{steps.1.output.id}}'
+      stage: '{{input.approved_stage}}'
+      append_note: Refund approved — see the internal decision note added by the workflow.
+      when: '{{steps.3.output.approved}}'
+  - name: Post approval summary to Slack
+    type: slack.send_channel
+    config:
+      channel: '{{input.slack_channel}}'
+      text: >-
+        Refund approved for HubSpot ticket {{steps.1.output.id}} ({{steps.1.output.subject}}) by
+        {{steps.3.output.decided_by}}.
+        Approver comment: {{steps.3.output.comment}}
+        Ticket: {{steps.1.output.url}}
+      when: '{{steps.3.output.approved}}'

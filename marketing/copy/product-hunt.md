@@ -3,18 +3,18 @@
 ## Launch listing
 
 - **Name:** Workforce24 Teams
-- **Tagline (≤60 chars):** `Members your team can actually delegate to` (42) or `AI team members with real apps and permissions` (46)
+- **Tagline (≤60 chars):** `Multiplayer AI Teams Framework` (31) or `People and AI members in one shared team` (41)
 - **Topics:** AI Agents, Developer Tools, Productivity, Workflow Automation, Self-Hosted
 - **Pricing:** Free / self-hosted install (only list paid tiers after you have decided them)
 - **Website:** `https://workforce24.dev/?utm_source=producthunt&utm_medium=launch&utm_campaign=launch&utm_content=ph-launch`
 
 ### Description (short)
 
-> Workforce24 Teams is the local-first operating system for teams of members. Give each AI member a model, instructions, apps, skills, and explicit tool permissions, then assign workflows that mix app actions with AI steps — or skip models entirely. Every run leaves a complete execution trail. Self-hosted, plain YAML in Git, installs in one line.
+> Workforce24 Teams is the multiplayer AI teams framework. People and AI members share one team: give each AI member a model, instructions, apps, skills, and explicit tool permissions, then run workflows together that mix app actions with AI steps — or skip models entirely. Every run leaves a complete execution trail the whole team can read. Cloud-hosted or self-hosted, plain YAML in Git, installs in one line.
 
 ### Description (long)
 
-> A chatbot waits for one message at a time. An Workforce24 member owns a role — Software Engineer, Support Specialist, Product Manager, QA Engineer, and 21 more templates — and works from a defined scope.
+> A chatbot waits for one message at a time. An Workforce24 member owns a role — Software Engineer, Support Specialist, Product Manager, QA Engineer, and 28 more templates — and works from a defined scope.
 >
 > **Members:** Choose a provider/model, write instructions, enable apps and skills, and allowlist exact tools. Members get their own workspace, memory, and a sandboxed shell.
 >
@@ -35,7 +35,7 @@ Upload these from `marketing/graphics/out/`:
 
 | # | File | Caption |
 | --- | --- | --- |
-| 1 | `carousel-6-cta.png` (or `og-image.png`) | Workforce24 Teams — members your team can delegate to |
+| 1 | `carousel-6-cta.png` (or `og-image.png`) | Multiplayer AI Teams Framework — people and AI members in one shared team |
 | 2 | `carousel-1-members.png` | Roles, not chatbots: provider, apps, skills, scoped tool permissions |
 | 3 | `carousel-2-workflows.png` | Workflows that finish the job: app actions + optional AI steps |
 | 4 | `carousel-4-ai-optional.png` | AI optional: app-only workflows run with zero model calls |

@@ -166,11 +166,12 @@
   );
   let activePrompt = "triage";
   let promptTimer = null;
+  const copyPromptDefaultLabel = copyPromptLabel ? copyPromptLabel.textContent : "Copy prompt";
 
   function resetCopyPromptButton() {
     if (!copyPromptButton) return;
     copyPromptButton.classList.remove("is-copied");
-    if (copyPromptLabel) copyPromptLabel.textContent = "Copy prompt";
+    if (copyPromptLabel) copyPromptLabel.textContent = copyPromptDefaultLabel;
   }
 
   function selectPrompt(id, focusTab) {

@@ -80,6 +80,13 @@ export type MemberDef = {
    * accepted. Disabled by default; an operator must explicitly enable it.
    */
   webhook_enabled?: boolean;
+  /**
+   * Onboarding starter prompt state. Newly created members start with this
+   * `true`; the first time their Home opens (in any browser) the composer is
+   * prefilled with a prompt to suggest automations from their configured apps.
+   * Cleared when the member's first user chat starts.
+   */
+  starter_prompt_pending?: boolean;
   /** Optional per-member voice reply configuration. */
   voice?: MemberVoiceConfig;
 };
@@ -300,10 +307,26 @@ export type WorkflowStepField = {
   optionsSource?: WorkflowStepOptionSource;
 };
 
+/** One bounded workflow.foreach iteration, exposed to templates as {{item}}, {{loop.*}}. */
+export type StepLoopContext = {
+  item: unknown;
+  /** Template variable name for the current item (`item` by default, or config.item_var). */
+  item_var: string;
+  /** 1-based iteration number. */
+  index: number;
+  /** 0-based iteration number. */
+  index0: number;
+  first: boolean;
+  last: boolean;
+  length: number;
+};
+
 export type StepRunContext = {
   input: Record<string, unknown>;
   steps: Record<string, { output: unknown }>;
   previous: unknown;
+  /** Set while executing the body of a workflow.foreach step. */
+  loop?: StepLoopContext;
   /** Default member assigned to the workflow (used by ai.run steps). */
   defaultMemberId?: string;
   /** Shared chat session IDs per member within a single workflow run. */
@@ -325,6 +348,9 @@ export type WorkflowStepTypeDef = {
 // Team settings and config files (persisted keys are snake_case)
 // ---------------------------------------------------------------------------
 
+/** Schema version stamped on `team.yaml` blueprints and export manifests. */
+export const TEAM_SCHEMA_VERSION = 1;
+
 /**
  * Persisted `team/<id>/team.yaml` record.
  */
@@ -332,6 +358,10 @@ export type TeamRecord = {
   id: string;
   name: string;
   description: string;
+  /** Blueprint schema version (defaults to 1 for legacy records without it). */
+  schema_version?: number;
+  /** Optional intended membership roles for blueprint provisioning. */
+  memberships?: Array<{ role: TeamUserRole; min?: number }>;
   settings?: TeamSettings;
 };
 
@@ -363,6 +393,9 @@ export type TeamSettings = {
   deepseek?: {
     base_url?: string;
   };
+  opencode?: {
+    base_url?: string;
+  };
   local?: {
     /** LM Studio classic, Ollama, vLLM, etc. */
     base_url?: string;
@@ -385,6 +418,8 @@ export type TeamSecrets = {
   OPENAI_API_KEY?: string;
   ANTHROPIC_API_KEY?: string;
   DEEPSEEK_API_KEY?: string;
+  /** Optional OpenCode gateway API key; free gateway models work without one. */
+  OPENCODE_API_KEY?: string;
   /** Optional bearer token for a local OpenAI-compatible model server (Ollama, LM Studio, vLLM, etc.). */
   LOCAL_API_KEY?: string;
   /** Secret for authenticating inbound webhook requests. */
@@ -465,7 +500,8 @@ export type ChatSummaryRow = {
 
 export type ScheduleMode = "once" | "recurring";
 
-export type WorkflowSchedule = {
+/** Committed schedule configuration stored in `team/<teamId>/schedules.yaml`. */
+export type WorkflowScheduleConfig = {
   id: string;
   member_id: string;
   workflow_id: string;
@@ -481,10 +517,17 @@ export type WorkflowSchedule = {
   timezone_offset_minutes: number | null;
   input: Record<string, unknown>;
   enabled: boolean;
+  created_at: string;
+};
+
+/** Runtime execution state stored in `<state root>/team/<teamId>/schedules-state.json`. */
+export type WorkflowScheduleState = {
   next_run_at: string | null;
   last_run_at: string | null;
   last_execution_id: string | null;
-  last_status: "completed" | "failed" | null;
-  created_at: string;
+  last_status: "completed" | "failed" | "waiting_approval" | null;
 };
+
+/** Merged schedule view returned by `schedules.ts`. */
+export type WorkflowSchedule = WorkflowScheduleConfig & WorkflowScheduleState;
 

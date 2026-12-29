@@ -75,17 +75,26 @@ function buildExecutionStatusBreakdown(list) {
   let completed = 0;
   let failed = 0;
   let active = 0;
+  let waiting = 0;
   let other = 0;
   for (const ex of list || []) {
     const status = String(ex.status || "").toLowerCase();
     if (status === "completed") completed += 1;
     else if (status === "failed") failed += 1;
+    else if (status === "waiting_approval") waiting += 1;
     else if (["running", "queued", "pending"].includes(status)) active += 1;
     else other += 1;
   }
   return [
     { key: "completed", label: "Completed", count: completed, color: "#00a38d", filter: "completed" },
     { key: "failed", label: "Failed", count: failed, color: "#e02424", filter: "failed" },
+    {
+      key: "waiting",
+      label: "Awaiting approval",
+      count: waiting,
+      color: "#b7791f",
+      filter: "waiting_approval",
+    },
     { key: "active", label: "Active", count: active, color: "#ff7a59", filter: "active" },
     { key: "other", label: "Other", count: other, color: "#7c98b6", filter: "" },
   ].filter((s) => s.count > 0);
@@ -268,13 +277,51 @@ function resetWorkspaceExecPage() {
 
 registerTableRenderer("ws-exec", () => renderWorkspaceExecutions(workspaceExecutionsCache));
 
+function renderWorkspaceApprovals(approvals) {
+  const host = document.getElementById("ws-approvals-panel");
+  if (!host) return;
+  const list = Array.isArray(approvals) ? approvals : [];
+  if (!list.length) {
+    host.hidden = true;
+    host.innerHTML = "";
+    return;
+  }
+  host.hidden = false;
+  host.innerHTML = `
+    <div class="ws-approvals-head">
+      <h3>Awaiting approval (${list.length})</h3>
+      <p class="meta">Runs paused at an Approval: request step until an operator decides.</p>
+    </div>
+    ${list
+      .map(
+        (a) => `
+      <article class="ws-approval-item" data-approval-execution="${escapeHtml(a.execution_id)}" data-approval-step="${escapeHtml(a.step_id)}">
+        <div class="ws-approval-main">
+          <strong>${escapeHtml(a.title || "Approval required")}</strong>
+          ${a.message ? `<p class="ws-approval-message">${escapeHtml(a.message)}</p>` : ""}
+          <span class="meta">${escapeHtml(a.workflow_name || a.workflow_id || "")} · ${escapeHtml(a.execution_id)} · ${escapeHtml(a.step_id)}${a.member_name ? ` · ${escapeHtml(a.member_name)}` : ""}${a.requested_at ? ` · ${escapeHtml(formatExecWhen(a.requested_at))}` : ""}</span>
+        </div>
+        <div class="ws-approval-actions">
+          <button type="button" class="primary small" data-approval-action="approve">Approve</button>
+          <button type="button" class="ghost small" data-approval-action="reject">Reject</button>
+          <button type="button" class="ghost small" data-execution-id="${escapeHtml(a.execution_id)}">Open run</button>
+        </div>
+      </article>`,
+      )
+      .join("")}`;
+}
+
 async function loadWorkspaceExecutions() {
   const host = document.getElementById("workspace-executions");
   if (host) host.innerHTML = `<p class="meta">Loading executions…</p>`;
-  const payload = await api("/api/executions");
+  const [payload, approvalsPayload] = await Promise.all([
+    api("/api/executions"),
+    api("/api/approvals").catch(() => ({ approvals: [] })),
+  ]);
   workspaceExecutionsCache = Array.isArray(payload.executions) ? payload.executions : [];
   state.executions = workspaceExecutionsCache;
   renderExecutionContributionGraph(workspaceExecutionsCache);
+  renderWorkspaceApprovals(approvalsPayload?.approvals);
   renderWorkspaceExecutions(workspaceExecutionsCache);
 }
 

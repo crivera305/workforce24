@@ -1,5 +1,5 @@
 // 13-providers-and-team-settings.js — Team settings tabs/shell, users list, onboarding, team files, and member page routing (showMember).
-const TEAM_SETTINGS_TABS = ["profile", "ai", "apps"];
+const TEAM_SETTINGS_TABS = ["profile", "ai", "apps", "governance"];
 const TEAM_AI_SUBTABS = ["providers", "priority"];
 
 function updateTeamSettingsTabUi(adminPage = "settings") {
@@ -23,10 +23,12 @@ function updateTeamSettingsTabUi(adminPage = "settings") {
   const showProviders = activeTeamSettingsTab === "ai" && activeTeamAiSubtab === "providers";
   const showPriority = activeTeamSettingsTab === "ai" && activeTeamAiSubtab === "priority";
   const showApps = activeTeamSettingsTab === "apps";
+  const showGovernance = activeTeamSettingsTab === "governance";
   document.getElementById("team-profile-panel")?.classList.toggle("hidden", !showProfile);
   document.getElementById("team-providers-panel")?.classList.toggle("hidden", !showProviders);
   document.getElementById("team-priority-panel")?.classList.toggle("hidden", !showPriority);
   document.getElementById("team-apps-panel")?.classList.toggle("hidden", !showApps);
+  document.getElementById("team-governance-panel")?.classList.toggle("hidden", !showGovernance);
 }
 
 function setTeamSettingsTab(tab, options = {}) {
@@ -35,6 +37,9 @@ function setTeamSettingsTab(tab, options = {}) {
     activeTeamAiSubtab = options.aiSubtab;
   }
   updateTeamSettingsTabUi("settings");
+  if (activeTeamSettingsTab === "governance" && typeof loadGovernancePanel === "function") {
+    loadGovernancePanel().catch((err) => toast(err.message, true));
+  }
 }
 
 function renderTeamUsers(users = []) {
@@ -103,14 +108,20 @@ const TEAM_ADMIN_PAGES = {
   users: { panels: ["team-users-panel"], title: "Users & permissions", navId: "hs-nav-users" },
   onboarding: { panels: ["team-onboarding-panel"], title: "Onboarding", navId: "hs-nav-onboarding" },
   settings: {
-    panels: ["team-profile-panel", "team-providers-panel", "team-priority-panel", "team-apps-panel"],
+    panels: [
+      "team-profile-panel",
+      "team-providers-panel",
+      "team-priority-panel",
+      "team-apps-panel",
+      "team-governance-panel",
+    ],
     title: "Settings",
     navId: "hs-nav-settings",
   },
   files: { panels: ["team-files-panel", "team-export-panel"], title: "File system", navId: "hs-nav-files" },
   marketplace: { panels: ["team-marketplace-panel"], title: "Marketplace", navId: "hs-nav-apps" },
 };
-const TEAM_ADMIN_ALIASES = { profile: "settings", providers: "settings", apps: "settings" };
+const TEAM_ADMIN_ALIASES = { profile: "settings", providers: "settings", apps: "settings", governance: "settings" };
 
 function updateTeamSettingsNav() {
   const hideOnboarding = isOnboardingDismissed();
@@ -544,6 +555,8 @@ async function showTeamSettings(page = "settings", options = {}) {
       activeTeamSettingsTab = "profile";
     } else if (rawPage === "apps") {
       activeTeamSettingsTab = "apps";
+    } else if (rawPage === "governance") {
+      activeTeamSettingsTab = "governance";
     }
     const scrollTo = String(options?.scrollTo || "");
     if (scrollTo.includes("team-providers-panel")) {
@@ -567,6 +580,9 @@ async function showTeamSettings(page = "settings", options = {}) {
   }
   if (adminPage === "marketplace") {
     await renderMarketplace().catch((err) => toast(err.message, true));
+  }
+  if (adminPage === "settings" && activeTeamSettingsTab === "governance") {
+    await loadGovernancePanel().catch((err) => toast(err.message, true));
   }
   hideAllViews();
   teamSettingsView.classList.remove("hidden");
@@ -593,6 +609,7 @@ let memberDetailLoadToken = 0;
 
 async function showMember(id, section = "chat", chatId = null, appId = "") {
   if (typeof closeMemberSidebarDrawer === "function") closeMemberSidebarDrawer();
+  if (typeof closeMemberSwitcherMenu === "function") closeMemberSwitcherMenu();
   if (
     typeof memberChatPopout !== "undefined" &&
     memberChatPopout.open &&
@@ -683,9 +700,19 @@ async function showMember(id, section = "chat", chatId = null, appId = "") {
   setChromeMode("team");
   setWorkspaceNavActive("hs-nav-members");
   document.title = `${detail.member.name} · Team`;
+  if (typeof setBuilderPageContext === "function") {
+    setBuilderPageContext({
+      member_id: detail.member.id,
+      member_name: detail.member.name,
+      page: `member-${activeMemberSection}`,
+    });
+  }
   if (typeof membersQuickViewRunPendingPrompt === "function") membersQuickViewRunPendingPrompt(id);
   if (typeof applyPromptScheduleLinkFromLocation === "function") {
     applyPromptScheduleLinkFromLocation(id);
+  }
+  if (typeof applyMemberOnboardingPrompt === "function") {
+    applyMemberOnboardingPrompt(id, detail);
   }
 }
 

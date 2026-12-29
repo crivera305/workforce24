@@ -165,6 +165,10 @@ describe("UI auth config and signed tokens", () => {
     assert.equal(isPublicPortalPath("/vs/sintra/"), true);
     assert.equal(isPublicPortalPath("/vs/sintra.html"), true);
     assert.equal(isPublicPortalPath("/vs/sintra/other"), false);
+    assert.equal(isPublicPortalPath("/framework"), true);
+    assert.equal(isPublicPortalPath("/framework/"), true);
+    assert.equal(isPublicPortalPath("/framework.html"), true);
+    assert.equal(isPublicPortalPath("/framework/other"), false);
     assert.equal(isPublicPortalPath("/install.sh"), true);
     assert.equal(isPublicPortalPath("/install/source.tar.gz"), true);
     assert.equal(isPublicPortalPath("/login/mfa"), true);
@@ -304,6 +308,42 @@ describe("UI portal login and sessions (real server)", () => {
       assert.match(String(compareRoute.headers.get("content-security-policy")), /script-src 'self'/);
       assert.doesNotMatch(compareHtml, /id="app-loader"/);
       assert.equal((await fetch(`${base}/vs/sintra/`, { redirect: "manual" })).status, 200);
+
+      const frameworkRoute = await fetch(`${base}/framework`, { redirect: "manual" });
+      assert.equal(frameworkRoute.status, 200);
+      assert.match(String(frameworkRoute.headers.get("content-type")), /text\/html/);
+      const frameworkHtml = await frameworkRoute.text();
+      assert.match(frameworkHtml, /id="hero-title"/);
+      assert.match(frameworkHtml, /Multiplayer AI Teams Framework/);
+      assert.match(frameworkHtml, /Framed in files you own/);
+      assert.match(frameworkHtml, /id="vs-crewai"/);
+      const frameworkSwitch = frameworkHtml.match(/<nav class="product-switch"[\s\S]*?<\/nav>/)?.[0] ?? "";
+      assert.match(frameworkSwitch, /href="http:\/\/agents\.localhost"[^>]*>[\s\S]*?#ic-spark[\s\S]*?Agents/);
+      assert.match(frameworkSwitch, /href="\/"[^>]*aria-current="page"[^>]*>[\s\S]*?#ic-users[\s\S]*?Teams/);
+      const frameworkMobileNav = frameworkHtml.match(/<nav class="mobile-nav"[\s\S]*?<\/nav>/)?.[0] ?? "";
+      assert.match(frameworkMobileNav, /href="http:\/\/agents\.localhost"[^>]*>[\s\S]*?#ic-spark[\s\S]*?Agents/);
+      assert.match(frameworkMobileNav, /href="\/"[^>]*aria-current="page"[^>]*>[\s\S]*?#ic-users[\s\S]*?Teams/);
+      assert.match(frameworkHtml, /\/landing\/framework\.css/);
+      assert.match(frameworkHtml, /\/landing\/landing\.js/);
+      assert.match(frameworkHtml, /<span id="copy-label">Copy file<\/span>/);
+      assert.match(frameworkHtml, /Everything around the model is already built/);
+      assert.match(frameworkHtml, /Choose Teams when/);
+      assert.match(frameworkHtml, /Choose CrewAI when/);
+      assert.match(frameworkHtml, /<html lang="en" data-color-scheme="dark">/);
+      assert.doesNotMatch(frameworkHtml, /theme-toggle|theme\.js|data-theme-pref/);
+      assert.doesNotMatch(frameworkHtml, /fonts\.googleapis|fonts\.gstatic/);
+      for (const font of brandFonts) {
+        assert.ok(frameworkHtml.includes(`rel="preload" href="${font}"`), `framework page should preload ${font}`);
+      }
+      assert.match(String(frameworkRoute.headers.get("content-security-policy")), /script-src 'self'/);
+      assert.doesNotMatch(frameworkHtml, /id="app-loader"/);
+      assert.match(
+        frameworkHtml,
+        /curl -fsSL http:\/\/teams\.localhost\/install\.sh \| sh/,
+        "framework install command uses the local Teams reference",
+      );
+      assert.equal((await fetch(`${base}/framework/`, { redirect: "manual" })).status, 200);
+      assert.equal((await fetch(`${base}/framework.html`, { redirect: "manual" })).status, 200);
 
       // Deployed hostnames render the deployed cross-product references.
       const deployedHeaders = {

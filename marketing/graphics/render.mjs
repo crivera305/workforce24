@@ -307,8 +307,8 @@ const assets = [
       <div class="main">
         <div class="copy">
           <span class="eyebrow"><span class="dot"></span>Workforce24 Teams</span>
-          <h1 class="display">Members your team can actually <em>delegate</em> to.</h1>
-          <p class="lede">Give each member scoped apps, skills, and permissions. Run AI or app-only workflows — and review every step.</p>
+          <h1 class="display"><em>Multiplayer</em> AI Teams Framework</h1>
+          <p class="lede">People and AI members in one shared team. Give each AI member scoped apps, skills, and permissions. Run AI or app-only workflows — and review every step together.</p>
         </div>
         <div class="side">
           <div class="window">
@@ -364,12 +364,12 @@ const assets = [
     body: () => `<div class="frame">
       <div class="top">
         ${brand(38)}
-        ${eyebrow("Workforce24 Teams · Now you can delegate")}
+        ${eyebrow("Workforce24 Teams · Multiplayer AI Teams Framework")}
       </div>
       <div class="main">
         <div class="copy">
-          <h1 class="display">Members your team can actually <em>delegate</em> to.</h1>
-          <p class="lede">Give each member a provider, instructions, apps, skills, and permissions. Run AI or app-only workflows — and review every step.</p>
+          <h1 class="display"><em>Multiplayer</em> AI Teams Framework</h1>
+          <p class="lede">People and AI members in one shared team. Give each AI member a provider, instructions, apps, skills, and permissions. Run AI or app-only workflows — and review every step together.</p>
           <div class="tag-row">
             <span class="chip chip--success">✓ Local-first</span>
             <span class="chip chip--success">✓ AI optional</span>
@@ -432,8 +432,8 @@ const assets = [
         ${brand(36)}
         <span class="pill pill--accent">Self-hosted · AI optional</span>
       </div>
-      <h1 class="display headline">Members your team can actually <em>delegate</em> to.</h1>
-      <p class="lede">Give each member a provider, instructions, apps, skills, and permissions — then run workflows that mix AI steps with app actions. Review every step.</p>
+      <h1 class="display headline"><em>Multiplayer</em> AI Teams Framework</h1>
+      <p class="lede">People and AI members in one shared team. Give each AI member a provider, instructions, apps, skills, and permissions — then run workflows that mix AI steps with app actions. Review every step together.</p>
       <div class="roles">
         <span class="roles-label">Ready-made roles in the catalog</span>
         <div class="chips">
@@ -457,7 +457,7 @@ const assets = [
           <div class="stat"><b>0</b><span>model calls for app-only workflows</span></div>
         </div>
         <span class="snippet"><span class="prompt">$</span> ${INSTALL_CMD}</span>
-        <div class="foot"><span>Local-first operating system for teams of members</span><span>${DOMAIN}</span></div>
+        <div class="foot"><span>Multiplayer AI teams framework</span><span>${DOMAIN}</span></div>
       </div>
     </div>`,
   },
@@ -556,8 +556,8 @@ const assets = [
       </div>
       <div class="main">
         <div class="copy">
-          <h1 class="display">Members your team can actually <em>delegate</em> to.</h1>
-          <p class="lede">AI team members with real apps, skills, and permissions — run AI or app-only workflows and see every step.</p>
+          <h1 class="display"><em>Multiplayer</em> AI Teams Framework</h1>
+          <p class="lede">People and AI members in one shared team — real apps, scoped permissions, and AI or app-only workflows with every step on record.</p>
         </div>
         <div class="side">
           <div class="window">
@@ -613,7 +613,7 @@ const assets = [
       <h1 class="display">Roles, not <em>chatbots</em>.</h1>
       <p class="lede">Define each member with a provider and model, instructions, apps, skills, and explicit tool permissions.</p>
       <div class="shot">${membersWindow()}</div>
-      <div class="foot"><span>25 role templates in the catalog · Least privilege by default</span><span>${DOMAIN}</span></div>
+      <div class="foot"><span>32 role templates in the catalog · Least privilege by default</span><span>${DOMAIN}</span></div>
     </div>`,
   },
 

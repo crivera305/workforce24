@@ -16,6 +16,8 @@ export type DataProtectionAuditAction =
   | "dsar.erase"
   | "retention.purge"
   | "retention.policy_updated"
+  | "pii.policy_updated"
+  | "governance.policy_updated"
   | "encryption.migrated"
   | "encryption.key_rotated"
   | "backup.created"

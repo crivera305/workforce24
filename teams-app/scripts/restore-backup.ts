@@ -19,7 +19,8 @@ Options:
   --target <dir>         Target state root for restore
   --restore-config       Also restore the team-config snapshot
   --config-target <dir>  Target config root for --restore-config
-  --force                Overwrite files in a non-empty target
+  --team <id>            Assert a team-scoped archive belongs to this team id
+  --force                Overwrite files in a non-empty target (or existing team clone)
   --verify-only          Verify archive integrity without writing files
   --drill                Restore into a temp directory, check SQLite, then clean up
   --list                 List available backups in the backup directory
@@ -84,11 +85,13 @@ try {
   if (!targetStateRoot) throw new Error("--target <state-dir> is required for restore.");
   const restoreConfig = args.includes("--restore-config");
   const targetConfigRoot = argValue(args, "--config-target");
+  const teamId = argValue(args, "--team");
   const restored = restoreBackup({
     archivePath,
     targetStateRoot,
     restoreConfig,
     targetConfigRoot,
+    teamId,
     force: args.includes("--force"),
   });
   try {
@@ -99,6 +102,8 @@ try {
       details: {
         target_state_root: restored.target_state_root,
         target_config_root: restored.target_config_root,
+        scope: restored.scope,
+        team_id: restored.team_id,
         restored_files: restored.restored_files,
         restored_config_files: restored.restored_config_files,
         restored_sqlite: restored.restored_sqlite,

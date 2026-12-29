@@ -184,6 +184,13 @@ document.getElementById("workflow-page-run")?.addEventListener("click", async ()
   }
 });
 
+document.getElementById("workflow-builder-open-btn")?.addEventListener("click", () => {
+  const draft = readBuilderDraftFromDom();
+  const wf = draft || workflowBuilderDraft;
+  if (!wf?.id) return;
+  openBuilderForWorkflow({ id: wf.id, name: wf.name || wf.id });
+});
+
 document.querySelector(".wf-view-toggle")?.addEventListener("click", (event) => {
   const btn = event.target.closest("[data-wf-view]");
   if (!btn) return;
@@ -716,7 +723,8 @@ document.getElementById("hs-nav-home")?.addEventListener("click", (e) => {
 
 document.getElementById("hs-nav-builder")?.addEventListener("click", (e) => {
   e.preventDefault();
-  navigate(workspaceHashFor("/builder"));
+  // Builder is an ambient tool drawer available on every page, not its own route.
+  toggleBuilder();
 });
 
 document.getElementById("hs-nav-members")?.addEventListener("click", (e) => {

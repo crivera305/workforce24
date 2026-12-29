@@ -15,6 +15,8 @@ let server: Server;
 let mockOrigin = "";
 let requestPaths: string[] = [];
 let savedRewriteLocalhost: string | undefined;
+const ENV_SECRET_KEYS = ["CURSOR_API_KEY", "DEEPSEEK_API_KEY", "OPENAI_API_KEY"] as const;
+const savedEnvSecrets = new Map<string, string | undefined>();
 const TEAM = createMaterializedTempTeam("provider-routing");
 
 async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknown>> {
@@ -39,6 +41,10 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
 before(async () => {
   savedRewriteLocalhost = process.env.TEAMS_DOCKER_REWRITE_LOCALHOST;
   process.env.TEAMS_DOCKER_REWRITE_LOCALHOST = "0";
+  for (const key of ENV_SECRET_KEYS) {
+    savedEnvSecrets.set(key, process.env[key]);
+    delete process.env[key];
+  }
   server = createServer((req, res) => {
     void (async () => {
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -87,6 +93,11 @@ after(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
   if (savedRewriteLocalhost === undefined) delete process.env.TEAMS_DOCKER_REWRITE_LOCALHOST;
   else process.env.TEAMS_DOCKER_REWRITE_LOCALHOST = savedRewriteLocalhost;
+  for (const key of ENV_SECRET_KEYS) {
+    const saved = savedEnvSecrets.get(key);
+    if (saved === undefined) delete process.env[key];
+    else process.env[key] = saved;
+  }
   removeTempTeam(TEAM);
 });
 

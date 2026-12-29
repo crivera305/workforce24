@@ -27,10 +27,13 @@ import { queryExecutionsFromDb, type StoredExecutionSummary } from "../../bot/li
 import { readTeamSchedules } from "../../bot/lib/schedules.js";
 import type { JsonObject } from "../../bot/lib/types.js";
 import {
-  buildStepEventPayload,
-  runWorkflowSteps,
-  stepEventType,
-} from "../../bot/lib/workflow-steps.js";
+  ApprovalError,
+  decideApproval,
+  listApprovalSummaries,
+  listPendingApprovalsForTeam,
+  recordWorkflowRunOutcome,
+} from "../../bot/lib/workflow-approvals.js";
+import { runWorkflowSteps } from "../../bot/lib/workflow-steps.js";
 import { readStateYamlFile } from "../../bot/lib/yaml.js";
 import { parsePaginationParams, readBody, sendJson, type RouteContext } from "../http.js";
 
@@ -67,7 +70,7 @@ export function enrichStoredExecutions(
   });
 }
 
-export async function handleExecutionRoutes({ req, res, url, pathname, kv }: RouteContext): Promise<boolean> {
+export async function handleExecutionRoutes({ req, res, url, pathname, kv, session }: RouteContext): Promise<boolean> {
   if (req.method === "GET" && pathname === "/api/schedules") {
     const members = listMembers();
     const workflows = listWorkflows();
@@ -313,6 +316,7 @@ export async function handleExecutionRoutes({ req, res, url, pathname, kv }: Rou
       events,
       tasks,
       logs,
+      approvals: listApprovalSummaries(executionId),
       analytics: {
         workflow_id: execution.workflow_id,
         workflow_name: workflowName,
@@ -387,11 +391,16 @@ export async function handleExecutionRoutes({ req, res, url, pathname, kv }: Rou
       typeof startedPayload.member_id === "string" && startedPayload.member_id.trim()
         ? startedPayload.member_id.trim()
         : listWorkflows().find((w) => w.id === execution.workflow_id)?.members?.[0] ?? null;
+    const storedInput = await kv.get(`execution:${executionId}:input`);
+    const inputSource =
+      storedInput && typeof storedInput === "object" && !Array.isArray(storedInput)
+        ? storedInput
+        : startedPayload.input;
     const runInput =
-      startedPayload.input &&
-      typeof startedPayload.input === "object" &&
-      !Array.isArray(startedPayload.input)
-        ? (startedPayload.input as Record<string, unknown>)
+      inputSource &&
+      typeof inputSource === "object" &&
+      !Array.isArray(inputSource)
+        ? (inputSource as Record<string, unknown>)
         : {};
 
     await reopenExecution(kv, executionId);
@@ -410,6 +419,7 @@ export async function handleExecutionRoutes({ req, res, url, pathname, kv }: Rou
     });
 
     let run: Awaited<ReturnType<typeof runWorkflowSteps>>;
+    let outcome: Awaited<ReturnType<typeof recordWorkflowRunOutcome>>;
     try {
       run = await runWorkflowSteps({
         workflowId: execution.workflow_id,
@@ -418,30 +428,73 @@ export async function handleExecutionRoutes({ req, res, url, pathname, kv }: Rou
         executionId,
         executingMemberId: memberId,
       });
+      outcome = await recordWorkflowRunOutcome(kv, executionId, run, {
+        workflowId: execution.workflow_id,
+        memberId,
+        input: runInput,
+      });
     } catch (err) {
       await finishExecution(kv, executionId, "failed");
       throw err;
     }
 
-    let eventSeq = Number.parseInt(retryEventId, 10) + 1;
-    for (const [offset, stepResult] of run.results.entries()) {
-      const eventId = String(eventSeq).padStart(6, "0");
-      eventSeq += 1;
-      await recordEvent(kv, {
-        execution_id: executionId,
-        event_id: eventId,
-        type: stepEventType(stepResult),
-        payload: buildStepEventPayload(stepResult, run.from_step_index + offset) as JsonObject,
-      });
-    }
-    const finished = await finishExecution(kv, executionId, run.ok ? "completed" : "failed");
     sendJson(res, 200, {
       ok: run.ok,
-      execution: finished ?? { ...execution, status: run.ok ? "completed" : "failed" },
+      execution: outcome.execution ?? { ...execution, status: run.ok ? "completed" : "failed" },
       retried_step_id: failedStep.step_id,
       retried_step_type: failedStep.step_type,
       run,
     });
+    return true;
+  }
+
+  if (req.method === "GET" && pathname === "/api/approvals") {
+    await reconcileActiveExecutions(kv);
+    const workflowName = new Map(listWorkflows().map((w) => [w.id, w.name || w.id]));
+    const memberName = new Map(listMembers().map((m) => [m.id, m.name || m.id]));
+    const approvals = listPendingApprovalsForTeam().map((approval) => ({
+      ...approval,
+      workflow_name: workflowName.get(approval.workflow_id) || approval.workflow_id,
+      member_name: approval.member_id ? memberName.get(approval.member_id) || approval.member_id : null,
+    }));
+    sendJson(res, 200, { approvals });
+    return true;
+  }
+
+  const approvalDecisionMatch = pathname.match(
+    /^\/api\/executions\/(EX-\d+)\/approvals\/([A-Za-z0-9_-]+)\/(approve|reject)$/,
+  );
+  if (req.method === "POST" && approvalDecisionMatch) {
+    const executionId = approvalDecisionMatch[1];
+    const stepId = approvalDecisionMatch[2];
+    const action = approvalDecisionMatch[3];
+    const body = (await readBody(req)) as { comment?: unknown };
+    const comment =
+      typeof body.comment === "string" && body.comment.trim()
+        ? body.comment.trim().slice(0, 2000)
+        : null;
+    const decidedBy = session?.username || session?.name || session?.email || "operator";
+    try {
+      const result = await decideApproval(kv, executionId, stepId, {
+        approved: action === "approve",
+        comment,
+        decided_by: decidedBy,
+      });
+      sendJson(res, 200, {
+        ok: true,
+        approved: result.approved,
+        decision: result.decision,
+        approval: result.approval,
+        execution: result.execution,
+        run: result.run,
+      });
+    } catch (err) {
+      if (err instanceof ApprovalError) {
+        sendJson(res, err.status, { error: err.message, code: err.code });
+        return true;
+      }
+      throw err;
+    }
     return true;
   }
 

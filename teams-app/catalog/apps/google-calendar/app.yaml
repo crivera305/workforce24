@@ -1,0 +1,20 @@
+id: google-calendar
+name: Google Calendar
+version: 1.0.0
+description: Read Google Calendar events and create new events through a Composio-managed connection.
+software:
+  - Google Calendar
+tools:
+  - google-calendar.event
+procedures:
+  - google-calendar.event.list
+  - google-calendar.event.create
+ui:
+  mark: GC
+  color: "#4285f4"
+  step_color: "#4285f4"
+  chat_suggestions:
+    primary:
+      - What's on my calendar today?
+    secondary:
+      - List upcoming calendar events

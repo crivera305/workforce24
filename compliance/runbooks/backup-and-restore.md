@@ -17,14 +17,17 @@ The encrypted backup archive (`*.tmbak`) contains:
 - full runtime state root (`<state root>`): encrypted customer data stores,
   team secrets, portal accounts/sessions, schedules, memories, knowledge,
   chats, logs, builder sessions, member workspaces and harness sessions
-  (symlinks are skipped and reported in `warnings`)
+  (symlinks are skipped and reported in `warnings`) — or, for `--team <id>`
+  backups, only `<state root>/team/<id>/` and
+  `<state root>/data-protection/teams/<id>/`
 - consistent SQLite snapshots of every runtime database discovered under the
   state root (`VACUUM INTO`; WAL/SHM and raw `.db` files are replaced by the
   snapshot)
-- committed team configuration snapshot (`teams-app/team/`) under
-  `team-config/`
-- `manifest.json` with timestamps, entry list/sizes/modes, and per-file
-  SHA-256 checksums
+- team configuration snapshot from mounted storage (`TEAMS_TEAM_ROOT`,
+  default `~/.local/state/teams-app-config`; Docker `/team-config`) under
+  `team-config/` (team-scoped backups include only `team-config/<id>/`)
+- `manifest.json` with `scope` (`instance` | `team`), `team_id` for scoped
+  backups, timestamps, entry list/sizes/modes, and per-file SHA-256 checksums
 
 The entire archive is compressed (tar) and encrypted with an AES-256-GCM
 `TMDATA01` envelope derived from `TEAMS_SECRETS_KEY` (domain-separated data
@@ -57,6 +60,7 @@ npm run secrets:init   # only if you do not already have TEAMS_SECRETS_KEY
 # from teams-app/
 npm run backup                          # default: <state root>/backups, keep 14
 npm run backup -- --output /backups --keep 30 --label nightly
+npm run backup -- --team <team-id>      # one team only (runtime state + team config)
 # from Docker:
 docker compose run --rm teams-app npm run backup -- --output /state/backups
 ```
@@ -67,7 +71,12 @@ Options:
 - `--keep <n>` prune older backups in the output directory after success
   (default 14; 0 disables pruning)
 - `--label <name>` optional label included in the filename/manifest
-- `--no-config` omit the committed team configuration snapshot
+- `--team <id>` back up one team only (its runtime state and team
+  configuration; other teams are excluded)
+- `--no-config` omit the team configuration snapshot
+
+Team-scoped backups default to the label `team-<id>` and fail if the team is
+not present in the state root or team config root.
 
 Output: `teams-backup-<UTC timestamp>[-label].tmbak` with a SHA-256 sidecar
 `.sha256` for integrity verification.
@@ -110,15 +119,27 @@ npm run backup:restore -- --archive /backups/teams-backup-20261224T020000Z.tmbak
 # overwrite an existing target (destructive; requires --force)
 npm run backup:restore -- --archive /backups/...tmbak --target /state --force
 
-# also restore committed team config
+# also restore mounted team config (Docker: TEAMS_TEAM_ROOT=/team-config)
 npm run backup:restore -- --archive /backups/...tmbak --target /state \
-  --restore-config --config-target /app/teams-app/team --force
+  --restore-config --config-target /team-config --force
+
+# team-scoped archive into a live multi-team instance (other teams untouched)
+npm run backup:restore -- --archive /backups/teams-backup-...-team-<id>.tmbak \
+  --target /state --team <id> --restore-config --config-target /team-config
 ```
 
 Restore validates every entry name (no absolute paths/traversal) and checksum
 before writing, preserves file modes, writes atomically, and refuses to write
 into a non-empty target unless `--force` is set. `--verify-only` performs
 validation without writing.
+
+Team-scoped archives (`scope: "team"`, `team_id: "<id>"`) may restore into a
+live state/config root that already contains other teams. The restore only
+touches that team's `team/<id>/`, `data-protection/teams/<id>/`, and
+`team-config/<id>/` paths; other teams are never modified. If the target team
+already has non-empty state or config, the restore is refused unless `--force`
+is set (which replaces only that team). Pass `--team <id>` to assert that the
+archive belongs to the expected team; a mismatch fails closed.
 
 After restore:
 
@@ -157,5 +178,7 @@ archive name, runner, result, duration, and any findings.
 | `Cannot decrypt data` | Wrong `TEAMS_SECRETS_KEY` or tampered archive; use the key matching the recorded fingerprint |
 | `No secrets encryption key configured` | Set `TEAMS_SECRETS_KEY`/`TEAMS_SECRETS_KEY_FILE` |
 | `Refusing to restore into non-empty target` | Use an empty directory or pass `--force` after confirming |
+| `Refusing to restore team ... over existing state/config` | Team-scoped restore into an existing team requires `--team <id>` and `--force` after confirming |
+| `Archive is for team "<x>", not "<y>"` | `--team` does not match the archive's `team_id`; use the matching id |
 | Backup missing recent changes | Verify `TEAMS_STATE_ROOT` points at the production state volume; check cron/loop logs |
 | Result has `warnings` | Inspect skipped files (e.g., unreadable or symlinks) and fix permissions |

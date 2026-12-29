@@ -1,22 +1,118 @@
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { readEncryptedTextFile, writeEncryptedTextFile } from "./data-crypto.js";
+import { assertNoSecretsInConfig } from "./app-credentials.js";
+import {
+  readEncryptedJsonFile,
+  readEncryptedTextFile,
+  writeEncryptedJsonFile,
+} from "./data-crypto.js";
 import { teamPaths } from "./paths.js";
-import type { ScheduleMode, WorkflowSchedule } from "./types.js";
+import type {
+  ScheduleMode,
+  WorkflowSchedule,
+  WorkflowScheduleConfig,
+  WorkflowScheduleState,
+} from "./types.js";
+import { readYamlFile, writeYamlFile } from "./yaml.js";
 
 // Re-export the schedule types from the canonical contract in ./types.js.
-export type { ScheduleMode, WorkflowSchedule };
+export type {
+  ScheduleMode,
+  WorkflowSchedule,
+  WorkflowScheduleConfig,
+  WorkflowScheduleState,
+};
 
-function schedulesFilePath(): string {
-  return join(teamPaths().runtimeRoot, "schedules.json");
+const SCHEDULE_STATE_FILE_VERSION = 1;
+
+/** Legacy runtime schedules file (pre-config split). Migrated on read/startup. */
+function legacySchedulesFilePath(teamId?: string): string {
+  return join(teamPaths(teamId).runtimeRoot, "schedules.json");
+}
+
+function parseSchedulesYaml(parsed: unknown): unknown[] | null {
+  if (Array.isArray(parsed)) return parsed;
+  if (parsed && typeof parsed === "object") {
+    const list = (parsed as { schedules?: unknown }).schedules;
+    if (Array.isArray(list)) return list;
+  }
+  return null;
+}
+
+function readConfigSchedulesRaw(path: string): unknown[] {
+  if (!existsSync(path)) return [];
+  try {
+    const parsed = readYamlFile<unknown>(path);
+    const list = parseSchedulesYaml(parsed);
+    if (list) return list;
+    console.warn(
+      `[schedules] ignoring invalid schedules file ${path}: expected a "schedules" list`,
+    );
+    return [];
+  } catch (err) {
+    console.warn(
+      `[schedules] ignoring unreadable schedules file ${path}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+    return [];
+  }
+}
+
+function readStateMapFile(path: string): Record<string, WorkflowScheduleState> {
+  if (!existsSync(path)) return {};
+  try {
+    const parsed = readEncryptedJsonFile<unknown>(path);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const rawStates = (parsed as { states?: unknown }).states;
+    const states =
+      rawStates && typeof rawStates === "object" && !Array.isArray(rawStates)
+        ? rawStates
+        : parsed;
+    const out: Record<string, WorkflowScheduleState> = {};
+    for (const [id, value] of Object.entries(states as Record<string, unknown>)) {
+      if (!id) continue;
+      out[id] = normalizeScheduleStateRecord(value);
+    }
+    return out;
+  } catch (err) {
+    console.warn(
+      `[schedules] ignoring unreadable schedule state file ${path}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+    return {};
+  }
+}
+
+function writeStateMapFile(path: string, states: Record<string, WorkflowScheduleState>): void {
+  const cleaned: Record<string, WorkflowScheduleState> = {};
+  for (const [id, state] of Object.entries(states)) {
+    if (
+      state.next_run_at ||
+      state.last_run_at ||
+      state.last_execution_id ||
+      state.last_status
+    ) {
+      cleaned[id] = state;
+    }
+  }
+  if (Object.keys(cleaned).length === 0) {
+    if (existsSync(path)) rmSync(path, { force: true });
+    return;
+  }
+  writeEncryptedJsonFile(path, {
+    version: SCHEDULE_STATE_FILE_VERSION,
+    states: cleaned,
+  });
+}
+
+function writeConfigSchedulesFile(path: string, schedules: WorkflowScheduleConfig[]): void {
+  writeYamlFile(path, { schedules });
 }
 
 function asString(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-function normalizeScheduleRecord(raw: unknown): WorkflowSchedule | null {
+function normalizeScheduleConfigRecord(raw: unknown): WorkflowScheduleConfig | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const item = raw as Partial<WorkflowSchedule>;
   const id = asString(item.id);
@@ -28,15 +124,13 @@ function normalizeScheduleRecord(raw: unknown): WorkflowSchedule | null {
     item.input && typeof item.input === "object" && !Array.isArray(item.input)
       ? (item.input as Record<string, unknown>)
       : {};
-  const lastStatus =
-    item.last_status === "completed" || item.last_status === "failed" ? item.last_status : null;
   return {
     id,
     member_id: memberId,
     workflow_id: workflowId,
     name: asString(item.name) || workflowId,
     mode,
-    run_at: item.run_at ?? null,
+    run_at: typeof item.run_at === "string" && item.run_at.trim() ? item.run_at : null,
     interval_minutes:
       typeof item.interval_minutes === "number" && Number.isFinite(item.interval_minutes)
         ? item.interval_minutes
@@ -58,26 +152,188 @@ function normalizeScheduleRecord(raw: unknown): WorkflowSchedule | null {
     timezone_offset_minutes: normalizeTimezoneOffsetMinutes(item.timezone_offset_minutes),
     input,
     enabled: item.enabled !== false,
-    next_run_at: item.next_run_at ?? null,
-    last_run_at: item.last_run_at ?? null,
-    last_execution_id: item.last_execution_id ?? null,
-    last_status: lastStatus,
     created_at: asString(item.created_at) || new Date().toISOString(),
   };
 }
 
-function readRawTeamSchedules(): unknown[] {
-  const path = schedulesFilePath();
-  if (!existsSync(path)) return [];
+function normalizeScheduleStateRecord(raw: unknown): WorkflowScheduleState {
+  const item =
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? (raw as Partial<WorkflowSchedule>)
+      : {};
+  const lastStatus =
+    item.last_status === "completed" ||
+    item.last_status === "failed" ||
+    item.last_status === "waiting_approval"
+      ? item.last_status
+      : null;
+  return {
+    next_run_at:
+      typeof item.next_run_at === "string" && item.next_run_at.trim()
+        ? item.next_run_at
+        : null,
+    last_run_at:
+      typeof item.last_run_at === "string" && item.last_run_at.trim() ? item.last_run_at : null,
+    last_execution_id:
+      typeof item.last_execution_id === "string" && item.last_execution_id.trim()
+        ? item.last_execution_id
+        : null,
+    last_status: lastStatus,
+  };
+}
+
+function toScheduleConfig(schedule: WorkflowSchedule): WorkflowScheduleConfig {
+  return {
+    id: schedule.id,
+    member_id: schedule.member_id,
+    workflow_id: schedule.workflow_id,
+    name: schedule.name,
+    mode: schedule.mode,
+    run_at: schedule.run_at,
+    interval_minutes: schedule.interval_minutes,
+    days_of_week: schedule.days_of_week,
+    time_of_day: schedule.time_of_day,
+    timezone_offset_minutes: schedule.timezone_offset_minutes,
+    input: schedule.input,
+    enabled: schedule.enabled,
+    created_at: schedule.created_at,
+  };
+}
+
+function readConfigSchedulesNormalized(teamId?: string): WorkflowScheduleConfig[] {
+  return readConfigSchedulesRaw(teamPaths(teamId).schedulesPath)
+    .map((item) => normalizeScheduleConfigRecord(item))
+    .filter((item): item is WorkflowScheduleConfig => item !== null);
+}
+
+function readStateMap(teamId?: string): Record<string, WorkflowScheduleState> {
+  return readStateMapFile(teamPaths(teamId).schedulesStatePath);
+}
+
+function writeStateMap(
+  teamId: string | undefined,
+  states: Record<string, WorkflowScheduleState>,
+): void {
+  writeStateMapFile(teamPaths(teamId).schedulesStatePath, states);
+}
+
+function mergeConfigLists(
+  existing: WorkflowScheduleConfig[],
+  incoming: WorkflowScheduleConfig[],
+): WorkflowScheduleConfig[] {
+  const seen = new Set(existing.map((item) => item.id));
+  const merged = [...existing];
+  for (const item of incoming) {
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    merged.push(item);
+  }
+  return merged;
+}
+
+function splitLegacySchedules(records: unknown[]): {
+  configs: WorkflowScheduleConfig[];
+  states: Record<string, WorkflowScheduleState>;
+} {
+  const configs: WorkflowScheduleConfig[] = [];
+  const states: Record<string, WorkflowScheduleState> = {};
+  for (const raw of records) {
+    const config = normalizeScheduleConfigRecord(raw);
+    if (!config) continue;
+    configs.push(config);
+    states[config.id] = normalizeScheduleStateRecord(raw);
+  }
+  return { configs, states };
+}
+
+/**
+ * Move a legacy runtime `schedules.json` into the team config root
+ * (`team/<id>/schedules.yaml`) plus encrypted runtime state
+ * (`schedules-state.json`). Idempotent; the legacy file is removed only after
+ * both new files are written.
+ */
+export function migrateLegacySchedulesForTeam(teamId?: string): {
+  legacyFound: boolean;
+  migrated: boolean;
+} {
+  const paths = teamPaths(teamId);
+  const legacyPath = legacySchedulesFilePath(teamId);
+  if (!existsSync(legacyPath)) return { legacyFound: false, migrated: false };
+
+  let parsed: unknown;
   try {
-    const parsed = JSON.parse(readEncryptedTextFile(path));
-    return Array.isArray(parsed) ? parsed : [];
+    parsed = JSON.parse(readEncryptedTextFile(legacyPath));
   } catch (err) {
     console.warn(
-      `[schedules] ignoring unreadable schedules file ${path}: ${err instanceof Error ? err.message : String(err)}`,
+      `[schedules] could not read legacy schedules file ${legacyPath}: ${err instanceof Error ? err.message : String(err)}`,
     );
-    return [];
+    return { legacyFound: true, migrated: false };
   }
+  if (!Array.isArray(parsed)) {
+    console.warn(
+      `[schedules] ignoring invalid legacy schedules file ${legacyPath}: expected a JSON array`,
+    );
+    return { legacyFound: true, migrated: false };
+  }
+
+  const legacy = splitLegacySchedules(parsed);
+  const existingConfigs = readConfigSchedulesNormalized(teamId);
+  const configs = mergeConfigLists(existingConfigs, legacy.configs);
+  const states = readStateMap(teamId);
+  for (const [id, state] of Object.entries(legacy.states)) {
+    if (!states[id]) states[id] = state;
+  }
+  writeConfigSchedulesFile(paths.schedulesPath, configs);
+  writeStateMap(teamId, states);
+  rmSync(legacyPath, { force: true });
+  return { legacyFound: true, migrated: true };
+}
+
+function ensureLegacySchedulesMigrated(teamId?: string): void {
+  try {
+    migrateLegacySchedulesForTeam(teamId);
+  } catch (err) {
+    console.warn(
+      `[schedules] legacy schedules migration failed: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+}
+
+function defaultScheduleState(
+  config: WorkflowScheduleConfig,
+  nowMs = Date.now(),
+): WorkflowScheduleState {
+  const nextRunAt =
+    config.mode === "once"
+      ? config.run_at
+      : computeRecurringNextRunAt(
+          {
+            interval_minutes: config.interval_minutes,
+            days_of_week: config.days_of_week,
+            time_of_day: config.time_of_day,
+            timezone_offset_minutes: config.timezone_offset_minutes,
+          },
+          nowMs,
+        );
+  return {
+    next_run_at: nextRunAt,
+    last_run_at: null,
+    last_execution_id: null,
+    last_status: null,
+  };
+}
+
+function mergeSchedule(
+  config: WorkflowScheduleConfig,
+  state: WorkflowScheduleState,
+): WorkflowSchedule {
+  return {
+    ...config,
+    next_run_at: state.next_run_at,
+    last_run_at: state.last_run_at,
+    last_execution_id: state.last_execution_id,
+    last_status: state.last_status,
+  };
 }
 
 /** Weekday short labels for recurring schedules, indexed by JS `getDay()` (0=Sunday). */
@@ -236,14 +492,49 @@ export function computeRecurringNextRunAt(
 }
 
 export function readTeamSchedules(): WorkflowSchedule[] {
-  return readRawTeamSchedules()
-    .map((item) => normalizeScheduleRecord(item))
-    .filter((item): item is WorkflowSchedule => item !== null);
+  ensureLegacySchedulesMigrated();
+  const configs = readConfigSchedulesNormalized();
+  const storedStates = readStateMap();
+  const configIds = new Set(configs.map((config) => config.id));
+  const hasOrphanStates = Object.keys(storedStates).some((id) => !configIds.has(id));
+  const states: Record<string, WorkflowScheduleState> = {};
+  const now = Date.now();
+  let stateChanged = false;
+  for (const config of configs) {
+    const stored = storedStates[config.id];
+    if (stored) {
+      states[config.id] = stored;
+      continue;
+    }
+    const fallback = defaultScheduleState(config, now);
+    states[config.id] = fallback;
+    // Persist derived state (e.g. after team import) so next_run_at does not
+    // drift on every read and eventual due schedules actually fire.
+    if (
+      fallback.next_run_at ||
+      fallback.last_run_at ||
+      fallback.last_execution_id ||
+      fallback.last_status
+    ) {
+      stateChanged = true;
+    }
+  }
+  if (stateChanged || hasOrphanStates) {
+    try {
+      writeStateMap(undefined, states);
+    } catch (err) {
+      console.warn(
+        `[schedules] could not persist schedule state: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+  return configs.map((config) =>
+    mergeSchedule(config, states[config.id] ?? defaultScheduleState(config, now)),
+  );
 }
 
-function writeTeamSchedules(items: WorkflowSchedule[]): void {
-  // Schedule names/inputs can contain customer data: encrypted at rest.
-  writeEncryptedTextFile(schedulesFilePath(), JSON.stringify(items, null, 2) + "\n");
+function writeConfigSchedules(items: WorkflowScheduleConfig[]): void {
+  writeConfigSchedulesFile(teamPaths().schedulesPath, items);
 }
 
 export function listMemberSchedules(memberId: string): WorkflowSchedule[] {
@@ -252,11 +543,24 @@ export function listMemberSchedules(memberId: string): WorkflowSchedule[] {
 
 /** Remove every schedule owned by a member (used by DSAR erasure). */
 export function deleteSchedulesForMember(memberId: string): number {
-  const all = readTeamSchedules();
-  const kept = all.filter((s) => s.member_id !== memberId);
-  const removed = all.length - kept.length;
-  if (removed > 0) writeTeamSchedules(kept);
-  return removed;
+  ensureLegacySchedulesMigrated();
+  const configs = readConfigSchedulesNormalized();
+  const removedIds = configs
+    .filter((config) => config.member_id === memberId)
+    .map((config) => config.id);
+  if (removedIds.length === 0) return 0;
+  const kept = configs.filter((config) => config.member_id !== memberId);
+  writeConfigSchedules(kept);
+  const states = readStateMap();
+  let stateChanged = false;
+  for (const id of removedIds) {
+    if (id in states) {
+      delete states[id];
+      stateChanged = true;
+    }
+  }
+  if (stateChanged) writeStateMap(undefined, states);
+  return removedIds.length;
 }
 
 function parseScheduleDateTime(raw: string | null | undefined, label: string): string {
@@ -321,7 +625,7 @@ export function createSchedule(input: {
         );
   }
 
-  const schedule: WorkflowSchedule = {
+  const config: WorkflowScheduleConfig = {
     id: `sch_${randomBytes(4).toString("hex")}`,
     member_id: input.member_id,
     workflow_id: input.workflow_id,
@@ -334,17 +638,24 @@ export function createSchedule(input: {
     timezone_offset_minutes: timezoneOffsetMinutes,
     input: input.input && typeof input.input === "object" && !Array.isArray(input.input) ? input.input : {},
     enabled: true,
+    created_at: now.toISOString(),
+  };
+  assertNoSecretsInConfig({ name: config.name, input: config.input }, "schedule");
+  const state: WorkflowScheduleState = {
     next_run_at: nextRunAt,
     last_run_at: null,
     last_execution_id: null,
     last_status: null,
-    created_at: now.toISOString(),
   };
 
-  const all = readTeamSchedules();
-  all.unshift(schedule);
-  writeTeamSchedules(all);
-  return schedule;
+  ensureLegacySchedulesMigrated();
+  const configs = readConfigSchedulesNormalized();
+  configs.unshift(config);
+  writeConfigSchedules(configs);
+  const states = readStateMap();
+  states[config.id] = state;
+  writeStateMap(undefined, states);
+  return mergeSchedule(config, state);
 }
 
 export type ScheduleUpdatePatch = Partial<
@@ -387,10 +698,15 @@ export function updateSchedule(
   scheduleId: string,
   patch: ScheduleUpdatePatch,
 ): WorkflowSchedule | null {
-  const all = readTeamSchedules();
-  const idx = all.findIndex((s) => s.id === scheduleId);
+  ensureLegacySchedulesMigrated();
+  const configs = readConfigSchedulesNormalized();
+  const idx = configs.findIndex((config) => config.id === scheduleId);
   if (idx === -1) return null;
-  const current = all[idx];
+  const currentConfig = configs[idx];
+  const states = readStateMap();
+  const storedState = states[scheduleId];
+  const currentState = storedState ?? defaultScheduleState(currentConfig);
+  const current = mergeSchedule(currentConfig, currentState);
   const next: WorkflowSchedule = { ...current };
 
   if (typeof patch.enabled === "boolean") next.enabled = patch.enabled;
@@ -460,16 +776,38 @@ export function updateSchedule(
     recomputeNextRunAt(next);
   }
 
-  all[idx] = next;
-  writeTeamSchedules(all);
+  if (typeof patch.name === "string" || patch.input !== undefined) {
+    assertNoSecretsInConfig({ name: next.name, input: next.input }, "schedule");
+  }
+  const nextConfig = toScheduleConfig(next);
+  const nextState: WorkflowScheduleState = {
+    next_run_at: next.next_run_at,
+    last_run_at: next.last_run_at,
+    last_execution_id: next.last_execution_id,
+    last_status: next.last_status,
+  };
+  if (JSON.stringify(nextConfig) !== JSON.stringify(currentConfig)) {
+    configs[idx] = nextConfig;
+    writeConfigSchedules(configs);
+  }
+  if (JSON.stringify(nextState) !== JSON.stringify(currentState) || !storedState) {
+    states[scheduleId] = nextState;
+    writeStateMap(undefined, states);
+  }
   return next;
 }
 
 export function deleteSchedule(scheduleId: string): boolean {
-  const all = readTeamSchedules();
-  const next = all.filter((s) => s.id !== scheduleId);
-  if (next.length === all.length) return false;
-  writeTeamSchedules(next);
+  ensureLegacySchedulesMigrated();
+  const configs = readConfigSchedulesNormalized();
+  const next = configs.filter((config) => config.id !== scheduleId);
+  if (next.length === configs.length) return false;
+  writeConfigSchedules(next);
+  const states = readStateMap();
+  if (scheduleId in states) {
+    delete states[scheduleId];
+    writeStateMap(undefined, states);
+  }
   return true;
 }
 

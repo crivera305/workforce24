@@ -31,7 +31,8 @@ and [Backup & Restore Runbook](backup-and-restore.md).
    ```bash
    npm run backup:restore -- --archive /recovery/teams-backup-<ts>.tmbak --target /state
    ```
-   Restore committed config if needed from git or `--restore-config`.
+   Restore team config from the mounted storage backup (`--restore-config`,
+   target `/team-config` in Docker) or re-provision from a template.
 6. **Start the service** with `TEAMS_SECRETS_KEY`, `TEAMS_UI_USERNAME`,
    `TEAMS_UI_PASSWORD`, and environment configuration.
 7. **Validate:** `/api/health` returns ok; login works; sample team/member/chat
@@ -69,8 +70,8 @@ and [Backup & Restore Runbook](backup-and-restore.md).
   webhook secrets, then follow incident response.
 - **Lost:** encrypted state is unrecoverable without the key. Restore the key
   from the separate controlled backup location. If no key copy exists, data
-  cannot be recovered; rebuild from committed configuration and notify affected
-  customers per contract.
+  cannot be recovered; rebuild from the team-config snapshot/seed templates and
+  notify affected customers per contract.
 
 ## Scenario E — Extended subservice outage (AI/app provider)
 

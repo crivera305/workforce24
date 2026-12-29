@@ -18,22 +18,23 @@ workflows, and a HTTP UI. Built on [`@grok/agent-sdk`](https://www.npmjs.com/pac
 
 ## Agent stack
 
-Three SDKs are present, each with one job:
+The SDKs and harness runtimes present, each with one job:
 
 | Package | Role | Used by |
 | --- | --- | --- |
-| `@earendil-works/pi-coding-agent` | **Core member harness.** Pi session loop, confined workspace tools, native skills/extensions, sessions, compaction, streaming. | Every non-Cursor provider in member chat (`bot/lib/harness/pi-*.ts`). |
+| `@earendil-works/pi-coding-agent` | **Core member harness.** Pi session loop, confined workspace tools, native skills/extensions, sessions, compaction, streaming. | Every non-Cursor/OpenCode provider in member chat (`bot/lib/harness/pi-*.ts`), plus host-side one-shot calls for OpenCode models. |
 | `@cursor/sdk` | **Cursor adapter.** Native Cursor Agent runtime where Cursor models are required, registered behind the same `HarnessAdapter` seam. | Cursor-provider member chat (`bot/lib/harness/cursor-adapter.ts`), Builder Studio, and the workflow assistant (`bot/lib/cursor-chat.ts`). |
+| `opencode-ai` | **OpenCode adapter.** Native OpenCode CLI runtime with JSON event streaming, resumable sessions, and member app tools bridged over localhost, registered behind the same `HarnessAdapter` seam. | OpenCode-provider member chat (`bot/lib/harness/opencode-adapter.ts`). |
 | `@grok/agent-sdk` | **Outer Teams agent scaffold.** `defineAgent`/`defineTool` surface, hooks, evals, and Cursor credential resolution. | `bot/agent.ts`, `bot/tools/`, `bot/hooks/`, `evals/`, and credential lookup in `models.ts`/`cursor-*.ts`. |
 
-Teams UI code calls `bot/lib` directly; it does not route member chat through the Agent SDK loop. Adding provider support should target Pi first and use the Cursor adapter only for Cursor-native behavior.
+Teams UI code calls `bot/lib` directly; it does not route member chat through the Agent SDK loop. Adding provider support should target Pi first, use the Cursor adapter only for Cursor-native behavior, and use the OpenCode adapter for OpenCode-native runs. OpenCode ships through the `opencode-ai` dependency (its CLI binary is installed in `node_modules/.bin`); free OpenCode gateway models work without `OPENCODE_API_KEY`, which is optional for paid models. Host-side OpenCode calls (API mode) use Pi's OpenAI-compatible model runtime against the OpenCode gateway.
 
 ## Layout
 
 ```text
 ../marketplace/          # installable apps, members, and workflows (local marketplace webservice)
 catalog/                 # installed apps, members, and workflows, plus shared skills
-team/<id>/               # committed team config (team.yaml, member/<id>/, overrides)
+team-seeds/<id>/         # shipped seed team templates (copied to TEAMS_TEAM_ROOT on startup)
 bot/                     # Agent SDK agent (tools + lib)
 ui/                      # Teams UI + webhooks (Slack)
 evals/                   # Agent SDK evals
@@ -82,9 +83,9 @@ make docker-test    # run tests inside the container
 make docker-down    # stop and remove the container
 ```
 
-Docker mounts only the code/config paths the app needs (`bot/`, `ui/`, `catalog/`, `team/`, `test/`, `evals/`, `scripts/`, `package.json`, `package-lock.json`, `tsconfig.json`, `.env.example`) plus `../marketplace` and your state directory; `.env.local` is passed as environment variables through `env_file`, not bind-mounted. The container runs as non-root (`${TEAMS_UID:-1000}:${TEAMS_GID:-1000}`); on Linux hosts with another uid/gid, set `TEAMS_UID`/`TEAMS_GID` so bind-mounted files stay writable. Runtime state (secrets, kv, executions, per-member workspaces, chats, logs) lives outside the checkout at `~/.local/state/teams-app` (mode `700`), mounted at `/state` in the container; override the host path with `TEAMS_STATE_HOST_DIR`. The UI port is published on `127.0.0.1` only. Local LLM URLs on `127.0.0.1` / `localhost` automatically route to `host.docker.internal` inside the container. For cloud deployments, configure the Local provider Base URL to a reachable remote OpenAI-compatible endpoint (LAN/VPN IP or public HTTPS tunnel such as Cloudflare Tunnel / ngrok); remote URLs are used as-is.
+Docker mounts only the code/config paths the app needs (`bot/`, `ui/`, `catalog/`, `team-seeds/`, `test/`, `evals/`, `scripts/`, `package.json`, `package-lock.json`, `tsconfig.json`, `.env.example`) plus `../marketplace`, your state directory, and mounted team storage; `.env.local` is passed as environment variables through `env_file`, not bind-mounted. Team blueprints live on the host at `~/.local/state/teams-app-config` (mode `700`), mounted at `/team-config` and selected with `TEAMS_TEAM_ROOT=/team-config`; override the host path with `TEAMS_TEAM_HOST_DIR`. The container runs as non-root (`${TEAMS_UID:-1000}:${TEAMS_GID:-1000}`); on Linux hosts with another uid/gid, set `TEAMS_UID`/`TEAMS_GID` so bind-mounted files stay writable. Runtime state (secrets, kv, executions, per-member workspaces, chats, logs) lives outside the checkout at `~/.local/state/teams-app` (mode `700`), mounted at `/state` in the container; override the host path with `TEAMS_STATE_HOST_DIR`. The UI port is published on `127.0.0.1` only. Local LLM URLs on `127.0.0.1` / `localhost` automatically route to `host.docker.internal` inside the container. For cloud deployments, configure the Local provider Base URL to a reachable remote OpenAI-compatible endpoint (LAN/VPN IP or public HTTPS tunnel such as Cloudflare Tunnel / ngrok); remote URLs are used as-is.
 
-Docker Compose also starts a `browser` headless Chromium sidecar (container `teams-app-browser`, CDP on the compose network only, not published to the host) and sets `BROWSER_CDP_URL=http://browser:9222` on the `teams-app` service. That makes the Browser app work out of the box for every team. For non-Docker runs, start Chrome with `--remote-debugging-port=9222` and set `BROWSER_CDP_URL`, or override the endpoint per team in **Team Settings → Apps → Browser** (any hosted CDP provider works).
+Docker Compose also starts a `browser` Chromium sidecar (container `teams-app-browser`, CDP on the compose network only, not published to the host) and sets `BROWSER_CDP_URL=http://browser:9222` on the `teams-app` service. That makes the Browser app work out of the box for every team. The sidecar runs full Chromium in a virtual X display (Xvfb) instead of Headless Shell, with automation control disabled, so interactive login handoffs (Google/Gmail, SSO) are not rejected as insecure headless automation. For non-Docker runs, start Chrome with `--remote-debugging-port=9222` and set `BROWSER_CDP_URL`, or override the endpoint per team in **Team Settings → Apps → Browser** (any hosted CDP provider works).
 
 ## Run locally (two processes)
 
@@ -114,6 +115,29 @@ git checkout. Local runs load `TEAMS_STATE_ROOT=~/.local/state/teams-app` from
 `.env.local` (loaded by `npm run ui` / `npm test`); Docker sets
 `TEAMS_STATE_ROOT=/state` and mounts the host state directory there. State
 lives at `<state root>/team/<id>/` and is never stored in the checkout.
+
+Team blueprints (portable configuration: `team.yaml`, `schedules.yaml`,
+`policies/*.yaml`, `member/`, `workflows/`) live outside the checkout in
+mounted host storage: default `~/.local/state/teams-app-config`, override with
+`TEAMS_TEAM_ROOT` (absolute path, `~/...`, or relative to `teams-app/`). Docker
+mounts `TEAMS_TEAM_HOST_DIR` at `/team-config` and sets
+`TEAMS_TEAM_ROOT=/team-config`. Missing seed teams are copied from
+`teams-app/team-seeds/` on startup; existing customer and workspace teams are
+never overwritten, and runtime-created teams never touch the release repo.
+
+Upgrading an older checkout that still has `teams-app/team/`: move its team
+directories into the mounted host directory (the installer does this
+automatically, without overwriting existing teams) and remove the checkout
+directory:
+
+```bash
+mkdir -p ~/.local/state/teams-app-config && chmod 700 ~/.local/state/teams-app-config
+mv teams-app/team/* ~/.local/state/teams-app-config/ && rmdir teams-app/team
+```
+
+Governance, retention, and PII redaction policies are team config at
+`<team config root>/<id>/policies/{governance,retention,pii-redaction}.yaml`
+(migrated automatically from legacy encrypted runtime policy files).
 
 Secrets live in `<state root>/team/<id>/secrets.json` (never commit). Per-member
 app credentials, workspace files, chats, and logs live under
@@ -157,8 +181,11 @@ All app-managed customer data is encrypted at rest with AES-256-GCM envelopes
 derived from `TEAMS_SECRETS_KEY`: SQLite runtime DB fields (KV, event payloads,
 task/chat titles, usage queries), chats, execution/event/task YAML, member logs,
 memories, knowledge-base documents and text indexes, builder sessions, and
-schedules. Legacy plaintext state is migrated in place on server startup; read
-paths accept legacy plaintext until then. Agent workspace scratchpads
+schedule runtime state (`schedules-state.json`; schedule configuration lives in
+the team blueprint's `<team config root>/<id>/schedules.yaml`, and
+governance/retention/PII policies live in `<team config root>/<id>/policies/*.yaml`). Legacy plaintext state and legacy encrypted
+policy files are migrated on server startup or first read; read paths accept
+legacy plaintext until then. Agent workspace scratchpads
 (`workspace/`) and harness session files (`chats/*.pi.jsonl`) stay under host
 disk encryption (FileVault/LUKS) by design.
 
@@ -174,19 +201,23 @@ list, API payloads, host-disk boundary, and DSAR behavior.
 
 `bot/lib/backup.ts` creates AES-256-GCM encrypted backups (`TMDATA01`
 envelope) of the runtime state root plus consistent SQLite `VACUUM INTO`
-snapshots and an optional committed team-config snapshot. Archives are written
+snapshots and an optional team-config snapshot from `TEAMS_TEAM_ROOT`. Archives are written
 atomically with mode `0600` and a `.sha256` sidecar.
 
 ```bash
 npm run backup                               # -> <state root>/backups (TEAMS_BACKUP_DIR overrides)
+npm run backup -- --team <team-id>           # back up one team's state + config only
 npm run backup:verify -- --archive <file>    # decrypt + manifest/checksum validation
 npm run backup:drill  -- --archive <file>    # restore to temp dir + PRAGMA integrity_check
 npm run backup:restore -- --archive <file> --target /empty/state [--force]
+npm run backup:restore -- --archive <file> --target /live/state \
+  --team <team-id> --restore-config --config-target /live/team
 ```
 
-Set `TEAMS_BACKUP_DIR` (and optionally `TEAMS_BACKUP_INTERVAL_MS` /
-`TEAMS_BACKUP_KEEP`) to have the UI server run scheduled backups, or schedule
-`npm run backup` from cron/systemd and ship archives offsite. The master key
+Team-scoped archives record `scope: "team"` and `team_id` in the manifest and
+can be restored into a live multi-team instance without touching other teams
+(restoring over that same team's existing state/config requires `--force`). The
+master key
 (`TEAMS_SECRETS_KEY`) is **not** stored in archives — back it up separately.
 See [`../compliance/runbooks/backup-and-restore.md`](../compliance/runbooks/backup-and-restore.md)
 and [`../compliance/runbooks/dr-runbook.md`](../compliance/runbooks/dr-runbook.md)
@@ -233,7 +264,7 @@ agent-sdk eval --dir . # needs Cursor credential for model turns
 ## Team export & import
 
 From **Team → File system → Export & import team** (or the team-scoped API
-below), download a team's committed configuration (`team/<id>/`) as a portable
+below), download a team's configuration (`<team config root>/<id>/`) as a portable
 zip and restore it on another instance.
 
 - `GET /api/team/<teamId>/team-settings/export` — download `team-<id>.zip`
@@ -241,11 +272,20 @@ zip and restore it on another instance.
 - `POST /api/team/<teamId>/team-settings/import?team_id=<id>&overwrite=1` — import as a new team or replace an existing team's config
 
 The zip contains `manifest.json` plus the config tree (`team.yaml`,
-`users.yaml`, `member/`, `workflows/`, and optional `apps/`/`skills/`
-overrides). Runtime state under the state root (`secrets.json`, chats, logs,
-executions) is never exported or overwritten; re-enter credentials after
-importing on a fresh instance. Export and import fail closed if any config
-file contains a literal credential.
+`schedules.yaml`, `policies/`, `member/`, `workflows/`, and optional
+`apps/`/`skills/` overrides). `manifest.json` carries `schema_version`, a
+pinned dependency `lock` (per-package version and content SHA-256), deduped
+`required_secrets` (from enabled apps and providers), and
+`required_memberships`. Legacy `users.yaml` files are dead artifacts: they are
+never exported and are ignored when importing older zips.
+
+Runtime state under the state root (`secrets.json`, chats, logs, executions) is
+never exported or overwritten; re-enter credentials after importing on a fresh
+instance. Export and import fail closed if any config file contains a literal
+credential. Inspection performs preflight checks and reports
+`missing_dependencies` (uninstalled packages, unregistered workflow step types,
+and unresolved member/workflow/schedule references); import refuses archives
+whose preflight is not clean.
 
 ## Extending the catalog
 

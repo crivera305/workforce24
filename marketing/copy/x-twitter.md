@@ -6,9 +6,9 @@ Attach images from `marketing/graphics/out/`. Every post below is ≤280 charact
 
 Attach: `carousel-6-cta.png` (or `x-card-1600x900.png`).
 
-> Members your team can actually delegate to.
+> Multiplayer AI Teams Framework.
 >
-> Workforce24 Teams is a local-first workspace where you define AI members — provider, instructions, apps, skills, permissions — and assign them workflows.
+> Workforce24 Teams is a multiplayer AI teams framework where people and AI members share one team — provider, instructions, apps, skills, permissions — and run workflows together.
 >
 > App-only or AI steps. Every step recorded.
 >
@@ -18,9 +18,9 @@ Attach: `carousel-6-cta.png` (or `x-card-1600x900.png`).
 
 **1/8** — attach `x-card-1600x900.png`
 
-> Members your team can actually delegate to.
+> Multiplayer AI Teams Framework.
 >
-> Workforce24 Teams is a local-first workspace where you define AI members — provider, instructions, apps, skills, permissions — and assign them workflows.
+> Workforce24 Teams is a multiplayer AI teams framework where people and AI members share one team — provider, instructions, apps, skills, permissions — and run workflows together.
 >
 > App-only or AI steps. Every step recorded.
 >
@@ -62,7 +62,7 @@ Attach: `carousel-6-cta.png` (or `x-card-1600x900.png`).
 
 > Connect real apps: HubSpot, GitHub, Slack, Twilio, ElevenLabs, Browser, Runway, OpenAI Image, and FTP.
 >
-> 25 member roles and 35 app workflow starters in the catalog. Shape new ones in Builder Studio or in YAML you own.
+> 32 member roles and 35 app workflow starters in the catalog. Shape new ones in Builder Studio or in YAML you own.
 >
 > 6/8
 

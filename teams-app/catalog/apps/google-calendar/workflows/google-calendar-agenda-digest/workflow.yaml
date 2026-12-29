@@ -1,0 +1,40 @@
+id: google-calendar-agenda-digest
+name: 'Google Calendar: Agenda Digest'
+description: >-
+  Lists Google Calendar events in a time range and drafts a short agenda for the team.
+members: []
+inputs:
+  - key: time_min
+    label: Start (ISO-8601 with offset)
+    required: true
+    placeholder: '2026-12-30T00:00:00-05:00'
+  - key: time_max
+    label: End (ISO-8601 with offset)
+    required: true
+    placeholder: '2026-12-31T00:00:00-05:00'
+  - key: calendar_id
+    label: Calendar ID (optional)
+    required: false
+    placeholder: primary
+steps:
+  - name: List Google Calendar events
+    type: google-calendar.list_events
+    config:
+      calendar_id: '{{input.calendar_id}}'
+      time_min: '{{input.time_min}}'
+      time_max: '{{input.time_max}}'
+      max_results: '25'
+  - name: Exit if no events
+    type: workflow.exit
+    config:
+      when: '{{steps.1.output.empty}}'
+      message: No Google Calendar events in that range.
+  - name: Draft agenda digest
+    type: ai.run
+    config:
+      prompt: >-
+        Draft a concise agenda digest from these Google Calendar events. Group conflicts,
+        call out meetings that start soon, include locations or links, and list attendees.
+        Keep it under 200 words.
+
+        {{steps.1.output.text}}

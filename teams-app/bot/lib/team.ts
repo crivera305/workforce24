@@ -18,6 +18,7 @@ export type {
 
 export {
   activeTeamId,
+  clearMemberStarterPromptPending,
   createMember,
   defaultMemberAgentsMd,
   deleteMember,
@@ -77,7 +78,7 @@ export {
   writeAssignedSkill,
 } from "./team/assignments.js";
 
-export { getMemberDetail } from "./team/member-detail.js";
+export { getMemberDetail, memberStarterPrompt } from "./team/member-detail.js";
 
 export {
   deleteMemberWorkspaceFile,

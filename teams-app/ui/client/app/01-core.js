@@ -389,6 +389,10 @@ let mwAgentPanelState = {
   token: 0,
   memories: null,
   schedules: null,
+  modelsProvider: "",
+  models: null,
+  modelsLoading: false,
+  modelsToken: 0,
 };
 let openTeamAppSettingsIds = new Set();
 let workflowStepTypes = [];
@@ -724,6 +728,34 @@ window.fetch = async (input, init) => {
   return response;
 };
 
+// api() accepts either a pre-serialized string/Blob body or a plain JSON
+// object. Objects are serialized here so fetch never gets "[object Object]".
+function apiIsJsonBody(value) {
+  if (!value || typeof value !== "object") return false;
+  if (typeof Blob !== "undefined" && value instanceof Blob) return false;
+  if (typeof FormData !== "undefined" && value instanceof FormData) return false;
+  if (typeof URLSearchParams !== "undefined" && value instanceof URLSearchParams) return false;
+  if (
+    typeof ArrayBuffer !== "undefined" &&
+    (value instanceof ArrayBuffer || ArrayBuffer.isView(value))
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function apiRequestOptions(options) {
+  const opts = { ...(options || {}) };
+  if (!apiIsJsonBody(opts.body)) return opts;
+  opts.body = JSON.stringify(opts.body);
+  if (opts.headers) {
+    const headers = new Headers(opts.headers);
+    if (!headers.has("content-type")) headers.set("content-type", "application/json");
+    opts.headers = headers;
+  }
+  return opts;
+}
+
 async function api(path, options) {
   // Team-scoped routes live under /api/team/<id>/...; platform routes stay global.
   const global =
@@ -736,7 +768,9 @@ async function api(path, options) {
     path === "/api/hipaa" ||
     path.startsWith("/api/hipaa/") ||
     path === "/api/auth" ||
-    path.startsWith("/api/auth/");
+    path.startsWith("/api/auth/") ||
+    path === "/api/platform" ||
+    path.startsWith("/api/platform/");
   const scoped = path.startsWith("/api/") && !global;
   if (scoped && !activeTeamId) {
     throw new Error("No team selected. Open a team from Super Admin.");
@@ -746,7 +780,7 @@ async function api(path, options) {
     : path;
   const res = await fetch(url, {
     headers: { "content-type": "application/json" },
-    ...options,
+    ...apiRequestOptions(options),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -880,11 +914,9 @@ function memberCardHtml(e) {
     })
     .join(", ") || "None";
   const category = escapeHtml(memberCategoryForMember(e) || "");
-  const selected =
-    typeof isMembersQuickViewSelected === "function" && isMembersQuickViewSelected(e.id);
   return `
-      <article class="item member-card${selected ? " is-selected" : ""}">
-        <button type="button" class="member-card-main" data-open-member="${escapeHtml(e.id)}" aria-controls="members-quick-panel" aria-expanded="${selected ? "true" : "false"}">
+      <article class="item member-card">
+        <button type="button" class="member-card-main" data-open-member="${escapeHtml(e.id)}">
           <span class="member-avatar ${memberToneClass(e)}" aria-hidden="true">${escapeHtml((e.name || "E").slice(0, 1).toUpperCase())}</span>
           <span class="member-card-body">
             <span class="member-card-top">
@@ -899,7 +931,7 @@ function memberCardHtml(e) {
               <span class="member-card-fact"><span class="member-card-fact-label">Last</span>${escapeHtml(memberActivityText(e))}</span>
             </span>
           </span>
-          <span class="open-hint">Quick view →</span>
+          <span class="open-hint">Open →</span>
         </button>
       </article>`;
 }

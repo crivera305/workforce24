@@ -11,8 +11,10 @@ the files a task needs. Deeper docs are listed at the bottom.
   (`teams-app/docker-compose.yml`, container `teams-app`, image
   `teams-app:latest`, source bind-mounted at `/app`); UI at
   `http://teams.localhost:3924`. The compose stack also runs a `browser`
-  headless Chromium sidecar (`chromedp/headless-shell`, CDP on the compose
-  network at `http://browser:9222`) so the **Browser** app works out of the box.
+  Chromium sidecar (full Chromium headful under Xvfb, built from
+  `teams-app/browser/Dockerfile`, CDP on the compose network at
+  `http://browser:9222`) so the **Browser** app and Builder Browser work out of
+  the box, including interactive sign-ins that reject headless automation.
   Node 22.13+, never Bun.
 - `marketplace/` — installable package templates (local stand-in for a future
   remote Marketplace webservice), served read-only at `GET /marketplace/v1`.
@@ -27,7 +29,7 @@ the files a task needs. Deeper docs are listed at the bottom.
 | **Skill** | Procedure / SkillMD pack | `catalog/skills/<skillId>/`, team toggle `settings.enabled_skills` |
 | **Workflow** | Ordered steps members run (templates under catalog / app packages; team runs use the team copy) | `team/<teamId>/workflows/<workflowId>/workflow.yaml`; templates in `catalog/workflows/`, `catalog/apps/<appId>/workflows/` |
 | **Execution** | One run of a workflow (steps, events, tasks) | `<state root>/team/<teamId>/executions/<executionId>/` |
-| **Schedule** | Cron-like trigger for a workflow | `<state root>/team/<teamId>/schedules.json` |
+| **Schedule** | Cron-like trigger for a workflow | config `team/<teamId>/schedules.yaml`, runtime `<state root>/team/<teamId>/schedules-state.json` |
 | **Catalog** | Installed packages shared by teams | `teams-app/catalog/{apps,members,skills,workflows}` |
 | **Marketplace** | Template source that installs into the catalog | repo-root `marketplace/{apps,members,workflows}` |
 | **Builder** | Conversational in-app studio that creates members and workflows | `bot/lib/builder-agent.ts`, `ui/routes/builder.ts`, `ui/public/builder.js` |
@@ -61,7 +63,7 @@ teams-app/
       member-chat.ts      # chat entry point + re-exports
       member-chat-runtime.ts member-prompt.ts member-chat-store.ts member-analytics.ts
       harness/            # HarnessAdapter seam: registry.ts, pi-{model,session,adapter,skills}.ts,
-                          # cursor-adapter.ts, confined-tools.ts, sandbox.ts, tool-output.ts, types.ts
+                          # cursor-adapter.ts, opencode-adapter.ts, confined-tools.ts, sandbox.ts, tool-output.ts, types.ts
       workflow-steps.ts   # step type definitions + per-step runners
       workflow-naming.ts  # workflow display-name validation (<App>: <Action>)
       app-registry.ts app-plugin.ts app-metadata.ts app-credentials.ts
@@ -85,18 +87,29 @@ teams-app/
     client/app/*.js       # 27 ordered client source parts (shared module scope) -> /app.js
     client/styles/*.css   # 18 ordered CSS parts (cascade order) -> /styles.css
   catalog/                # installed apps/members/skills/workflows + defaults.yaml, proactivity-prompts.json
-  team/<teamId>/          # committed team config (team.yaml, member/, workflows/, users.yaml, overrides)
+  team-seeds/<teamId>/    # shipped seed team templates copied into TEAMS_TEAM_ROOT on startup
   test/                   # platform Node tests (catalog/apps/<id>/test/ run too)
   evals/                  # Agent SDK evals
   docs/                   # contributor guides
 ```
+
+Team configuration lives in mounted host storage outside the checkout (team
+config root defaults to `~/.local/state/teams-app-config`, `TEAMS_TEAM_ROOT`
+override; Docker mounts `TEAMS_TEAM_HOST_DIR` at `/team-config`): per-team
+`<teamId>/` contains `team.yaml`, `schedules.yaml`,
+`policies/{governance,retention,pii-redaction}.yaml`, `member/`, `workflows/`,
+and per-app overrides. Missing seed teams (`1`, `skin-boutique`) are copied
+from `teams-app/team-seeds/` on startup.
 
 Runtime state (state root defaults to `~/.local/state/teams-app`, outside the
 checkout; Docker mounts it at `/state`; per-team under `team/<teamId>/`):
 `secrets.json`, `runtime.db` (SQLite: `kv`, `meta`, `executions`, `execution_events`,
 `tasks`, `chat_summaries`), `executions/<id>/` (`execution.yaml`, `state.yaml`,
 `events/*.yaml`, `tasks/`), `member/<memberId>/` (`workspace/`, `chats/`,
-`logs.ndjson`), `schedules.json`.
+`logs.ndjson`), `schedules-state.json` (schedule config lives in `team/<teamId>/schedules.yaml`).
+Team policies live in the team config root's `<teamId>/policies/*.yaml`, not
+runtime state; legacy encrypted runtime policy files are migrated on
+startup/read.
 
 ## Request flow
 
@@ -213,12 +226,13 @@ make docker-verify  # tsc + tests inside the container
   `readTeam`, `activeTeamId`, `teamId`; team user role is `team_admin`). Never
   introduce org/employee naming.
 - **Agent stack**: Pi (`@earendil-works/pi-coding-agent`) is the core member
-  harness for all non-Cursor providers; `@cursor/sdk` is the Cursor adapter
-  behind the same `HarnessAdapter` seam (`harness/cursor-adapter.ts`) and also
-  powers Builder Studio and the workflow assistant; `@grok/agent-sdk` is the
-  outer Teams agent scaffold, evals, and credential resolution. `member-chat-runtime.ts`
-  has one adapter-driven run path; do not add a fourth agent loop — add or extend
-  a `HarnessAdapter` under `bot/lib/harness/`.
+  harness for ordinary providers; `@cursor/sdk` is the Cursor adapter behind the
+  same `HarnessAdapter` seam (`harness/cursor-adapter.ts`) and also powers
+  Builder Studio and the workflow assistant; OpenCode (`opencode-ai`) is both a
+  provider and a native adapter (`harness/opencode-adapter.ts`); `@grok/agent-sdk`
+  is the outer Teams agent scaffold, evals, and credential resolution.
+  `member-chat-runtime.ts` has one adapter-driven run path; do not add a fourth
+  agent loop — add or extend a `HarnessAdapter` under `bot/lib/harness/`.
 - **Agent SDK**: Node only (never Bun); tools created via `@grok/agent-sdk`
   return JSON-shaped values; follow `teams-app/AGENTS.md` for the CLI loop.
 

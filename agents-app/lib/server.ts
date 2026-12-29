@@ -115,6 +115,7 @@ import {
   listIntegrationManifest,
 } from "../../teams-app/bot/lib/integration-assets.js";
 import { withTeam } from "../../teams-app/bot/lib/paths.js";
+import { ensureSeedTeams } from "../../teams-app/bot/lib/seed-teams.js";
 import {
   deleteMember,
   listMemberSummaries,
@@ -1136,6 +1137,14 @@ export function stopScheduler(): void {
 
 export async function startServer(port: number = PORT, host: string = HOST): Promise<Server> {
   hardenStateRootPermissions();
+  try {
+    const seededTeams = ensureSeedTeams();
+    if (seededTeams.length) {
+      console.log(`[agents] seeded default team configuration: ${seededTeams.join(", ")}`);
+    }
+  } catch (err) {
+    console.warn("[agents] default team seeding failed:", errorMessage(err));
+  }
   try {
     const repaired = repairOverLimitWorkspaces();
     if (repaired.length) {

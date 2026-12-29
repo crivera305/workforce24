@@ -650,6 +650,14 @@
   border: 1px solid #cbd5e1;
 }
 
+.wf-loop-badge {
+  margin-left: 0.35rem;
+  vertical-align: middle;
+  background: #eef2ff;
+  color: #3730a3;
+  border: 1px solid #c7d2fe;
+}
+
 .wf-field-orphan {
   border: 1px dashed #cbd5e1;
   border-radius: 6px;

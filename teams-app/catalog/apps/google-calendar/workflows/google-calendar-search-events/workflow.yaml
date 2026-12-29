@@ -1,0 +1,39 @@
+id: google-calendar-search-events
+name: 'Google Calendar: Search Events'
+description: >-
+  Searches Google Calendar events by text within a time range and returns the matches.
+members: []
+inputs:
+  - key: query
+    label: Search query
+    required: true
+    placeholder: standup
+  - key: time_min
+    label: Start (ISO-8601 with offset, optional)
+    required: false
+    placeholder: '2026-12-30T00:00:00-05:00'
+  - key: time_max
+    label: End (ISO-8601 with offset, optional)
+    required: false
+    placeholder: '2027-01-30T00:00:00-05:00'
+steps:
+  - name: Search Google Calendar events
+    type: google-calendar.list_events
+    config:
+      query: '{{input.query}}'
+      time_min: '{{input.time_min}}'
+      time_max: '{{input.time_max}}'
+      max_results: '25'
+  - name: Exit if nothing matched
+    type: workflow.exit
+    config:
+      when: '{{steps.1.output.empty}}'
+      message: No Google Calendar events matched that search.
+  - name: Summarize matches
+    type: ai.run
+    config:
+      prompt: >-
+        Summarize the matching Google Calendar events below. Highlight dates, times,
+        locations, and links.
+
+        {{steps.1.output.text}}

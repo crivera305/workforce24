@@ -1,5 +1,7 @@
+import { execFile } from "node:child_process";
 import { Cursor } from "@cursor/sdk";
 import { resolveApiKeySync } from "@grok/agent-sdk";
+import { resolveOpenCodeBinary } from "./harness/opencode-adapter.js";
 import {
   getLocalBaseUrlForBackend,
   isSplashModelId,
@@ -65,6 +67,163 @@ export const DEEPSEEK_MODELS: ModelOption[] = [
   { id: "deepseek-flash", label: "DeepSeek Flash", provider: "deepseek" },
   { id: "deepseek-v4-pro", label: "DeepSeek V4 Pro", provider: "deepseek" },
 ];
+
+const OPENCODE_PROVIDER_PREFIX = "opencode/";
+
+/** Human-friendly labels for known OpenCode gateway models. */
+const OPENCODE_MODEL_LABELS: Record<string, string> = {
+  "opencode/big-pickle": "Big Pickle",
+  "opencode/deepseek-v4.1-flash-free": "DeepSeek V4.1 Flash Free",
+  "opencode/flint-v1.1-free": "Flint V1.1 Free",
+  "opencode/hy4-flash-free": "HY4 Flash Free",
+  "opencode/iceman-free": "Iceman Free",
+  "opencode/mimo-v2.6-flash-free": "MiMo V2.6 Flash Free",
+  "opencode/muse-ember-1.1-free": "Muse Ember 1.1 Free",
+  "opencode/nemotron-3.5-lightning-free": "Nemotron 3.5 Lightning Free",
+  "opencode/nemotron-3.5-super-vl-free": "Nemotron 3.5 Super VL Free",
+};
+
+const OPENCODE_LABEL_ACRONYMS: Record<string, string> = {
+  ai: "AI",
+  api: "API",
+  glm: "GLM",
+  gpt: "GPT",
+  hf: "HF",
+  hy: "HY",
+  llm: "LLM",
+  mimo: "MiMo",
+  stt: "STT",
+  tts: "TTS",
+  vl: "VL",
+};
+
+function formatOpenCodeLabelToken(token: string): string {
+  if (!token) return "";
+  const acronym = OPENCODE_LABEL_ACRONYMS[token.toLowerCase()];
+  if (acronym) return acronym;
+  if (/^v\d+(?:\.\d+)*$/i.test(token)) return `V${token.slice(1)}`;
+  if (/^\d+b$/i.test(token)) return `${token.slice(0, -1)}B`;
+  const alphaNumeric = /^([a-z]+)(\d.*)$/i.exec(token);
+  if (alphaNumeric) {
+    const head =
+      alphaNumeric[1].length <= 2
+        ? alphaNumeric[1].toUpperCase()
+        : `${alphaNumeric[1][0].toUpperCase()}${alphaNumeric[1].slice(1).toLowerCase()}`;
+    return `${head}${alphaNumeric[2]}`;
+  }
+  return `${token[0].toUpperCase()}${token.slice(1).toLowerCase()}`;
+}
+
+/** Derive a display label from an OpenCode model id such as `opencode/muse-ember-1.1-free`. */
+export function opencodeModelLabel(modelId: string): string {
+  const id = String(modelId || "").trim();
+  const known = OPENCODE_MODEL_LABELS[id.toLowerCase()];
+  if (known) return known;
+  const slug = id.startsWith(OPENCODE_PROVIDER_PREFIX)
+    ? id.slice(OPENCODE_PROVIDER_PREFIX.length)
+    : id;
+  if (!slug) return id;
+  const label = slug
+    .split("-")
+    .filter(Boolean)
+    .map(formatOpenCodeLabelToken)
+    .join(" ");
+  return label || id;
+}
+
+/** Fallback roster when the OpenCode CLI cannot be reached (default model first). */
+export const OPENCODE_MODELS: ModelOption[] = [
+  "opencode/big-pickle",
+  "opencode/deepseek-v4.1-flash-free",
+  "opencode/flint-v1.1-free",
+  "opencode/hy4-flash-free",
+  "opencode/iceman-free",
+  "opencode/mimo-v2.6-flash-free",
+  "opencode/muse-ember-1.1-free",
+  "opencode/nemotron-3.5-lightning-free",
+  "opencode/nemotron-3.5-super-vl-free",
+].map((id) => ({ id, label: opencodeModelLabel(id), provider: "opencode" as const }));
+
+export const OPENCODE_MODELS_TIMEOUT_MS = 8_000;
+
+const ANSI_ESCAPE_PATTERN = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+
+/** Parse `opencode models [provider]` stdout into OpenCode gateway model options. */
+export function parseOpenCodeModelsOutput(output: string): ModelOption[] {
+  const seen = new Set<string>();
+  const models: ModelOption[] = [];
+  for (const rawLine of String(output || "").split(/\r?\n/)) {
+    const line = rawLine.replace(ANSI_ESCAPE_PATTERN, "").trim();
+    if (!line.startsWith(OPENCODE_PROVIDER_PREFIX)) continue;
+    if (!/^opencode\/[A-Za-z0-9][A-Za-z0-9._-]*$/.test(line)) continue;
+    if (seen.has(line)) continue;
+    seen.add(line);
+    models.push({ id: line, label: opencodeModelLabel(line), provider: "opencode" });
+  }
+  return models;
+}
+
+export type OpenCodeModelsLiveDeps = {
+  binPath?: string;
+  env?: NodeJS.ProcessEnv;
+  timeoutMs?: number;
+  resolveBinary?: typeof resolveOpenCodeBinary;
+};
+
+/** Run the bundled `opencode models opencode` CLI and parse its model list. */
+export async function listOpenCodeModelsLive(
+  deps?: OpenCodeModelsLiveDeps,
+): Promise<ModelOption[]> {
+  const env = deps?.env ?? process.env;
+  const resolveBinary = deps?.resolveBinary ?? resolveOpenCodeBinary;
+  const bin = resolveBinary({ binPath: deps?.binPath, env });
+  if (!bin) return [];
+  const configuredTimeout = Number(process.env.OPENCODE_MODELS_TIMEOUT_MS);
+  const timeoutMs =
+    deps?.timeoutMs ??
+    (Number.isFinite(configuredTimeout) && configuredTimeout > 0
+      ? configuredTimeout
+      : OPENCODE_MODELS_TIMEOUT_MS);
+  const stdout = await new Promise<string>((resolveOutput, rejectOutput) => {
+    execFile(
+      bin,
+      ["models", "opencode"],
+      {
+        env,
+        timeout: Math.max(10, timeoutMs),
+        killSignal: "SIGTERM",
+        maxBuffer: 1024 * 1024,
+        windowsHide: true,
+        encoding: "utf8",
+      },
+      (err, out) => {
+        if (err) {
+          rejectOutput(err);
+          return;
+        }
+        resolveOutput(String(out || ""));
+      },
+    );
+  });
+  return parseOpenCodeModelsOutput(stdout);
+}
+
+async function listOpenCodeModels(): Promise<{
+  models: ModelOption[];
+  source: "live" | "static";
+}> {
+  try {
+    const live = await listOpenCodeModelsLive();
+    if (live.length) return { models: live, source: "live" };
+  } catch (err) {
+    console.warn(
+      `[models] opencode model list failed; using static fallback: ${
+        err instanceof Error ? err.message : String(err)
+      }`,
+    );
+  }
+  return { models: OPENCODE_MODELS, source: "static" };
+}
 
 const SPLASH_MODEL_LABELS: Record<string, string> = {
   "incoai/Qwen3.6-35B-A3B-Splash": "incoai/Qwen3.6-35B-A3B-Splash",
@@ -244,7 +403,6 @@ export async function listSupportedModels(
   if (provider === "deepseek") {
     return { models: DEEPSEEK_MODELS, source: "static", provider };
   }
-
   const cacheKey = `${currentTeamId()}:${provider}`;
   const now = Date.now();
   if (!opts?.forceRefresh) {
@@ -258,10 +416,16 @@ export async function listSupportedModels(
 
   const promise = (async () => {
     const listed =
-      provider === "local" ? await listLocalModels() : await listCursorModels();
+      provider === "local"
+        ? await listLocalModels()
+        : provider === "opencode"
+          ? await listOpenCodeModels()
+          : await listCursorModels();
     const result = { ...listed, provider };
     const ttl =
-      listed.source === "fallback" || listed.source === "unavailable"
+      listed.source === "fallback" ||
+      listed.source === "unavailable" ||
+      listed.source === "static"
         ? MODELS_FALLBACK_TTL_MS
         : MODELS_CACHE_TTL_MS;
     modelsCache.set(cacheKey, { ...result, expiresAt: Date.now() + ttl });

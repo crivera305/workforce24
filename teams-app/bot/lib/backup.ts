@@ -23,12 +23,16 @@ import {
   encryptDataBuffer,
   isEncryptedDataBuffer,
 } from "./data-crypto.js";
-import { stateRoot as defaultStateRoot, teamRoot as defaultConfigRoot } from "./paths.js";
+import {
+  stateRoot as defaultStateRoot,
+  teamIdPattern,
+  teamRoot as defaultConfigRoot,
+} from "./paths.js";
 import { resolveEffectiveBackupDirectory } from "./platform-settings.js";
 
 /**
  * Encrypted backup, verification, restore, and restore-drill tooling for the
- * Teams state root and committed team configuration.
+ * Teams state root and mounted team configuration (`TEAMS_TEAM_ROOT`).
  *
  * Archive layout:
  * - Encrypted file: AES-256-GCM `TMDATA01` envelope (from `data-crypto.ts`,
@@ -36,7 +40,7 @@ import { resolveEffectiveBackupDirectory } from "./platform-settings.js";
  * - Plaintext inside the envelope: POSIX ustar archive containing
  *   `manifest.json` plus every regular file in the state root (SQLite databases
  *   are replaced by consistent `VACUUM INTO` snapshots) and an optional
- *   `team-config/` snapshot of the committed team configuration.
+ *   `team-config/` snapshot of the mounted team configuration.
  *
  * The archive is written atomically with mode 0600. Symlinks are skipped and
  * recorded in manifest warnings; archive entry names are validated on both
@@ -52,6 +56,11 @@ const MAX_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024;
 const SQLITE_HEADER = "SQLite format 3\u0000";
 const CONFIG_PREFIX = "team-config/";
 const MANIFEST_NAME = "manifest.json";
+/** Per-team runtime subtrees captured in a team-scoped backup. */
+const TEAM_STATE_PREFIXES = (teamId: string) => [
+  `team/${teamId}/`,
+  `data-protection/teams/${teamId}/`,
+];
 
 export type BackupManifestEntry = {
   path: string;
@@ -60,9 +69,14 @@ export type BackupManifestEntry = {
   mode: number;
 };
 
+export type BackupScope = "instance" | "team";
+
 export type BackupManifest = {
   format: "teams-app/backup-manifest";
   version: 1;
+  scope: BackupScope;
+  /** Set when `scope` is `"team"`. */
+  team_id: string | null;
   created_at: string;
   label: string | null;
   key_fingerprint: string;
@@ -76,6 +90,8 @@ export type CreateBackupOptions = {
   outputDir?: string;
   stateRoot?: string;
   configRoot?: string | null;
+  /** Back up one team only (its runtime state + team config). */
+  teamId?: string;
   label?: string;
   keep?: number;
   now?: number;
@@ -87,6 +103,8 @@ export type CreateBackupResult = {
   sha256: string;
   size_bytes: number;
   created_at: string;
+  scope: BackupScope;
+  team_id: string | null;
   file_count: number;
   sqlite_snapshots: string[];
   config_included: boolean;
@@ -101,6 +119,8 @@ export type VerifyBackupResult = {
   archive_sha256: string;
   size_bytes: number;
   created_at: string;
+  scope: BackupScope;
+  team_id: string | null;
   label: string | null;
   file_count: number;
   total_bytes: number;
@@ -125,12 +145,16 @@ export type RestoreBackupOptions = {
   restoreConfig?: boolean;
   targetConfigRoot?: string;
   force?: boolean;
+  /** Optional assertion for team-scoped archives (must match the manifest). */
+  teamId?: string;
 };
 
 export type RestoreBackupResult = {
   archive_path: string;
   target_state_root: string;
   target_config_root: string | null;
+  scope: BackupScope;
+  team_id: string | null;
   created_at: string;
   restored_files: number;
   restored_config_files: number;
@@ -500,14 +524,37 @@ export function resolveLatestBackup(backupDir?: string): string {
   return latest.path;
 }
 
+function walkTeamScopedDirs(
+  root: string,
+  relDirs: string[],
+  opts: { skipDirs?: string[]; warnings: string[]; label: string },
+): string[] {
+  const out: string[] = [];
+  for (const rel of relDirs) {
+    const dir = join(root, ...rel.split("/"));
+    if (!existsSync(dir) || !statSync(dir).isDirectory()) continue;
+    out.push(
+      ...walkFiles(dir, {
+        ...opts,
+        label: `${opts.label} (${rel})`,
+      }),
+    );
+  }
+  return out.sort();
+}
+
 export function createBackup(options: CreateBackupOptions = {}): CreateBackupResult {
   const stateRoot = resolve(options.stateRoot ?? defaultStateRoot);
   if (!existsSync(stateRoot) || !statSync(stateRoot).isDirectory()) {
     throw new Error(`State root does not exist or is not a directory: ${stateRoot}`);
   }
+  const teamId = options.teamId?.trim() || null;
+  if (teamId !== null && !teamIdPattern.test(teamId)) {
+    throw new Error(`Invalid team id "${teamId}".`);
+  }
   const nowMs = typeof options.now === "number" ? options.now : Date.now();
   const createdAt = new Date(nowMs).toISOString();
-  const label = sanitizeLabel(options.label);
+  const label = sanitizeLabel(options.label ?? (teamId ? `team-${teamId}` : undefined));
   const outputDir = resolve(options.outputDir ?? backupDirDefault(stateRoot));
   const configRoot =
     options.configRoot === null
@@ -515,6 +562,20 @@ export function createBackup(options: CreateBackupOptions = {}): CreateBackupRes
       : resolve(options.configRoot ?? defaultConfigRoot);
   if (configRoot !== null && (!existsSync(configRoot) || !statSync(configRoot).isDirectory())) {
     throw new Error(`Team config root does not exist or is not a directory: ${configRoot}`);
+  }
+  if (teamId !== null) {
+    const runtimeDir = join(stateRoot, "team", teamId);
+    const scopedConfigDir = configRoot ? join(configRoot, teamId) : null;
+    const hasRuntime = existsSync(runtimeDir) && statSync(runtimeDir).isDirectory();
+    const hasConfig = Boolean(
+      scopedConfigDir && existsSync(scopedConfigDir) && statSync(scopedConfigDir).isDirectory(),
+    );
+    if (!hasRuntime && !hasConfig) {
+      throw new Error(`Team "${teamId}" not found in state root or team config root.`);
+    }
+    if (configRoot !== null && !hasConfig) {
+      throw new Error(`Team config directory not found for team "${teamId}": ${scopedConfigDir}`);
+    }
   }
   const keep = options.keep === undefined ? DEFAULT_KEEP : Math.floor(options.keep);
 
@@ -526,7 +587,14 @@ export function createBackup(options: CreateBackupOptions = {}): CreateBackupRes
 
   try {
     const skipDirs = [outputDir, stagingDir];
-    const stateFiles = walkFiles(stateRoot, { skipDirs, warnings, label: "state root" });
+    const stateFiles =
+      teamId === null
+        ? walkFiles(stateRoot, { skipDirs, warnings, label: "state root" })
+        : walkTeamScopedDirs(stateRoot, TEAM_STATE_PREFIXES(teamId), {
+            skipDirs,
+            warnings,
+            label: "state root",
+          });
 
     // Identify SQLite databases first and replace them with consistent snapshots.
     const handledSqlite = new Set<string>();
@@ -592,7 +660,8 @@ export function createBackup(options: CreateBackupOptions = {}): CreateBackupRes
 
     let configIncluded = false;
     if (configRoot !== null) {
-      const configFiles = walkFiles(configRoot, {
+      const configSourceRoot = teamId === null ? configRoot : join(configRoot, teamId);
+      const configFiles = walkFiles(configSourceRoot, {
         skipDirs: [stagingDir],
         warnings,
         label: "team config",
@@ -631,6 +700,8 @@ export function createBackup(options: CreateBackupOptions = {}): CreateBackupRes
     const manifest: BackupManifest = {
       format: "teams-app/backup-manifest",
       version: 1,
+      scope: teamId === null ? "instance" : "team",
+      team_id: teamId,
       created_at: createdAt,
       label,
       key_fingerprint: dataKeyFingerprint(),
@@ -670,6 +741,8 @@ export function createBackup(options: CreateBackupOptions = {}): CreateBackupRes
       sha256: archiveSha,
       size_bytes: encrypted.length,
       created_at: createdAt,
+      scope: manifest.scope,
+      team_id: manifest.team_id,
       file_count: entries.length,
       sqlite_snapshots: manifest.sqlite_snapshots,
       config_included: configIncluded,
@@ -725,6 +798,14 @@ function openArchive(archivePath: string): OpenArchive {
   ) {
     throw new Error("Corrupt backup archive: invalid manifest.");
   }
+  const rawManifest = manifest as BackupManifest & Record<string, unknown>;
+  const scope: BackupScope = rawManifest.scope === "team" ? "team" : "instance";
+  const teamIdRaw = typeof rawManifest.team_id === "string" ? rawManifest.team_id.trim() : "";
+  if (scope === "team" && !teamIdPattern.test(teamIdRaw)) {
+    throw new Error("Corrupt backup archive: invalid team scope.");
+  }
+  manifest.scope = scope;
+  manifest.team_id = scope === "team" ? teamIdRaw : null;
   const declared = new Set<string>();
   for (const entry of manifest.entries) {
     if (
@@ -754,6 +835,20 @@ function openArchive(archivePath: string): OpenArchive {
       throw new Error(`Corrupt backup archive: unexpected entry "${name}".`);
     }
   }
+  if (scope === "team" && manifest.team_id) {
+    const allowedState = TEAM_STATE_PREFIXES(manifest.team_id);
+    const allowedConfig = `${CONFIG_PREFIX}${manifest.team_id}/`;
+    for (const name of declared) {
+      const allowed =
+        allowedState.some((prefix) => name.startsWith(prefix)) ||
+        name.startsWith(allowedConfig);
+      if (!allowed) {
+        throw new Error(
+          `Corrupt backup archive: entry "${name}" is outside team "${manifest.team_id}".`,
+        );
+      }
+    }
+  }
   for (const dbPath of manifest.sqlite_snapshots) {
     const data = entries.get(dbPath);
     if (!data) throw new Error(`Corrupt backup archive: missing SQLite snapshot "${dbPath}".`);
@@ -779,6 +874,8 @@ export function verifyBackup(archivePath: string): VerifyBackupResult {
     archive_sha256: open.archiveSha256,
     size_bytes: open.archiveSize,
     created_at: open.manifest.created_at,
+    scope: open.manifest.scope,
+    team_id: open.manifest.team_id,
     label: open.manifest.label,
     file_count: open.manifest.entries.length,
     total_bytes: totalBytes,
@@ -810,6 +907,31 @@ function prepareTarget(targetPath: string, force: boolean, label: string): strin
   return resolved;
 }
 
+function isNonEmptyDirectory(path: string): boolean {
+  if (!existsSync(path) || !statSync(path).isDirectory()) return false;
+  try {
+    return readdirSync(path).length > 0;
+  } catch {
+    return true;
+  }
+}
+
+/** Prepare a target root for a team-scoped restore (may contain other teams). */
+function prepareTeamRoot(targetPath: string, label: string): string {
+  const resolved = resolve(targetPath);
+  if (resolved === sep || resolved === dirname(resolved)) {
+    throw new Error(`Refusing to restore into filesystem root: ${resolved}`);
+  }
+  if (existsSync(resolved)) {
+    if (!statSync(resolved).isDirectory()) {
+      throw new Error(`${label} is not a directory: ${resolved}`);
+    }
+  } else {
+    mkdirSync(resolved, { recursive: true, mode: 0o700 });
+  }
+  return resolved;
+}
+
 function sqliteIntegrity(path: string): string {
   const db = new DatabaseSync(path);
   try {
@@ -828,6 +950,17 @@ export function restoreBackup(options: RestoreBackupOptions): RestoreBackupResul
   const open = openArchive(options.archivePath);
   const force = Boolean(options.force);
   const restoreConfig = Boolean(options.restoreConfig);
+  const scope = open.manifest.scope;
+  const teamId = open.manifest.team_id;
+  const requestedTeam = options.teamId?.trim();
+  if (requestedTeam) {
+    if (scope !== "team") {
+      throw new Error("Archive is not team-scoped; teamId cannot be used with an instance backup.");
+    }
+    if (requestedTeam !== teamId) {
+      throw new Error(`Archive is for team "${teamId}", not "${requestedTeam}".`);
+    }
+  }
 
   const stateFiles = open.manifest.entries.filter((entry) => !entry.path.startsWith(CONFIG_PREFIX));
   const configFiles = open.manifest.entries.filter((entry) => entry.path.startsWith(CONFIG_PREFIX));
@@ -841,7 +974,39 @@ export function restoreBackup(options: RestoreBackupOptions): RestoreBackupResul
     }
   }
 
-  const targetStateRoot = prepareTarget(options.targetStateRoot, force, "state root");
+  const targetStateRoot =
+    scope === "team"
+      ? prepareTeamRoot(options.targetStateRoot, "state root")
+      : prepareTarget(options.targetStateRoot, force, "state root");
+  const resolvedTargetConfigRoot =
+    restoreConfig && options.targetConfigRoot ? resolve(options.targetConfigRoot) : null;
+
+  // Team-scoped restores may target a live instance that already contains other
+  // teams, but must not clobber this team's existing state/config without force.
+  if (scope === "team" && teamId) {
+    const stateDirs = TEAM_STATE_PREFIXES(teamId)
+      .filter((prefix) => stateFiles.some((entry) => entry.path.startsWith(prefix)))
+      .map((prefix) => join(targetStateRoot, ...prefix.split("/").filter(Boolean)));
+    const configTeamDir = resolvedTargetConfigRoot ? join(resolvedTargetConfigRoot, teamId) : null;
+    if (!force) {
+      for (const dir of stateDirs) {
+        if (isNonEmptyDirectory(dir)) {
+          throw new Error(
+            `Refusing to restore team "${teamId}" over existing state at ${dir} (pass force to overwrite).`,
+          );
+        }
+      }
+      if (restoreConfig && configTeamDir && isNonEmptyDirectory(configTeamDir)) {
+        throw new Error(
+          `Refusing to restore team "${teamId}" over existing config at ${configTeamDir} (pass force to overwrite).`,
+        );
+      }
+    } else {
+      for (const dir of stateDirs) rmSync(dir, { recursive: true, force: true });
+      if (restoreConfig && configTeamDir) rmSync(configTeamDir, { recursive: true, force: true });
+    }
+  }
+
   let targetConfigRoot: string | null = null;
 
   const writeEntries = (
@@ -873,7 +1038,10 @@ export function restoreBackup(options: RestoreBackupOptions): RestoreBackupResul
   const stateWritten = writeEntries(targetStateRoot, stateFiles);
   let configWritten = { count: 0, bytes: 0 };
   if (restoreConfig && options.targetConfigRoot) {
-    targetConfigRoot = prepareTarget(options.targetConfigRoot, force, "team config");
+    targetConfigRoot =
+      scope === "team"
+        ? prepareTeamRoot(options.targetConfigRoot, "team config")
+        : prepareTarget(options.targetConfigRoot, force, "team config");
     configWritten = writeEntries(targetConfigRoot, configFiles, CONFIG_PREFIX);
   }
 
@@ -892,6 +1060,8 @@ export function restoreBackup(options: RestoreBackupOptions): RestoreBackupResul
     archive_path: open.archivePath,
     target_state_root: targetStateRoot,
     target_config_root: targetConfigRoot,
+    scope,
+    team_id: teamId,
     created_at: open.manifest.created_at,
     restored_files: stateWritten.count,
     restored_config_files: configWritten.count,

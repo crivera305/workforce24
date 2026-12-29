@@ -1,4 +1,4 @@
-import { cpSync, existsSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
   assertSupportedModel,
@@ -15,14 +15,14 @@ import {
   memberRuntimeRoot,
   teamPaths,
 } from "../paths.js";
-import type { MemberDef, MemberVoiceConfig } from "../types.js";
+import type { AppPermissions, MemberDef, MemberVoiceConfig } from "../types.js";
 import { readYamlFile, writeTextFile, writeYamlFile } from "../yaml.js";
 import {
   normalizeMemberCategory,
 } from "../member-categories.js";
 import { normalizeMemberLanguage } from "../member-language.js";
-import { readMemberPermissions } from "./assignments.js";
-import { listAppIds, resolveAppDir, resolveSkillDir } from "./catalog.js";
+import { normalizeAppPermissions, readMemberPermissions } from "./assignments.js";
+import { listAppIds, readApp, resolveAppDir, resolveSkillDir } from "./catalog.js";
 import { listDirIds, memberIdPattern } from "./shared.js";
 import type { MemberGuidanceFile } from "../types.js";
 import { listWorkflows } from "./workflows.js";
@@ -108,6 +108,9 @@ function normalizeMemberAssignments(raw: Partial<MemberDef>): MemberDef {
       : {}),
     ...(typeof raw.webhook_enabled === "boolean"
       ? { webhook_enabled: raw.webhook_enabled }
+      : {}),
+    ...(typeof raw.starter_prompt_pending === "boolean"
+      ? { starter_prompt_pending: raw.starter_prompt_pending }
       : {}),
     ...(hasVoice ? { voice: normalizeMemberVoiceConfig(raw.voice) } : {}),
   };
@@ -345,10 +348,54 @@ export async function duplicateMember(
     name,
     // Inbound webhooks stay off on a fresh duplicate until explicitly enabled.
     webhook_enabled: false,
+    // Duplicates begin onboarding from scratch on their first Home visit.
+    starter_prompt_pending: true,
   };
   writeYamlFile(join(destDir, "member.yaml"), member);
   ensureMemberWorkspace(id);
   return member;
+}
+
+/** Mark a member's onboarding starter prompt as consumed once its first user chat starts. */
+export function clearMemberStarterPromptPending(memberId: string): MemberDef | null {
+  if (!memberExists(memberId)) return null;
+  const member = readMember(memberId);
+  if (member.starter_prompt_pending !== true) return member;
+  member.starter_prompt_pending = false;
+  writeYamlFile(join(teamPaths().membersRoot, memberId, "member.yaml"), member);
+  return member;
+}
+
+function writeMemberAppAssignments(
+  memberDir: string,
+  apps: string[],
+  appPermissions?: Record<string, Partial<AppPermissions>> | null,
+  opts: { onlyMissing?: boolean } = {},
+): void {
+  if (!apps.length) return;
+  const assignedDir = join(memberDir, "assigned-apps");
+  mkdirSync(assignedDir, { recursive: true });
+  for (const appId of apps) {
+    const app = readApp(appId);
+    if (!app) continue;
+    const explicit = appPermissions?.[appId];
+    const hasExplicit = explicit && typeof explicit === "object";
+    const assignmentPath = join(assignedDir, `${appId}.yaml`);
+    if (opts.onlyMissing && !hasExplicit && existsSync(assignmentPath)) {
+      const existing = readYamlFile<{ permissions?: Partial<AppPermissions> }>(assignmentPath);
+      const existingTools = Array.isArray(existing.permissions?.tools) ? existing.permissions.tools : [];
+      const existingProcedures = Array.isArray(existing.permissions?.procedures)
+        ? existing.permissions.procedures
+        : [];
+      // Preserve templates that already configure capabilities, but fill
+      // assignments that were copied with no tools/procedures.
+      if (existingTools.length || existingProcedures.length) continue;
+    }
+    writeYamlFile(assignmentPath, {
+      app_id: appId,
+      permissions: normalizeAppPermissions(app, hasExplicit ? explicit : null, "all"),
+    });
+  }
 }
 
 export async function createMember(input: {
@@ -366,6 +413,8 @@ export async function createMember(input: {
   webhook_enabled?: boolean;
   /** Optional per-member voice reply configuration. */
   voice?: Partial<MemberVoiceConfig>;
+  /** Optional tool/procedure grants per app; omitted apps default to all catalog capabilities. */
+  app_permissions?: Record<string, Partial<AppPermissions>>;
   /** Copy instructions, permissions, and assigned apps/skills from a shared catalog template. */
   template?: string;
 }): Promise<MemberDef> {
@@ -430,6 +479,8 @@ export async function createMember(input: {
         : {}),
     // Member webhooks are opt-in; templates never enable them by default.
     ...(input.webhook_enabled !== undefined ? { webhook_enabled: input.webhook_enabled } : {}),
+    // New members get the onboarding starter prompt prefilled on their first visit.
+    starter_prompt_pending: true,
     ...(input.voice || template?.voice
       ? { voice: normalizeMemberVoiceConfig(input.voice ?? template?.voice) }
       : {}),
@@ -443,6 +494,9 @@ export async function createMember(input: {
     if (!existsSync(join(dir, "AGENTS.md"))) {
       writeTextFile(join(dir, "AGENTS.md"), defaultMemberAgentsMd());
     }
+    // Templates may omit app assignments or ship them without capabilities;
+    // fill any missing assignment with the app's full catalog capabilities.
+    writeMemberAppAssignments(dir, apps, input.app_permissions, { onlyMissing: true });
     ensureMemberWorkspace(member.id);
     return member;
   }
@@ -459,6 +513,10 @@ export async function createMember(input: {
     tools: [],
     workflows: [],
   });
+
+  // Assigned apps get their tools and procedures enabled by default so the
+  // member can act in chat as soon as it is created.
+  writeMemberAppAssignments(dir, apps, input.app_permissions);
 
   for (const skillId of skills) {
     writeYamlFile(join(dir, "assigned-skills", `${skillId}.yaml`), {

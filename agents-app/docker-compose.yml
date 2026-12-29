@@ -16,6 +16,7 @@ services:
       AGENTS_UI_PORT: "4190"
       # Agents keeps its own state root, separate from Teams' /state mount.
       AGENTS_STATE_ROOT: "/state"
+      TEAMS_TEAM_ROOT: "/team-config"
       TEAMS_MARKETPLACE_ROOT: "/marketplace"
       # Cross-product links resolve from the request host: local *.localhost
       # requests link to http://teams.localhost, deployed hosts link to
@@ -33,10 +34,12 @@ services:
     volumes:
       # Agents runtime state (accounts, sessions, workspaces, chats, secrets)
       # lives in its own host directory, separate from Teams' state root.
-      - ../teams-app/team:/app/teams-app/team
+      - ../teams-app/team-seeds:/app/teams-app/team-seeds:ro
       - ../teams-app/catalog:/app/teams-app/catalog:ro
       - ../marketplace:/marketplace:ro
       - "${AGENTS_STATE_HOST_DIR:-${HOME}/.local/state/agents-app}:/state"
+      # Shared mounted team storage (same host path Teams uses).
+      - "${TEAMS_TEAM_HOST_DIR:-${HOME}/.local/state/teams-app-config}:/team-config"
     restart: unless-stopped
 
   browser:

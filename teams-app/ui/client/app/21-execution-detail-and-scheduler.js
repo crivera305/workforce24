@@ -238,10 +238,21 @@ function formatExecutionEventHeadline(ev) {
   const p = ev.payload || {};
   const stepId = p.step_id ? String(p.step_id) : "";
   const stepType = p.step_type || p.type || "";
+  if (ev.type === "approval-requested" || p.pending) {
+    return `${stepId || "step"} awaiting approval${p.title ? `: ${p.title}` : ""}`;
+  }
+  if (ev.type === "approval-decided") {
+    const decision = p.decision || (p.approved ? "approved" : "rejected");
+    const by = p.decided_by ? ` by ${p.decided_by}` : "";
+    return `Approval ${decision}${p.title ? `: ${p.title}` : ""}${by}`;
+  }
   if (ev.type === "step-skipped" || p.skipped) {
     return `${stepId || "step"} skipped${stepType ? ` (${stepType})` : ""}`;
   }
   if (ev.type === "step-succeeded") {
+    if (p.handled_error) {
+      return `${stepId || "step"} failed but continued${stepType ? ` (${stepType})` : ""}`;
+    }
     return `${stepId || "step"} succeeded${stepType ? ` (${stepType})` : ""}`;
   }
   if (ev.type === "step-failed") {
@@ -256,6 +267,11 @@ function formatExecutionEventHeadline(ev) {
 function renderExecutionEventDetailText(ev) {
   const p = ev.payload || {};
   const lines = [];
+  if (ev.type === "approval-requested" || ev.type === "approval-decided") {
+    if (p.title) lines.push(String(p.title));
+    if (p.message) lines.push(String(p.message));
+    if (p.comment) lines.push(`Comment: ${String(p.comment)}`);
+  }
   if (p.summary) lines.push(String(p.summary));
   else if (p.error) lines.push(String(p.error));
   else if (Array.isArray(p.log_messages) && p.log_messages.length) {
@@ -326,18 +342,27 @@ function renderExecutionEventsTab(events, tasks, retryOpts = null) {
           const p = ev.payload || {};
           const skipped = ev.type === "step-skipped" || p.skipped === true;
           const failed = ev.type === "step-failed";
+          const handled = p.handled_error === true;
           const retrying = ev.type === "step-retry";
+          const approvalPending = ev.type === "approval-requested" || p.pending === true;
+          const approvalDecided = ev.type === "approval-decided";
           const showRetry =
             Boolean(retryExecutionId) && failed && at === retryEventAt && Boolean(p.step_id);
-          const badge = skipped
-            ? `<span class="badge">skipped</span>`
-            : failed
-              ? `<span class="badge failed">failed</span>`
-              : retrying
-                ? `<span class="badge">retry</span>`
-                : ev.type === "step-succeeded"
-                  ? `<span class="badge completed">ok</span>`
-                  : "";
+          const badge = approvalPending
+            ? `<span class="badge waiting_approval">approval pending</span>`
+            : approvalDecided
+              ? `<span class="badge ${p.approved ? "completed" : "rejected"}">${p.approved ? "approved" : "rejected"}</span>`
+              : skipped
+                ? `<span class="badge">skipped</span>`
+                : handled
+                  ? `<span class="badge" title="Step failed but on_error=continue let the workflow proceed">continued</span>`
+                  : failed
+                    ? `<span class="badge failed">failed</span>`
+                    : retrying
+                      ? `<span class="badge">retry</span>`
+                      : ev.type === "step-succeeded"
+                        ? `<span class="badge completed">ok</span>`
+                        : "";
           const detailText = renderExecutionEventDetailText(ev);
           const structuredText = renderExecutionEventStructuredText(ev);
           const defaultTab = detailText ? "detail" : "output";
@@ -594,6 +619,11 @@ async function showExecutionDetail(executionId) {
     const costLabel = formatExecModalCost(a.cost_usd, a.cost_source);
     const tokenLabel = a.tokens?.total ? `${formatExecModalTokens(a.tokens.total)} tok` : "—";
     const workflowId = a.workflow_id || ex.workflow_id || "";
+    const approvals = Array.isArray(data.approvals) ? data.approvals : [];
+    const pendingApproval =
+      String(ex.status || "").toLowerCase() === "waiting_approval"
+        ? approvals.find((ap) => ap && ap.status === "pending")
+        : null;
     const failedStep = findRetryableFailedStepFromEvents(events);
     const canRetryFailed =
       String(ex.status || "").toLowerCase() === "failed" && Boolean(failedStep?.step_id);
@@ -638,6 +668,22 @@ async function showExecutionDetail(executionId) {
         <div><span class="meta">Updated</span><div title="${escapeHtml(st.updated_at || ex.created_at || "")}">${escapeHtml(formatExecWhen(st.updated_at || ex.created_at) || "—")}</div></div>
         <div><span class="meta">Tokens / Cost</span><div>${escapeHtml(`${tokenLabel} · ${costLabel}`)}</div></div>
       </div>
+      ${
+        pendingApproval
+          ? `<section class="exec-approval-card" data-approval-step="${escapeHtml(pendingApproval.step_id || "")}">
+        <div class="exec-approval-body">
+          <h3>Approval required: ${escapeHtml(pendingApproval.title || "Approval required")}</h3>
+          ${pendingApproval.message ? `<p class="exec-approval-message">${escapeHtml(pendingApproval.message)}</p>` : ""}
+          <label class="meta" for="exec-approval-comment">Comment (optional)</label>
+          <input type="text" id="exec-approval-comment" maxlength="2000" placeholder="Why approve or reject?" />
+        </div>
+        <div class="exec-approval-actions">
+          <button type="button" class="primary small" data-decide-approval="approve">Approve &amp; continue</button>
+          <button type="button" class="ghost small" data-decide-approval="reject">Reject</button>
+        </div>
+      </section>`
+          : ""
+      }
       <div class="exec-detail-tabs" role="tablist" aria-label="Execution details">
         <button type="button" class="exec-modal-tab is-active" role="tab" aria-selected="true" data-exec-tab="events">Events (${events.length})</button>
         <button type="button" class="exec-modal-tab" role="tab" aria-selected="false" data-exec-tab="logs">Logs (${logs.length})</button>
@@ -666,6 +712,17 @@ async function showExecutionDetail(executionId) {
       if (!id || btn.disabled) return;
       retryFailedExecutionStep(id, btn).catch((err) => toast(err.message, true));
     });
+    executionDetailEl.querySelectorAll("[data-decide-approval]").forEach((btn) => {
+      btn.addEventListener("click", (event) => {
+        const action = event.currentTarget.getAttribute("data-decide-approval");
+        const stepId = pendingApproval?.step_id || "";
+        const comment = executionDetailEl.querySelector("#exec-approval-comment")?.value || "";
+        if (!action || !stepId || event.currentTarget.disabled) return;
+        decideExecutionApproval(executionId, stepId, action, comment, event.currentTarget).catch(
+          (err) => toast(err.message, true),
+        );
+      });
+    });
   } catch (err) {
     executionDetailEl.innerHTML = `<p class="empty">${escapeHtml(err instanceof Error ? err.message : String(err))}</p>`;
     throw err;
@@ -693,6 +750,39 @@ function findRetryableFailedStepFromEvents(events) {
     return ev?.payload?.step_id === lastFailed.step_id;
   });
   return later ? null : lastFailed;
+}
+
+async function decideExecutionApproval(executionId, stepId, action, comment, buttonEl) {
+  if (!executionId || !stepId) return;
+  const btn = buttonEl || null;
+  const prevLabel = btn?.textContent || "";
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = action === "reject" ? "Rejecting…" : "Approving…";
+  }
+  try {
+    const result = await api(
+      `/api/executions/${encodeURIComponent(executionId)}/approvals/${encodeURIComponent(stepId)}/${action}`,
+      { method: "POST", body: { comment: String(comment || "").trim() || undefined } },
+    );
+    const status = String(result?.execution?.status || "").toLowerCase();
+    if (action === "reject") {
+      toast(`Rejected — execution ${executionId} ended.`);
+    } else if (status === "waiting_approval") {
+      toast(`Approved — execution ${executionId} is paused at another approval.`);
+    } else if (status === "failed") {
+      toast(`Approved — a later step failed on ${executionId}.`, true);
+    } else {
+      toast(`Approved — execution ${executionId} completed.`);
+    }
+    await showExecutionDetail(executionId);
+  } catch (err) {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = prevLabel;
+    }
+    throw err;
+  }
 }
 
 async function retryFailedExecutionStep(executionId, buttonEl) {

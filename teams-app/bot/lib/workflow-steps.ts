@@ -11,7 +11,8 @@ import {
   type AiStepAnalytics,
   type WorkflowAnalyticsSummary,
 } from "./ai-analytics.js";
-import { createChat, sendChatMessage } from "./member-chat.js";
+import { createAutomationChat, createChat, sendChatMessage } from "./member-chat.js";
+import { httpRequest, type HttpRequestResult } from "./http-request.js";
 import { withObservabilityContext } from "./observability/context.js";
 import { metrics } from "./observability/metrics.js";
 import { finishSpan, startSpan, withSpan } from "./observability/tracing.js";
@@ -25,6 +26,15 @@ import {
   workflowConfigString,
   workflowIsTruthyWhen,
 } from "./workflow-step-kit.js";
+import {
+  END_FOREACH_STEP_TYPE,
+  FOREACH_STEP_TYPE,
+  findEnclosingForeachStart,
+  findForeachBlockEnd,
+  validateWorkflowControlFlow,
+} from "./workflow-control-flow.js";
+import { loadGovernancePolicy } from "./governance-policy.js";
+import { evaluateWorkflowGovernance } from "./workflow-governance.js";
 import type {
   StepRunContext,
   WorkflowDef,
@@ -54,6 +64,32 @@ const WHEN_FIELD: WorkflowStepField = {
   placeholder: "{{steps.2.output.enough_detail}}",
 };
 
+/** Shared error policy controls; appended to every executable step type. */
+const ERROR_POLICY_FIELDS: WorkflowStepField[] = [
+  {
+    key: "on_error",
+    label: "On error",
+    defaultValue: "fail",
+    options: [
+      { value: "fail", label: "Stop workflow" },
+      { value: "continue", label: "Continue workflow" },
+      { value: "retry", label: "Retry this step" },
+    ],
+  },
+  {
+    key: "retry_attempts",
+    label: "Retry attempts (when On error = Retry, 0–10)",
+    defaultValue: "2",
+    placeholder: "2",
+  },
+  {
+    key: "retry_delay_ms",
+    label: "Delay between retries (ms, 0–60000)",
+    defaultValue: "500",
+    placeholder: "500",
+  },
+];
+
 const WORKFLOW_STEP_TYPES_BASE: WorkflowStepTypeDef[] = [
   {
     type: "set_value",
@@ -63,6 +99,133 @@ const WORKFLOW_STEP_TYPES_BASE: WorkflowStepTypeDef[] = [
       { key: "value", label: "Value / template", placeholder: "Hello {{previous.count}}", required: true },
     ],
     outputs: [{ key: "text", label: "Value" }],
+  },
+  {
+    type: "approval.request",
+    label: "Approval: request",
+    description:
+      "Pause the run until an operator approves or rejects this step. Downstream steps can gate on {{steps.N.output.approved}} / {{steps.N.output.decision}} (approved or rejected). Rejecting ends the run as rejected.",
+    fields: [
+      {
+        key: "title",
+        label: "Approval title",
+        placeholder: "Approve refund for ticket",
+        required: true,
+      },
+      {
+        key: "message",
+        label: "Message for the approver",
+        placeholder: "Why this needs sign-off and what will happen next",
+      },
+    ],
+    outputs: [
+      { key: "approved", label: "Approved (true/false)" },
+      { key: "decision", label: "Decision (approved / rejected)" },
+      { key: "comment", label: "Approver comment" },
+      { key: "decided_by", label: "Decided by" },
+    ],
+  },
+  {
+    type: "http.request",
+    label: "HTTP: request",
+    description:
+      "Call any HTTP/JSON API or webhook with a templated method, URL, headers, query parameters, and body. Use the body field to POST JSON or text. Auth credentials come from the team secret or environment variable named in each step, so one workflow can call multiple endpoints with different credentials.",
+    fields: [
+      {
+        key: "method",
+        label: "Method",
+        defaultValue: "GET",
+        options: [
+          { value: "GET", label: "GET" },
+          { value: "POST", label: "POST" },
+          { value: "PUT", label: "PUT" },
+          { value: "PATCH", label: "PATCH" },
+          { value: "DELETE", label: "DELETE" },
+          { value: "HEAD", label: "HEAD" },
+          { value: "OPTIONS", label: "OPTIONS" },
+        ],
+      },
+      {
+        key: "url",
+        label: "URL",
+        required: true,
+        placeholder: "https://api.example.com/items",
+      },
+      {
+        key: "headers",
+        label: "Headers (JSON object or Name: value lines)",
+        placeholder: '{"Accept":"application/json"}',
+      },
+      {
+        key: "query",
+        label: "Query params (JSON object or query string)",
+        placeholder: '{"limit":"10"}',
+      },
+      {
+        key: "body",
+        label: "Request body (POST/PUT/PATCH/DELETE)",
+        placeholder: '{"name":"{{input.name}}"}',
+      },
+      {
+        key: "auth",
+        label: "Authentication",
+        defaultValue: "none",
+        options: [
+          { value: "none", label: "None" },
+          { value: "bearer", label: "Bearer token" },
+          { value: "api_key", label: "API key header" },
+          { value: "basic", label: "Basic auth" },
+        ],
+      },
+      {
+        key: "auth_secret",
+        label: "Auth secret name (team secret or env var)",
+        placeholder: "STRIPE_API_KEY",
+      },
+      {
+        key: "auth_header",
+        label: "API key header override (optional)",
+        placeholder: "X-API-Key",
+      },
+      {
+        key: "auth_username",
+        label: "Basic auth username (optional)",
+        placeholder: "username",
+      },
+      {
+        key: "response_path",
+        label: "Response path (optional)",
+        placeholder: "data.items[0].id",
+      },
+      {
+        key: "timeout_ms",
+        label: "Timeout (ms, optional)",
+        defaultValue: "30000",
+        placeholder: "30000",
+      },
+      {
+        key: "fail_on_error",
+        label: "Fail workflow on non-2xx response",
+        defaultValue: "true",
+        options: [
+          { value: "false", label: "No" },
+          { value: "true", label: "Yes" },
+        ],
+      },
+    ],
+    outputs: [
+      { key: "status", label: "HTTP status" },
+      { key: "status_text", label: "Status text" },
+      { key: "ok", label: "HTTP ok (true/false)" },
+      { key: "headers", label: "Response headers" },
+      { key: "body", label: "Parsed response body" },
+      { key: "text", label: "Response text" },
+      { key: "value", label: "Value at response_path" },
+      { key: "url", label: "Final URL" },
+      { key: "method", label: "HTTP method" },
+      { key: "duration_ms", label: "Duration (ms)" },
+      { key: "truncated", label: "Response truncated (true/false)" },
+    ],
   },
   {
     type: "workflow.exit",
@@ -80,6 +243,47 @@ const WORKFLOW_STEP_TYPES_BASE: WorkflowStepTypeDef[] = [
       { key: "text", label: "Exit message" },
       { key: "exited", label: "Exited" },
     ],
+  },
+  {
+    type: FOREACH_STEP_TYPE,
+    label: "Workflow: For each",
+    description:
+      "Run the steps between this marker and Workflow: End each once per item in a JSON array. The loop is data-bounded: items must be an array of at most max_iterations entries (1–100, default 25). Inside the loop use {{item}} / {{item.field}} (or your item variable name) and {{loop.index}}, {{loop.index0}}, {{loop.first}}, {{loop.last}}, {{loop.length}}.",
+    fields: [
+      {
+        key: "items",
+        label: "Items (JSON array or template)",
+        required: true,
+        placeholder: "{{steps.1.output.tickets}}",
+      },
+      {
+        key: "max_iterations",
+        label: "Max iterations (1–100, default 25)",
+        defaultValue: "25",
+        placeholder: "25",
+      },
+      {
+        key: "item_var",
+        label: "Item variable name (default item)",
+        defaultValue: "item",
+        placeholder: "item",
+      },
+    ],
+    outputs: [
+      { key: "count", label: "Iterations run" },
+      { key: "total", label: "Item count" },
+      { key: "results", label: "Iteration results" },
+      { key: "text", label: "Summary" },
+      { key: "exited", label: "Exited early (true/false)" },
+    ],
+  },
+  {
+    type: END_FOREACH_STEP_TYPE,
+    label: "Workflow: End each",
+    description:
+      "Marks the end of the preceding Workflow: For each block. Loops cannot be nested, and approval.request is not supported inside a loop.",
+    fields: [],
+    outputs: [{ key: "text", label: "Marker" }],
   },
   {
     type: "team.activity_digest",
@@ -238,6 +442,38 @@ const WORKFLOW_STEP_TYPES_BASE: WorkflowStepTypeDef[] = [
     ],
   },
   {
+    type: "chat.message",
+    label: "Chat: post message",
+    description:
+      "Post the result to a new visible thread in the member's Chats tab. Use this to deliver output to a person.",
+    fields: [
+      {
+        key: "member_id",
+        label: "Post as member",
+        placeholder: "Workflow default member",
+        options: "team-members",
+      },
+      {
+        key: "title",
+        label: "Thread title",
+        placeholder: "Automation update",
+      },
+      {
+        key: "text",
+        label: "Message",
+        placeholder: "{{previous.text}}",
+        required: true,
+      },
+    ],
+    outputs: [
+      { key: "chat_id", label: "Chat id" },
+      { key: "title", label: "Thread title" },
+      { key: "text", label: "Message" },
+      { key: "member_id", label: "Member" },
+      { key: "at", label: "Posted at" },
+    ],
+  },
+  {
     type: "ai.run",
     label: "AI: run step",
     description:
@@ -279,16 +515,18 @@ const WORKFLOW_STEP_TYPES_BASE: WorkflowStepTypeDef[] = [
 
 await loadCatalogAppPlugins();
 
-function withWhenField<T extends { fields: WorkflowStepField[] }>(def: T): T {
-  return {
-    ...def,
-    fields: def.fields.some((f) => f.key === "when") ? def.fields : [...def.fields, WHEN_FIELD],
-  };
+function withControlFields<T extends { type: string; fields: WorkflowStepField[] }>(def: T): T {
+  if (def.type === END_FOREACH_STEP_TYPE) return def;
+  const fields = [...def.fields];
+  for (const field of [...ERROR_POLICY_FIELDS, WHEN_FIELD]) {
+    if (!fields.some((existing) => existing.key === field.key)) fields.push(field);
+  }
+  return { ...def, fields };
 }
 
-/** Every step type gets an optional “Only run when” gate at the end of its field list. */
+/** Every executable step type gets error policy controls plus the “Only run when” gate. */
 export function workflowStepTypes(): WorkflowStepTypeDef[] {
-  return [...WORKFLOW_STEP_TYPES_BASE, ...listPluginWorkflowStepTypes()].map(withWhenField);
+  return [...WORKFLOW_STEP_TYPES_BASE, ...listPluginWorkflowStepTypes()].map(withControlFields);
 }
 
 /** A value a workflow needs before it can run. */
@@ -297,7 +535,7 @@ export function stepTypeDefinition(type: string) {
 }
 
 export type WorkflowRequirementIssue = {
-  kind: "missing_config" | "missing_input";
+  kind: "missing_config" | "missing_input" | "governance_approval_required";
   step_id: string;
   step_index: number;
   step_name: string;
@@ -321,6 +559,10 @@ export type StepRunResult = {
   output: unknown;
   logs: StepLogEntry[];
   error?: string;
+  /** True when the step failed but on_error=continue let the workflow proceed. */
+  handled_error?: boolean;
+  /** 0-based position in the workflow's step list (useful when loops omit inner results). */
+  step_index?: number;
   duration_ms: number;
   analytics?: AiStepAnalytics;
 };
@@ -335,11 +577,18 @@ export function isStepExited(result: StepRunResult): boolean {
   return Boolean(out && typeof out === "object" && (out as { exited?: unknown }).exited === true);
 }
 
+/** True when the step paused the run awaiting an operator decision (approval.request). */
+export function isStepPaused(result: StepRunResult): boolean {
+  const out = result.output;
+  return Boolean(out && typeof out === "object" && (out as { pending?: unknown }).pending === true);
+}
+
 export function stepEventType(
   result: StepRunResult,
-): "step-succeeded" | "step-failed" | "step-skipped" {
+): "step-succeeded" | "step-failed" | "step-skipped" | "approval-requested" {
   if (!result.ok) return "step-failed";
   if (isStepSkipped(result)) return "step-skipped";
+  if (isStepPaused(result)) return "approval-requested";
   return "step-succeeded";
 }
 
@@ -368,6 +617,14 @@ export function summarizeStepOutput(
   }
   const o = output as Record<string, unknown>;
   const summary: Record<string, unknown> = {};
+  if (o.pending === true) {
+    summary.pending = true;
+    if (typeof o.title === "string" && o.title.trim()) summary.title = o.title;
+    if (!opts?.omitText && typeof o.message === "string" && o.message.trim()) {
+      summary.message = eventDetailText(o.message);
+    }
+    return summary;
+  }
   if (o.skipped === true) {
     summary.skipped = true;
     if (typeof o.when === "string") summary.when = o.when;
@@ -375,6 +632,12 @@ export function summarizeStepOutput(
       summary.summary = eventDetailText(o.text);
     }
     return summary;
+  }
+  if (o.handled_error === true) {
+    summary.handled_error = true;
+    if (typeof o.error === "string" && o.error.trim()) {
+      summary.error = eventDetailText(o.error);
+    }
   }
   if (o.exited === true) {
     summary.exited = true;
@@ -385,6 +648,7 @@ export function summarizeStepOutput(
   }
   for (const key of [
     "count",
+    "total",
     "empty",
     "exists",
     "id",
@@ -450,6 +714,7 @@ export function buildStepEventPayload(
     duration_ms: result.duration_ms,
     error: result.error ?? null,
     skipped: isStepSkipped(result),
+    ...(result.handled_error ? { handled_error: true } : {}),
     ...(index != null ? { index } : {}),
     analytics: result.analytics ?? null,
     ...summarizeStepOutput(result.output, { omitText: linkedToChat }),
@@ -505,9 +770,86 @@ type StepRunnerArgs = {
   step: WorkflowStep;
   ctx: StepRunContext;
   log: StepLogger;
+  /** For workflow.foreach: the body steps between it and its end marker. */
+  loopBody?: Array<{ step: WorkflowStep; index: number }>;
 };
 
 type StepRunner = (args: StepRunnerArgs) => Promise<StepRunnerResult> | StepRunnerResult;
+
+export type ExecuteWorkflowStepOptions = {
+  loopBody?: Array<{ step: WorkflowStep; index: number }>;
+};
+
+type OnErrorPolicy = "fail" | "continue" | "retry";
+
+const RESERVED_LOOP_VAR_NAMES = new Set(["input", "previous", "steps", "loop"]);
+const FOREACH_MAX_ITERATIONS_DEFAULT = 25;
+const FOREACH_MAX_ITERATIONS_LIMIT = 100;
+const RETRY_ATTEMPTS_DEFAULT = 2;
+const RETRY_ATTEMPTS_LIMIT = 10;
+const RETRY_DELAY_MS_DEFAULT = 500;
+const RETRY_DELAY_MS_LIMIT = 60_000;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function parseOnError(raw: string): OnErrorPolicy {
+  const value = raw.trim().toLowerCase();
+  if (!value) return "fail";
+  if (value === "fail" || value === "continue" || value === "retry") return value;
+  throw new Error(`Invalid on_error value "${raw}". Use fail, continue, or retry.`);
+}
+
+function parseBoundedInteger(
+  raw: string,
+  label: string,
+  min: number,
+  max: number,
+  defaultValue: number,
+): number {
+  const value = raw.trim();
+  if (!value) return defaultValue;
+  if (!/^-?\d+$/.test(value)) {
+    throw new Error(`Invalid ${label} value "${raw}". Use an integer between ${min} and ${max}.`);
+  }
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
+    throw new Error(`Invalid ${label} value "${raw}". Use an integer between ${min} and ${max}.`);
+  }
+  return parsed;
+}
+
+function parseStepBoolean(raw: string, defaultValue: boolean, label: string): boolean {
+  const value = raw.trim().toLowerCase();
+  if (!value) return defaultValue;
+  if (["true", "1", "yes", "on"].includes(value)) return true;
+  if (["false", "0", "no", "off"].includes(value)) return false;
+  throw new Error(`Invalid ${label} value "${raw}". Use true or false.`);
+}
+
+function httpResponsePreview(result: HttpRequestResult): string {
+  const text = result.text.trim();
+  if (!text) return "";
+  return text.length > 300 ? `${text.slice(0, 300)}…` : text;
+}
+
+function httpStepOutput(result: HttpRequestResult): Record<string, unknown> {
+  return {
+    status: result.status,
+    status_text: result.status_text,
+    ok: result.ok,
+    headers: result.headers,
+    body: result.body,
+    text: result.text,
+    value: result.value,
+    url: result.url,
+    method: result.method,
+    duration_ms: result.duration_ms,
+    bytes: result.bytes,
+    truncated: result.truncated,
+  };
+}
 
 /**
  * Built-in workflow step runners keyed by step type. Plugin step types are
@@ -523,6 +865,211 @@ const BUILTIN_STEP_RUNNERS: Record<string, StepRunner> = {
     const message = configString(step, "message", ctx).trim() || "Exited workflow early.";
     log(message);
     return { output: { exited: true, text: message } };
+  },
+  [FOREACH_STEP_TYPE]: async ({ step, ctx, log, loopBody }) => {
+    const body = loopBody ?? [];
+    if (!body.length) {
+      throw new Error(
+        "Workflow: For each needs at least one step between it and Workflow: End each.",
+      );
+    }
+    const itemsRaw = configString(step, "items", ctx);
+    if (!itemsRaw) {
+      throw new Error("Items is required — provide a JSON array or a template that resolves to one.");
+    }
+    let parsedItems: unknown;
+    try {
+      parsedItems = JSON.parse(itemsRaw);
+    } catch {
+      throw new Error(
+        `Items must resolve to a JSON array. Received: ${itemsRaw.slice(0, 200)}`,
+      );
+    }
+    if (!Array.isArray(parsedItems)) {
+      throw new Error("Items must resolve to a JSON array.");
+    }
+    const items = parsedItems;
+    const maxIterations = parseBoundedInteger(
+      configString(step, "max_iterations", ctx),
+      "max_iterations",
+      1,
+      FOREACH_MAX_ITERATIONS_LIMIT,
+      FOREACH_MAX_ITERATIONS_DEFAULT,
+    );
+    if (items.length > maxIterations) {
+      throw new Error(
+        `Items array has ${items.length} entries, which exceeds max_iterations=${maxIterations}. Increase max_iterations (up to ${FOREACH_MAX_ITERATIONS_LIMIT}) or limit items before the loop.`,
+      );
+    }
+    const itemVar = configString(step, "item_var", ctx) || "item";
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(itemVar)) {
+      throw new Error(
+        `Invalid item_var "${itemVar}". Use a letter or underscore followed by letters, digits, or underscores.`,
+      );
+    }
+    if (RESERVED_LOOP_VAR_NAMES.has(itemVar)) {
+      throw new Error(
+        `Invalid item_var "${itemVar}". "${itemVar}" is reserved; choose another name such as "item".`,
+      );
+    }
+
+    const outerPrevious = ctx.previous;
+    const outerLoop = ctx.loop;
+    const iterations: Array<{
+      index: number;
+      index0: number;
+      item: unknown;
+      steps: Array<Record<string, unknown>>;
+    }> = [];
+    let exited = false;
+    let exitMessage = "";
+    log(
+      `Starting loop over ${items.length} item(s) (max_iterations=${maxIterations}, item_var=${itemVar})`,
+    );
+    try {
+      for (let idx = 0; idx < items.length; idx += 1) {
+        const item = items[idx];
+        ctx.loop = {
+          item,
+          item_var: itemVar,
+          index: idx + 1,
+          index0: idx,
+          first: idx === 0,
+          last: idx === items.length - 1,
+          length: items.length,
+        };
+        ctx.previous = outerPrevious;
+        const stepResults: Array<Record<string, unknown>> = [];
+        let iterationExited = false;
+        log(`Iteration ${idx + 1}/${items.length}: started`);
+        for (const entry of body) {
+          const result = await executeWorkflowStep(entry.step, ctx);
+          rememberStepOutput(ctx, entry.index, result.output);
+          if (!isStepSkipped(result)) ctx.previous = result.output;
+          stepResults.push({
+            step_id: result.step_id,
+            name: entry.step.name,
+            type: entry.step.type,
+            ok: result.ok,
+            skipped: isStepSkipped(result),
+            ...(result.handled_error ? { handled_error: true } : {}),
+            output: result.output,
+            ...(result.error ? { error: result.error } : {}),
+            duration_ms: result.duration_ms,
+            logs: result.logs,
+          });
+          if (!result.ok) {
+            const message = `Iteration ${idx + 1}/${items.length} step "${entry.step.name}" failed: ${result.error || "unknown error"}`;
+            log(message, "error");
+            throw new Error(message);
+          }
+          if (isStepPaused(result)) {
+            throw new Error(
+              `Step "${entry.step.name}" (approval.request) is not supported inside workflow.foreach.`,
+            );
+          }
+          if (isStepExited(result)) {
+            const out =
+              result.output && typeof result.output === "object"
+                ? (result.output as Record<string, unknown>)
+                : {};
+            exitMessage =
+              typeof out.text === "string" && out.text.trim()
+                ? out.text.trim()
+                : "Exited workflow early.";
+            exited = true;
+            iterationExited = true;
+            log(`Iteration ${idx + 1}/${items.length} step "${entry.step.name}": exited — ${exitMessage}`);
+          } else if (isStepSkipped(result)) {
+            log(`Iteration ${idx + 1}/${items.length} step "${entry.step.name}": skipped`);
+          } else {
+            log(
+              `Iteration ${idx + 1}/${items.length} step "${entry.step.name}": completed in ${result.duration_ms}ms${result.handled_error ? " (continued after error)" : ""}`,
+            );
+          }
+          if (iterationExited) break;
+        }
+        iterations.push({ index: idx + 1, index0: idx, item, steps: stepResults });
+        if (exited) break;
+      }
+    } finally {
+      ctx.loop = outerLoop;
+      ctx.previous = outerPrevious;
+    }
+    const output = {
+      count: iterations.length,
+      total: items.length,
+      results: iterations,
+      text: exited ? exitMessage : `Processed ${iterations.length} item(s).`,
+      ...(exited ? { exited: true, exit_message: exitMessage } : {}),
+    };
+    log(
+      exited
+        ? `Loop exited early: ${exitMessage}`
+        : `Completed loop: ${iterations.length} iteration(s)`,
+    );
+    return { output };
+  },
+  [END_FOREACH_STEP_TYPE]: ({ log }) => {
+    const text = "End of each block marker.";
+    log(text);
+    return { output: { marker: true, text } };
+  },
+  "approval.request": ({ step, ctx, log }) => {
+    const title = configString(step, "title", ctx).trim() || "Approval required";
+    const message = configString(step, "message", ctx).trim();
+    log(`Paused awaiting approval: ${title}`);
+    return {
+      output: {
+        pending: true,
+        title,
+        message,
+        requested_at: new Date().toISOString(),
+      },
+    };
+  },
+  "http.request": async ({ step, ctx, log }) => {
+    const method = configString(step, "method", ctx) || "GET";
+    const url = configString(step, "url", ctx);
+    if (!url) throw new Error("An HTTP URL is required.");
+    const headers = configString(step, "headers", ctx);
+    const query = configString(step, "query", ctx);
+    const body = configString(step, "body", ctx);
+    const auth = configString(step, "auth", ctx) || "none";
+    const authSecret = configString(step, "auth_secret", ctx);
+    const authHeader = configString(step, "auth_header", ctx);
+    const authUsername = configString(step, "auth_username", ctx);
+    const responsePath = configString(step, "response_path", ctx);
+    const timeoutRaw = configString(step, "timeout_ms", ctx);
+    const failOnError = parseStepBoolean(
+      configString(step, "fail_on_error", ctx),
+      true,
+      "fail_on_error",
+    );
+
+    log(`HTTP ${method.toUpperCase()} ${url}`);
+    const result = await httpRequest({
+      method,
+      url,
+      headers: headers || undefined,
+      query: query || undefined,
+      body: body || undefined,
+      auth,
+      auth_secret: authSecret || undefined,
+      auth_header: authHeader || undefined,
+      auth_username: authUsername || undefined,
+      response_path: responsePath || undefined,
+      timeout_ms: timeoutRaw || undefined,
+    });
+
+    if (failOnError && !result.ok) {
+      const preview = httpResponsePreview(result);
+      throw new Error(
+        `HTTP ${result.status} ${result.status_text}${preview ? `: ${preview}` : ""}`,
+      );
+    }
+    log(`HTTP ${result.status} ${result.status_text} (${result.duration_ms} ms)`);
+    return { output: httpStepOutput(result) };
   },
   "team.activity_digest": ({ step, ctx, log }) => {
     const scopeRaw = configString(step, "scope", ctx).trim().toLowerCase();
@@ -586,6 +1133,26 @@ const BUILTIN_STEP_RUNNERS: Record<string, StepRunner> = {
       `Built schedule health: ${health.schedule_count} shown of ${health.total_count}, ${health.failing_count} failing, ${health.paused_count} paused`,
     );
     return { output: health };
+  },
+  "chat.message": ({ step, ctx, log }) => {
+    const memberId = configString(step, "member_id", ctx) || ctx.defaultMemberId || "";
+    if (!memberId) throw new Error("No member is assigned to this workflow.");
+    const text = configString(step, "text", ctx);
+    if (!text) throw new Error("Message text is required.");
+    const workflowName = ctx.workflowId ? readWorkflow(ctx.workflowId)?.name : "";
+    const title = configString(step, "title", ctx) || workflowName || "Automation update";
+    const chat = createAutomationChat(memberId, { title, content: text });
+    log(`Posted message to chat ${chat.id} for ${memberId}`);
+    const message = chat.messages[chat.messages.length - 1];
+    return {
+      output: {
+        chat_id: chat.id,
+        title: chat.title,
+        text,
+        member_id: memberId,
+        at: message?.at ?? chat.updated_at,
+      },
+    };
   },
   "ai.run": async ({ step, ctx, log }) => {
     const memberId = configString(step, "member_id", ctx) || ctx.defaultMemberId || "";
@@ -665,9 +1232,17 @@ async function runStepHandler(
   step: WorkflowStep,
   ctx: StepRunContext,
   log: StepLogger,
+  loopBody?: ExecuteWorkflowStepOptions["loopBody"],
 ): Promise<StepRunnerResult> {
   const builtin = BUILTIN_STEP_RUNNERS[step.type];
-  if (builtin) return builtin({ step, ctx, log });
+  if (builtin) {
+    return builtin({
+      step,
+      ctx,
+      log,
+      ...(loopBody ? { loopBody } : {}),
+    });
+  }
   const pluginOutput = await executePluginWorkflowStep(step, ctx, {
     configString,
     isTruthyWhen,
@@ -682,6 +1257,7 @@ async function runStepHandler(
 export async function executeWorkflowStep(
   step: WorkflowStep,
   ctx: StepRunContext,
+  options?: ExecuteWorkflowStepOptions,
 ): Promise<StepRunResult> {
   const started = Date.now();
   const logs: StepLogEntry[] = [];
@@ -695,9 +1271,6 @@ export async function executeWorkflowStep(
   };
   log(`Starting "${step.name}" (${step.type})`);
   try {
-    let output: unknown;
-    let analytics: AiStepAnalytics | undefined;
-
     // Optional gate: any step may set config.when to skip without failing the run.
     if (Object.prototype.hasOwnProperty.call(step.config ?? {}, "when")) {
       const whenRaw = configString(step, "when", ctx);
@@ -720,21 +1293,85 @@ export async function executeWorkflowStep(
       }
     }
 
-    const result = await runStepHandler(step, ctx, log);
-    output = result.output;
-    analytics = result.analytics;
+    const policy = parseOnError(configString(step, "on_error", ctx));
+    const retryAttempts =
+      policy === "retry"
+        ? parseBoundedInteger(
+            configString(step, "retry_attempts", ctx),
+            "retry_attempts",
+            0,
+            RETRY_ATTEMPTS_LIMIT,
+            RETRY_ATTEMPTS_DEFAULT,
+          )
+        : 0;
+    const retryDelayMs =
+      policy === "retry"
+        ? parseBoundedInteger(
+            configString(step, "retry_delay_ms", ctx),
+            "retry_delay_ms",
+            0,
+            RETRY_DELAY_MS_LIMIT,
+            RETRY_DELAY_MS_DEFAULT,
+          )
+        : 0;
+    const maxAttempts = 1 + retryAttempts;
+    let attempt = 0;
 
-    const duration_ms = Date.now() - started;
-    log(`Completed in ${duration_ms}ms`);
-    return {
-      ok: true,
-      step_id: step.id,
-      type: step.type,
-      output,
-      logs,
-      duration_ms,
-      ...(analytics ? { analytics: { ...analytics, duration_ms } } : {}),
-    };
+    while (true) {
+      attempt += 1;
+      if (attempt > 1) {
+        log(`Retrying "${step.name}" (attempt ${attempt}/${maxAttempts})`);
+      }
+      try {
+        const result = await runStepHandler(step, ctx, log, options?.loopBody);
+        const duration_ms = Date.now() - started;
+        log(
+          `Completed in ${duration_ms}ms${attempt > 1 ? ` after ${attempt} attempt(s)` : ""}`,
+        );
+        return {
+          ok: true,
+          step_id: step.id,
+          type: step.type,
+          output: result.output,
+          logs,
+          duration_ms,
+          ...(result.analytics
+            ? { analytics: { ...result.analytics, duration_ms } }
+            : {}),
+        };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        if (attempt < maxAttempts) {
+          log(
+            `Attempt ${attempt}/${maxAttempts} failed: ${message} — retrying in ${retryDelayMs}ms`,
+            "error",
+          );
+          if (retryDelayMs > 0) await sleep(retryDelayMs);
+          continue;
+        }
+        if (policy === "continue") {
+          const duration_ms = Date.now() - started;
+          log(
+            `Failed after ${duration_ms}ms: ${message} — continuing because on_error=continue`,
+            "error",
+          );
+          return {
+            ok: true,
+            step_id: step.id,
+            type: step.type,
+            output: {
+              handled_error: true,
+              error: message,
+              text: `Step failed but workflow continued: ${message}`,
+            },
+            logs,
+            duration_ms,
+            handled_error: true,
+          };
+        }
+        throw err;
+      }
+    }
   } catch (err) {
     const duration_ms = Date.now() - started;
     const error = err instanceof Error ? err.message : String(err);
@@ -800,8 +1437,53 @@ export async function testWorkflowStep(args: {
   const steps = normalizeWorkflowSteps(workflow);
   const step = steps.find((s) => s.id === args.stepId);
   if (!step) throw new Error(`Unknown step "${args.stepId}" in workflow "${args.workflowId}".`);
+  // Policy-as-code: testing a gated write step directly still requires an
+  // unconditional approval gate earlier in the workflow.
+  const targetIndex = steps.findIndex((s) => s.id === step.id);
+  const governanceIssues = evaluateWorkflowGovernance(steps, loadGovernancePolicy());
+  const stepIssue = governanceIssues.find((issue) => issue.step_index === targetIndex);
+  if (stepIssue) {
+    const message = stepIssue.message;
+    return {
+      ok: false,
+      step_id: step.id,
+      type: step.type,
+      output: { blocked: true, error: message, issues: governanceIssues },
+      logs: [
+        {
+          at: new Date().toISOString(),
+          elapsed_ms: 0,
+          level: "error",
+          message,
+        },
+      ],
+      error: message,
+      duration_ms: 0,
+    };
+  }
 
   const stepIndex = steps.findIndex((s) => s.id === args.stepId);
+  const enclosingLoopStart = findEnclosingForeachStart(steps, stepIndex);
+  if (enclosingLoopStart !== null) {
+    const enclosing = steps[enclosingLoopStart];
+    const error = `Step "${step.name}" runs inside a Workflow: For each block. Test the "${enclosing.name}" step to run the whole loop.`;
+    return {
+      ok: false,
+      step_id: step.id,
+      type: step.type,
+      output: null,
+      logs: [
+        {
+          at: new Date().toISOString(),
+          elapsed_ms: 0,
+          level: "error",
+          message: error,
+        },
+      ],
+      error,
+      duration_ms: 0,
+    };
+  }
   const prevStep = stepIndex > 0 ? steps[stepIndex - 1] : null;
   const ctx: StepRunContext = {
     input: args.input && typeof args.input === "object" ? args.input : {},
@@ -820,10 +1502,47 @@ export async function testWorkflowStep(args: {
   if (prevStep && args.previous !== undefined) {
     rememberStepOutput(ctx, stepIndex - 1, args.previous);
   }
-  return executeWorkflowStep(step, ctx);
+  const options: ExecuteWorkflowStepOptions =
+    step.type === FOREACH_STEP_TYPE
+      ? {
+          loopBody: (() => {
+            const endIndex = findForeachBlockEnd(steps, stepIndex);
+            return steps
+              .slice(stepIndex + 1, endIndex)
+              .map((bodyStep, offset) => ({
+                step: bodyStep,
+                index: stepIndex + 1 + offset,
+              }));
+          })(),
+        }
+      : {};
+  return executeWorkflowStep(step, ctx, options);
 }
 
-type RunWorkflowStepsArgs = {
+/** Snapshot persisted so an approved run can resume without re-executing earlier steps. */
+export type WorkflowResumeState = {
+  steps?: Record<string, { output: unknown }>;
+  previous?: unknown;
+  memberChats?: Record<string, string>;
+  defaultMemberId?: string;
+};
+
+export type WorkflowPauseInfo = {
+  step_id: string;
+  step_index: number;
+  type: "approval.request";
+  title: string;
+  message: string;
+  requested_at: string;
+  resume: {
+    steps: Record<string, { output: unknown }>;
+    previous: unknown;
+    memberChats: Record<string, string>;
+    defaultMemberId?: string;
+  };
+};
+
+export type RunWorkflowStepsArgs = {
   workflowId: string;
   input?: Record<string, unknown>;
   /** When set, stop after this step (inclusive). */
@@ -833,28 +1552,36 @@ type RunWorkflowStepsArgs = {
    * `results`), then execute from this step through the end (or throughStepId).
    */
   fromStepId?: string;
+  /**
+   * Resume a paused run at `startIndex` (the step after the approval step)
+   * using the persisted context snapshot, without re-running earlier steps.
+   */
+  resume?: WorkflowResumeState & { startIndex: number };
   /** Attribute ai.run AI turns to this execution. */
   executionId?: string | null;
   /** Member who started the run (schedule, member API, webhook). */
   executingMemberId?: string | null;
 };
 
-type RunWorkflowStepsResult = {
+export type RunWorkflowStepsResult = {
   workflow_id: string;
   ok: boolean;
   /** Non-empty when the run was refused; nothing was executed. */
   blocked: WorkflowRequirementIssue[];
   results: StepRunResult[];
-  /** 0-based index of the first result step in the workflow (fromStepId). */
+  /** 0-based index of the first result step in the workflow (fromStepId / resume). */
   from_step_index: number;
   output: unknown;
   analytics: WorkflowAnalyticsSummary;
+  /** Set when a step paused the run (approval.request) — caller persists and waits. */
+  paused?: WorkflowPauseInfo | null;
 };
 
 async function executeWorkflowStepTraced(
   step: WorkflowStep,
   ctx: StepRunContext,
   workflowId: string,
+  options?: ExecuteWorkflowStepOptions,
 ): Promise<StepRunResult> {
   const stepType = String(step.type || "unknown");
   const span = startSpan(`workflow.step ${stepType}`, {
@@ -869,15 +1596,17 @@ async function executeWorkflowStepTraced(
   };
   try {
     const result = await withObservabilityContext(spanContext, () =>
-      executeWorkflowStep(step, ctx),
+      executeWorkflowStep(step, ctx, options),
     );
     const status = !result.ok
       ? "failed"
       : isStepSkipped(result)
         ? "skipped"
-        : isStepExited(result)
-          ? "exited"
-          : "succeeded";
+        : isStepPaused(result)
+          ? "paused"
+          : isStepExited(result)
+            ? "exited"
+            : "succeeded";
     metrics.workflowStepsTotal.inc({ type: stepType, status });
     if (typeof result.duration_ms === "number" && Number.isFinite(result.duration_ms)) {
       metrics.workflowStepDurationSeconds.observe(
@@ -908,6 +1637,7 @@ export function runWorkflowSteps(args: RunWorkflowStepsArgs): Promise<RunWorkflo
       ...(args.executionId ? { "execution.id": args.executionId } : {}),
       ...(args.executingMemberId ? { "member.id": args.executingMemberId } : {}),
       ...(args.fromStepId ? { "workflow.from_step_id": args.fromStepId } : {}),
+      ...(args.resume ? { "workflow.resume_start_index": args.resume.startIndex } : {}),
     },
   );
 }
@@ -920,7 +1650,43 @@ async function runWorkflowStepsInner(
   }
   const workflow = readWorkflow(args.workflowId);
   const steps = normalizeWorkflowSteps(workflow);
+  validateWorkflowControlFlow(steps);
   const runInput = args.input && typeof args.input === "object" ? args.input : {};
+
+  // Policy-as-code: refuse the run before executing anything when a gated app
+  // write lacks an unconditional approval.request step earlier in the workflow.
+  const governanceIssues = evaluateWorkflowGovernance(steps);
+  if (governanceIssues.length) {
+    const first = governanceIssues[0];
+    const issueStep = steps[first.step_index];
+    const message = first.message;
+    const blockedResult: StepRunResult = {
+      ok: false,
+      step_id: first.step_id,
+      type: issueStep?.type ?? "governance",
+      output: { blocked: true, error: message, issues: governanceIssues },
+      logs: [
+        {
+          at: new Date().toISOString(),
+          elapsed_ms: 0,
+          level: "error",
+          message,
+        },
+      ],
+      error: message,
+      step_index: first.step_index,
+      duration_ms: 0,
+    };
+    return {
+      workflow_id: args.workflowId,
+      ok: false,
+      blocked: governanceIssues,
+      results: [blockedResult],
+      from_step_index: 0,
+      output: null,
+      analytics: sumAiAnalytics([]),
+    };
+  }
 
   if (!steps.length) {
     return {
@@ -935,11 +1701,24 @@ async function runWorkflowStepsInner(
   }
 
   let startIndex = 0;
-  if (args.fromStepId) {
+  if (args.resume) {
+    startIndex = Math.min(steps.length, Math.max(0, Math.floor(args.resume.startIndex)));
+  } else if (args.fromStepId) {
     const found = steps.findIndex((s) => s.id === args.fromStepId);
     if (found < 0) {
       throw new Error(
         `Unknown step "${args.fromStepId}" in workflow "${args.workflowId}".`,
+      );
+    }
+    if (steps[found].type === END_FOREACH_STEP_TYPE) {
+      throw new Error(
+        `Step "${args.fromStepId}" is a workflow.end_foreach marker and cannot be started from directly.`,
+      );
+    }
+    const enclosing = findEnclosingForeachStart(steps, found);
+    if (enclosing !== null) {
+      throw new Error(
+        `Step "${args.fromStepId}" is inside a workflow.foreach block; retry from the enclosing workflow.foreach step instead.`,
       );
     }
     startIndex = found;
@@ -947,19 +1726,47 @@ async function runWorkflowStepsInner(
 
   const ctx: StepRunContext = {
     input: runInput,
-    steps: {},
-    previous: null,
-    defaultMemberId: resolveWorkflowDefaultMemberId(workflow, args.executingMemberId),
-    memberChats: {},
+    steps: args.resume?.steps ? { ...args.resume.steps } : {},
+    previous: args.resume ? (args.resume.previous ?? null) : null,
+    defaultMemberId:
+      args.resume?.defaultMemberId ||
+      resolveWorkflowDefaultMemberId(workflow, args.executingMemberId),
+    memberChats: args.resume?.memberChats ? { ...args.resume.memberChats } : {},
     executionId: args.executionId || null,
     workflowId: args.workflowId,
   };
   const results: StepRunResult[] = [];
 
+  /**
+   * Execute one top-level step. A workflow.foreach consumes its whole block
+   * (body steps + end marker) and emits one aggregated result at its position.
+   */
+  const executeOuterStepAt = async (
+    index: number,
+  ): Promise<{ result: StepRunResult; nextIndex: number }> => {
+    const step = steps[index];
+    if (step.type === FOREACH_STEP_TYPE) {
+      const endIndex = findForeachBlockEnd(steps, index);
+      const loopBody = steps
+        .slice(index + 1, endIndex)
+        .map((bodyStep, offset) => ({
+          step: bodyStep,
+          index: index + 1 + offset,
+        }));
+      const result = await executeWorkflowStepTraced(step, ctx, args.workflowId, { loopBody });
+      result.step_index = index;
+      return { result, nextIndex: endIndex + 1 };
+    }
+    const result = await executeWorkflowStepTraced(step, ctx, args.workflowId);
+    result.step_index = index;
+    return { result, nextIndex: index + 1 };
+  };
+
   // Rebuild {{steps.N}} / {{previous}} for a mid-run retry without re-recording
-  // those earlier steps on the execution timeline.
-  for (let i = 0; i < startIndex; i += 1) {
-    const prior = await executeWorkflowStepTraced(steps[i], ctx, args.workflowId);
+  // those earlier steps on the execution timeline. Resumed runs skip this:
+  // their prior outputs come from the persisted approval snapshot.
+  for (let i = 0; !args.resume && i < startIndex; ) {
+    const { result: prior, nextIndex } = await executeOuterStepAt(i);
     if (!prior.ok) {
       throw new Error(
         `Could not rebuild context for retry: step "${prior.step_id}" failed (${prior.error || "unknown error"}).`,
@@ -980,11 +1787,12 @@ async function runWorkflowStepsInner(
         analytics: sumAiAnalytics([]),
       };
     }
+    i = nextIndex;
   }
 
-  for (let i = startIndex; i < steps.length; i += 1) {
+  for (let i = startIndex; i < steps.length; ) {
     const step = steps[i];
-    const result = await executeWorkflowStepTraced(step, ctx, args.workflowId);
+    const { result, nextIndex } = await executeOuterStepAt(i);
     results.push(result);
     if (!result.ok) {
       return {
@@ -997,6 +1805,41 @@ async function runWorkflowStepsInner(
         analytics: sumAiAnalytics(results.map((r) => r.analytics)),
       };
     }
+    if (isStepPaused(result)) {
+      const out = (result.output && typeof result.output === "object"
+        ? result.output
+        : {}) as Record<string, unknown>;
+      const title =
+        typeof out.title === "string" && out.title.trim() ? out.title.trim() : "Approval required";
+      const message = typeof out.message === "string" ? out.message : "";
+      const requestedAt =
+        typeof out.requested_at === "string" && out.requested_at
+          ? out.requested_at
+          : new Date().toISOString();
+      return {
+        workflow_id: args.workflowId,
+        ok: true,
+        blocked: [],
+        results,
+        from_step_index: startIndex,
+        output: ctx.previous,
+        analytics: sumAiAnalytics(results.map((r) => r.analytics)),
+        paused: {
+          step_id: step.id,
+          step_index: i,
+          type: "approval.request",
+          title,
+          message,
+          requested_at: requestedAt,
+          resume: {
+            steps: { ...ctx.steps },
+            previous: ctx.previous,
+            memberChats: { ...(ctx.memberChats ?? {}) },
+            ...(ctx.defaultMemberId ? { defaultMemberId: ctx.defaultMemberId } : {}),
+          },
+        },
+      };
+    }
     rememberStepOutput(ctx, i, result.output);
     // Soft-skips keep the last real step as {{previous}} so a gated
     // workflow.exit (or any when-skip) does not wipe useful prior output.
@@ -1005,6 +1848,7 @@ async function runWorkflowStepsInner(
     }
     if (isStepExited(result)) break;
     if (args.throughStepId && step.id === args.throughStepId) break;
+    i = nextIndex;
   }
 
   return {

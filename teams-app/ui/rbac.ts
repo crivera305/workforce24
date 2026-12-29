@@ -58,6 +58,7 @@ const ADMIN_ONLY_PREFIXES = [
   "/api/team-settings/cursor-login",
   "/api/team-settings/providers",
   "/api/data-protection",
+  "/api/governance",
 ];
 
 type MutationRule = { method: string; re: RegExp };
@@ -143,6 +144,8 @@ export function authorizePortalRequest(
   if (teamScoped) {
     // Deleting a team is a platform-level action.
     if (/^\/api\/team\/[^/]+$/.test(rawPath) && upperMethod === "DELETE") return FORBIDDEN;
+    // Platform integration credentials are never team-scoped.
+    if (matchesPrefix(path, "/api/platform")) return FORBIDDEN;
     if (role === "team_admin") return ALLOWED;
     if (ADMIN_ONLY_PREFIXES.some((prefix) => matchesPrefix(path, prefix))) return FORBIDDEN;
     // Self-service account endpoints are available to every signed-in user.

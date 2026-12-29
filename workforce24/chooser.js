@@ -22,7 +22,7 @@ export const PRODUCTS = {
     fullName: "Workforce24 Teams",
     url: "https://teams.workforce24.dev",
     cta: "Start with Teams",
-    tagline: "Agents as a coordinated team — with workflows, guardrails, and proof.",
+    tagline: "Multiplayer AI teams framework — people and AI members in one team, with workflows, guardrails, and proof.",
   },
 };
 
@@ -113,9 +113,9 @@ const SUMMARIES = {
   },
   teams: {
     strong:
-      "Your answers point to a coordinated team: agents delegating to each other, multi-step processes, and controls around every run. Teams includes everything in Agents, plus Team Chat, workflows, execution trails, and governance — cloud-hosted or run locally.",
+      "Your answers point to a coordinated team that's multiplayer: people and AI members working together, delegating to each other, running multi-step processes, and keeping controls around every run. Teams is the multiplayer AI teams framework and includes everything in Agents, plus Team Chat, workflows, execution trails, and governance — cloud-hosted or run locally.",
     close:
-      "Your work leans toward agents collaborating on a goal with repeatable steps behind them. Teams includes everything in Agents, so you can start with the collaborative pieces you need — cloud-hosted or run locally.",
+      "Your work leans toward agents collaborating on a goal with repeatable steps behind them — a multiplayer team of people and AI members. Teams includes everything in Agents, so you can start with the collaborative pieces you need — cloud-hosted or run locally.",
   },
 };
 

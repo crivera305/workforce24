@@ -21,6 +21,10 @@ import {
   withTeam,
 } from "./paths.js";
 import { encryptLegacyRuntimeDbFields } from "./runtime-db.js";
+import { migrateLegacyRetentionPolicyForTeam } from "./data-retention.js";
+import { migrateLegacyGovernancePolicyForTeam } from "./governance-policy.js";
+import { migrateLegacyPiiRedactionPolicyForTeam } from "./pii-redaction.js";
+import { migrateLegacySchedulesForTeam } from "./schedules.js";
 import { listTeams } from "./team-settings.js";
 
 export type StateEncryptionMigrationResult = {
@@ -42,6 +46,7 @@ export type StateEncryptionStatus = {
 const ENCRYPTED_STORES = [
   "portal accounts and sessions (auth/users.json, auth/sessions.json)",
   "team secrets and per-member app credentials (secrets.json)",
+  "platform-wide integration credentials (platform-secrets.json)",
   "runtime SQLite fields (KV values, event payloads, task titles, chat titles, AI turn titles, usage queries/targets)",
   "chat transcripts (chats/*.json)",
   "execution records, events, and tasks (executions/**/*.yaml)",
@@ -49,7 +54,7 @@ const ENCRYPTED_STORES = [
   "memories (team and member tiers)",
   "knowledge-base documents, extracted text indexes, and manifests",
   "builder sessions",
-  "workflow schedules (schedules.json)",
+  "schedule runtime execution state (schedules-state.json)",
 ];
 
 const HOST_ENCRYPTION_BOUNDARY = [
@@ -163,13 +168,25 @@ function encryptTeamState(teamId: string, result: StateEncryptionMigrationResult
     result.files_encrypted += walked.files;
     result.errors.push(...walked.errors);
   }
-  const schedulesPath = join(paths.runtimeRoot, "schedules.json");
+  // Schedule configuration moved to team/<id>/schedules.yaml. Move any legacy
+  // runtime schedules.json into config + encrypted runtime state, then encrypt
+  // any leftover legacy/runtime schedule state files in place.
+  const legacySchedulesPath = join(paths.runtimeRoot, "schedules.json");
   try {
-    if (encryptFileInPlace(schedulesPath)) result.files_encrypted += 1;
+    const migration = migrateLegacySchedulesForTeam(teamId);
+    if (!migration.migrated && encryptFileInPlace(legacySchedulesPath)) {
+      result.files_encrypted += 1;
+    }
+    if (encryptFileInPlace(paths.schedulesStatePath)) result.files_encrypted += 1;
   } catch (err) {
     result.errors.push(
-      `Cannot encrypt schedules for team ${teamId}: ${err instanceof Error ? err.message : String(err)}`,
+      `Cannot migrate schedules for team ${teamId}: ${err instanceof Error ? err.message : String(err)}`,
     );
+    try {
+      if (encryptFileInPlace(legacySchedulesPath)) result.files_encrypted += 1;
+    } catch {
+      // Best-effort; the migration error is already recorded.
+    }
   }
 
   // 3) Per-member stores.
@@ -221,8 +238,6 @@ export function encryptLegacyStateAtRest(): StateEncryptionMigrationResult {
     db_rows_encrypted: 0,
     errors: [],
   };
-  if (!existsSync(runtimeTeamRoot)) return result;
-
   let teamIds: string[] = [];
   try {
     teamIds = listTeams().map((team) => team.id);
@@ -230,6 +245,19 @@ export function encryptLegacyStateAtRest(): StateEncryptionMigrationResult {
     teamIds = [];
   }
   for (const teamId of teamIds) {
+    // Move legacy encrypted runtime policies into team/<id>/policies/ first,
+    // even when the team has no runtime directory yet.
+    try {
+      withTeam(teamId, () => {
+        migrateLegacyGovernancePolicyForTeam(teamId);
+        migrateLegacyRetentionPolicyForTeam(teamId);
+        migrateLegacyPiiRedactionPolicyForTeam(teamId);
+      });
+    } catch (err) {
+      result.errors.push(
+        `Policy migration failed for team ${teamId}: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
     if (!existsSync(join(runtimeTeamRoot, teamId))) continue;
     result.teams_scanned += 1;
     try {

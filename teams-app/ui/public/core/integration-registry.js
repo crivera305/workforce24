@@ -199,12 +199,24 @@ export function renderTeamAppConfigHtml(app, secrets = {}) {
   const fieldsHtml = (cfg.fields || [])
     .map((f) => renderFieldControl(f, secrets, "data-team-field"))
     .join("");
-  const validateBtn = cfg.validateEndpoint
+  const hasSave = Array.isArray(cfg.fields) && cfg.fields.length > 0;
+  const saveBtn = hasSave
+    ? `<button type="button" class="primary" data-save-team-app-config="${esc(app.id)}">${esc(cfg.saveLabel || `Save ${displayName}`)}</button>`
+    : "";
+  const validateBtn = cfg.validateEndpoint && hasSave
     ? `<button type="button" class="ghost" data-team-app-validate="${esc(app.id)}">${esc(cfg.validateLabel || "Validate")}</button>`
     : "";
   const docsLink = cfg.docsLink
     ? `<a class="ghost" href="${esc(cfg.docsLink.href)}" target="_blank" rel="noreferrer">${esc(cfg.docsLink.label)}</a>`
     : "";
+  const actionsHtml =
+    validateBtn || docsLink || saveBtn
+      ? `<div class="form-actions">
+        ${validateBtn}
+        ${docsLink}
+        ${saveBtn}
+      </div>`
+      : "";
 
   return `
     <div class="team-app-config" data-team-app-config="${esc(app.id)}">
@@ -218,11 +230,7 @@ export function renderTeamAppConfigHtml(app, secrets = {}) {
       ${cfg.introHtml || ""}
       ${fieldsHtml}
       <p class="meta" data-team-app-status aria-live="polite">${esc(status)}</p>
-      <div class="form-actions">
-        ${validateBtn}
-        ${docsLink}
-        <button type="button" class="primary" data-save-team-app-config="${esc(app.id)}">${esc(cfg.saveLabel || `Save ${displayName}`)}</button>
-      </div>
+      ${actionsHtml}
     </div>`;
 }
 

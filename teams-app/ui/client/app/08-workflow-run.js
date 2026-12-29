@@ -288,7 +288,11 @@ function renderStepField(step, field, prevSteps = []) {
   const label = escapeHtml(field.label);
   const attrs = `data-step-config="${escapeHtml(step.id)}" data-config-key="${escapeHtml(field.key)}"`;
   const cls = `wf-field${
-    field.key === "prompt" || field.key === "value" || field.key === "body" || field.key === "text"
+    field.key === "prompt" ||
+    field.key === "value" ||
+    field.key === "body" ||
+    field.key === "text" ||
+    field.key === "items"
       ? " wf-field-full"
       : ""
   }`;
@@ -399,7 +403,14 @@ function renderStepField(step, field, prevSteps = []) {
       ${hint}
     </label>`;
   }
-  if (field.key === "prompt" || field.key === "value" || field.key === "body" || field.key === "text") {
+  if (
+    field.key === "prompt" ||
+    field.key === "value" ||
+    field.key === "body" ||
+    field.key === "text" ||
+    field.key === "message" ||
+    field.key === "items"
+  ) {
     const rows = field.key === "prompt" ? 5 : 3;
     const chips = stepOutputChips(prevSteps);
     const presetBtn = chips.length
@@ -497,11 +508,19 @@ async function showWorkflow(workflowId, scope = "team") {
   workflowView.classList.remove("hidden");
   setChromeMode(scope === "catalog" ? "admin" : "team");
   document.getElementById("workflow-page-run")?.classList.toggle("hidden", scope === "catalog");
+  document.getElementById("workflow-builder-open-btn")?.classList.toggle("hidden", scope === "catalog");
   stopMemberLogsPolling();
   activeMemberId = null;
   activeMemberName = null;
   activeChatId = null;
   document.title = `${payload.workflow.name || workflowId} · Workflow`;
+  if (scope !== "catalog" && typeof setBuilderPageContext === "function") {
+    setBuilderPageContext({
+      workflow_id: workflowId,
+      workflow_name: payload.workflow.name || workflowId,
+      page: "workflow-editor",
+    });
+  }
   renderWorkflowBuilder();
 }
 
@@ -658,9 +677,18 @@ function readBuilderDraftFromDom() {
     document.querySelectorAll(`[data-step-config="${step.id}"]`).forEach((input) => {
       config[input.dataset.configKey] = input.value;
     });
-    // Drop blank optional gates so saves don't keep empty `when: ""` clutter.
-    if (config.when !== undefined && String(config.when).trim() === "") {
-      delete config.when;
+    // Drop blank optional controls so saves don't keep empty clutter.
+    for (const key of [
+      "when",
+      "on_error",
+      "retry_attempts",
+      "retry_delay_ms",
+      "max_iterations",
+      "item_var",
+    ]) {
+      if (config[key] !== undefined && String(config[key]).trim() === "") {
+        delete config[key];
+      }
     }
     return { ...step, name, type, config };
   });
@@ -804,11 +832,14 @@ async function runWorkflowById(workflowId) {
       }),
     });
     const ok = payload.run?.ok !== false;
+    const paused = payload.run?.paused || null;
     toast(
-      ok
-        ? `Ran ${payload.run?.results?.length || 0} step(s) · ${payload.execution?.id}`
-        : `Run stopped with errors · ${payload.execution?.id}`,
-      !ok,
+      paused
+        ? `Paused for approval: ${paused.title || paused.step_id} · ${payload.execution?.id}`
+        : ok
+          ? `Ran ${payload.run?.results?.length || 0} step(s) · ${payload.execution?.id}`
+          : `Run stopped with errors · ${payload.execution?.id}`,
+      !paused && !ok,
     );
     const stayOnBuilder = activeWorkflowId === workflowId && !workflowView.classList.contains("hidden");
     await refreshTeam();

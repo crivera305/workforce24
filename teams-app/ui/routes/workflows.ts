@@ -18,21 +18,31 @@ import {
 import {
   countExecutionsByWorkflow,
   finishExecution,
-  recordEvent,
   startExecution,
 } from "../../bot/lib/runtime.js";
-import type { JsonObject } from "../../bot/lib/types.js";
+import { recordWorkflowRunOutcome } from "../../bot/lib/workflow-approvals.js";
 import { assistWorkflow } from "../../bot/lib/workflow-assist.js";
 import {
+  normalizeWorkflowSteps,
   workflowStepTypes,
-  buildStepEventPayload,
   runWorkflowSteps,
-  stepEventType,
   testWorkflowStep,
 } from "../../bot/lib/workflow-steps.js";
+import {
+  appendConfigAudit,
+  configAuditActor,
+  diffFieldKeys,
+} from "../../bot/lib/config-audit.js";
+import { evaluateWorkflowGovernance } from "../../bot/lib/workflow-governance.js";
 import { readBody, safeErrorMessage, sendJson, type RouteContext } from "../http.js";
 
-export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteContext): Promise<boolean> {
+export async function handleWorkflowRoutes({
+  req,
+  res,
+  pathname,
+  kv,
+  session,
+}: RouteContext): Promise<boolean> {
   if (req.method === "GET" && pathname === "/api/workflows") {
     ensureEnabledAppWorkflows();
     const members = listMembers();
@@ -84,6 +94,14 @@ export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteCont
         inputs: body.inputs ?? tpl?.inputs ?? [],
         steps: body.steps ?? tpl?.steps ?? [],
       });
+      appendConfigAudit({
+        action: "workflow.created",
+        entity_type: "workflow",
+        entity_id: workflow.id,
+        actor: configAuditActor(session),
+        summary: `Created workflow "${workflow.name}"`,
+        after: workflow,
+      });
       sendJson(res, 201, { workflow });
     } catch (err) {
       sendJson(res, 400, { error: safeErrorMessage(err) });
@@ -101,6 +119,14 @@ export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteCont
       const workflow = duplicateWorkflow(sourceId, {
         name: body.name,
         members: body.members,
+      });
+      appendConfigAudit({
+        action: "workflow.duplicated",
+        entity_type: "workflow",
+        entity_id: workflow.id,
+        actor: configAuditActor(session),
+        summary: `Duplicated workflow "${sourceId}" as "${workflow.name}"`,
+        after: { source_id: sourceId, id: workflow.id, name: workflow.name },
       });
       sendJson(res, 201, { workflow });
     } catch (err) {
@@ -146,6 +172,17 @@ export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteCont
       sendJson(res, 404, { error: `Unknown workflow "${workflowId}".` });
       return true;
     }
+    const governanceIssues = evaluateWorkflowGovernance(
+      normalizeWorkflowSteps(readWorkflow(workflowId)),
+    );
+    if (governanceIssues.length) {
+      sendJson(res, 409, {
+        error: governanceIssues[0].message,
+        code: "governance_approval_required",
+        blocked: governanceIssues,
+      });
+      return true;
+    }
     const wfForRun = listWorkflows().find((w) => w.id === workflowId);
     const runMemberId =
       typeof body.member_id === "string" && body.member_id.trim()
@@ -157,6 +194,7 @@ export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteCont
       input: body.input,
     });
     let run: Awaited<ReturnType<typeof runWorkflowSteps>>;
+    let outcome: Awaited<ReturnType<typeof recordWorkflowRunOutcome>>;
     try {
       run = await runWorkflowSteps({
         workflowId,
@@ -165,22 +203,17 @@ export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteCont
         executionId: started.execution.id,
         executingMemberId: runMemberId,
       });
+      outcome = await recordWorkflowRunOutcome(kv, started.execution.id, run, {
+        workflowId,
+        memberId: runMemberId,
+        input: body.input,
+      });
     } catch (err) {
       await finishExecution(kv, started.execution.id, "failed");
       throw err;
     }
-    for (const [index, stepResult] of run.results.entries()) {
-      const eventId = String(index + 2).padStart(6, "0");
-      await recordEvent(kv, {
-        execution_id: started.execution.id,
-        event_id: eventId,
-        type: stepEventType(stepResult),
-        payload: buildStepEventPayload(stepResult, index) as JsonObject,
-      });
-    }
-    await finishExecution(kv, started.execution.id, run.ok ? "completed" : "failed");
     sendJson(res, 200, {
-      execution: started.execution,
+      execution: outcome.execution ?? started.execution,
       state: started.state,
       run,
     });
@@ -237,7 +270,23 @@ export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteCont
         steps?: unknown;
       };
       try {
+        let before: unknown;
+        try {
+          before = readWorkflow(workflowId);
+        } catch {
+          before = undefined;
+        }
         const workflow = updateWorkflow(workflowId, body);
+        appendConfigAudit({
+          action: "workflow.updated",
+          entity_type: "workflow",
+          entity_id: workflowId,
+          actor: configAuditActor(session),
+          summary: `Updated workflow "${workflow.name}"`,
+          changed_fields: diffFieldKeys(before, workflow),
+          before,
+          after: workflow,
+        });
         sendJson(res, 200, { workflow });
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
@@ -249,8 +298,22 @@ export async function handleWorkflowRoutes({ req, res, pathname, kv }: RouteCont
     }
     if (req.method === "DELETE") {
       try {
+        let before: unknown;
+        try {
+          before = readWorkflow(workflowId);
+        } catch {
+          before = undefined;
+        }
         const deleted = deleteWorkflow(workflowId);
         dismissAppWorkflowStarter(workflowId);
+        appendConfigAudit({
+          action: "workflow.deleted",
+          entity_type: "workflow",
+          entity_id: workflowId,
+          actor: configAuditActor(session),
+          summary: `Deleted workflow "${workflowId}"`,
+          before,
+        });
         sendJson(res, 200, deleted);
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);

@@ -101,7 +101,15 @@ describe("builder sessions and shareable config secret guardrails", () => {
       );
       const localSession = createBuilderSession({ title: "Allowed Local", provider: "local" });
       assert.equal(localSession.provider, "local");
+      assert.equal(localSession.provider_override, true);
       deleteBuilderSession(localSession.id);
+
+      // Without an explicit provider, sessions follow the current team default
+      // rather than pinning an old one.
+      const defaultSession = createBuilderSession({ title: "Team Default" });
+      assert.equal(defaultSession.provider, "local");
+      assert.equal(defaultSession.provider_override, undefined);
+      deleteBuilderSession(defaultSession.id);
 
       // Single provider registry matches the exported API catalog 1-to-1.
       const apiProviders = allProvidersCatalog();
